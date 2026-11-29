@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, nextTick, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { getTooltipPosition } from '@/utils/floatingPanel'
 import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()
@@ -106,18 +107,13 @@ function onViewportChange() {
 
 function updatePosition() {
   const el = triggerRef.value
-  if (!el) return
+  const tip = tooltipRef.value
+  if (!el || !tip) return
   const rect = el.getBoundingClientRect()
-  const bounds = tooltipRef.value?.getBoundingClientRect()
-  const width = bounds?.width || 256
-  const height = bounds?.height || 0
-  const margin = 8
-  placement.value = rect.top >= height + margin * 2 ? 'above' : 'below'
-  const top = placement.value === 'above' ? rect.top - height - margin : rect.bottom + margin
-  tooltipStyle.value = {
-    top: `${Math.max(margin, Math.min(top, window.innerHeight - height - margin))}px`,
-    left: `${Math.max(margin, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - margin))}px`,
-  }
+  const { width, height } = tip.getBoundingClientRect()
+  const { left, top } = getTooltipPosition(rect, { width, height }, document.documentElement.clientWidth || window.innerWidth, window.innerHeight)
+  placement.value = top >= rect.bottom ? 'below' : 'above'
+  tooltipStyle.value = { top: `${top}px`, left: `${left}px` }
 }
 
 onMounted(() => {
@@ -171,7 +167,7 @@ onBeforeUnmount(() => {
 
     <!-- Teleport to body to escape modal overflow clipping -->
     <Teleport to="body">
-      <!-- before: 伪元素向下延伸一段透明区域，盖住提示框与触发图标之间的空隙，让指针能连续移入提示框。 -->
+      <!-- before: 伪元素朝触发图标延伸一段透明区域，盖住提示框与图标之间的空隙，让指针能连续移入提示框。 -->
       <div
         ref="tooltip"
         :id="tooltipId"

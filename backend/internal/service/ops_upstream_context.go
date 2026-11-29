@@ -1,9 +1,9 @@
 package service
 
 import (
-	"github.com/Wei-Shaw/sub2api/internal/service/basispoints"
 	"encoding/json"
 	"errors"
+	"github.com/Wei-Shaw/sub2api/internal/service/basispoints"
 	"net/http"
 	"strconv"
 	"strings"
@@ -265,12 +265,12 @@ func IsOpsRequestScopedError(c *gin.Context) bool {
 // 由于 HTTP 状态码停留在 2xx，ops_error_logger 中间件在 status<400 分支消费该标记并
 // 补记错误日志；标记方是 handler.handleStreamingAwareError 或各 service 的带内检测。
 type OpsUpstreamWSFailure struct {
-	Phase string
+	Phase     string
 	CloseCode int
 }
 
 type OpsStreamError struct {
-	BridgeFailure *basispoints.BridgeFailure
+	BridgeFailure     *basispoints.BridgeFailure
 	UpstreamWSFailure *OpsUpstreamWSFailure
 	// ErrType 是写入 SSE 帧的对客错误类型（如 rate_limit_error / upstream_error / api_error）。
 	ErrType string
@@ -563,6 +563,11 @@ type OpsUpstreamErrorEvent struct {
 	UpstreamRequestWriteMs *int64 `json:"upstream_request_write_ms,omitempty"`
 	UpstreamHeaderWaitMs   *int64 `json:"upstream_header_wait_ms,omitempty"`
 	UpstreamFirstByteMs    *int64 `json:"upstream_first_byte_ms,omitempty"`
+	// ReportedHeaders are the request headers this attempt sent upstream that
+	// were produced by header-override variables ({{user_id}} etc.), keyed by
+	// lowercase header name. Only variable-driven headers are captured: static
+	// override values may hold relay secrets and must never be logged here.
+	ReportedHeaders map[string]string `json:"reported_headers,omitempty"`
 
 	// SkipMonitoring is request-local rule state. It is intentionally excluded
 	// from persisted attempt JSON. The logger consults it only when this event is
@@ -601,6 +606,9 @@ func appendOpsUpstreamError(c *gin.Context, ev OpsUpstreamErrorEvent) {
 		ev.Message = sanitizeUpstreamErrorMessage(ev.Message)
 	}
 	enrichOpsUpstreamErrorWithTrace(c, &ev)
+	if ev.ReportedHeaders == nil && c.Request != nil {
+		ev.ReportedHeaders = headerOverrideReportedHeaders(c.Request.Context(), ev.AccountID)
+	}
 
 	var existing []*OpsUpstreamErrorEvent
 	if v, ok := c.Get(OpsUpstreamErrorsKey); ok {

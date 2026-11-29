@@ -48,6 +48,11 @@
           </div>
         </template>
 
+        <template #cell-username="{ row }">
+          <span v-if="row.user?.username?.trim()" class="text-sm text-gray-900 dark:text-white">{{ row.user.username.trim() }}</span>
+          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+        </template>
+
         <template #cell-api_key="{ row }">
           <span class="text-sm text-ink-strong dark:text-white">{{ row.api_key?.name || '-' }}</span>
         </template>
@@ -72,6 +77,14 @@
               </div>
               <div class="break-all text-ink-muted dark:text-ink-muted">
                 <span class="mr-0.5">↳</span>{{ row.upstream_model }}
+              </div>
+            </div>
+            <div v-else-if="row.response_model && row.response_model !== row.model" class="space-y-0.5">
+              <div class="break-all font-medium text-ink-strong dark:text-white">
+                {{ row.model }}
+              </div>
+              <div class="break-all text-gray-500 dark:text-gray-400" :title="t('usage.responseModel')">
+                <span class="mr-0.5">↳</span>{{ row.response_model }}
               </div>
             </div>
             <span v-else class="font-medium text-ink-strong dark:text-white">{{ row.model }}</span>
@@ -780,8 +793,9 @@ const formatDuration = (ms: number | null | undefined): string => {
 }
 
 function clampTooltip(element: HTMLElement | null, rect: DOMRect) {
-  const width = element?.offsetWidth ?? 0
-  const height = element?.offsetHeight ?? 0
+  const bounds = element?.getBoundingClientRect()
+  const width = element?.offsetWidth || bounds?.width || 0
+  const height = element?.offsetHeight || bounds?.height || 0
   const preferredX = rect.right + 8 + width <= window.innerWidth - 8
     ? rect.right + 8
     : rect.left - width - 8
@@ -808,8 +822,6 @@ const showTooltip = async (event: MouseEvent | FocusEvent, row: AdminUsageLog) =
   const target = event.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
   tooltipData.value = row
-  tooltipPosition.value.x = rect.right + 8
-  tooltipPosition.value.y = rect.top + rect.height / 2
   tooltipVisible.value = true
   await nextTick()
   if (tooltipVisible.value && tooltipData.value?.id === row.id) tooltipPosition.value = clampTooltip(tooltipElement.value, rect)
@@ -833,8 +845,6 @@ const showTokenTooltip = async (event: MouseEvent | FocusEvent, row: AdminUsageL
   const target = event.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
   tokenTooltipData.value = row
-  tokenTooltipPosition.value.x = rect.right + 8
-  tokenTooltipPosition.value.y = rect.top + rect.height / 2
   tokenTooltipVisible.value = true
   await nextTick()
   if (tokenTooltipVisible.value && tokenTooltipData.value?.id === row.id) tokenTooltipPosition.value = clampTooltip(tokenTooltipElement.value, rect)

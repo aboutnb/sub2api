@@ -1,5 +1,12 @@
 # FlowAI 分支变更台账
 
+### 2026-11-29 上游 v0.2.26 同步
+
+- 上游固定为 `f53641e53c8da5efd959595c1eac696bdc0a3a57`；先将社区支付与渠道功能分支合入 main，再进行三方合并。
+- 24 个冲突文件逐块整合：保留智能路由、专属分组授权、代理回退、错误脱敏、流式心跳记账及本站主题和键盘操作；接入请求头变量、上游分组同步、模型响应信息和提示框视口定位。双方新增回归用例保留并适配本站控件。
+- 修复自动合并遗漏的接口兼容：请求头覆写上下文、HTTP 与 SSE 加密错误识别函数重名、心跳计数结构、网络错误分类枚举。
+- 历史迁移未修改；本地 data/ 与 work/ 未纳入提交。验证结果在后续治理记录补齐；本次不部署。
+
 ### 2026-11-29 渠道 USD/CNY 与峰谷价格展示（功能分支，未发布）
 
 - 渠道基础设置新增官方价格币种：USD 显示 `$ / 1M token`，CNY 显示 `¥ / 1M token`。沿用 features_config，旧渠道默认 USD，无数据库迁移。币种仅决定报价单位，不做汇率换算；相同数值按适用倍率扣平台余额。
@@ -870,6 +877,55 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 重复，必须以完整文件名识别，不能因为编号相同而覆盖或删除。
 
 <!-- FLOWAI_MIGRATION_LEDGER_BEGIN -->
+| `backend/migrations/276_scheduled_test_latency_budget.sql` | 功能分支新增：276_scheduled_test_latency_budget | 不可编辑；SHA256 `24f1f87ec2181bfca6b93bd1aa7f53fd0cef2aec6a8d93d0dd82168318adf8ea`；本次未执行数据库迁移 |
+| `backend/migrations/277_api_key_hash_storage_compat.sql` | 功能分支新增：277_api_key_hash_storage_compat | 不可编辑；SHA256 `919900862d67752f09fab8a9f0ea91749f19da4d2f8a4b03584e1bc39678405b`；本次未执行数据库迁移 |
+| `backend/migrations/278_user_default_model_pricing.sql` | 功能分支新增：278_user_default_model_pricing | 不可编辑；SHA256 `9e91eb18d1b53a19f7e7470b96093bcf97fbbb55a65d972a2f103b5258f26ddf`；本次未执行数据库迁移 |
+| `backend/migrations/295_account_schedulable_timers.sql` | 功能分支新增：295_account_schedulable_timers | 不可编辑；SHA256 `3cbf0223d2bf260b43807f91fbf70b5f78318e1f904086d807aadab1d350ff72`；本次未执行数据库迁移 |
+| `backend/migrations/302_usage_billing_quotes.sql` | 功能分支新增：302_usage_billing_quotes | 不可编辑；SHA256 `9fb617d1f624416d0a18e1c1233f84468c075cd431cb640fa424c20db4d37a6d`；本次未执行数据库迁移 |
+| `backend/migrations/306_usage_billing_quote_precision.sql` | 功能分支新增：306_usage_billing_quote_precision | 不可编辑；SHA256 `1626a96733c2cba0d945539b41e79eae93f5acd9a636e6fc235b451ec251c74f`；本次未执行数据库迁移 |
+| `backend/migrations/312_upstream_channel_entities.sql` | 功能分支新增：312_upstream_channel_entities | 不可编辑；SHA256 `aa720cdd57b42af7f55be55cd78354b2f6babab36dca2bcbb3a27bd5b9749b59`；本次未执行数据库迁移 |
+| `backend/migrations/325_account_performance_monitor.sql` | 功能分支新增：325_account_performance_monitor | 不可编辑；SHA256 `48b2d197122cad44a055c666be36bb9f670fe2066bd99ac0f6b8c6a79da12721`；本次未执行数据库迁移 |
+| `backend/migrations/325_lottery_invitations.sql` | 功能分支新增：325_lottery_invitations | 不可编辑；SHA256 `de6386cbd2eaaf17ce7847684de581078b536eb32b9240ea400bc8627a00452b`；本次未执行数据库迁移 |
+| `backend/migrations/335_account_daily_schedulable_timers.sql` | 功能分支新增：335_account_daily_schedulable_timers | 不可编辑；SHA256 `dea8ca62fce4f5524f073fa1b116c72b4d85149c99f519f27f59a422aaaec58d`；本次未执行数据库迁移 |
+| `backend/migrations/383_provider_profit_channels.sql` | 功能分支新增：383_provider_profit_channels | 不可编辑；SHA256 `53a072377bbca6d989ef332503087ecfdae520159a48fa33e056138ab7d6f0a4`；本次未执行数据库迁移 |
+| `backend/migrations/384_provider_profit_charges.sql` | 功能分支新增：384_provider_profit_charges | 不可编辑；SHA256 `7a1763b56a7e5d34d6ee0ffbf481cf828a1f55d672681bd0d9dee516fa498f49`；本次未执行数据库迁移 |
+| `backend/migrations/385_usage_wallet_debit_evidence.sql` | 功能分支新增：385_usage_wallet_debit_evidence | 不可编辑；SHA256 `8490be27960634491fddc831c2e073e2672bcb5f1307259ef63a9a721c0b7fcf`；本次未执行数据库迁移 |
+| `backend/migrations/386_provider_profit_sync_runs.sql` | 功能分支新增：386_provider_profit_sync_runs | 不可编辑；SHA256 `ecbaff5e71d613783fab011a4c485a61ecd129df1e0726a4a0da0558ae08cd74`；本次未执行数据库迁移 |
+| `backend/migrations/387_provider_spend_snapshots.sql` | 功能分支新增：387_provider_spend_snapshots | 不可编辑；SHA256 `6a041f4ad4060a730a7c6593312e83223bcf8a9af48cfc17cac6a0b6ccc460f9`；本次未执行数据库迁移 |
+| `backend/migrations/388_payment_provider_fee_compat.sql` | 功能分支新增：388_payment_provider_fee_compat | 不可编辑；SHA256 `1647e77d048ba493df29e63b60f63074e77f92c8935cb00da42316599a96b2d5`；本次未执行数据库迁移 |
+| `backend/migrations/389_account_group_model_scope.sql` | 功能分支新增：389_account_group_model_scope | 不可编辑；SHA256 `9fb14e8b8f383b39aec296832d8eea1f4c172b5604019d78a53377db361165a2`；本次未执行数据库迁移 |
+| `backend/migrations/390_priority_performance_evidence.sql` | 功能分支新增：390_priority_performance_evidence | 不可编辑；SHA256 `2babebb1cdf93cd5d0c6fb16eea3d5ff92fc069aeb79dbad8450d88cf1f502ba`；本次未执行数据库迁移 |
+| `backend/migrations/391_usage_queue_timing.sql` | 功能分支新增：391_usage_queue_timing | 不可编辑；SHA256 `bb5c5aef8d40d61d836b8d2759d3458c5c6d372663a6398fd33e844ee44040db`；本次未执行数据库迁移 |
+| `backend/migrations/392_qq_bot.sql` | 功能分支新增：392_qq_bot | 不可编辑；SHA256 `a078b94b268edd58096fd45518fa949eec367d2373e44da15c589e5cc5c59d90`；本次未执行数据库迁移 |
+| `backend/migrations/393_qq_bot_email_binding.sql` | 功能分支新增：393_qq_bot_email_binding | 不可编辑；SHA256 `ff51509086f286effcd17f3f22c4d8a895556b682b22d512654afdd2ee17c1af`；本次未执行数据库迁移 |
+| `backend/migrations/394_qq_bot_activities.sql` | 功能分支新增：394_qq_bot_activities | 不可编辑；SHA256 `c8b7ee010030da40f5a435c5e97ac08beda8c2f45909d69f6356813e9df4a7f2`；本次未执行数据库迁移 |
+| `backend/migrations/395_qq_bot_activity_record_indexes.sql` | 功能分支新增：395_qq_bot_activity_record_indexes | 不可编辑；SHA256 `02ed01ace8cbc0bd715da91929bdb19b9017e742ce471b4db4a9bdb625787c1e`；本次未执行数据库迁移 |
+| `backend/migrations/396_qq_bot_message_references.sql` | 功能分支新增：396_qq_bot_message_references | 不可编辑；SHA256 `d5f92258e0821c1b25538e105ce2dccf1916f420bc1753945f04118ecd75d433`；本次未执行数据库迁移 |
+| `backend/migrations/397_qq_bot_transfer_requests.sql` | 功能分支新增：397_qq_bot_transfer_requests | 不可编辑；SHA256 `a96748d654f651c5cfdda039974f75a7689c0aad02ba1bacf81c84171c43cfe3`；本次未执行数据库迁移 |
+| `backend/migrations/398_qq_bot_group_history.sql` | 功能分支新增：398_qq_bot_group_history | 不可编辑；SHA256 `a03234e1743d2607f7a66251d041479be346ab4011ea88056b1f2d56496deb50`；本次未执行数据库迁移 |
+| `backend/migrations/399_qq_bot_reward_redemption.sql` | 功能分支新增：399_qq_bot_reward_redemption | 不可编辑；SHA256 `4c3c891e5b470ffa8b0f1c618c8b3b1588727ee25a9b22ffd88df189f7519c16`；本次未执行数据库迁移 |
+| `backend/migrations/400_qq_bot_price_notifications.sql` | 功能分支新增：400_qq_bot_price_notifications | 不可编辑；SHA256 `7f0d4bc5db7feffcf3ee236ae45dff9b1c22e3b11ea7265651b9f5f528b8896e`；本次未执行数据库迁移 |
+| `backend/migrations/401_qq_bot_autonomous.sql` | 功能分支新增：401_qq_bot_autonomous | 不可编辑；SHA256 `6f512137b6d166abb44c826f3e483a516a88ee149a6aee748bb903d27b7985fd`；本次未执行数据库迁移 |
+| `backend/migrations/402_qq_bot_health_notifications.sql` | 功能分支新增：402_qq_bot_health_notifications | 不可编辑；SHA256 `aca9d20618024ec3268aca2b98d8c252213e4307805476de4869e023cd3fa7e7`；本次未执行数据库迁移 |
+| `backend/migrations/403_qq_bot_growth_rewards.sql` | 功能分支新增：403_qq_bot_growth_rewards | 不可编辑；SHA256 `b712b70a66a04fb31705df91ed187da4f66a80fed39e8495bde0fec6dacd8372`；本次未执行数据库迁移 |
+| `backend/migrations/404_qq_bot_daily_rankings.sql` | 功能分支新增：404_qq_bot_daily_rankings | 不可编辑；SHA256 `8087732bad288a4cf1b342d908374cc0d89c96914d89ab9bc5c5a05302d938bf`；本次未执行数据库迁移 |
+| `backend/migrations/405_qq_bot_ranking_claims.sql` | 功能分支新增：405_qq_bot_ranking_claims | 不可编辑；SHA256 `a410af5ff868ec4377c21d3abf034fabfd222dd3041b721156cc9f53cdcb1579`；本次未执行数据库迁移 |
+| `backend/migrations/406_qq_bot_periodic_growth.sql` | 功能分支新增：406_qq_bot_periodic_growth | 不可编辑；SHA256 `9832b775898a6fef140e662683080e7ccb447b7bbed39a8429516b1dac7022ac`；本次未执行数据库迁移 |
+| `backend/migrations/407_qq_bot_image_references.sql` | 功能分支新增：407_qq_bot_image_references | 不可编辑；SHA256 `bad8cf4b02798e30e7171743f891f809d410083be495d03e741258e89d8e5abd`；本次未执行数据库迁移 |
+| `backend/migrations/408_qq_bot_moderation.sql` | 功能分支新增：408_qq_bot_moderation | 不可编辑；SHA256 `19f4887de37865ab822519ff8a52ed81190b1436cf7edb0cc4b447f1a4987fe6`；本次未执行数据库迁移 |
+| `backend/migrations/409_qq_bot_member_hints.sql` | 功能分支新增：409_qq_bot_member_hints | 不可编辑；SHA256 `d8e442cb1595a57e54fc991d36966052aaab7f6eaf571761c093c70a97a20b55`；本次未执行数据库迁移 |
+| `backend/migrations/410_qq_bot_transfer_history.sql` | 功能分支新增：410_qq_bot_transfer_history | 不可编辑；SHA256 `470f3f828f0098f2d42b8a73c91545aee63d1ef87686551c32d2a5a9f7b4404b`；本次未执行数据库迁移 |
+| `backend/migrations/411_qq_bot_image_intent.sql` | 功能分支新增：411_qq_bot_image_intent | 不可编辑；SHA256 `d4e319e2995204df6c914fca0d1a0a1e024041fe8aa9904059cef22a5756e2bc`；本次未执行数据库迁移 |
+| `backend/migrations/412_qq_bot_member_context.sql` | 功能分支新增：412_qq_bot_member_context | 不可编辑；SHA256 `225ad6d901c0110a74612ca814d6ccf1d7cba72293850e77ccec2c2778ab3ce9`；本次未执行数据库迁移 |
+| `backend/migrations/413_qq_bot_spam_reports.sql` | 功能分支新增：413_qq_bot_spam_reports | 不可编辑；SHA256 `93047dd0baa7be468b31fa9b99400de56817a46ffc1d0a8c73ae443123e5dc2b`；本次未执行数据库迁移 |
+| `backend/migrations/414_qq_bot_site_queries.sql` | 功能分支新增：414_qq_bot_site_queries | 不可编辑；SHA256 `eb9d1e0ea326dc3b823a4537505aa954fe69ba41c3c12f331e7706c7042ef22f`；本次未执行数据库迁移 |
+| `backend/migrations/415_qq_bot_chat_execution.sql` | 功能分支新增：415_qq_bot_chat_execution | 不可编辑；SHA256 `ccb3ae4daf22c1f60273fb61c82a968ae06c1dcd60dc586bd6a86aa95db392e2`；本次未执行数据库迁移 |
+| `backend/migrations/416_qq_bot_autonomous_followups.sql` | 功能分支新增：416_qq_bot_autonomous_followups | 不可编辑；SHA256 `3185dd6593af2bf42bb7d302defc785ca40e03cd21ac4701300f3ad302e399cd`；本次未执行数据库迁移 |
+| `backend/migrations/417_qq_bot_autonomous_delivery.sql` | 功能分支新增：417_qq_bot_autonomous_delivery | 不可编辑；SHA256 `410d8628b697164fda1454404a7d0c841dfc3a07273b29593fe179bb39ec8ba9`；本次未执行数据库迁移 |
+| `backend/migrations/418_recharge_coupons.sql` | 功能分支新增：418_recharge_coupons | 不可编辑；SHA256 `7352f4bfd4c7c311f8f29e78abdf848ee72733da0dab673cf3dcde2b3ef7c4c9`；本次未执行数据库迁移 |
+| `backend/migrations/419_qq_bot_growth_amount_days.sql` | 功能分支新增：419_qq_bot_growth_amount_days | 不可编辑；SHA256 `821d5f750d816c971ef9d9193e65f37702df8a8f3cb48e063a0a920d46cbf249`；本次未执行数据库迁移 |
+| `backend/migrations/420_qq_bot_lottery_chance_grants.sql` | 功能分支新增：420_qq_bot_lottery_chance_grants | 不可编辑；SHA256 `fcee6b73bb43b9cc72b1e769cb2ca8f85dc0aefe920b3cd1e06084b24e2ce3ac`；本次未执行数据库迁移 |
+| `backend/migrations/421_qq_bot_community_upgrade.sql` | 功能分支新增：421_qq_bot_community_upgrade | 不可编辑；SHA256 `c743190ef27cc7388f0a70ec97e64d72d094593d9b45452b4f87d119c02c3e34`；本次未执行数据库迁移 |
 | `backend/migrations/270_mature_providers.sql` | 供应商目录 | 新增迁移 |
 | `backend/migrations/271_mature_providers_credentials.sql` | 管理凭据 | 新增迁移 |
 | `backend/migrations/272_mature_providers_key_operations.sql` | 远端建 Key 幂等记录 | 新增迁移 |
@@ -1003,6 +1059,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 是否存在于标记区，新增代码提交未登记时，CI/发布门禁失败。
 
 <!-- FLOWAI_LEDGER_NON_MERGE_BEGIN -->
+| `6d409d487` | 社区支付、渠道运维及模型计费功能快照 | backend、frontend、image-studio；保留业务定制和测试 | 本次合并全量单元测试与构建 |
 
 | 2026-11-18 | `7ebd379ed` | 核销集成夹具清理自身外键记录并停用测试账号，避免污染后续全量套件 | 完整 repository 集成测试通过 |
 | 2026-11-18 | `b7c29ae25` | 显式忽略事务提交后 deferred rollback 清理错误，保持原业务事务错误传播 | Go vet 与测试 |
@@ -1281,6 +1338,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 审阅结论加入标记区。`git merge-base HEAD upstream/main` 变化后，以命令输出为准补齐。
 
 <!-- FLOWAI_LEDGER_MERGE_BEGIN -->
+| `74bd06ab8` | 功能分支合入 main | 无冲突，保留完整功能分支历史 | 本次合并全量单元测试与构建 |
 
 | 2026-11-21 | `f0c6e6d95` | 合入已审 v0.2.24；7 处冲突保留定制智能路由、密钥拦截及主题；后端核心回归、前端 3548 项测试及构建通过 |
 

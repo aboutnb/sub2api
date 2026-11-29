@@ -145,6 +145,8 @@ func apiKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 				SetOpsFallbackAPIKey(c, apiKey)
 			}
 		}
+		c.Request = c.Request.WithContext(service.WithHeaderOverrideRequestScope(
+			c.Request.Context(), apiKey.User.ID, apiKey.ID, apiKey.GroupID))
 		_, smartRouteConfigured := GetSmartRouteFromContext(c)
 		ownerScopedHistory := isAsyncImageTaskRead(c.Request.Method, c.Request.URL.Path) ||
 			(smartRouteConfigured && isHistoricalBatchImageRead(c.Request.Method, c.Request.URL.Path))
