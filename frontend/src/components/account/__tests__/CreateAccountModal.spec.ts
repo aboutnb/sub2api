@@ -219,6 +219,90 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   afterEach(() => vi.useRealTimers())
 
+  it('preserves the selected Bedrock region in account credentials', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'admin.accounts.bedrockLabel')
+    const region = wrapper.getComponent('[data-testid="bedrock-region"]')
+    expect(region.props('options')).toHaveLength(23)
+    expect(region.props('modelValue')).toBe('us-east-1')
+    region.vm.$emit('update:modelValue', 'ap-southeast-2')
+    await wrapper.get('input[type="radio"][value="apikey"]').setValue(true)
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('Bedrock region test')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue('test-only-key')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]).toMatchObject({
+      platform: 'anthropic', type: 'bedrock',
+      credentials: { auth_mode: 'apikey', aws_region: 'ap-southeast-2' },
+    })
+  })
+
+  it('shares error-code actions while retaining confirmation and draft-only edits', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    await selectButtonByText(wrapper, 'API Key')
+    await wrapper.get('[data-testid="account-error-codes-toggle"]').trigger('click')
+    const choice = wrapper.get('[data-testid="account-error-code-429"]')
+    expect(choice.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      await choice.trigger('click')
+      expect(choice.attributes('aria-pressed')).toBe('false')
+      confirm.mockReturnValue(true)
+      await choice.trigger('click')
+      expect(choice.attributes('aria-pressed')).toBe('true')
+      const remove = wrapper.get('[aria-label="common.delete 429"]')
+      expect(remove.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon']))
+      await remove.trigger('click')
+      expect(choice.attributes('aria-pressed')).toBe('false')
+      await wrapper.get('input[placeholder="admin.accounts.enterErrorCode"]').setValue('418')
+      const add = wrapper.get('[data-testid="account-error-code-add"]')
+      expect(add.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon']))
+      await add.trigger('click')
+      expect(wrapper.find('[aria-label="common.delete 418"]').exists()).toBe(true)
+      expect(createAccountMock).not.toHaveBeenCalled()
+    } finally {
+      confirm.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps proxy choices in shared buttons and only changes the draft selection', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'Anthropic')
+    const direct = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.proxyModeDirectHint'))!
+    const mihomo = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.proxyModeProjectMihomoHint'))!
+    for (const option of [direct, mihomo]) {
+      expect(option.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    }
+    expect(direct.attributes('aria-pressed')).toBe('true')
+    await mihomo.trigger('click')
+    expect(mihomo.attributes('aria-pressed')).toBe('true')
+    expect(direct.attributes('aria-pressed')).toBe('false')
+    await direct.trigger('click')
+    expect(direct.attributes('aria-pressed')).toBe('true')
+    expect(createAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('uses shared queue actions and changes only the selected draft mode', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'Anthropic')
+    const modes = wrapper.findAll('[data-testid="account-queue-mode"]')
+    expect(modes).toHaveLength(3)
+    for (const mode of modes) {
+      expect(mode.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+      expect(mode.attributes('type')).toBe('button')
+    }
+    await modes[1].trigger('click')
+    expect(modes[1].attributes('aria-pressed')).toBe('true')
+    await modes[2].trigger('click')
+    expect(modes[1].attributes('aria-pressed')).toBe('false')
+    expect(modes[2].attributes('aria-pressed')).toBe('true')
+    expect(createAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('can create a passthrough account with model filtering enabled', async () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')
@@ -976,7 +1060,8 @@ describe('CreateAccountModal gemini explicit cache upstream switch', () => {
     await selectButtonByText(wrapper, 'admin.accounts.gemini.accountType.apiKeyTitle')
     expect(wrapper.find('[data-testid="gemini-oauth-tier"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="gemini-apikey-note"]').exists()).toBe(true)
-    await wrapper.get('[data-testid="gemini-apikey-tier"]').setValue('aistudio_paid')
+    wrapper.getComponent('[data-testid="gemini-apikey-tier"]').vm.$emit('update:modelValue', 'aistudio_paid')
+    await flushPromises()
 
     const baseUrlInput = wrapper
       .findAll('form#create-account-form input[type="text"]')
@@ -1009,7 +1094,8 @@ describe('CreateAccountModal gemini explicit cache upstream switch', () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'Gemini')
     await selectButtonByText(wrapper, 'admin.accounts.gemini.accountType.apiKeyTitle')
-    await wrapper.get('[data-testid="gemini-apikey-tier"]').setValue('aistudio_paid')
+    wrapper.getComponent('[data-testid="gemini-apikey-tier"]').vm.$emit('update:modelValue', 'aistudio_paid')
+    await flushPromises()
     await wrapper.get('form#create-account-form input[type="text"]').setValue('gemini official')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('AIza-official')
     await wrapper.get('form#create-account-form').trigger('submit.prevent')

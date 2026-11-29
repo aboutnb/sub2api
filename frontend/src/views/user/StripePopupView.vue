@@ -1,12 +1,12 @@
 <template>
   <div class="public-shell flex items-center justify-center p-4">
     <div
-      class="public-panel w-full max-w-md space-y-4 p-6"
+      class="public-panel w-full max-w-md space-y-6 p-5 sm:p-8"
     >
       <!-- Amount + Order ID -->
       <div v-if="amount" class="text-center">
-        <p class="text-3xl font-bold" :style="{ color: methodColor }">¥{{ amount }}</p>
-        <p v-if="orderId" class="mt-1 text-sm text-ink-muted dark:text-slate-400">
+        <p class="break-all text-2xl font-semibold tabular-nums text-primary-700 dark:text-primary-300">¥{{ amount }}</p>
+        <p v-if="orderId" class="mt-2 break-all text-xs leading-relaxed text-ink-muted">
           {{ t('payment.orders.orderId') }}: {{ orderId }}
         </p>
       </div>
@@ -14,13 +14,14 @@
       <!-- Error -->
       <div v-if="error" class="space-y-3">
         <div
-          class="rounded-lg border-2 border-red-200 bg-red-50 p-3 text-sm text-red-600 dark:border-red-700 dark:bg-red-900/30 dark:text-red-400"
+          role="alert"
+          class="break-words rounded-lg bg-red-50 p-3 text-sm leading-relaxed text-red-700 dark:bg-red-900/30 dark:text-red-300"
         >
           {{ error }}
         </div>
         <button
-          class="btn btn-secondary w-full"
-          :style="{ color: methodColor }"
+          type="button"
+          class="btn btn-ghost w-full"
           @click="closeWindow"
         >
           {{ t('common.close') }}
@@ -28,12 +29,14 @@
       </div>
 
       <!-- Success -->
-      <div v-else-if="success" class="space-y-3 py-4 text-center">
-        <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-green-600 bg-green-100 text-3xl text-green-700 shadow-pixel dark:border-green-400 dark:bg-green-900/30 dark:text-green-300">✓</div>
-        <p class="text-sm text-ink-muted dark:text-slate-400">{{ t('payment.result.success') }}</p>
+      <div v-else-if="success" role="status" class="space-y-4 py-4 text-center">
+        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">
+          <Icon name="check" size="lg" />
+        </div>
+        <p class="text-sm font-medium text-ink-strong">{{ t('payment.result.success') }}</p>
         <button
-          class="btn btn-secondary"
-          :style="{ color: methodColor }"
+          type="button"
+          class="btn btn-ghost w-full"
           @click="closeWindow"
         >
           {{ t('common.close') }}
@@ -41,34 +44,29 @@
       </div>
 
       <!-- Loading / Redirecting -->
-      <div v-else class="flex items-center justify-center py-8">
+      <div v-else role="status" aria-live="polite" class="flex items-center justify-center gap-3 py-5">
         <div
-          class="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent"
-          :style="{ borderColor: methodColor, borderTopColor: 'transparent' }"
+          aria-hidden="true"
+          class="h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-primary-500 border-t-transparent motion-reduce:animate-none"
         />
-        <span class="ml-3 text-sm text-ink-muted dark:text-slate-400">{{ hint }}</span>
+        <span class="text-sm leading-relaxed text-ink-muted">{{ hint }}</span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { isMobileDevice } from '@/utils/device'
 import { buildApiUrl } from '@/api/client'
+import Icon from '@/components/icons/Icon.vue'
 
 interface StripeWithWechatPay {
   confirmWechatPayPayment(clientSecret: string, options: Record<string, unknown>): Promise<{ error?: { message?: string }; paymentIntent?: { status: string } }>
 }
-
-const METHOD_COLORS: Record<string, string> = {
-  alipay: '#00AEEF',
-  wechat_pay: '#07C160',
-}
-const DEFAULT_METHOD_COLOR = '#635bff'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -76,8 +74,6 @@ const route = useRoute()
 const orderId = String(route.query.order_id || '')
 const method = String(route.query.method || 'alipay')
 const amount = String(route.query.amount || '')
-
-const methodColor = computed(() => METHOD_COLORS[method] || DEFAULT_METHOD_COLOR)
 
 const error = ref('')
 const success = ref(false)

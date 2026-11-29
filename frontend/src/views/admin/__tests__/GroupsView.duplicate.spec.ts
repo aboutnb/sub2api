@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminGroup } from '@/types'
 import GroupsView from '@/views/admin/GroupsView.vue'
 import { adminAPI } from '@/api/admin'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 
 const {
   listGroups,
@@ -43,7 +44,9 @@ vi.mock('@/api/admin', () => ({
       create: vi.fn(),
       update: updateGroup,
       delete: vi.fn(),
-      updateSortOrder: vi.fn()
+      updateSortOrder: vi.fn(),
+      listCompositeRoutes: vi.fn(),
+      deleteCompositeRoute: vi.fn()
     },
     accounts: {
       list: vi.fn(),
@@ -167,15 +170,73 @@ function mountView() {
         PlatformIcon: true,
         Icon: true,
         GroupCapacityBadge: true,
+        Teleport: true,
         GroupRateMultipliersModal: true,
         GroupRPMOverridesModal: true,
-        VueDraggable: true
+        GroupAntiDistillationPanel: true,
+        VueDraggable: { template: '<div><slot /></div>' }
       }
     }
   })
 }
 
 describe('GroupsView duplicate action', () => {
+  it('reviews composite route deletion and preserves the rule on cancel or failure', async () => {
+    listGroups.mockResolvedValue({ items: [{ ...sourceGroup, platform: 'composite' }], total: 1, page: 1, page_size: 20, pages: 1 })
+    const route = { id: 91, public_model: 'test-model', match_type: 'exact', target_platform: 'openai', upstream_model: 'upstream-model', endpoint: 'any', priority: 1, enabled: true }
+    vi.mocked(adminAPI.groups.listCompositeRoutes).mockResolvedValue([route] as never)
+    const remove = vi.mocked(adminAPI.groups.deleteCompositeRoute).mockReset()
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('[data-testid="group-composite-routes"]').trigger('click')
+    await flushPromises()
+    const deleteButton = () => wrapper.get('button[aria-label="common.delete"]')
+    await deleteButton().trigger('click')
+    const confirmation = wrapper.findAllComponents(ConfirmDialog).find(dialog => dialog.props('message') === 'admin.groups.compositeRoutes.deleteConfirm')!
+    expect(confirmation.props('show')).toBe(true)
+    expect(remove).not.toHaveBeenCalled()
+    confirmation.vm.$emit('cancel')
+    await flushPromises()
+    expect(confirmation.props('show')).toBe(false)
+    remove.mockRejectedValueOnce(new Error('failed'))
+    await deleteButton().trigger('click')
+    confirmation.vm.$emit('confirm')
+    await flushPromises()
+    expect(confirmation.props('show')).toBe(true)
+    expect(wrapper.text()).toContain('test-model')
+    let resolve!: () => void
+    remove.mockImplementationOnce(() => new Promise<void>(done => { resolve = done }))
+    confirmation.vm.$emit('confirm')
+    confirmation.vm.$emit('confirm')
+    await flushPromises()
+    expect(confirmation.props('pending')).toBe(true)
+    expect(remove).toHaveBeenCalledTimes(2)
+    expect(remove).toHaveBeenLastCalledWith(42, 91)
+    vi.mocked(adminAPI.groups.listCompositeRoutes).mockResolvedValue([])
+    resolve()
+    await flushPromises()
+    expect(confirmation.props('show')).toBe(false)
+    expect(showSuccess).toHaveBeenCalledWith('admin.groups.compositeRoutes.routeDeleted')
+    wrapper.unmount()
+  })
+  it('reorders groups with named controls and saves only after confirmation', async () => {
+    vi.mocked(adminAPI.groups.getAll).mockResolvedValue([sourceGroup, { ...sourceGroup, id: 43, name: 'Secondary', sort_order: 20 }])
+    vi.mocked(adminAPI.groups.updateSortOrder).mockReset().mockResolvedValue(undefined as never)
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('button[title="admin.groups.sortOrder"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('button[aria-label="common.moveUp Primary"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('button[aria-label="common.moveDown Primary"]').trigger('click')
+    expect(wrapper.get('button[aria-label="common.moveUp Secondary"]').attributes('disabled')).toBeDefined()
+    expect(adminAPI.groups.updateSortOrder).not.toHaveBeenCalled()
+    const save = wrapper.findAll('button').find(button => button.text() === 'common.save')!
+    await save.trigger('click')
+    await flushPromises()
+    expect(adminAPI.groups.updateSortOrder).toHaveBeenCalledWith([{ id: 43, sort_order: 0 }, { id: 42, sort_order: 10 }])
+    wrapper.unmount()
+  })
+
   beforeEach(() => {
     authState.isSimpleMode = false
     localStorage.clear()
@@ -259,8 +320,8 @@ describe('GroupsView duplicate action', () => {
     await wrapper.vm.$nextTick()
 
     expect(duplicateGroup).toHaveBeenCalledTimes(1)
-    expect(button.attributes('disabled')).toBeDefined()
-    expect(button.attributes('title')).toBe('admin.groups.duplicating')
+    expect(wrapper.get('[data-testid="group-duplicate"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="group-duplicate"]').attributes('title')).toBe('admin.groups.duplicating')
 
     resolveDuplicate({ ...sourceGroup, id: 43, name: 'Primary (Copy)', status: 'inactive' })
     await flushPromises()
@@ -410,7 +471,10 @@ describe('GroupsView duplicate action', () => {
       await wrapper.get('[data-testid="codex-manifest-dropdown"] button').trigger('click')
       expect(wrapper.get('[data-testid="codex-manifest-selected-tags"]').text()).toContain('Manifest account')
 
-      await wrapper.get('[aria-label="remove account 5"]').trigger('click')
+      const removeAccount = wrapper.get('[data-testid="codex-manifest-selected-tags"] button')
+      expect(removeAccount.attributes('aria-label')).toContain('common.remove')
+      expect(removeAccount.attributes('aria-label')).toContain('Manifest account')
+      await removeAccount.trigger('click')
       expect(wrapper.find('[data-testid="codex-manifest-selected-tags"]').exists()).toBe(false)
       await wrapper.get('#edit-group-form').trigger('submit')
       expect(updateGroup).not.toHaveBeenCalled()

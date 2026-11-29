@@ -6,17 +6,18 @@
     @close="handleClose"
   >
     <div class="space-y-4">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex-1">
+      <div class="flex items-center gap-3">
+        <div class="min-w-0 flex-1">
           <input
             v-model="search"
             type="text"
             class="input"
             :placeholder="t('admin.announcements.searchUsers')"
+            :aria-label="t('admin.announcements.searchUsers')"
             @input="handleSearch"
           />
         </div>
-        <button @click="load" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')">
+        <button type="button" @click="load" :disabled="loading" class="btn btn-ghost btn-icon shrink-0" :title="t('common.refresh')" :aria-label="t('common.refresh')">
           <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
         </button>
       </div>
@@ -31,11 +32,11 @@
         @sort="handleSort"
       >
         <template #cell-email="{ value }">
-          <span class="font-medium text-ink-strong dark:text-white">{{ value }}</span>
+          <span class="break-all font-medium text-ink-strong dark:text-white">{{ value }}</span>
         </template>
 
         <template #cell-balance="{ value }">
-          <span class="font-medium text-ink-strong dark:text-white">${{ Number(value ?? 0).toFixed(2) }}</span>
+          <span class="font-medium tabular-nums text-ink-strong dark:text-white">${{ Number(value ?? 0).toFixed(2) }}</span>
         </template>
 
         <template #cell-eligible="{ value }">
@@ -63,7 +64,7 @@
 
     <template #footer>
       <div class="flex justify-end">
-        <button type="button" class="btn btn-secondary" @click="handleClose">{{ t('common.close') }}</button>
+        <button type="button" class="btn btn-ghost" @click="handleClose">{{ t('common.close') }}</button>
       </div>
     </template>
   </BaseDialog>

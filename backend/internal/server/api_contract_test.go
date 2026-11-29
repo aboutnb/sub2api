@@ -278,7 +278,7 @@ func TestAPIContracts(t *testing.T) {
 						{
 							"id": 100,
 							"user_id": 1,
-							"key": "sk_custom_1234567890",
+							"key": "sk_custo****",
 							"name": "Key One",
 							"group_id": null,
 							"status": "active",

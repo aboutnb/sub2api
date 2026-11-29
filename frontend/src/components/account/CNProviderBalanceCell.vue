@@ -1,5 +1,5 @@
 <template>
-  <div v-if="visible" class="space-y-1">
+  <div v-if="visible" class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
     <!-- Balance value row: static display (snapshot or probe result) -->
     <div class="flex flex-wrap items-center gap-1.5">
       <span
@@ -27,7 +27,7 @@
       <button
         type="button"
         data-test="cn-provider-balance-probe"
-        class="inline-flex items-center gap-0.5 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-medium leading-4 text-blue-600 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
+        class="btn btn-ghost"
         :disabled="loading"
         :title="t('admin.accounts.cnProviders.balanceProbeTooltip')"
         @click="handleProbe"
@@ -50,7 +50,7 @@
       </button>
     </div>
 
-    <div v-if="error" class="truncate text-[10px] text-red-600 dark:text-red-400" :title="error">
+    <div v-if="error" class="basis-full truncate text-[10px] text-red-600 dark:text-red-400" :title="error">
       {{ truncatedError }}
     </div>
   </div>

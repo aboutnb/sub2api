@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-5">
     <!-- 页头(独立形态下展示标题;后台形态 AppHeader 已有页面标题) -->
-    <div v-if="!embedded" class="public-panel p-5 sm:p-6">
+    <div v-if="!embedded" class="border-b border-line pb-5">
       <p class="pixel-kicker mb-3">MODEL PLAZA</p>
       <h1 class="text-2xl font-bold tracking-tight text-ink-strong dark:text-white">{{ t('modelPlaza.title') }}</h1>
       <p class="mt-1.5 text-sm text-ink-muted dark:text-ink-muted">{{ t('modelPlaza.description') }}</p>
@@ -10,7 +10,7 @@
     <!-- 全局价格说明(管理员配置,Markdown) -->
     <div
       v-if="descriptionHtml"
-      class="plaza-description card px-5 py-4 text-sm"
+      class="plaza-description border-l-2 border-line pl-4 text-sm"
       v-html="descriptionHtml"
     ></div>
 
@@ -29,7 +29,8 @@
     </div>
     <div
       v-else-if="error"
-      class="card border-red-300 bg-red-50 px-5 py-8 text-center text-sm text-red-600 dark:border-red-700 dark:bg-red-950/20 dark:text-red-300"
+      role="alert"
+      class="border-l-2 border-red-400 px-4 py-3 text-sm text-red-600 dark:text-red-300"
     >
       {{ t('modelPlaza.loadFailed') }}
     </div>
@@ -55,7 +56,7 @@
       </div>
       <div
         v-else
-        class="rounded-2xl border-2 border-dashed border-line-strong px-5 py-12 text-center text-sm text-ink-muted dark:border-line-strong dark:text-ink-muted"
+        class="px-5 py-12 text-center text-sm text-ink-muted"
       >
         {{ searchActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}
       </div>

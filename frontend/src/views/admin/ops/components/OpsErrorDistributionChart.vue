@@ -112,9 +112,9 @@ const options = computed(() => ({
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-2xl border-2 border-line bg-white p-6 shadow-card dark:border-line dark:bg-surface">
-    <div class="mb-4 flex items-center justify-between">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-ink-strong dark:text-white">
+  <div class="flex h-full flex-col rounded-xl bg-surface p-4 sm:p-5">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <h3 class="flex items-center gap-2 text-sm font-semibold text-ink-strong dark:text-white">
         <svg class="h-4 w-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path
             stroke-linecap="round"
@@ -128,7 +128,7 @@ const options = computed(() => ({
       </h3>
       <button
         type="button"
-        class="inline-flex items-center rounded-lg border border-line bg-white px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted disabled:opacity-50 dark:border-line dark:bg-canvas dark:text-ink-muted dark:hover:bg-dark-800"
+        class="btn btn-ghost btn-sm shrink-0"
         :disabled="state !== 'ready'"
         :title="t('admin.ops.errorTrend')"
         @click="emit('openDetails')"
@@ -137,25 +137,29 @@ const options = computed(() => ({
       </button>
     </div>
 
-    <div class="relative min-h-0 flex-1">
-      <div v-if="state === 'ready' && chartData" class="flex h-full flex-col">
-        <div class="flex-1">
+    <div class="relative min-h-60 flex-1">
+      <div v-if="state === 'ready' && chartData" class="flex h-full min-h-60 flex-wrap items-center justify-center gap-x-6 gap-y-4 py-2">
+        <div class="relative h-40 w-40 shrink-0">
           <Doughnut :data="chartData" :options="{ ...options, cutout: '65%' }" />
+          <span aria-hidden="true" class="pointer-events-none absolute inset-0 flex items-center justify-center text-2xl font-semibold tabular-nums text-ink-strong">{{ totalSlaErrors.toLocaleString() }}</span>
         </div>
-        <div class="mt-4 flex flex-col items-center gap-2">
-          <div v-if="topReason" class="text-xs font-bold text-ink-strong dark:text-white">
+        <div class="min-w-0 flex-1 basis-36">
+          <div v-if="topReason" class="mb-3 text-xs font-medium text-ink-strong dark:text-white">
             {{ t('admin.ops.top') }}: <span :style="{ color: topReason.color }">{{ topReason.label }}</span>
           </div>
-          <div class="flex flex-wrap justify-center gap-3">
-            <div v-for="item in categories" :key="item.label" class="flex items-center gap-1.5 text-xs">
-              <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: item.color }"></span>
-              <span class="text-ink-muted dark:text-ink-muted">{{ item.label }} {{ item.count }}</span>
+          <dl class="space-y-2.5 text-xs">
+            <div v-for="item in categories" :key="item.label" class="flex items-center justify-between gap-3">
+              <dt class="flex min-w-0 items-center gap-2 text-ink-muted">
+                <span aria-hidden="true" class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: item.color }"></span>
+                <span class="break-words">{{ item.label }}</span>
+              </dt>
+              <dd class="shrink-0 font-medium tabular-nums text-ink-strong">{{ item.count.toLocaleString() }}</dd>
             </div>
-          </div>
+          </dl>
         </div>
       </div>
 
-      <div v-else class="flex h-full items-center justify-center">
+      <div v-else class="flex h-full min-h-60 items-center justify-center">
         <div v-if="state === 'loading'" class="animate-pulse text-sm text-ink-muted">{{ t('common.loading') }}</div>
         <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
       </div>

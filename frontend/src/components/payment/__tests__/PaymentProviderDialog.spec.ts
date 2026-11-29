@@ -111,7 +111,7 @@ describe('PaymentProviderDialog callback URLs', () => {
     const wrapper = mountDialog({ editing: provider })
     ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
     await nextTick()
-    const bases = wrapper.findAll('input').filter(input => input.classes().includes('!rounded-r-none'))
+    const bases = wrapper.findAll('input[aria-label="admin.settings.payment.field_notifyUrl"], input[aria-label="admin.settings.payment.field_returnUrl"]')
     await bases[0].setValue(notify)
     await bases[1].setValue(returnUrl)
     await wrapper.find('form').trigger('submit')
@@ -151,6 +151,41 @@ describe('PaymentProviderDialog EasyPay refund protocol', () => {
 })
 
 describe('PaymentProviderDialog payment guide', () => {
+  it('uses a shared limit disclosure without submitting payment settings', async () => {
+    const wrapper = mountDialog()
+    ;(wrapper.vm as unknown as { reset: (key: string) => void }).reset('easypay')
+    await nextTick()
+    const button = wrapper.findAll('button').find(item => item.text() === 'admin.settings.payment.limitsTitle')!
+    expect(button.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    const initial = button.attributes('aria-expanded')
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe(initial === 'true' ? 'false' : 'true')
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe(initial)
+    expect(wrapper.emitted('save')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('uses shared reveal buttons without changing credential values', async () => {
+    const wrapper = mountDialog()
+    const field = wrapper.find('input[type="password"]')
+    expect(field.exists()).toBe(true)
+    await field.setValue('local-test-only')
+    const trigger = field.element.parentElement!.querySelector<HTMLButtonElement>('button[aria-pressed]')!
+    expect(trigger.classList.contains('btn-icon')).toBe(true)
+    expect(field.classes()).toContain('pr-14')
+    trigger.click()
+    await nextTick()
+    expect(field.attributes('type')).toBe('text')
+    expect((field.element as HTMLInputElement).value).toBe('local-test-only')
+    expect(trigger.getAttribute('aria-pressed')).toBe('true')
+    trigger.click()
+    await nextTick()
+    expect(field.attributes('type')).toBe('password')
+    expect(wrapper.emitted('save')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('shows no payment guide for providers without a flow guide', () => {
     const wrapper = mountDialog()
 
@@ -171,6 +206,7 @@ describe('PaymentProviderDialog payment guide', () => {
 
     expect(wrapper.text()).toContain(messages[summaryKey])
     expect(wrapper.find('button[title="View payment guide"]').exists()).toBe(true)
+    expect(wrapper.get('button[title="View payment guide"]').classes()).toEqual(['btn', 'btn-ghost', 'btn-icon'])
   })
 
   it('shows Airwallex webhook event and API version guidance with the webhook URL', async () => {
@@ -239,7 +275,7 @@ describe('PaymentProviderDialog payment guide', () => {
     ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
     await nextTick()
 
-    await wrapper.find('button.btn-sm').trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'Add method')!.trigger('click')
     await nextTick()
 
     const inputs = wrapper.findAll('input[type="text"]')
@@ -286,7 +322,7 @@ describe('PaymentProviderDialog payment guide', () => {
     ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
     await nextTick()
 
-    await wrapper.find('button.btn-sm').trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'Add method')!.trigger('click')
     await nextTick()
 
     const inputs = wrapper.findAll('input[type="text"]')

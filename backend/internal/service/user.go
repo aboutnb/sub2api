@@ -7,11 +7,14 @@ import (
 )
 
 type User struct {
+	ObserverGroupIDs      []int64
+	UserGroupDeniedModels []string
 	ID                    int64
 	Email                 string
 	Username              string
 	Notes                 string
 	RechargeBonusDisabled bool
+	DefaultModelPricing   bool
 	AvatarURL             string
 	AvatarSource          string
 	AvatarMIME            string

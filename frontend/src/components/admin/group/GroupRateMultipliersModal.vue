@@ -2,13 +2,13 @@
   <BaseDialog :show="show" :title="t('admin.groups.rateMultipliersTitle')" width="wide" @close="handleClose">
     <div v-if="group" class="space-y-4">
       <!-- 分组信息 -->
-      <div class="flex flex-wrap items-center gap-3 rounded-lg bg-surface-muted px-4 py-2.5 text-sm dark:bg-surface-muted">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line pb-4 text-sm">
         <span class="inline-flex items-center gap-1.5" :class="platformColorClass">
           <PlatformIcon :platform="group.platform" size="sm" />
           {{ t('admin.groups.platforms.' + group.platform, platformLabel(group.platform)) }}
         </span>
         <span class="text-ink-muted">|</span>
-        <span class="font-medium text-ink-strong dark:text-white">{{ group.name }}</span>
+        <span class="min-w-0 break-words font-medium text-ink-strong dark:text-white">{{ group.name }}</span>
         <span class="text-ink-muted">|</span>
         <span class="text-ink dark:text-ink-muted">
           {{ t('admin.groups.columns.rateMultiplier') }}: {{ group.rate_multiplier }}x
@@ -16,42 +16,46 @@
       </div>
 
       <!-- 操作区 -->
-      <div class="rounded-lg border border-line p-3 dark:border-line-strong">
+      <div class="py-2">
         <!-- 添加用户 -->
         <h4 class="mb-2 text-sm font-medium text-ink dark:text-ink-muted">
           {{ t('admin.groups.addUserRate') }}
         </h4>
-        <div class="flex items-end gap-2">
-          <div class="relative flex-1">
+        <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_auto]">
+          <div class="relative col-span-2 min-w-0 sm:col-span-1">
             <input
               v-model="searchQuery"
               type="text"
               autocomplete="off"
               class="input w-full"
               :placeholder="t('admin.groups.searchUserPlaceholder')"
+              :aria-label="t('admin.groups.searchUserPlaceholder')"
               @input="handleSearchUsers"
               @focus="showDropdown = true"
             />
             <div
               v-if="showDropdown && searchResults.length > 0"
-              class="absolute left-0 right-0 top-full z-10 mt-1 max-h-48 overflow-y-auto rounded-lg border border-line bg-white shadow-lg dark:border-line-strong dark:bg-surface-muted"
+              class="workspace-options absolute left-0 right-0 top-full z-10 mt-1 max-h-48 overflow-y-auto overscroll-contain"
             >
               <button
                 v-for="user in searchResults"
                 :key="user.id"
                 type="button"
-                class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-surface-muted dark:hover:bg-dark-600"
+                class="workspace-option flex w-full items-start text-left text-sm"
                 @click="selectUser(user)"
               >
-                <span class="text-ink-muted">#{{ user.id }}</span>
-                <span class="text-ink-strong dark:text-white">{{ user.username || user.email }}</span>
-                <span v-if="user.username" class="text-xs text-ink-muted">{{ user.email }}</span>
+                <span class="shrink-0 text-ink-muted">#{{ user.id }}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block break-all text-ink-strong">{{ user.username || user.email }}</span>
+                  <span v-if="user.username" class="block break-all text-xs text-ink-muted">{{ user.email }}</span>
+                </span>
               </button>
             </div>
           </div>
-          <div class="w-24">
+          <div class="min-w-0">
             <input
               v-model.number="newRate"
+              :aria-label="t('admin.groups.columns.rateMultiplier')"
               type="number"
               step="0.001"
               min="0"
@@ -71,22 +75,23 @@
         </div>
 
         <!-- 批量调整 + 全部清空 -->
-        <div v-if="localEntries.length > 0" class="mt-3 flex items-center gap-3 border-t border-line pt-3 dark:border-line-strong">
+        <div v-if="localEntries.length > 0" class="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3 dark:border-line-strong">
           <span class="text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('admin.groups.batchAdjust') }}</span>
           <div class="flex items-center gap-1.5">
             <span class="text-xs text-ink-muted">×</span>
             <input
               v-model.number="batchFactor"
+              :aria-label="t('admin.groups.batchAdjust')"
               type="number"
               step="0.1"
               min="0"
               autocomplete="off"
-              class="hide-spinner w-20 rounded border border-line bg-white px-2 py-1 text-center text-sm transition-colors focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/20 dark:border-line-strong dark:bg-surface-muted dark:focus:border-primary-500"
+              class="hide-spinner input w-20 text-center text-sm"
               placeholder="0.5"
             />
             <button
               type="button"
-              class="btn btn-primary btn-sm shrink-0 px-2.5 py-1 text-xs"
+              class="btn btn-secondary btn-sm shrink-0"
               :disabled="!batchFactor || batchFactor <= 0"
               @click="applyBatchFactor"
             >
@@ -96,7 +101,7 @@
           <div class="ml-auto">
             <button
               type="button"
-              class="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-100 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40"
+              class="btn btn-ghost text-danger"
               @click="clearAllLocal"
             >
               {{ t('admin.groups.clearAll') }}
@@ -125,9 +130,9 @@
 
         <div v-else>
           <!-- 表格 -->
-          <div class="overflow-hidden rounded-lg border border-line dark:border-line-strong">
+          <div class="overflow-hidden">
             <div class="max-h-[420px] overflow-auto">
-              <table class="w-full min-w-max text-sm">
+              <table class="w-full min-w-max text-sm" :aria-label="t('admin.groups.rateMultipliers')">
                 <thead class="sticky top-0 z-[1]">
                   <tr class="border-b border-line bg-surface-muted dark:border-line-strong dark:bg-surface-muted">
                     <th class="px-3 py-2 text-left text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('admin.groups.columns.userEmail') }}</th>
@@ -170,7 +175,8 @@
                         autocomplete="off"
                         :value="entry.rate_multiplier ?? ''"
                         :placeholder="String(props.group?.rate_multiplier ?? 1)"
-                        class="hide-spinner w-20 rounded border border-line bg-white px-2 py-1 text-center text-sm font-medium transition-colors focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/20 dark:border-line-strong dark:bg-surface-muted dark:focus:border-primary-500"
+                        :aria-label="`${entry.user_email} ${t('admin.groups.columns.rateMultiplier')}`"
+                        class="hide-spinner input w-20 text-center text-sm font-medium"
                         @change="updateLocalRate(entry.user_id, ($event.target as HTMLInputElement).value)"
                       />
                     </td>
@@ -180,7 +186,8 @@
                     <td class="px-2 py-2">
                       <button
                         type="button"
-                        class="rounded p-1 text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                        class="btn btn-ghost btn-icon text-danger"
+                        :aria-label="`${t('common.delete')} ${entry.user_email}`"
                         @click="removeLocal(entry.user_id)"
                       >
                         <Icon name="trash" size="sm" />
@@ -204,13 +211,13 @@
       </div>
 
       <!-- 底部操作栏 -->
-      <div class="flex items-center gap-3 border-t border-line pt-4 dark:border-line-strong">
+      <div class="flex flex-wrap items-center gap-3 border-t border-line pt-4 dark:border-line-strong">
         <!-- 左侧：未保存提示 + 撤销 -->
         <template v-if="isDirty">
           <span class="text-xs text-amber-600 dark:text-amber-400">{{ t('admin.groups.unsavedChanges') }}</span>
           <button
             type="button"
-            class="text-xs font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+            class="btn btn-ghost"
             @click="handleCancel"
           >
             {{ t('admin.groups.revertChanges') }}
@@ -218,13 +225,13 @@
         </template>
         <!-- 右侧：关闭 / 保存 -->
         <div class="ml-auto flex items-center gap-3">
-          <button type="button" class="btn btn-sm px-4 py-1.5" @click="handleClose">
+          <button type="button" class="btn btn-secondary" @click="handleClose">
             {{ t('common.close') }}
           </button>
           <button
             v-if="isDirty"
             type="button"
-            class="btn btn-primary btn-sm px-4 py-1.5"
+            class="btn btn-primary"
             :disabled="saving"
             @click="handleSave"
           >

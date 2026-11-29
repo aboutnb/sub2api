@@ -35,8 +35,35 @@ export interface CallbackPaths {
 
 // --- Constants ---
 
+export const BEPUSDT_TRADE_TYPES: TypeOption[] = [
+  { value: 'usdt.trc20', label: 'USDT (TRC20)' },
+  { value: 'usdt.erc20', label: 'USDT (ERC20)' },
+  { value: 'usdt.bep20', label: 'USDT (BEP20)' },
+  { value: 'usdt.polygon', label: 'USDT (Polygon)' },
+  { value: 'usdt.aptos', label: 'USDT (Aptos)' },
+  { value: 'usdt.solana', label: 'USDT (Solana)' },
+  { value: 'usdt.xlayer', label: 'USDT (X-Layer)' },
+  { value: 'usdt.arbitrum', label: 'USDT (Arbitrum)' },
+  { value: 'usdt.plasma', label: 'USDT (Plasma)' },
+  { value: 'usdt.ton', label: 'USDT (TON)' },
+  { value: 'usdc.trc20', label: 'USDC (TRC20)' },
+  { value: 'usdc.erc20', label: 'USDC (ERC20)' },
+  { value: 'usdc.bep20', label: 'USDC (BEP20)' },
+  { value: 'usdc.polygon', label: 'USDC (Polygon)' },
+  { value: 'usdc.aptos', label: 'USDC (Aptos)' },
+  { value: 'usdc.solana', label: 'USDC (Solana)' },
+  { value: 'usdc.xlayer', label: 'USDC (X-Layer)' },
+  { value: 'usdc.arbitrum', label: 'USDC (Arbitrum)' },
+  { value: 'usdc.base', label: 'USDC (Base)' },
+  { value: 'tron.trx', label: 'TRX (Tron)' },
+  { value: 'ethereum.eth', label: 'ETH (Ethereum)' },
+  { value: 'bsc.bnb', label: 'BNB (BSC)' },
+  { value: 'ton.gram', label: 'TON (TON)' },
+]
+
 /** Maps provider key → available payment types. */
 export const PROVIDER_SUPPORTED_TYPES: Record<string, string[]> = {
+  bepusdt: BEPUSDT_TRADE_TYPES.map(type => type.value),
   easypay: ['alipay', 'wxpay'],
   alipay: ['alipay'],
   wxpay: ['wxpay'],
@@ -132,6 +159,7 @@ export const RETURN_PATH = '/payment/result'
 
 /** Fixed callback paths per provider — displayed as read-only after base URL. */
 export const PROVIDER_CALLBACK_PATHS: Record<string, CallbackPaths> = {
+  bepusdt: { notifyUrl: '/api/v1/payment/webhook/bepusdt', returnUrl: RETURN_PATH },
   easypay: { notifyUrl: WEBHOOK_PATHS.easypay, returnUrl: RETURN_PATH },
   alipay: { notifyUrl: WEBHOOK_PATHS.alipay, returnUrl: RETURN_PATH },
   wxpay: { notifyUrl: WEBHOOK_PATHS.wxpay },
@@ -141,6 +169,10 @@ export const PROVIDER_CALLBACK_PATHS: Record<string, CallbackPaths> = {
 
 /** Per-provider config fields (excludes notifyUrl/returnUrl which are handled separately). */
 export const PROVIDER_CONFIG_FIELDS: Record<string, ConfigFieldDef[]> = {
+  bepusdt: [
+    { key: 'mode', label: '', sensitive: false, defaultValue: 'embedded', options: [{value: 'embedded', label: 'Embedded BEpusdt'}] },
+    { key: 'currency', label: '', sensitive: false, defaultValue: 'CNY', options: PAYMENT_CURRENCY_OPTIONS.filter(option => ['CNY', 'USD', 'EUR', 'GBP', 'JPY'].includes(option.value)) },
+  ],
   easypay: [
     { key: 'pid', label: 'PID', sensitive: false },
     { key: 'pkey', label: 'PKey', sensitive: true },
@@ -202,6 +234,7 @@ export function getAvailableTypes(
   allTypes: TypeOption[],
   redirectLabel: string,
 ): TypeOption[] {
+  if (providerKey === 'bepusdt') return BEPUSDT_TRADE_TYPES
   const types = PROVIDER_SUPPORTED_TYPES[providerKey] || []
   return types.map(t => resolveTypeLabel(t, providerKey, allTypes, redirectLabel))
 }

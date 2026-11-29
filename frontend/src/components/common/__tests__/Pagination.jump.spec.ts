@@ -13,6 +13,23 @@ function mountPagination() {
 }
 
 describe('pagination jump input', () => {
+  it('keeps empty results on a single page with both directions disabled', async () => {
+    const wrapper = mountPagination()
+    await wrapper.setProps({ total: 0 })
+    const mobileButtons = wrapper.findAll('button').slice(0, 2)
+    mobileButtons.forEach(button => expect(button.attributes('disabled')).toBeDefined())
+    expect(wrapper.findAll('nav button[aria-current="page"]')).toHaveLength(1)
+    await wrapper.get('input').setValue('3')
+    await wrapper.get('input').trigger('keyup', { key: 'Enter' })
+    expect(wrapper.emitted('update:page')).toBeUndefined()
+  })
+
+  it('labels the jump input and prevents pagination buttons from submitting forms', () => {
+    const wrapper = mountPagination()
+    expect(wrapper.get('input').attributes('aria-label')).toBe('pagination.jumpTo')
+    wrapper.findAll('button').forEach(button => expect(button.attributes('type')).toBe('button'))
+  })
+
   it.each(['click', 'enter'])('jumps to the entered numeric page using %s', async (action) => {
     const wrapper = mountPagination()
     const input = wrapper.get('input[type="number"]')
@@ -34,5 +51,30 @@ describe('pagination jump input', () => {
     const wrapper = mountPagination()
     await wrapper.findAll('button').find(button => button.text() === 'pagination.jumpAction')!.trigger('click')
     expect(wrapper.emitted('update:page')).toBeUndefined()
+  })
+
+  it('uses borderless page controls with a quiet active state', () => {
+    const wrapper = mountPagination()
+    const nav = wrapper.get('nav')
+    const activePage = wrapper.get('button[aria-current="page"]')
+
+    expect(nav.classes()).not.toContain('rounded-xl')
+    expect(nav.classes()).not.toContain('bg-surface-muted')
+    expect(activePage.classes()).toEqual(['btn', 'btn-ghost'])
+    expect(activePage.attributes('aria-current')).toBe('page')
+    nav.findAll('button').forEach(button => expect(button.classes()).toContain('btn'))
+    expect(nav.findAll('.btn-icon')).toHaveLength(2)
+    expect(activePage.classes()).not.toContain('border')
+  })
+
+  it('uses shared mobile actions within the touch-target container', () => {
+    const wrapper = mountPagination()
+    const mobileButtons = wrapper.findAll('button').slice(0, 2)
+
+    expect(mobileButtons).toHaveLength(2)
+    mobileButtons.forEach((button) => {
+      expect(button.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+      expect(button.element.parentElement?.classList.contains('pagination-mobile')).toBe(true)
+    })
   })
 })

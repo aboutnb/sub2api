@@ -67,6 +67,7 @@ describe('CNProviderQuotaCell', () => {
     // probe 按钮文案是动词 key（i18n mock 返回 key 本身），点击触发查询
     const probeButton = root.get('[data-test="cn-provider-quota-probe"]')
     expect(probeButton.text()).toBe('admin.accounts.cnProviders.probe')
+    expect(probeButton.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
     await probeButton.trigger('click')
     await flushPromises()
     expect(queryQuota).toHaveBeenCalledWith(account.id)
@@ -175,6 +176,8 @@ describe('CNProviderQuotaCell', () => {
     queryQuota.mockReturnValue(new Promise(resolve => { resolveProbe = resolve }))
     const wrapper = mount(CNProviderQuotaCell, { props: { account } })
     await wrapper.get('[data-test="cn-provider-quota-probe"]').trigger('click')
+    expect(wrapper.get('[data-test="cn-provider-quota-probe"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-test="cn-provider-quota-probe"] svg').classes()).toContain('animate-spin')
     await wrapper.setProps({ account: {
       ...account, id: 8, extra: { ...account.extra, zhipu_5h_used_percent: 91 }
     } })

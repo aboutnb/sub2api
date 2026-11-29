@@ -20,7 +20,9 @@ describe('channel-monitor-v2 design system structure', () => {
     expect(src).toContain('page-header')
     expect(src).toContain('page-title')
     expect(src).toContain('class="card')
-    expect(src).toContain('btn btn-secondary')
+    expect(src).toContain('btn btn-ghost btn-icon')
+    expect(src).toContain(':aria-pressed="filter.range === option.value"')
+    expect(src).toContain(':aria-pressed="healthMode === option.value"')
     expect(src).toContain('class="tab')
     expect(src).toContain('tab-active')
     expect(src).toContain('badge badge-warning')
@@ -79,28 +81,33 @@ describe('channel-monitor-v2 design system structure', () => {
     expect(src).toContain('min-h-[360px]')
   })
 
-  it('FilterMultiSelect uses rounded-xl input chrome and dropdown utility', () => {
+  it('FilterMultiSelect uses shared flat buttons and option surfaces', () => {
     const src = read('features/channel-monitor-v2/FilterMultiSelect.vue')
-    expect(src).toContain('rounded-xl')
-    expect(src).toContain('dropdown')
-    expect(src).toContain('dropdown-item')
+    expect(src).toContain('btn btn-ghost')
+    expect(src).toContain('workspace-options')
+    expect(src).toContain('workspace-option flex')
+    expect(src).not.toContain('shadow-lg')
+    expect(src).not.toContain('select-trigger-open')
   })
 
-  it('MonitorSettingsPanel uses page-header, card, btn-primary, tabs', () => {
+  it('MonitorSettingsPanel uses open sections and accessible interval choices', () => {
     const src = read('features/channel-monitor-v2/MonitorSettingsPanel.vue')
-    expect(src).toContain('page-header')
+    expect(src).toContain('monitor-settings')
     expect(src).toContain('btn btn-primary')
     expect(src).toContain('class="card')
-    expect(src).toContain('tab-active')
+    expect(src).toContain('btn btn-ghost')
+    expect(src).toContain(':aria-pressed=')
     expect(src).toMatch(/max-h-\[min\(40vh/)
   })
 
-  it('admin ChannelMonitorView V2 tab chrome uses project tabs', () => {
+  it('admin ChannelMonitorView uses accessible flat mode buttons', () => {
     const src = read('views/admin/ChannelMonitorView.vue')
     expect(src).toContain('page-header')
     expect(src).toContain('page-title')
-    expect(src).toContain('class="tabs')
-    expect(src).toContain('tab-active')
+    expect(src).toContain('role="group"')
+    expect(src).toContain(':aria-pressed="adminMonitorTab')
+    expect(src).toContain('btn btn-ghost')
+    expect(src).not.toContain('border-b-2')
     expect(src).toContain('MonitorSettingsPanel')
   })
 

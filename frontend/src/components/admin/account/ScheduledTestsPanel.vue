@@ -5,15 +5,14 @@
     width="wide"
     @close="emit('close')"
   >
-    <div class="space-y-4">
+    <div class="scheduled-tests-workspace min-w-0 space-y-4">
       <!-- Add Plan Button -->
-      <div class="flex items-center justify-between">
-        <p class="text-sm text-ink-muted dark:text-ink-muted">
-          {{ t('admin.scheduledTests.title') }}
-        </p>
+      <div class="flex justify-end">
         <button
           @click="showAddForm = !showAddForm"
           class="btn btn-primary flex items-center gap-1.5 text-sm"
+          :aria-expanded="showAddForm"
+          aria-controls="scheduled-test-add-form"
         >
           <Icon name="plus" size="sm" :stroke-width="2" />
           {{ t('admin.scheduledTests.addPlan') }}
@@ -23,22 +22,30 @@
       <!-- Add Plan Form -->
       <div
         v-if="showAddForm"
-        class="rounded-xl border border-primary-200 bg-primary-50/50 p-4 dark:border-primary-800 dark:bg-primary-900/20"
+        id="scheduled-test-add-form"
+        class="border-y border-line py-4"
       >
         <div class="mb-3 text-sm font-medium text-ink dark:text-ink-muted">
           {{ t('admin.scheduledTests.addPlan') }}
         </div>
+        <label class="mb-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" :disabled="plans.some(plan => !!plan.pelican_config?.quality)" :checked="newQuality !== null" @change="newQuality = ($event.target as HTMLInputElement).checked ? qualityDefaults() : null" />
+          {{ t('admin.scheduledTests.qualityProbe') }}
+        </label>
+        <p v-if="plans.some(plan => !!plan.pelican_config?.quality)" class="mb-3 text-xs text-ink-muted">{{ t('admin.scheduledTests.qualityAlreadyExists') }}</p>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">
               {{ t('admin.scheduledTests.model') }}
             </label>
             <Select
+              v-if="modelOptions.length"
               v-model="newPlan.model_id"
               :options="modelOptions"
               :placeholder="t('admin.scheduledTests.model')"
               :searchable="modelOptions.length > 5"
             />
+            <input v-else v-model="newPlan.model_id" :aria-label="t('admin.scheduledTests.model')" maxlength="100" class="input w-full" />
           </div>
           <div>
             <label class="mb-1 flex items-center gap-1 text-xs font-medium text-ink dark:text-ink-muted">
@@ -90,6 +97,9 @@
               placeholder="100"
             />
           </div>
+          <label class="text-xs font-medium">{{ t('admin.scheduledTests.latencyBudget') }}
+            <input v-model.number="newPlan.latency_budget_ms" class="input mt-1" type="number" min="0" max="300000" />
+          </label>
           <div class="flex items-end">
             <label class="flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
               <Toggle
@@ -104,6 +114,7 @@
               <label class="flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
                 <Toggle
                   v-model="newPlan.auto_recover"
+                :disabled="newQuality !== null"
                   :aria-label="t('admin.scheduledTests.autoRecover')"
                 />
                 {{ t('admin.scheduledTests.autoRecover') }}
@@ -114,17 +125,18 @@
             </div>
           </div>
         </div>
+        <QualityProbeFields v-if="newQuality" v-model="newQuality" />
         <div class="mt-3 flex justify-end gap-2">
           <button
             @click="showAddForm = false; resetNewPlan()"
-            class="rounded-lg bg-surface-muted px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500"
+            class="btn btn-secondary"
           >
             {{ t('common.cancel') }}
           </button>
           <button
             @click="handleCreate"
             :disabled="!newPlan.model_id || !newPlan.cron_expression || creating"
-            class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
+            class="btn btn-primary gap-1.5"
           >
             <Icon v-if="creating" name="refresh" size="sm" class="animate-spin" :stroke-width="2" />
             {{ t('common.save') }}
@@ -141,7 +153,7 @@
       <!-- Empty State -->
       <div
         v-else-if="plans.length === 0"
-        class="rounded-xl border border-dashed border-line-strong py-10 text-center dark:border-line-strong"
+        class="py-10 text-center"
       >
         <Icon name="calendar" size="lg" class="mx-auto mb-2 text-ink-muted" :stroke-width="1.5" />
         <p class="text-sm text-ink-muted dark:text-ink-muted">
@@ -150,27 +162,27 @@
       </div>
 
       <!-- Plans List -->
-      <div v-else class="space-y-3">
+      <div v-else class="divide-y divide-line border-y border-line">
         <div
           v-for="plan in plans"
           :key="plan.id"
-          class="rounded-xl border border-line bg-white transition-all dark:border-line-strong dark:bg-surface"
+          class="min-w-0"
         >
           <!-- Plan Header -->
           <div
-            class="flex cursor-pointer items-center justify-between px-4 py-3"
-            @click="toggleExpand(plan.id)"
+            class="flex flex-wrap items-center justify-between gap-3 py-3"
           >
-            <div class="flex flex-1 items-center gap-4">
+            <div class="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-3">
               <!-- Model -->
-              <div class="min-w-0">
-                <div class="text-sm font-medium text-ink-strong dark:text-gray-100">
-                  {{ plan.model_id }}
+              <button type="button" class="btn btn-ghost min-w-0 flex-1 basis-40 flex-col items-start text-left" :aria-expanded="expandedPlanId === plan.id" :aria-controls="`scheduled-results-${plan.id}`" @click="toggleExpand(plan.id)">
+                <div class="flex items-start gap-2 text-sm font-medium text-ink-strong dark:text-gray-100">
+                  <span class="min-w-0 break-all">{{ plan.model_id }}</span>
+                  <Icon name="chevronDown" size="sm" :class="['mt-0.5 shrink-0 text-ink-muted transition-transform', expandedPlanId === plan.id ? 'rotate-180' : '']" />
                 </div>
                 <div class="mt-0.5 font-mono text-xs text-ink-muted dark:text-ink-muted">
                   {{ plan.cron_expression }}
                 </div>
-              </div>
+              </button>
 
               <!-- Enabled Toggle -->
               <div class="flex items-center gap-1.5" @click.stop>
@@ -193,7 +205,7 @@
               </span>
             </div>
 
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
               <!-- Last Run -->
               <div v-if="plan.last_run_at" class="hidden text-right text-xs text-ink-muted dark:text-ink-muted sm:block">
                 <div>{{ t('admin.scheduledTests.lastRun') }}</div>
@@ -210,36 +222,29 @@
               <div class="flex items-center gap-1" @click.stop>
                 <button
                   @click="startEdit(plan)"
-                  class="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-blue-50 hover:text-blue-500 dark:hover:bg-blue-900/20"
+                  class="btn btn-ghost btn-icon"
                   :title="t('admin.scheduledTests.editPlan')"
+                  :aria-label="t('admin.scheduledTests.editPlan')"
                 >
                   <Icon name="edit" size="sm" :stroke-width="2" />
                 </button>
                 <button
                   @click="confirmDeletePlan(plan)"
-                  class="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"
+                  class="btn btn-ghost btn-icon text-danger"
                   :title="t('admin.scheduledTests.deletePlan')"
+                  :aria-label="t('admin.scheduledTests.deletePlan')"
                 >
                   <Icon name="trash" size="sm" :stroke-width="2" />
                 </button>
               </div>
 
-              <!-- Expand indicator -->
-              <Icon
-                name="chevronDown"
-                size="sm"
-                :class="[
-                  'text-ink-muted transition-transform duration-200',
-                  expandedPlanId === plan.id ? 'rotate-180' : ''
-                ]"
-              />
             </div>
           </div>
 
           <!-- Edit Form -->
           <div
             v-if="editingPlanId === plan.id"
-            class="border-t border-blue-100 bg-blue-50/50 px-4 py-3 dark:border-blue-900 dark:bg-blue-900/10"
+            class="border-t border-line py-4"
             @click.stop
           >
             <div class="mb-2 text-xs font-medium text-ink dark:text-ink-muted">
@@ -251,11 +256,13 @@
                   {{ t('admin.scheduledTests.model') }}
                 </label>
                 <Select
+                  v-if="modelOptions.length"
                   v-model="editForm.model_id"
                   :options="modelOptions"
                   :placeholder="t('admin.scheduledTests.model')"
                   :searchable="modelOptions.length > 5"
                 />
+                <input v-else v-model="editForm.model_id" :aria-label="t('admin.scheduledTests.model')" maxlength="100" class="input w-full" />
               </div>
               <div>
                 <label class="mb-1 flex items-center gap-1 text-xs font-medium text-ink dark:text-ink-muted">
@@ -307,6 +314,9 @@
                   placeholder="100"
                 />
               </div>
+              <label class="text-xs font-medium">{{ t('admin.scheduledTests.latencyBudget') }}
+                <input v-model.number="editForm.latency_budget_ms" class="input mt-1" type="number" min="0" max="300000" />
+              </label>
               <div class="flex items-end">
                 <label class="flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
                   <Toggle
@@ -321,6 +331,7 @@
                   <label class="flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
                     <Toggle
                       v-model="editForm.auto_recover"
+                      :disabled="!!editQuality?.quality"
                       :aria-label="t('admin.scheduledTests.autoRecover')"
                     />
                     {{ t('admin.scheduledTests.autoRecover') }}
@@ -331,17 +342,18 @@
                 </div>
               </div>
             </div>
+            <QualityProbeFields v-if="editQuality?.quality?.action === 'observe_only' && editQuality.quality.judge?.kind !== 'jev'" v-model="editQuality" />
             <div class="mt-3 flex justify-end gap-2">
               <button
                 @click="cancelEdit"
-                class="rounded-lg bg-surface-muted px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500"
+                class="btn btn-secondary"
               >
                 {{ t('common.cancel') }}
               </button>
               <button
                 @click="handleEdit"
                 :disabled="!editForm.model_id || !editForm.cron_expression || updating"
-                class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
+                class="btn btn-primary gap-1.5"
               >
                 <Icon v-if="updating" name="refresh" size="sm" class="animate-spin" :stroke-width="2" />
                 {{ t('common.save') }}
@@ -352,7 +364,8 @@
           <!-- Expanded Results Section -->
           <div
             v-if="expandedPlanId === plan.id"
-            class="border-t border-line px-4 py-3 dark:border-line"
+            :id="`scheduled-results-${plan.id}`"
+            class="border-t border-line py-3"
           >
             <div class="mb-2 text-xs font-medium text-ink dark:text-ink-muted">
               {{ t('admin.scheduledTests.results') }}
@@ -373,14 +386,14 @@
             </div>
 
             <!-- Results List -->
-            <div v-else class="max-h-64 space-y-2 overflow-y-auto">
+            <div v-else class="max-h-64 divide-y divide-line overflow-y-auto">
               <div
                 v-for="result in results"
                 :key="result.id"
-                class="rounded-lg border border-line bg-surface-muted p-3 dark:border-line dark:bg-canvas"
+                class="min-w-0 py-3"
               >
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <!-- Status Badge -->
                     <span
                       :class="[
@@ -401,6 +414,9 @@
                       }}
                     </span>
 
+                    <span v-if="result.status === 'success' && result.latency_budget_ms" class="text-xs">
+                      {{ result.latency_ms > result.latency_budget_ms ? t('admin.scheduledTests.overBudget') : t('admin.scheduledTests.withinBudget') }} ({{ result.latency_budget_ms }} ms)
+                    </span>
                     <!-- Latency -->
                     <span v-if="result.latency_ms > 0" class="text-xs text-ink-muted dark:text-ink-muted">
                       {{ result.latency_ms }}ms
@@ -413,10 +429,17 @@
                   </span>
                 </div>
 
+                <div v-if="result.quality_judgment" class="mt-2 space-y-1 text-xs text-ink-muted">
+                  <p>{{ t('admin.scheduledTests.qualityVerdict') }}: {{ t(result.quality_judgment.verdict === 'correct' ? 'admin.scheduledTests.qualityCorrect' : result.quality_judgment.verdict === 'incorrect' ? 'admin.scheduledTests.qualityIncorrect' : 'admin.scheduledTests.qualityUnknown') }}</p>
+                  <p class="break-words">{{ result.quality_judgment.reason }}</p>
+                </div>
+
                 <!-- Response / Error (collapsible) -->
                 <div v-if="result.error_message" class="mt-2">
-                  <div
-                    class="cursor-pointer text-xs font-medium text-red-600 dark:text-red-400"
+                  <button
+                    type="button"
+                    :aria-expanded="expandedResultIds.has(result.id)"
+                    class="btn btn-ghost text-left text-danger"
                     @click="toggleResultDetail(result.id)"
                   >
                     {{ t('admin.scheduledTests.errorMessage') }}
@@ -428,15 +451,17 @@
                         expandedResultIds.has(result.id) ? 'rotate-180' : ''
                       ]"
                     />
-                  </div>
+                  </button>
                   <pre
                     v-if="expandedResultIds.has(result.id)"
-                    class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300"
+                    class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-all border-l-2 border-red-300 pl-3 text-xs text-red-700 dark:text-red-300"
                   >{{ result.error_message }}</pre>
                 </div>
                 <div v-else-if="result.response_text" class="mt-2">
-                  <div
-                    class="cursor-pointer text-xs font-medium text-ink dark:text-ink-muted"
+                  <button
+                    type="button"
+                    :aria-expanded="expandedResultIds.has(result.id)"
+                    class="btn btn-ghost text-left"
                     @click="toggleResultDetail(result.id)"
                   >
                     {{ t('admin.scheduledTests.responseText') }}
@@ -448,10 +473,10 @@
                         expandedResultIds.has(result.id) ? 'rotate-180' : ''
                       ]"
                     />
-                  </div>
+                  </button>
                   <pre
                     v-if="expandedResultIds.has(result.id)"
-                    class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-surface-muted p-2 text-xs text-ink dark:bg-surface dark:text-ink-muted"
+                    class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-all border-l-2 border-line pl-3 text-xs text-ink dark:text-ink-muted"
                   >{{ result.response_text }}</pre>
                 </div>
               </div>
@@ -484,11 +509,12 @@ import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import Input from '@/components/common/Input.vue'
 import Toggle from '@/components/common/Toggle.vue'
+import QualityProbeFields from './QualityProbeFields.vue'
 import { Icon } from '@/components/icons'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime } from '@/utils/format'
-import type { ScheduledTestPlan, ScheduledTestResult } from '@/types'
+import type { PelicanTestConfig, ScheduledTestPlan, ScheduledTestResult } from '@/types'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -506,6 +532,20 @@ const emit = defineEmits<{
 // State
 const loading = ref(false)
 const creating = ref(false)
+const newQuality = ref<PelicanTestConfig | null>(null)
+const editQuality = ref<PelicanTestConfig | null>(null)
+const qualityDefaults = (): PelicanTestConfig => ({
+  question_kind: 'candy', prompt_mode: 'custom', prompt: '', reasoning_effort: 'medium', parallel_count: 1,
+  quality: { expected_answer: '', action: 'observe_only', remove_group_ids: [], auto_restore: false,
+    judge: { kind: 'llm', group_id: 0, model_id: '', prompt: t('qualityOps.defaultJudgePrompt') } },
+})
+function qualityReady(cfg: PelicanTestConfig | null) {
+  if (!cfg) return true
+  const q = cfg.quality
+  if (cfg.prompt.trim() && q?.expected_answer.trim() && q.judge?.group_id && q.judge.model_id.trim() && q.judge.prompt.trim()) return true
+  appStore.showError(t('admin.scheduledTests.qualityRequired'))
+  return false
+}
 const loadingResults = ref(false)
 const plans = ref<ScheduledTestPlan[]>([])
 const results = ref<ScheduledTestResult[]>([])
@@ -524,6 +564,7 @@ const deletingPlan = ref<ScheduledTestPlan | null>(null)
 const editingPlanId = ref<number | null>(null)
 const updating = ref(false)
 const editForm = reactive({
+  latency_budget_ms: 0,
   model_id: '' as string,
   cron_expression: '' as string,
   max_results: '100' as string,
@@ -532,6 +573,7 @@ const editForm = reactive({
 })
 
 const newPlan = reactive({
+  latency_budget_ms: 0,
   model_id: '' as string,
   cron_expression: '' as string,
   max_results: '100' as string,
@@ -540,6 +582,8 @@ const newPlan = reactive({
 })
 
 const resetNewPlan = () => {
+  newQuality.value = null
+  newPlan.latency_budget_ms = 0
   newPlan.model_id = ''
   newPlan.cron_expression = ''
   newPlan.max_results = '100'
@@ -578,6 +622,7 @@ const loadPlans = async () => {
 
 const handleCreate = async () => {
   if (!props.accountId || !newPlan.model_id || !newPlan.cron_expression) return
+  if (!qualityReady(newQuality.value)) return
   creating.value = true
   try {
     const maxResults = Number(newPlan.max_results) || 100
@@ -587,7 +632,9 @@ const handleCreate = async () => {
       cron_expression: newPlan.cron_expression,
       enabled: newPlan.enabled,
       max_results: maxResults,
-      auto_recover: newPlan.auto_recover
+      latency_budget_ms: Number(newPlan.latency_budget_ms),
+      auto_recover: newQuality.value ? false : newPlan.auto_recover,
+      pelican_config: newQuality.value ?? undefined
     })
     appStore.showSuccess(t('admin.scheduledTests.createSuccess'))
     showAddForm.value = false
@@ -614,7 +661,9 @@ const handleToggleEnabled = async (plan: ScheduledTestPlan, enabled: boolean) =>
 }
 
 const startEdit = (plan: ScheduledTestPlan) => {
+  editQuality.value = plan.pelican_config ? JSON.parse(JSON.stringify(plan.pelican_config)) : null
   editingPlanId.value = plan.id
+  editForm.latency_budget_ms = plan.latency_budget_ms ?? 0
   editForm.model_id = plan.model_id
   editForm.cron_expression = plan.cron_expression
   editForm.max_results = String(plan.max_results)
@@ -628,6 +677,7 @@ const cancelEdit = () => {
 
 const handleEdit = async () => {
   if (!editingPlanId.value || !editForm.model_id || !editForm.cron_expression) return
+  if (editQuality.value?.quality?.action === 'observe_only' && editQuality.value.quality.judge?.kind !== 'jev' && !qualityReady(editQuality.value)) return
   updating.value = true
   try {
     const updated = await adminAPI.scheduledTests.update(editingPlanId.value, {
@@ -635,7 +685,9 @@ const handleEdit = async () => {
       cron_expression: editForm.cron_expression,
       max_results: Number(editForm.max_results) || 100,
       enabled: editForm.enabled,
-      auto_recover: editForm.auto_recover
+      latency_budget_ms: Number(editForm.latency_budget_ms),
+      auto_recover: editQuality.value?.quality ? false : editForm.auto_recover,
+      pelican_config: editQuality.value ?? undefined
     })
     const index = plans.value.findIndex((p) => p.id === editingPlanId.value)
     if (index !== -1) {
@@ -706,3 +758,8 @@ const toggleResultDetail = (resultId: number) => {
   }
 }
 </script>
+
+<style scoped>
+.scheduled-tests-workspace :deep(.input),
+.scheduled-tests-workspace :deep(.grid > *) { min-width: 0; }
+</style>

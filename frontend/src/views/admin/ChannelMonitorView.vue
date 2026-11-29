@@ -2,12 +2,9 @@
   <AppLayout>
     <div class="w-full min-w-0 space-y-6 pb-8">
       <header
-        class="page-header card mb-0 p-5 sm:p-6"
+        class="page-header mb-0"
       >
         <h1 class="page-title flex items-center gap-2 text-xl font-black text-ink-strong dark:text-white">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-500 dark:bg-blue-900/30 dark:text-blue-400">
-            <Icon name="chart" size="sm" />
-          </span>
           {{ t('admin.channelMonitor.title') }}
         </h1>
         <p class="page-description mt-1.5 text-xs text-ink-muted dark:text-ink-muted">
@@ -17,28 +14,24 @@
               : t('channelMonitorV2.admin.descriptionV2')
           }}
         </p>
-        <div class="mt-4 border-t border-line pt-4 dark:border-line">
+        <div class="mt-4">
           <div
-            class="tabs inline-flex w-full max-w-xl flex-wrap sm:w-auto"
-            role="tablist"
+            class="flex flex-wrap gap-2"
+            role="group"
             :aria-label="t('channelMonitorV2.admin.tabAria')"
           >
             <button
               type="button"
-              role="tab"
-              class="tab flex-1 sm:flex-none"
-              :class="adminMonitorTab === 'v2' ? 'tab-active' : ''"
-              :aria-selected="adminMonitorTab === 'v2'"
+              class="btn btn-ghost"
+              :aria-pressed="adminMonitorTab === 'v2'"
               @click="adminMonitorTab = 'v2'"
             >
               {{ t('channelMonitorV2.admin.tabV2') }}
             </button>
             <button
               type="button"
-              role="tab"
-              class="tab flex-1 sm:flex-none"
-              :class="adminMonitorTab === 'legacy' ? 'tab-active' : ''"
-              :aria-selected="adminMonitorTab === 'legacy'"
+              class="btn btn-ghost"
+              :aria-pressed="adminMonitorTab === 'legacy'"
               @click="adminMonitorTab = 'legacy'"
             >
               {{ isV1Mode ? t('channelMonitorV2.admin.tabV1Active') : t('channelMonitorV2.admin.tabV1History') }}

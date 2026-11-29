@@ -187,13 +187,13 @@ function accountLabel(row: OpsRequestDetail): string {
   <BaseDialog :show="modelValue" :title="props.preset.title || t('admin.ops.requestDetails.title')" width="full" @close="close">
     <template #default>
       <div class="flex h-full min-h-0 flex-col">
-        <div class="mb-4 flex flex-shrink-0 items-center justify-between">
+        <div class="mb-4 flex flex-shrink-0 flex-wrap items-center justify-between gap-3">
           <div class="text-xs text-ink-muted dark:text-ink-muted">
             {{ t('admin.ops.requestDetails.rangeLabel', { range: rangeLabel }) }}
           </div>
           <button
             type="button"
-            class="btn btn-secondary btn-sm"
+            class="btn btn-ghost btn-sm"
             @click="fetchData"
           >
             {{ t('common.refresh') }}
@@ -203,7 +203,7 @@ function accountLabel(row: OpsRequestDetail): string {
         <!-- Loading -->
         <div v-if="loading" class="flex flex-1 items-center justify-center py-16">
           <div class="flex flex-col items-center gap-3">
-            <svg class="h-8 w-8 animate-spin text-blue-500" fill="none" viewBox="0 0 24 24">
+            <svg class="h-8 w-8 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
               <path
                 class="opacity-75"
@@ -217,12 +217,12 @@ function accountLabel(row: OpsRequestDetail): string {
 
         <!-- Table -->
         <div v-else class="flex min-h-0 flex-1 flex-col">
-          <div v-if="items.length === 0" class="rounded-xl border border-dashed border-line p-10 text-center dark:border-line">
+          <div v-if="items.length === 0" class="px-4 py-12 text-center">
             <div class="text-sm font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.requestDetails.empty') }}</div>
             <div class="mt-1 text-xs text-ink-muted">{{ t('admin.ops.requestDetails.emptyHint') }}</div>
           </div>
 
-          <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line dark:border-dark-700">
+          <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div class="min-h-0 max-w-full flex-1 overflow-auto overscroll-contain" role="region" :aria-label="t('admin.ops.requestDetails.title')" tabindex="0">
               <div v-if="!isDesktopViewport" class="divide-y divide-line dark:divide-dark-800">
                 <div v-for="(row, idx) in items" :key="idx" class="space-y-2 p-4">
@@ -231,7 +231,7 @@ function accountLabel(row: OpsRequestDetail): string {
                       {{ row.kind === 'error' ? t('admin.ops.requestDetails.kind.error') : t('admin.ops.requestDetails.kind.success') }}
                     </span>
                     <span class="text-xs font-medium text-ink-strong dark:text-ink">{{ (row.platform || 'unknown').toUpperCase() }}</span>
-                    <span class="ml-auto text-[11px] text-ink-muted dark:text-ink-muted">{{ formatDateTime(row.created_at) }}</span>
+                    <span class="ml-auto text-xs tabular-nums text-ink-muted">{{ formatDateTime(row.created_at) }}</span>
                   </div>
                   <div class="break-all text-xs text-ink dark:text-ink-muted">{{ row.model || '-' }}</div>
                   <div v-if="typeof row.account_id === 'number' && row.account_id > 0" class="break-all text-xs text-ink-muted dark:text-ink-muted" :title="accountLabel(row)">
@@ -246,7 +246,8 @@ function accountLabel(row: OpsRequestDetail): string {
                       {{ row.request_id }}
                     </span>
                     <button
-                      class="shrink-0 rounded-md bg-gray-100 px-2 py-1 text-[10px] font-bold text-ink hover:bg-gray-200 dark:bg-dark-700 dark:text-ink-muted dark:hover:bg-dark-600"
+                      type="button"
+                      class="btn btn-ghost shrink-0"
                       @click="handleCopyRequestId(row.request_id)"
                     >
                       {{ t('admin.ops.requestDetails.copy') }}
@@ -254,7 +255,8 @@ function accountLabel(row: OpsRequestDetail): string {
                   </div>
                   <button
                     v-if="row.kind === 'error' && row.error_id"
-                    class="w-full rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30"
+                    type="button"
+                    class="btn btn-ghost w-full text-danger"
                     @click="openErrorDetail(row.error_id)"
                   >
                     {{ t('admin.ops.requestDetails.viewError') }}
@@ -326,7 +328,7 @@ function accountLabel(row: OpsRequestDetail): string {
                       </span>
                       <button
                         type="button"
-                        class="inline-flex min-h-9 items-center rounded-lg bg-surface-muted px-2 text-[10px] font-bold text-ink hover:bg-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-600"
+                        class="btn btn-ghost btn-sm shrink-0 text-xs"
                         @click="handleCopyRequestId(row.request_id)"
                       >
                         {{ t('admin.ops.requestDetails.copy') }}
@@ -338,7 +340,7 @@ function accountLabel(row: OpsRequestDetail): string {
                     <button
                       v-if="row.kind === 'error' && row.error_id"
                       type="button"
-                      class="inline-flex min-h-9 items-center rounded-lg bg-red-50 px-3 text-xs font-bold text-red-600 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30"
+                      class="btn btn-ghost text-xs text-danger"
                       @click="openErrorDetail(row.error_id)"
                     >
                       {{ t('admin.ops.requestDetails.viewError') }}

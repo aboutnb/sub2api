@@ -43,7 +43,7 @@
               <button
                 type="button"
                 data-touch-target="compact-visualization"
-                class="inline-flex min-h-9 w-full items-center justify-end gap-1 rounded-lg px-2 py-1 text-right transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted dark:hover:bg-dark-700 dark:focus-visible:bg-dark-700"
+                class="btn btn-ghost w-full justify-end text-right"
                 @click="setSort(col.key)"
               >
                 {{ t(col.label) }}
@@ -81,7 +81,7 @@
               <button
                 type="button"
                 data-touch-target="compact-visualization"
-                class="flex min-h-9 max-w-full items-center rounded-lg px-2 text-left hover:bg-brand-soft focus-visible:bg-brand-soft"
+                class="btn btn-ghost justify-start text-left"
                 :aria-label="`${t('admin.usage.tokenRanking.rowHint')}: ${item.email || `User #${item.user_id}`}`"
                 @click="emit('select-user', item.user_id, item.email)"
               >

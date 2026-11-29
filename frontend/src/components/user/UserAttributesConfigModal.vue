@@ -2,22 +2,20 @@
   <BaseDialog :show="show" :title="t('admin.users.attributes.title')" width="wide" @close="emit('close')">
     <div class="space-y-4">
       <!-- Header with Add Button -->
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-start justify-between gap-3">
         <p class="text-sm text-ink-muted dark:text-ink-muted">
           {{ t('admin.users.attributes.description') }}
         </p>
-        <button @click="openCreateModal" class="btn btn-primary btn-sm">
-          <Icon name="plus" size="sm" class="mr-1.5" :stroke-width="2" />
+        <button type="button" @click="openCreateModal" class="btn btn-primary btn-sm shrink-0">
+          <Icon name="plus" size="md" class="mr-2" />
           {{ t('admin.users.attributes.addAttribute') }}
         </button>
       </div>
 
       <!-- Loading State -->
-      <div v-if="loading" class="flex justify-center py-12">
-        <svg class="h-8 w-8 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-        </svg>
+      <div v-if="loading" role="status" class="flex items-center justify-center gap-2 py-8 text-sm text-ink-muted">
+        <Icon name="refresh" size="md" class="animate-spin motion-reduce:animate-none" />
+        {{ t('common.loading') }}
       </div>
 
       <!-- Empty State -->
@@ -35,22 +33,17 @@
       </div>
 
       <!-- Attributes List -->
-      <div v-else class="max-h-96 space-y-2 overflow-y-auto">
+      <div v-else class="attribute-list max-h-96 divide-y divide-line overflow-y-auto" tabindex="0" role="region" :aria-label="t('admin.users.attributes.title')">
         <div
           v-for="attr in attributes"
           :key="attr.id"
-          class="flex items-center gap-3 rounded-lg border border-line bg-white p-3 dark:border-line-strong dark:bg-surface"
+          class="flex items-start gap-3 py-4 first:pt-0 last:pb-0"
         >
-          <!-- Drag Handle -->
-          <div class="cursor-move text-ink-muted hover:text-ink dark:hover:text-ink-muted" :title="t('admin.users.attributes.dragToReorder')">
-            <Icon name="menu" size="md" />
-          </div>
-
           <!-- Attribute Info -->
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <span class="font-medium text-ink-strong dark:text-white">{{ attr.name }}</span>
-              <span class="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-xs text-ink-muted dark:bg-surface-muted dark:text-ink-muted">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="break-words font-medium text-ink-strong dark:text-white">{{ attr.name }}</span>
+              <span class="break-all font-mono text-xs text-ink-muted">
                 {{ attr.key }}
               </span>
               <span v-if="attr.required" class="badge badge-danger text-xs">
@@ -60,24 +53,28 @@
                 {{ t('common.disabled') }}
               </span>
             </div>
-            <div class="mt-0.5 flex items-center gap-2 text-xs text-ink-muted dark:text-ink-muted">
-              <span class="badge badge-gray">{{ t(`admin.users.attributes.types.${attr.type}`) }}</span>
-              <span v-if="attr.description" class="truncate">{{ attr.description }}</span>
+            <div class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-ink-muted">
+              <span>{{ t(`admin.users.attributes.types.${attr.type}`) }}</span>
+              <span v-if="attr.description" class="break-words">{{ attr.description }}</span>
             </div>
           </div>
 
           <!-- Actions -->
-          <div class="flex items-center gap-1">
+          <div class="flex shrink-0 items-center gap-1">
             <button
+              type="button"
               @click="openEditModal(attr)"
-              class="rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+              class="btn btn-ghost btn-icon btn-sm"
+              :aria-label="`${t('common.edit')} ${attr.name}`"
               :title="t('common.edit')"
             >
               <Icon name="edit" size="sm" />
             </button>
             <button
+              type="button"
               @click="confirmDelete(attr)"
-              class="rounded-lg p-1.5 text-ink-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+              class="btn btn-ghost btn-icon text-danger"
+              :aria-label="`${t('common.delete')} ${attr.name}`"
               :title="t('common.delete')"
             >
               <Icon name="trash" size="sm" />
@@ -89,7 +86,7 @@
 
     <template #footer>
       <div class="flex justify-end">
-        <button @click="emit('close')" class="btn btn-secondary">
+        <button type="button" @click="emit('close')" class="btn btn-ghost">
           {{ t('common.close') }}
         </button>
       </div>
@@ -103,11 +100,12 @@
     width="normal"
     @close="closeEditModal"
   >
-    <form id="attribute-form" @submit.prevent="handleSave" class="space-y-4">
+    <form id="attribute-form" @submit.prevent="handleSave" class="query-controls space-y-4">
       <!-- Key -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.key') }}</label>
+        <label for="attribute-key" class="input-label">{{ t('admin.users.attributes.key') }}</label>
         <input
+          id="attribute-key"
           v-model="form.key"
           type="text"
           required
@@ -121,8 +119,9 @@
 
       <!-- Name -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.name') }}</label>
+        <label for="attribute-name" class="input-label">{{ t('admin.users.attributes.name') }}</label>
         <input
+          id="attribute-name"
           v-model="form.name"
           type="text"
           required
@@ -133,8 +132,9 @@
 
       <!-- Type -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.type') }}</label>
+        <p class="input-label">{{ t('admin.users.attributes.type') }}</p>
         <Select
+          :aria-label="t('admin.users.attributes.type')"
           v-model="form.type"
           :options="attributeTypes.map(type => ({ value: type, label: t(`admin.users.attributes.types.${type}`) }))"
         />
@@ -142,40 +142,50 @@
 
       <!-- Options (for select/multi_select) -->
       <div v-if="form.type === 'select' || form.type === 'multi_select'" class="space-y-2">
-        <label class="input-label">{{ t('admin.users.attributes.options') }}</label>
-        <div v-for="(option, index) in form.options" :key="getOptionKey(option)" class="flex items-center gap-2">
+        <p class="input-label">{{ t('admin.users.attributes.options') }}</p>
+        <div v-for="(option, index) in form.options" :key="getOptionKey(option)" data-testid="attribute-option-row" class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-b border-line pb-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <label class="min-w-0 text-xs text-ink-muted">
+            {{ t('admin.users.attributes.optionValue') }}
           <input
             v-model="option.value"
             type="text"
-            class="input flex-1 font-mono text-sm"
+            class="input mt-1 w-full min-w-0 font-mono text-sm"
+            :aria-label="`${t('admin.users.attributes.optionValue')} ${index + 1}`"
             :placeholder="t('admin.users.attributes.optionValue')"
             required
           />
+          </label>
+          <label class="col-start-1 min-w-0 text-xs text-ink-muted sm:col-start-auto">
+            {{ t('admin.users.attributes.optionLabel') }}
           <input
             v-model="option.label"
             type="text"
-            class="input flex-1 text-sm"
+            class="input mt-1 w-full min-w-0 text-sm"
+            :aria-label="`${t('admin.users.attributes.optionLabel')} ${index + 1}`"
             :placeholder="t('admin.users.attributes.optionLabel')"
             required
           />
+          </label>
           <button
             type="button"
             @click="removeOption(index)"
-            class="rounded-lg p-1.5 text-ink-muted hover:bg-red-50 hover:text-red-600"
+            class="btn btn-ghost btn-icon col-start-2 row-start-1 sm:col-start-3 text-danger"
+            :aria-label="`${t('common.delete')} ${t('admin.users.attributes.options')} ${index + 1}`"
           >
             <Icon name="x" size="sm" :stroke-width="2" />
           </button>
         </div>
-        <button type="button" @click="addOption" class="btn btn-secondary btn-sm">
-          <Icon name="plus" size="sm" class="mr-1" :stroke-width="2" />
+        <button type="button" @click="addOption" class="btn btn-ghost btn-sm">
+          <Icon name="plus" size="md" class="mr-2" />
           {{ t('admin.users.attributes.addOption') }}
         </button>
       </div>
 
       <!-- Description -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.fieldDescription') }}</label>
+        <label for="attribute-description" class="input-label">{{ t('admin.users.attributes.fieldDescription') }}</label>
         <input
+          id="attribute-description"
           v-model="form.description"
           type="text"
           class="input"
@@ -185,8 +195,9 @@
 
       <!-- Placeholder -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.placeholder') }}</label>
+        <label for="attribute-placeholder" class="input-label">{{ t('admin.users.attributes.placeholder') }}</label>
         <input
+          id="attribute-placeholder"
           v-model="form.placeholder"
           type="text"
           class="input"
@@ -195,28 +206,25 @@
       </div>
 
       <!-- Required & Enabled -->
-      <div class="flex items-center gap-6">
-        <label class="flex items-center gap-2">
-          <input v-model="form.required" type="checkbox" class="h-4 w-4 rounded border-line-strong text-primary-600" />
-          <span class="text-sm text-ink dark:text-ink-muted">{{ t('admin.users.attributes.required') }}</span>
-        </label>
-        <label class="flex items-center gap-2">
-          <input v-model="form.enabled" type="checkbox" class="h-4 w-4 rounded border-line-strong text-primary-600" />
-          <span class="text-sm text-ink dark:text-ink-muted">{{ t('admin.users.attributes.enabled') }}</span>
-        </label>
+      <div class="grid grid-cols-1 gap-4 border-t border-line pt-3 sm:grid-cols-2">
+        <div class="flex items-center justify-between gap-2">
+          <label for="attribute-required" class="text-sm text-ink">{{ t('admin.users.attributes.required') }}</label>
+          <Toggle id="attribute-required" v-model="form.required" :aria-label="t('admin.users.attributes.required')" />
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <label for="attribute-enabled" class="text-sm text-ink">{{ t('admin.users.attributes.enabled') }}</label>
+          <Toggle id="attribute-enabled" v-model="form.enabled" :aria-label="t('admin.users.attributes.enabled')" />
+        </div>
       </div>
     </form>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button @click="closeEditModal" type="button" class="btn btn-secondary">
+      <div class="flex flex-wrap justify-end gap-3">
+        <button @click="closeEditModal" type="button" class="btn btn-ghost">
           {{ t('common.cancel') }}
         </button>
         <button type="submit" form="attribute-form" :disabled="saving" class="btn btn-primary">
-          <svg v-if="saving" class="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-          </svg>
+          <Icon v-if="saving" name="refresh" size="md" class="mr-2 animate-spin motion-reduce:animate-none" />
           {{ saving ? t('common.saving') : (editingAttribute ? t('common.update') : t('common.create')) }}
         </button>
       </div>
@@ -246,6 +254,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Select from '@/components/common/Select.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 
 const { t } = useI18n()
@@ -405,3 +414,10 @@ watch(() => props.show, (isShow) => {
   }
 })
 </script>
+
+<style scoped>
+.attribute-list:focus-visible {
+  outline: 2px solid var(--av-color-action);
+  outline-offset: 3px;
+}
+</style>

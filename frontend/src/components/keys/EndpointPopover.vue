@@ -81,8 +81,7 @@ onBeforeUnmount(() => {
       <div class="flex min-w-0 items-center gap-1">
         <button
           type="button"
-          role="button"
-          class="endpoint-copy"
+          class="btn btn-ghost btn-inline flex-1"
           :class="copiedEndpoint === item.endpoint ? 'text-success' : 'text-brand'"
           :aria-label="tooltipHint(item.endpoint)"
           @click="copy(item.endpoint)"
@@ -96,7 +95,7 @@ onBeforeUnmount(() => {
           :href="speedTestUrl(item.endpoint)"
           target="_blank"
           rel="noopener noreferrer"
-          class="endpoint-speed flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-muted hover:text-brand"
+          class="btn btn-ghost btn-inline btn-icon text-ink-muted"
           :title="t('keys.endpoints.speedTest')"
           :aria-label="`${t('keys.endpoints.speedTest')}: ${item.name}`"
         >
@@ -119,11 +118,8 @@ onBeforeUnmount(() => {
   align-items: start;
 }
 .endpoint-item {
-  @apply grid min-w-0 items-center gap-x-2 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs;
+  @apply grid min-w-0 items-center gap-x-2 border-b border-line py-2 text-sm;
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-}
-.endpoint-copy {
-  @apply flex min-h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-0.5 text-xs leading-5 transition-colors hover:bg-brand-soft;
 }
 .endpoint-description {
   grid-column: 1 / -1;
@@ -131,15 +127,6 @@ onBeforeUnmount(() => {
 @media (max-width: 479px) {
   .endpoint-item {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (pointer: coarse) {
-  .endpoint-copy,
-  .endpoint-speed {
-    min-height: 2.75rem;
-  }
-  .endpoint-speed {
-    min-width: 2.75rem;
   }
 }
 </style>

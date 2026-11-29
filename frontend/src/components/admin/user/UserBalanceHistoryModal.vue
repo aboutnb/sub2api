@@ -2,23 +2,23 @@
   <BaseDialog :show="show" :title="t('admin.users.balanceHistoryTitle')" width="wide" :close-on-click-outside="true" :z-index="40" @close="$emit('close')">
     <div v-if="user" class="space-y-4">
       <!-- User header: two-row layout with full user info -->
-      <div class="rounded-xl bg-surface-muted p-4 dark:bg-surface-muted">
+      <div class="border-b border-line pb-4">
         <!-- Row 1: avatar + email/username/created_at (left) + current balance (right) -->
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
             <span class="text-lg font-medium text-primary-700 dark:text-primary-300">
               {{ user.email.charAt(0).toUpperCase() }}
             </span>
           </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <p class="truncate font-medium text-ink-strong dark:text-white">{{ user.email }}</p>
+          <div class="min-w-0 flex-1 basis-44">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="break-all font-medium text-ink-strong dark:text-white">{{ user.email }}</p>
               <span v-if="user.deleted_at" class="flex-shrink-0 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30">
                 {{ t('admin.usage.userDeletedBadge') }}
               </span>
               <span
                 v-if="user.username"
-                class="flex-shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-xs text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"
+                class="max-w-full break-all rounded bg-primary-50 px-1.5 py-0.5 text-xs text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"
               >
                 {{ user.username }}
               </span>
@@ -28,38 +28,38 @@
             </p>
           </div>
           <!-- Current balance: prominent display on the right -->
-          <div class="flex-shrink-0 text-right">
+          <div class="min-w-0 text-left sm:text-right">
             <p class="text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.users.currentBalance') }}</p>
-            <p class="text-xl font-bold text-ink-strong dark:text-white">
+            <p class="break-all text-lg font-semibold tabular-nums text-ink-strong dark:text-white">
               ${{ user.balance?.toFixed(2) || '0.00' }}
             </p>
           </div>
         </div>
         <!-- Row 2: notes + total recharged -->
-        <div class="mt-2.5 flex items-center justify-between border-t border-line/60 pt-2.5 dark:border-line-strong/60">
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p class="min-w-0 flex-1 truncate text-xs text-ink-muted dark:text-ink-muted" :title="user.notes || ''">
             <template v-if="user.notes">{{ t('admin.users.notes') }}: {{ user.notes }}</template>
             <template v-else>&nbsp;</template>
           </p>
-          <p class="ml-4 flex-shrink-0 text-xs text-ink-muted dark:text-ink-muted">
+          <p class="break-all text-xs text-ink-muted dark:text-ink-muted">
             {{ t('admin.users.totalRecharged') }}: <span class="font-semibold text-emerald-600 dark:text-emerald-400">${{ totalRecharged.toFixed(2) }}</span>
           </p>
         </div>
       </div>
 
       <!-- Type filter + Action buttons -->
-      <div class="flex items-center gap-3">
+      <div class="query-controls flex flex-wrap items-center gap-3">
         <Select
           v-model="typeFilter"
           :options="typeOptions"
-          class="w-56"
+          class="w-full sm:w-56"
           @change="loadHistory(1)"
         />
         <!-- Deposit button - matches menu style -->
         <button
           v-if="!hideActions"
           @click="emit('deposit')"
-          class="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink transition-colors hover:bg-surface-muted dark:border-line-strong dark:bg-surface dark:text-ink-muted dark:hover:bg-dark-700"
+          class="btn btn-ghost gap-2"
         >
           <Icon name="plus" size="sm" class="text-emerald-500" :stroke-width="2" />
           {{ t('admin.users.deposit') }}
@@ -68,7 +68,7 @@
         <button
           v-if="!hideActions"
           @click="emit('withdraw')"
-          class="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink transition-colors hover:bg-surface-muted dark:border-line-strong dark:bg-surface dark:text-ink-muted dark:hover:bg-dark-700"
+          class="btn btn-ghost gap-2"
         >
           <svg class="h-4 w-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
@@ -91,15 +91,15 @@
       </div>
 
       <!-- History list -->
-      <div v-else class="max-h-[28rem] space-y-3 overflow-y-auto">
+      <div v-else class="max-h-[28rem] divide-y divide-line overflow-y-auto">
         <div
           v-for="item in history"
           :key="item.id"
-          class="rounded-xl border border-line bg-white p-4 dark:border-line-strong dark:bg-surface"
+          class="min-w-0 py-4"
         >
-          <div class="flex items-start justify-between">
+          <div class="flex flex-wrap items-start justify-between gap-3">
             <!-- Left: type icon + description -->
-            <div class="flex items-start gap-3">
+            <div class="flex min-w-0 flex-1 basis-44 items-start gap-3">
               <div
                 :class="[
                   'flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg',
@@ -108,7 +108,7 @@
               >
                 <Icon :name="getIconName(item)" size="sm" :class="getIconColor(item)" />
               </div>
-              <div>
+              <div class="min-w-0 break-words">
                 <p class="flex flex-wrap items-center gap-1.5 text-sm font-medium text-ink-strong dark:text-white">
                   <span>{{ getItemTitle(item) }}</span>
                   <span
@@ -133,7 +133,7 @@
               </div>
             </div>
             <!-- Right: value -->
-            <div class="text-right">
+            <div class="min-w-0 break-all text-right tabular-nums">
               <p :class="['text-sm font-semibold', getValueColor(item)]">
                 {{ formatValue(item) }}
               </p>

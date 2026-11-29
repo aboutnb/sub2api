@@ -1,6 +1,6 @@
 <template>
-  <div class="mb-4 flex items-center justify-between rounded-lg bg-primary-50 p-3 dark:bg-primary-900/20">
-    <div class="flex flex-wrap items-center gap-2">
+  <div v-if="totalResults > 0 || selectedIds.length > 0" class="account-bulk-actions mb-4 border-b border-line py-3" :class="selectedIds.length ? 'space-y-2' : 'flex flex-wrap items-center justify-between gap-2'">
+    <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       <span v-if="allResultsSelected" class="text-sm font-medium text-primary-900 dark:text-primary-100">
         {{ t('admin.accounts.bulkActions.selectedAll', { count: selectedIds.length }) }}
       </span>
@@ -12,18 +12,19 @@
       </span>
       <template v-if="selectedIds.length > 0">
         <button
+          type="button"
           @click="$emit('select-page')"
-          class="text-xs font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200"
+          class="btn btn-ghost btn-sm"
         >
           {{ t('admin.accounts.bulkActions.selectCurrentPage') }}
         </button>
       </template>
       <template v-if="!allResultsSelected && totalResults > selectedIds.length">
-        <span v-if="selectedIds.length > 0" class="text-ink-muted dark:text-primary-800">•</span>
         <button
+          type="button"
           :disabled="selectingAll"
           @click="$emit('select-all-results')"
-          class="text-xs font-medium text-primary-700 hover:text-primary-800 disabled:cursor-not-allowed disabled:opacity-60 dark:text-primary-300 dark:hover:text-primary-200"
+          class="btn btn-ghost btn-sm"
         >
           {{
             selectingAll
@@ -33,27 +34,27 @@
         </button>
       </template>
       <template v-if="selectedIds.length > 0">
-        <span class="text-ink-muted dark:text-primary-800">•</span>
         <button
+          type="button"
           @click="$emit('clear')"
-          class="text-xs font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200"
+          class="btn btn-ghost btn-sm"
         >
           {{ t('admin.accounts.bulkActions.clear') }}
         </button>
       </template>
     </div>
-    <div class="flex gap-2">
+    <div class="flex min-w-0 flex-wrap items-center gap-2">
       <template v-if="selectedIds.length > 0">
-        <button @click="$emit('delete')" class="btn btn-danger btn-sm">{{ t('admin.accounts.bulkActions.delete') }}</button>
-        <button @click="$emit('reset-status')" class="btn btn-secondary btn-sm">{{ t('admin.accounts.bulkActions.resetStatus') }}</button>
-        <button @click="$emit('refresh-token')" class="btn btn-secondary btn-sm">{{ t('admin.accounts.bulkActions.refreshToken') }}</button>
-        <button @click="$emit('probe-upstream-billing')" class="btn btn-secondary btn-sm">{{ t('admin.accounts.bulkActions.probeUpstreamBilling') }}</button>
-        <button @click="$emit('toggle-schedulable', true)" class="btn btn-success btn-sm">{{ t('admin.accounts.bulkActions.enableScheduling') }}</button>
-        <button @click="$emit('toggle-schedulable', false)" class="btn btn-warning btn-sm">{{ t('admin.accounts.bulkActions.disableScheduling') }}</button>
-        <button @click="$emit('batch-test')" class="btn btn-secondary btn-sm">{{ t('admin.accounts.bulkActions.batchTest') }}</button>
-        <button @click="$emit('edit-selected')" class="btn btn-primary btn-sm">{{ t('admin.accounts.bulkActions.edit') }}</button>
+        <button type="button" @click="$emit('edit-selected')" class="btn btn-primary btn-sm">{{ t('admin.accounts.bulkActions.edit') }}</button>
+        <button type="button" @click="$emit('reset-status')" class="btn btn-ghost btn-sm">{{ t('admin.accounts.bulkActions.resetStatus') }}</button>
+        <button type="button" @click="$emit('refresh-token')" class="btn btn-ghost btn-sm">{{ t('admin.accounts.bulkActions.refreshToken') }}</button>
+        <button type="button" @click="$emit('probe-upstream-billing')" class="btn btn-ghost btn-sm">{{ t('admin.accounts.bulkActions.probeUpstreamBilling') }}</button>
+        <button type="button" @click="$emit('toggle-schedulable', true)" class="btn btn-ghost btn-sm">{{ t('admin.accounts.bulkActions.enableScheduling') }}</button>
+        <button type="button" @click="$emit('toggle-schedulable', false)" class="btn btn-ghost btn-sm text-amber-700 dark:text-amber-300">{{ t('admin.accounts.bulkActions.disableScheduling') }}</button>
+        <button type="button" @click="$emit('batch-test')" class="btn btn-ghost btn-sm">{{ t('admin.accounts.bulkActions.batchTest') }}</button>
+        <button type="button" @click="$emit('delete')" class="btn btn-ghost text-danger">{{ t('admin.accounts.bulkActions.delete') }}</button>
       </template>
-      <button @click="$emit('edit-filtered')" class="btn btn-primary btn-sm">
+      <button v-if="totalResults > 0" type="button" @click="$emit('edit-filtered')" class="btn btn-sm" :class="selectedIds.length ? 'btn-ghost' : 'btn-primary'">
         {{ t('admin.accounts.bulkEdit.submit') }}
       </button>
     </div>
@@ -86,3 +87,11 @@ defineEmits([
 
 const { t } = useI18n()
 </script>
+
+<style scoped>
+.account-bulk-actions .btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+</style>

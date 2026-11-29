@@ -17,10 +17,9 @@
         </div>
       </header>
 
-      <div class="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-center dark:border-line">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div class="flex flex-wrap items-center justify-between gap-3">
           <Select v-model="currentFilter" :options="statusFilters" class="w-full sm:w-40" @change="handlePageChange(1)" />
-          <div v-if="invoiceConfig.enabled" class="flex flex-1 items-center gap-2 sm:justify-end">
+          <div v-if="invoiceConfig.enabled" class="flex flex-wrap items-center gap-2">
             <button class="btn btn-secondary flex-1 sm:flex-none" @click="openInvoiceRecords">
               <Icon name="document" size="md" />
               <span>{{ t('payment.invoice.records') }}</span>
@@ -30,7 +29,6 @@
               <span>{{ t('payment.invoice.apply') }}</span>
             </button>
           </div>
-        </div>
       </div>
 
       <section
@@ -55,7 +53,7 @@
         </div>
       </section>
 
-      <div v-if="invoiceSelectionMode && !invoiceDraft" data-test="invoice-selection-bar" class="sticky top-3 z-20 border-l-2 border-primary-500 bg-white p-4 shadow-md dark:bg-surface">
+      <div v-if="invoiceSelectionMode && !invoiceDraft" data-test="invoice-selection-bar" class="sticky top-3 z-20 rounded-lg bg-surface p-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div class="min-w-0 sm:w-64">
             <p class="mb-2 text-xs font-medium text-ink-muted dark:text-ink-muted">
@@ -64,12 +62,11 @@
             <div
               v-if="invoiceAllowsFeePayerChoice"
               data-test="invoice-tax-mode"
-              class="grid grid-cols-2 rounded-md bg-surface-muted p-1 dark:bg-surface-muted"
+              class="flex flex-wrap gap-2"
             >
               <button
                 type="button"
-                class="rounded px-2 py-1.5 text-xs font-medium transition-colors"
-                :class="!invoiceNeedPayTax ? 'bg-white text-gray-950 shadow-sm dark:bg-surface dark:text-white' : 'text-ink dark:text-ink-muted'"
+                class="btn btn-ghost"
                 :aria-pressed="!invoiceNeedPayTax"
                 @click="invoiceNeedPayTax = false"
               >
@@ -77,8 +74,7 @@
               </button>
               <button
                 type="button"
-                class="rounded px-2 py-1.5 text-xs font-medium transition-colors"
-                :class="invoiceNeedPayTax ? 'bg-white text-gray-950 shadow-sm dark:bg-surface dark:text-white' : 'text-ink dark:text-ink-muted'"
+                class="btn btn-ghost"
                 :aria-pressed="invoiceNeedPayTax"
                 @click="invoiceNeedPayTax = true"
               >
@@ -148,17 +144,18 @@
             </label>
             <button
               v-else-if="invoiceConfig.enabled && isInvoiceEligibleOrder(row)"
-              class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-950/30"
+              type="button"
+              class="btn btn-ghost"
               @click="startInvoiceSelection(row.id)"
             >
               <Icon name="plus" size="sm" />
               <span>{{ t('payment.invoice.apply') }}</span>
             </button>
-            <button v-if="row.status === 'PENDING'" @click="handleCancel(row.id)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-yellow-600 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-900/20">
+            <button v-if="row.status === 'PENDING'" type="button" @click="handleCancel(row.id)" class="btn btn-ghost text-warning">
               <Icon name="x" size="sm" />
               <span>{{ t('payment.orders.cancel') }}</span>
             </button>
-            <button v-if="canRequestRefund(row)" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-ink hover:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-700">
+            <button v-if="canRequestRefund(row)" type="button" @click="openRefundDialog(row)" class="btn btn-ghost">
               <Icon name="dollar" size="sm" />
               <span>{{ t('payment.orders.requestRefund') }}</span>
             </button>
@@ -299,10 +296,7 @@
                     type="button"
                     data-test="invoice-tax-payment-option"
                     :aria-pressed="selectedTaxOrderNo === paymentOption.taxOrderNo"
-                    class="group flex h-14 min-w-0 items-center gap-3 rounded-md border px-3 text-left transition-colors"
-                    :class="selectedTaxOrderNo === paymentOption.taxOrderNo
-                      ? 'border-primary-500 bg-primary-50/50 ring-1 ring-primary-500/20 dark:bg-primary-950/20'
-                      : 'border-line bg-transparent hover:border-line-strong dark:border-line-strong dark:hover:border-line-strong'"
+                    class="btn btn-ghost min-w-0 text-left"
                     @click="openInvoiceTaxPayment(paymentOption)"
                   >
                     <img :src="invoicePaymentMethodIcon(paymentOption.channel)" alt="" class="h-7 w-7 shrink-0 object-contain" />
@@ -310,9 +304,7 @@
                       <span class="block truncate text-sm font-semibold text-ink-strong dark:text-white">{{ taxChannelLabel(paymentOption.channel) }}</span>
                       <span class="mt-0.5 block text-xs text-ink-muted dark:text-ink-muted">{{ t('payment.invoice.openCashier') }}</span>
                     </span>
-                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors group-hover:bg-surface-muted group-hover:text-ink dark:group-hover:bg-dark-700 dark:group-hover:text-gray-200">
-                      <Icon name="externalLink" size="sm" />
-                    </span>
+                    <Icon name="externalLink" size="sm" class="text-ink-muted" />
                   </button>
                 </div>
               </div>
@@ -349,14 +341,13 @@
             <div>
               <h4 class="text-sm font-semibold text-gray-950 dark:text-white">{{ t('payment.invoice.buyerType') }}</h4>
             </div>
-            <div class="grid grid-cols-2 rounded-lg bg-surface-muted p-1 dark:bg-surface">
+            <div class="flex flex-wrap items-start gap-2">
               <button
                 v-for="type in invoiceBuyerTypes"
                 :key="type.value"
                 type="button"
                 :aria-pressed="invoiceForm.buyer_type === type.value"
-                class="rounded-md px-3 py-2 text-sm font-medium transition-colors"
-                :class="invoiceForm.buyer_type === type.value ? 'bg-white text-gray-950 shadow-sm dark:bg-surface-muted dark:text-white' : 'text-ink dark:text-ink-muted'"
+                class="btn btn-ghost"
                 @click="invoiceForm.buyer_type = type.value"
               >
                 {{ type.label }}
@@ -487,7 +478,7 @@
                 </button>
                 <button
                   v-else
-                  class="btn btn-ghost btn-sm text-red-600 dark:text-red-400"
+                  class="btn btn-ghost text-danger"
                   :disabled="invoiceActionId === application.id"
                   @click="cancelInvoiceApplication(application)"
                 >
@@ -524,7 +515,8 @@
                   <div class="flex justify-end gap-2">
                     <button
                       v-if="application.status === 'awaiting_tax_payment'"
-                      class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-950/30"
+                      type="button"
+                      class="btn btn-ghost"
                       :disabled="invoiceActionId === application.id"
                       @click="continueInvoicePayment(application)"
                     >
@@ -533,7 +525,8 @@
                     </button>
                     <button
                       v-if="application.status === 'completed'"
-                      class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-950/30"
+                      type="button"
+                      class="btn btn-ghost"
                       :disabled="invoiceActionId === application.id"
                       @click="downloadInvoice(application)"
                     >
@@ -542,7 +535,8 @@
                     </button>
                     <button
                       v-if="application.status === 'awaiting_tax_payment' || application.status === 'pending' || application.status === 'approved'"
-                      class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+                      type="button"
+                      class="btn btn-ghost text-danger"
                       :disabled="invoiceActionId === application.id"
                       @click="cancelInvoiceApplication(application)"
                     >
@@ -563,6 +557,19 @@
         </div>
       </div>
     </BaseDialog>
+    <ConfirmDialog
+      :show="!!invoiceCancelTarget"
+      :title="t('payment.invoice.cancelApplication')"
+      :message="t('payment.invoice.confirmCancelApplication')"
+      :confirm-text="t('payment.invoice.cancelApplication')"
+      :pending="invoiceActionId !== null"
+      danger
+      @confirm="confirmCancelInvoiceApplication"
+      @cancel="invoiceCancelTarget = null"
+    >
+      <p v-if="invoiceCancelTarget" class="break-all font-mono text-sm text-ink-muted">{{ invoiceCancelTarget.external_id || `#${invoiceCancelTarget.id}` }}</p>
+      <p v-if="invoiceCancelError" role="alert" class="text-sm text-red-600 dark:text-red-300">{{ invoiceCancelError }}</p>
+    </ConfirmDialog>
   </AppLayout>
 </template>
 
@@ -586,6 +593,7 @@ import type {
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import OrderTable from '@/components/payment/OrderTable.vue'
@@ -627,6 +635,8 @@ const invoiceRecordTotal = ref(0)
 const invoiceRecordPage = ref(1)
 const invoiceRecordPageSize = 20
 const invoiceActionId = ref<number | null>(null)
+const invoiceCancelTarget = ref<InvoiceApplication | null>(null)
+const invoiceCancelError = ref('')
 const invoiceForm = reactive<InvoiceApplyRequest>({
   buyer_type: 'company',
   title: '',
@@ -1006,16 +1016,24 @@ async function changeInvoiceRecordPage(delta: number) {
   await fetchInvoiceRecords()
 }
 
-async function cancelInvoiceApplication(application: InvoiceApplication) {
-  if (!window.confirm(t('payment.invoice.confirmCancelApplication'))) return
+function cancelInvoiceApplication(application: InvoiceApplication) {
+  if (invoiceActionId.value !== null) return
+  invoiceCancelError.value = ''
+  invoiceCancelTarget.value = application
+}
+async function confirmCancelInvoiceApplication() {
+  if (!invoiceCancelTarget.value || invoiceActionId.value !== null) return
+  const application = invoiceCancelTarget.value
+  invoiceCancelError.value = ''
   invoiceActionId.value = application.id
   try {
     await paymentAPI.cancelInvoice(application.id)
+    invoiceCancelTarget.value = null
     appStore.showSuccess(t('payment.invoice.applicationCanceled'))
     await fetchOrders()
     await fetchInvoiceRecords()
   } catch (err: unknown) {
-    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('payment.invoice.cancelFailed')))
+    invoiceCancelError.value = extractI18nErrorMessage(err, t, 'payment.errors', t('payment.invoice.cancelFailed'))
   } finally {
     invoiceActionId.value = null
   }

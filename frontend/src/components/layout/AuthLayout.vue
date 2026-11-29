@@ -38,7 +38,7 @@
         </div>
       </div>
 
-      <section class="auth-card p-5 sm:p-7">
+      <section class="auth-card query-controls p-5 sm:p-7">
         <slot />
       </section>
 
@@ -84,14 +84,7 @@ onMounted(() => {
   color: var(--av-ink, #172033);
 }
 
-.auth-backdrop {
-  background-image:
-    linear-gradient(var(--av-grid, rgba(23, 32, 51, 0.045)) 1px, transparent 1px),
-    linear-gradient(90deg, var(--av-grid, rgba(23, 32, 51, 0.045)) 1px, transparent 1px);
-  background-size: 32px 32px;
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.62) 56%, transparent 100%);
-  mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.62) 56%, transparent 100%);
-}
+.auth-backdrop { display: none; }
 
 .auth-theme-toggle {
   position: absolute;
@@ -103,11 +96,11 @@ onMounted(() => {
   min-height: 44px;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--av-ink, #172033);
+  border: 0;
   border-radius: 12px;
   background: var(--av-surface, #ffffff);
   color: var(--av-ink, #172033);
-  box-shadow: 3px 3px 0 var(--av-teal, #2fb9aa);
+  box-shadow: none;
 }
 
 .auth-theme-toggle:hover {
@@ -119,19 +112,7 @@ onMounted(() => {
   outline-offset: 2px;
 }
 
-.auth-pixels {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border: 1px solid var(--av-ink, #172033);
-  background: var(--av-teal, #2fb9aa);
-  box-shadow:
-    11px 0 0 var(--av-coral, #ff8a5c),
-    22px 0 0 var(--av-yellow, #f7c95c),
-    0 11px 0 var(--av-yellow, #f7c95c),
-    11px 11px 0 var(--av-teal, #2fb9aa);
-  opacity: 0.7;
-}
+.auth-pixels { display: none; }
 
 .auth-pixels-top {
   right: max(22px, 7vw);
@@ -147,10 +128,10 @@ onMounted(() => {
 .auth-brand-mark {
   width: 52px;
   height: 52px;
-  border: 2px solid var(--av-ink, #172033);
+  border: 0;
   border-radius: 13px;
   background: var(--av-surface, #ffffff);
-  box-shadow: 4px 4px 0 var(--av-coral, #ff8a5c);
+  box-shadow: none;
 }
 
 .auth-brand-name {
@@ -167,29 +148,13 @@ onMounted(() => {
 
 .auth-card {
   position: relative;
-  border: 2px solid var(--av-ink, #172033);
+  border: 0;
   border-radius: var(--av-radius-lg, 18px);
   background: var(--av-surface, #ffffff);
-  box-shadow: 6px 6px 0 rgba(23, 32, 51, 0.16);
+  box-shadow: none;
 }
 
-.auth-card::before {
-  content: '';
-  position: absolute;
-  top: 10px;
-  left: 22px;
-  width: 46px;
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    var(--av-teal, #2fb9aa) 0 18px,
-    transparent 18px 23px,
-    var(--av-coral, #ff8a5c) 23px 34px,
-    transparent 34px 39px,
-    var(--av-yellow, #f7c95c) 39px 46px
-  );
-}
+.auth-card::before { display: none; }
 
 .auth-footer {
   color: var(--av-ink-soft, #566074);
@@ -201,16 +166,16 @@ onMounted(() => {
 }
 
 :global(.dark) .auth-card {
-  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.38);
+  box-shadow: none;
 }
 
 @media (max-width: 420px) {
   .auth-card {
-    box-shadow: 4px 4px 0 rgba(23, 32, 51, 0.16);
+    box-shadow: none;
   }
 
   :global(.dark) .auth-card {
-    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.38);
+    box-shadow: none;
   }
 }
 
@@ -232,8 +197,6 @@ onMounted(() => {
   }
 
   .auth-card::before,
-  .auth-pixels {
-    display: none;
-  }
+  .auth-pixels { display: none; }
 }
 </style>

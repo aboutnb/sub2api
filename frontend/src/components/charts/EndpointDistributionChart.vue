@@ -1,5 +1,5 @@
 <template>
-  <div class="card p-4">
+  <div class="usage-analysis-panel">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-sm font-semibold text-ink-strong dark:text-white">
         {{ title || t('usage.endpointDistribution') }}
@@ -65,8 +65,14 @@
       <div class="h-48 w-48 shrink-0">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
+      <div
+        class="max-h-48 w-full min-w-0 flex-1 overflow-auto rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+        role="region"
+        tabindex="0"
+        :aria-label="title || t('usage.endpointDistribution')"
+      >
         <table class="w-full text-xs">
+          <caption class="sr-only">{{ title || t('usage.endpointDistribution') }}</caption>
           <thead>
             <tr class="text-ink-muted dark:text-ink-muted">
               <th class="pb-2 text-left">{{ t('usage.endpoint') }}</th>
@@ -84,12 +90,17 @@
                 :class="enableBreakdown ? 'cursor-pointer hover:bg-surface-muted dark:hover:bg-dark-700/40' : ''"
                 @click="enableBreakdown && toggleBreakdown(item.endpoint)"
               >
-                <td class="max-w-[180px] truncate py-1.5 font-medium" :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-ink-strong dark:text-white'" :title="item.endpoint">
-                  <span class="inline-flex items-center gap-1">
+                <td class="max-w-[180px] truncate py-1.5 font-medium text-ink-strong dark:text-white" :title="item.endpoint">
+                  <button v-if="enableBreakdown" type="button"
+                    class="btn btn-ghost justify-start text-left"
+                    :aria-expanded="expandedKey === item.endpoint"
+                    @click.stop="toggleBreakdown(item.endpoint)"
+                  >
                     <svg v-if="enableBreakdown && expandedKey === item.endpoint" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    {{ item.endpoint }}
-                  </span>
+                    <span class="truncate">{{ item.endpoint }}</span>
+                  </button>
+                  <span v-else>{{ item.endpoint }}</span>
                 </td>
                 <td class="py-1.5 text-right text-ink dark:text-ink-muted">
                   {{ formatNumber(item.requests) }}
@@ -185,8 +196,10 @@ const emit = defineEmits<{
 const expandedKey = ref<string | null>(null)
 const breakdownItems = ref<UserBreakdownItem[]>([])
 const breakdownLoading = ref(false)
+let breakdownRequest = 0
 
 const toggleBreakdown = async (endpoint: string) => {
+  const request = ++breakdownRequest
   if (expandedKey.value === endpoint) {
     expandedKey.value = null
     return
@@ -202,11 +215,11 @@ const toggleBreakdown = async (endpoint: string) => {
       endpoint,
       endpoint_type: props.source,
     })
-    breakdownItems.value = res.users || []
+    if (request === breakdownRequest) breakdownItems.value = res.users || []
   } catch {
-    breakdownItems.value = []
+    if (request === breakdownRequest) breakdownItems.value = []
   } finally {
-    breakdownLoading.value = false
+    if (request === breakdownRequest) breakdownLoading.value = false
   }
 }
 

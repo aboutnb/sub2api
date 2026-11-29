@@ -304,8 +304,10 @@ type OpsJobHeartbeat struct {
 }
 
 type OpsWindowStats struct {
-	StartTime time.Time `json:"start_time"`
-	EndTime   time.Time `json:"end_time"`
+	SLA             float64   `json:"sla"`
+	RequestCountSLA int64     `json:"request_count_sla"`
+	StartTime       time.Time `json:"start_time"`
+	EndTime         time.Time `json:"end_time"`
 
 	SuccessCount    int64 `json:"success_count"`
 	ErrorCountTotal int64 `json:"error_count_total"`

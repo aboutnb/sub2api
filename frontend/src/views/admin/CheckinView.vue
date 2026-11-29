@@ -1,48 +1,104 @@
 <template>
   <AppLayout>
-    <div class="mx-auto max-w-[1600px] space-y-6">
+    <div class="mx-auto min-w-0 max-w-[1600px] space-y-6">
       <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div class="mb-2 flex items-center gap-3">
-            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400">
+            <span class="flex h-7 w-7 items-center justify-center text-primary-600 dark:text-primary-400">
               <CheckinCenterIcon class="h-5 w-5" />
             </span>
             <h1 class="text-2xl font-bold tracking-tight text-ink-strong dark:text-white">{{ t('admin.checkin.title') }}</h1>
           </div>
           <p class="text-sm text-ink-muted dark:text-ink-muted">{{ t('admin.checkin.description') }}</p>
         </div>
-        <button type="button" class="btn btn-secondary self-start sm:self-auto" :disabled="loading" @click="load">
-          <Icon name="refresh" size="sm" class="mr-2" :class="{ 'animate-spin': loading }" />
+        <button type="button" class="btn btn-ghost self-start sm:self-auto" :disabled="loading" @click="load">
+          <Icon name="refresh" size="sm" class="mr-2 motion-reduce:animate-none" :class="{ 'animate-spin': loading }" />
           {{ t('common.refresh') }}
         </button>
       </header>
 
-      <div v-if="loadError" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300">{{ loadError }}</div>
+      <div v-if="loadError" role="alert" class="border-l-2 border-red-400 pl-3 text-sm text-red-700 dark:text-red-300">{{ loadError }}</div>
 
-      <section class="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <article v-for="item in overviewCards" :key="item.label" class="card p-5">
+      <section class="grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-5">
+        <article v-for="item in overviewCards" :key="item.label" class="min-w-0 border-l border-line pl-4">
           <p class="text-xs font-medium uppercase tracking-wide text-ink-muted dark:text-ink-muted">{{ item.label }}</p>
-          <p class="mt-2 text-2xl font-bold text-ink-strong dark:text-white" :class="item.tone">{{ item.value }}</p>
+          <p class="mt-2 text-xl font-semibold tabular-nums text-ink-strong [overflow-wrap:anywhere] dark:text-white" :class="item.tone">{{ item.value }}</p>
         </article>
       </section>
 
-      <section class="card overflow-hidden">
-        <div class="flex flex-col gap-4 border-b border-line px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-line">
+      <section class="min-w-0 space-y-4 border-t border-line pt-5">
+        <div>
+          <h2 class="text-lg font-semibold text-ink-strong dark:text-white">{{ t('admin.checkin.records') }}</h2>
+          <p class="mt-1 text-sm text-ink-muted dark:text-ink-muted">{{ t('admin.checkin.recordsHint') }}</p>
+        </div>
+        <div class="filter-toolbar">
+          <div class="filter-grid">
+          <label class="min-w-0 text-xs text-ink-muted">{{ t('admin.checkin.date') }}<input v-model="filters.date" type="date" class="input mt-1 w-full" @change="searchRecords" /></label>
+          <label class="min-w-0 text-xs text-ink-muted">{{ t('admin.checkin.email') }}<input v-model.trim="filters.email" type="search" class="input mt-1 w-full" @keyup.enter="searchRecords" /></label>
+          </div>
+          <div class="filter-actions">
+            <button type="button" class="btn btn-primary" :disabled="recordsLoading" @click="searchRecords"><Icon name="search" size="sm" class="mr-2" />{{ t('admin.checkin.search') }}</button>
+            <button type="button" class="btn btn-ghost" :disabled="recordsLoading" @click="resetFilters">{{ t('admin.checkin.reset') }}</button>
+          </div>
+        </div>
+        <div v-if="recordsError" role="alert" class="border-l-2 border-red-400 pl-3 text-sm text-red-700 dark:text-red-300">{{ recordsError }}</div>
+        <div v-if="recordsLoading" class="flex justify-center p-12"><LoadingSpinner /></div>
+        <div v-else-if="!records.length" class="p-12 text-center text-sm text-ink-muted dark:text-ink-muted">{{ t('admin.checkin.empty') }}</div>
+        <div v-else>
+          <div class="divide-y divide-line lg:hidden">
+            <article v-for="record in records" :key="record.id" class="min-w-0 space-y-3 py-4 text-sm [overflow-wrap:anywhere]">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0"><p class="font-medium text-ink-strong">{{ record.user_email || `#${record.user_id}` }}</p><p class="mt-1 text-xs text-ink-muted">ID {{ record.user_id }}</p></div>
+                <span class="badge shrink-0" :class="record.mode === 'lucky' ? 'badge-warning' : 'badge-success'">{{ record.mode === 'lucky' ? t('admin.checkin.luckyLabel') : t('admin.checkin.normalLabel') }}</span>
+              </div>
+              <p class="text-xs text-ink-muted">{{ record.checkin_date.slice(0, 10) }} · {{ formatDate(record.checked_in_at) }}</p>
+              <dl class="grid grid-cols-2 gap-x-4 gap-y-3">
+                <div class="min-w-0"><dt class="text-xs text-ink-muted">{{ t('admin.checkin.randomValue') }}</dt><dd class="mt-1 font-mono">{{ randomValue(record) }}</dd></div>
+                <div class="min-w-0"><dt class="text-xs text-ink-muted">{{ t('admin.checkin.change') }}</dt><dd class="mt-1 font-mono font-semibold" :class="record.reward_amount >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">{{ signedMoney(record.reward_amount) }}</dd></div>
+                <div class="min-w-0"><dt class="text-xs text-ink-muted">{{ t('admin.checkin.before') }}</dt><dd class="mt-1 font-mono">{{ money(record.balance_before) }}</dd></div>
+                <div class="min-w-0"><dt class="text-xs text-ink-muted">{{ t('admin.checkin.after') }}</dt><dd class="mt-1 font-mono font-semibold">{{ money(record.balance_after) }}</dd></div>
+              </dl>
+            </article>
+          </div>
+          <div class="hidden overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 lg:block" role="region" tabindex="0" :aria-label="t('admin.checkin.records')">
+          <table class="min-w-[1050px] w-full text-left text-sm">
+            <thead class="bg-surface-muted text-xs uppercase tracking-wide text-ink-muted dark:bg-surface dark:text-ink-muted">
+              <tr><th class="px-5 py-3">{{ t('admin.checkin.checkedAt') }}</th><th class="px-5 py-3">{{ t('admin.checkin.user') }}</th><th class="px-5 py-3">{{ t('admin.checkin.mode') }}</th><th class="px-5 py-3">{{ t('admin.checkin.randomValue') }}</th><th class="px-5 py-3">{{ t('admin.checkin.before') }}</th><th class="px-5 py-3">{{ t('admin.checkin.change') }}</th><th class="px-5 py-3">{{ t('admin.checkin.after') }}</th></tr>
+            </thead>
+            <tbody class="divide-y divide-line dark:divide-line">
+              <tr v-for="record in records" :key="record.id" class="text-ink dark:text-ink">
+                <td class="whitespace-nowrap px-5 py-4"><strong class="text-ink-strong dark:text-white">{{ record.checkin_date.slice(0, 10) }}</strong><br /><span class="text-xs text-ink-muted">{{ formatDate(record.checked_in_at) }}</span></td>
+                <td class="px-5 py-4"><span class="font-medium text-ink-strong dark:text-white">{{ record.user_email || `#${record.user_id}` }}</span><br /><span class="text-xs text-ink-muted">ID {{ record.user_id }}</span></td>
+                <td class="px-5 py-4"><span class="badge" :class="record.mode === 'lucky' ? 'badge-warning' : 'badge-success'">{{ record.mode === 'lucky' ? t('admin.checkin.luckyLabel') : t('admin.checkin.normalLabel') }}</span></td>
+                <td class="px-5 py-4 font-mono">{{ randomValue(record) }}</td>
+                <td class="px-5 py-4 font-mono">{{ money(record.balance_before) }}</td>
+                <td class="px-5 py-4 font-mono font-semibold" :class="record.reward_amount >= 0 ? 'text-emerald-600' : 'text-rose-600'">{{ signedMoney(record.reward_amount) }}</td>
+                <td class="px-5 py-4 font-mono font-semibold text-ink-strong dark:text-white">{{ money(record.balance_after) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+        <Pagination v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="loadRecords" @update:pageSize="handlePageSizeChange" />
+      </section>
+
+      <section class="min-w-0 border-t border-line pt-5">
+        <div class="flex flex-col gap-4 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 class="text-lg font-semibold text-ink-strong dark:text-white">{{ t('admin.checkin.title') }}</h2>
             <p class="mt-1 text-sm text-ink-muted dark:text-ink-muted">{{ t('admin.checkin.configHint') }}</p>
           </div>
           <div v-if="config" class="text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.checkin.version', { version: config.config_version }) }}</div>
         </div>
-        <form class="space-y-5 p-5 sm:p-6" @submit.prevent="saveConfig">
-          <div class="flex items-center justify-between rounded-xl bg-surface-muted p-4 dark:bg-surface">
+        <form class="min-w-0 space-y-5" @submit.prevent="saveConfig">
+          <div class="flex items-center justify-between gap-4 py-3">
             <div>
               <p class="font-medium text-ink-strong dark:text-white">{{ t('admin.checkin.enabled') }}</p>
               <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.checkin.enabledHint') }}</p>
             </div>
             <Toggle v-model="form.enabled" :aria-label="t('admin.checkin.enabled')" />
           </div>
-          <div class="flex items-center justify-between rounded-xl border border-cyan-200 bg-cyan-50/60 p-4 dark:border-cyan-900/50 dark:bg-cyan-950/20">
+          <div class="flex items-center justify-between gap-4 border-b border-line pb-5">
             <div>
               <p class="font-medium text-ink-strong dark:text-white">{{ t('admin.checkin.turnstileEnabled') }}</p>
               <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.checkin.turnstileEnabledHint') }}</p>
@@ -50,7 +106,7 @@
             <Toggle v-model="form.turnstile_enabled" data-testid="checkin-turnstile-toggle" :aria-label="t('admin.checkin.turnstileEnabled')" />
           </div>
           <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <div class="rounded-xl border border-line p-4 dark:border-line">
+            <div class="min-w-0 py-3 lg:pr-5">
               <div class="flex items-center justify-between gap-4">
                 <h3 class="font-medium text-ink-strong dark:text-white">{{ t('admin.checkin.normal') }}</h3>
                 <div class="flex items-center gap-2">
@@ -63,7 +119,7 @@
                 <label class="text-sm text-ink dark:text-ink">{{ t('admin.checkin.normalMax') }}<input v-model="form.normal_max" class="input mt-2" type="number" min="0" max="100" step="0.01" :disabled="!form.normal_enabled" /></label>
               </div>
             </div>
-            <div class="rounded-xl border border-line p-4 dark:border-line">
+            <div class="min-w-0 border-t border-line py-3 lg:border-l lg:border-t-0 lg:pl-5">
               <div class="flex items-center justify-between gap-4">
                 <div>
                   <h3 class="font-medium text-ink-strong dark:text-white">{{ t('admin.checkin.lucky') }}</h3>
@@ -75,9 +131,9 @@
                 </div>
               </div>
               <div class="mt-4" :class="{ 'opacity-50': !form.lucky_enabled }">
-                <div class="grid grid-cols-2 rounded-lg bg-surface-muted p-1 dark:bg-surface" role="group" :aria-label="t('admin.checkin.luckyType')">
-                  <button type="button" class="min-h-11 px-3 text-xs font-medium" :class="form.lucky_reward_type === 'multiplier' ? 'rounded-md bg-white text-ink-strong shadow-sm dark:bg-surface-muted dark:text-white' : 'text-ink-muted dark:text-ink-muted'" :aria-pressed="form.lucky_reward_type === 'multiplier'" :disabled="!form.lucky_enabled" @click="form.lucky_reward_type = 'multiplier'">{{ t('admin.checkin.luckyMultiplier') }}</button>
-                  <button type="button" class="min-h-11 px-3 text-xs font-medium" :class="form.lucky_reward_type === 'amount' ? 'rounded-md bg-white text-ink-strong shadow-sm dark:bg-surface-muted dark:text-white' : 'text-ink-muted dark:text-ink-muted'" :aria-pressed="form.lucky_reward_type === 'amount'" :disabled="!form.lucky_enabled" @click="form.lucky_reward_type = 'amount'">{{ t('admin.checkin.luckyAmount') }}</button>
+                <div class="flex flex-wrap gap-2" role="group" :aria-label="t('admin.checkin.luckyType')">
+                  <button type="button" class="btn btn-ghost" :aria-pressed="form.lucky_reward_type === 'multiplier'" :disabled="!form.lucky_enabled" @click="form.lucky_reward_type = 'multiplier'">{{ t('admin.checkin.luckyMultiplier') }}</button>
+                  <button type="button" class="btn btn-ghost" :aria-pressed="form.lucky_reward_type === 'amount'" :disabled="!form.lucky_enabled" @click="form.lucky_reward_type = 'amount'">{{ t('admin.checkin.luckyAmount') }}</button>
                 </div>
                 <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                   <div>
@@ -108,7 +164,7 @@
                     </button>
                   </div>
                   <div class="mt-3 space-y-2">
-                    <div v-for="(tier, index) in activePositiveTiers" :key="index" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,.9fr)_5.25rem_2rem]" :data-testid="`positive-tier-${index}`">
+                    <div v-for="(tier, index) in activePositiveTiers" :key="index" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,.9fr)_5.25rem_auto]" :data-testid="`positive-tier-${index}`">
                       <label class="col-start-1 row-start-1 min-w-0 text-xs text-ink-muted dark:text-ink-muted sm:col-auto sm:row-auto">{{ t('admin.checkin.tierMin') }}<input v-model="tier.min" class="input mt-1 h-9 px-2 text-sm" type="number" min="0.01" :max="activePositiveMax" step="0.01" :disabled="!form.lucky_enabled" /></label>
                       <label class="col-start-2 row-start-1 min-w-0 text-xs text-ink-muted dark:text-ink-muted sm:col-auto sm:row-auto">{{ t('admin.checkin.tierMax') }}<input v-model="tier.max" class="input mt-1 h-9 px-2 text-sm" type="number" min="0.01" :max="activePositiveMax" step="0.01" :disabled="!form.lucky_enabled" /></label>
                       <label class="col-start-1 row-start-2 min-w-0 text-xs text-ink-muted dark:text-ink-muted sm:col-auto sm:row-auto">{{ t('admin.checkin.tierWeight') }}<input v-model="tier.weight" class="input mt-1 h-9 px-2 text-sm" type="number" min="0.01" max="10000" step="0.01" :disabled="!form.lucky_enabled" /></label>
@@ -116,7 +172,7 @@
                         <p class="text-[10px] text-ink-muted">{{ t('admin.checkin.effective') }}</p>
                         <p class="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400" :data-testid="`positive-tier-probability-${index}`">{{ effectiveTierProbability(tier) }}%</p>
                       </div>
-                      <button type="button" class="col-start-3 row-span-2 row-start-1 mb-0.5 flex h-9 w-8 self-center items-center justify-center text-ink-muted hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-30 sm:col-auto sm:row-auto sm:self-auto" :title="t('admin.checkin.removeTier')" :aria-label="t('admin.checkin.removeTier')" :disabled="!form.lucky_enabled || activePositiveTiers.length <= 1" @click="removePositiveTier(index)">
+                      <button type="button" class="btn btn-ghost btn-icon col-start-3 row-span-2 row-start-1 mb-0.5 self-center sm:col-auto sm:row-auto sm:self-auto" :title="t('admin.checkin.removeTier')" :aria-label="t('admin.checkin.removeTier')" :disabled="!form.lucky_enabled || activePositiveTiers.length <= 1" @click="removePositiveTier(index)">
                         <Icon name="trash" size="sm" />
                       </button>
                     </div>
@@ -129,7 +185,7 @@
               </div>
             </div>
           </div>
-          <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-900/50 dark:bg-amber-950/10">
+          <div class="border-t border-line pt-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <h3 class="font-medium text-ink-strong dark:text-white">{{ t('admin.checkin.unrechargedTitle') }}</h3>
@@ -197,42 +253,6 @@
         </form>
       </section>
 
-      <section class="card overflow-hidden">
-        <div class="border-b border-line px-5 py-5 dark:border-line sm:px-6">
-          <h2 class="text-lg font-semibold text-ink-strong dark:text-white">{{ t('admin.checkin.records') }}</h2>
-          <p class="mt-1 text-sm text-ink-muted dark:text-ink-muted">{{ t('admin.checkin.recordsHint') }}</p>
-        </div>
-        <div class="flex flex-col gap-3 border-b border-line p-5 sm:flex-row sm:items-end dark:border-line sm:px-6">
-          <label class="w-full text-sm text-ink dark:text-ink sm:w-48">{{ t('admin.checkin.date') }}<input v-model="filters.date" type="date" class="input mt-2" @change="searchRecords" /></label>
-          <label class="w-full text-sm text-ink dark:text-ink sm:w-64">{{ t('admin.checkin.email') }}<input v-model.trim="filters.email" type="search" class="input mt-2" @keyup.enter="searchRecords" /></label>
-          <div class="flex gap-2">
-            <button type="button" class="btn btn-primary" @click="searchRecords"><Icon name="search" size="sm" class="mr-2" />{{ t('admin.checkin.search') }}</button>
-            <button type="button" class="btn btn-secondary" @click="resetFilters">{{ t('admin.checkin.reset') }}</button>
-          </div>
-        </div>
-        <div v-if="recordsError" class="border-b border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300 sm:px-6">{{ recordsError }}</div>
-        <div v-if="recordsLoading" class="flex justify-center p-12"><LoadingSpinner /></div>
-        <div v-else-if="!records.length" class="p-12 text-center text-sm text-ink-muted dark:text-ink-muted">{{ t('admin.checkin.empty') }}</div>
-        <div v-else class="overflow-x-auto">
-          <table class="min-w-[1050px] w-full text-left text-sm">
-            <thead class="bg-surface-muted text-xs uppercase tracking-wide text-ink-muted dark:bg-surface dark:text-ink-muted">
-              <tr><th class="px-5 py-3">{{ t('admin.checkin.checkedAt') }}</th><th class="px-5 py-3">{{ t('admin.checkin.user') }}</th><th class="px-5 py-3">{{ t('admin.checkin.mode') }}</th><th class="px-5 py-3">{{ t('admin.checkin.randomValue') }}</th><th class="px-5 py-3">{{ t('admin.checkin.before') }}</th><th class="px-5 py-3">{{ t('admin.checkin.change') }}</th><th class="px-5 py-3">{{ t('admin.checkin.after') }}</th></tr>
-            </thead>
-            <tbody class="divide-y divide-line dark:divide-line">
-              <tr v-for="record in records" :key="record.id" class="text-ink dark:text-ink">
-                <td class="whitespace-nowrap px-5 py-4"><strong class="text-ink-strong dark:text-white">{{ record.checkin_date.slice(0, 10) }}</strong><br /><span class="text-xs text-ink-muted">{{ formatDate(record.checked_in_at) }}</span></td>
-                <td class="px-5 py-4"><span class="font-medium text-ink-strong dark:text-white">{{ record.user_email || `#${record.user_id}` }}</span><br /><span class="text-xs text-ink-muted">ID {{ record.user_id }}</span></td>
-                <td class="px-5 py-4"><span class="badge" :class="record.mode === 'lucky' ? 'badge-warning' : 'badge-success'">{{ record.mode === 'lucky' ? t('admin.checkin.luckyLabel') : t('admin.checkin.normalLabel') }}</span></td>
-                <td class="px-5 py-4 font-mono">{{ randomValue(record) }}</td>
-                <td class="px-5 py-4 font-mono">{{ money(record.balance_before) }}</td>
-                <td class="px-5 py-4 font-mono font-semibold" :class="record.reward_amount >= 0 ? 'text-emerald-600' : 'text-rose-600'">{{ signedMoney(record.reward_amount) }}</td>
-                <td class="px-5 py-4 font-mono font-semibold text-ink-strong dark:text-white">{{ money(record.balance_after) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <Pagination v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="loadRecords" @update:pageSize="handlePageSizeChange" />
-      </section>
     </div>
     <TotpStepUpDialog :controller="checkinStepUp" />
   </AppLayout>

@@ -25,6 +25,7 @@ const openAICompactSSEKeepaliveKey = "openai_compact_sse_keepalive"
 // 原 JSON+状态码链路（Codex 按 HTTP 状态码重试）；首拍之后状态码固化为 200，
 // 后续错误由写回方降级为 response.failed 流内终止事件。
 type openAICompactSSEKeepalive struct {
+	paused  bool
 	mu      sync.Mutex
 	writer  gin.ResponseWriter
 	started bool

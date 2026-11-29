@@ -38,7 +38,7 @@ export default function ProfileImportUrlModal({
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 shrink-0 rounded-full p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/[0.06] dark:hover:text-gray-200"
+          className="studio-quiet-action studio-icon-action absolute right-4 top-4"
           aria-label="关闭"
         >
           <CloseIcon className="h-5 w-5" />
@@ -76,13 +76,13 @@ export default function ProfileImportUrlModal({
         <div className="flex gap-2">
           <button
             onClick={() => onCopy(false)}
-            className="flex-1 py-2 rounded-xl border border-gray-200 dark:border-white/[0.08] text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] transition"
+            className="studio-quiet-action flex-1"
           >
             不包含
           </button>
           <button
             onClick={() => onCopy(true)}
-            className="flex-1 py-2 rounded-xl bg-blue-500 text-white text-sm font-medium hover:bg-blue-600 transition shadow-sm shadow-blue-500/20"
+            className="studio-quiet-action studio-primary-action flex-1"
           >
             包含 API Key
           </button>

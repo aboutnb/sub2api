@@ -1,15 +1,23 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
+    <div class="subscription-workspace space-y-6">
       <!-- Loading State -->
-      <div v-if="loading" class="flex justify-center py-12">
+      <div v-if="loading" role="status" :aria-label="t('common.loading')" class="flex justify-center py-12">
         <div
           class="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"
         ></div>
       </div>
 
+      <div v-else-if="loadFailed" role="alert" class="flex flex-col items-center gap-4 px-4 py-12 text-center">
+        <p class="text-sm text-ink-muted">{{ t('userSubscriptions.failedToLoad') }}</p>
+        <button type="button" class="btn btn-ghost btn-sm" @click="loadSubscriptions">
+          <Icon name="refresh" size="sm" />
+          {{ t('common.refresh') }}
+        </button>
+      </div>
+
       <!-- Empty State -->
-      <div v-else-if="subscriptions.length === 0" class="card p-12 text-center">
+      <div v-else-if="subscriptions.length === 0" class="px-4 py-12 text-center sm:py-16">
         <div
           class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-surface-muted dark:bg-surface-muted"
         >
@@ -28,25 +36,24 @@
         <div
           v-for="subscription in subscriptions"
           :key="subscription.id"
-          class="overflow-hidden rounded-2xl border bg-white dark:bg-surface"
-          :class="platformBorderClass(subscription.group?.platform || '')"
+          class="min-w-0 overflow-hidden rounded-xl bg-surface"
         >
           <!-- Header -->
           <div
-            class="flex items-center justify-between border-b border-line p-4 dark:border-line"
+            class="flex flex-col gap-3 p-4"
           >
-            <div class="flex items-center gap-3">
-              <div :class="['h-1.5 w-1.5 shrink-0 rounded-full', platformAccentDotClass(subscription.group?.platform || '')]" />
-              <div>
-                <div class="flex items-center gap-2">
-                  <h3 class="font-semibold text-ink-strong dark:text-white">
+            <div class="flex min-w-0 items-start gap-3">
+              <div :class="['mt-2 h-1.5 w-1.5 shrink-0 rounded-full', platformAccentDotClass(subscription.group?.platform || '')]" />
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="break-words font-semibold text-ink-strong dark:text-white">
                     {{ subscription.group?.name || `Group #${subscription.group_id}` }}
                   </h3>
-                  <span :class="['rounded-md border px-2 py-0.5 text-[11px] font-medium', platformBadgeClass(subscription.group?.platform || '')]">
+                  <span :class="['shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium', platformBadgeClass(subscription.group?.platform || '')]">
                     {{ platformLabel(subscription.group?.platform || '') }}
                   </span>
                 </div>
-                <p v-if="subscription.group?.description" class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">
+                <p v-if="subscription.group?.description" class="mt-0.5 break-words text-xs text-ink-muted dark:text-ink-muted">
                   {{ subscription.group.description }}
                 </p>
                 <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-muted dark:text-ink-muted">
@@ -57,7 +64,7 @@
                 </div>
               </div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center justify-between gap-2">
               <span
                 :class="[
                   'rounded-full px-2 py-0.5 text-xs font-medium',
@@ -72,7 +79,7 @@
               </span>
               <button
                 v-if="subscription.status === 'active'"
-                :class="['rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-colors', platformButtonClass(subscription.group?.platform || '')]"
+                class="btn btn-ghost btn-sm shrink-0"
                 @click="router.push({ path: '/purchase', query: { tab: 'subscription', group: String(subscription.group_id) } })"
               >
                 {{ t('payment.renewNow') }}
@@ -85,7 +92,7 @@
             <!-- Expiration Info -->
             <div
               v-if="subscriptionExpirationEnabled && subscription.expires_at"
-              class="flex items-center justify-between text-sm"
+              class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm"
             >
               <span class="text-ink-muted dark:text-ink-muted">{{
                 t('userSubscriptions.expires')
@@ -94,7 +101,7 @@
                 {{ formatExpirationDate(subscription.expires_at) }}
               </span>
             </div>
-            <div v-else class="flex items-center justify-between text-sm">
+            <div v-else class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
               <span class="text-ink-muted dark:text-ink-muted">{{
                 t('userSubscriptions.expires')
               }}</span>
@@ -105,19 +112,19 @@
 
             <!-- Daily Usage -->
             <div v-if="subscription.group?.daily_limit_usd" class="space-y-2">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <span class="text-sm font-medium text-ink dark:text-ink-muted">
                   {{ t('userSubscriptions.daily') }}
                 </span>
-                <span class="text-sm text-ink-muted dark:text-ink-muted">
+                <span class="min-w-0 break-words text-sm tabular-nums text-ink-muted dark:text-ink-muted">
                   ${{ (subscription.daily_usage_usd || 0).toFixed(2) }} / ${{
                     subscription.group.daily_limit_usd.toFixed(2)
                   }}
                 </span>
               </div>
-              <div class="relative h-2 overflow-hidden rounded-full bg-line dark:bg-line-strong">
+              <div class="relative h-1.5 overflow-hidden rounded-full bg-surface-muted" role="progressbar" :aria-label="`${subscription.group?.name || subscription.group_id} ${t('userSubscriptions.daily')}`" :aria-valuenow="parseFloat(getProgressWidth(subscription.daily_usage_usd, subscription.group.daily_limit_usd))" :aria-valuemin="0" :aria-valuemax="100">
                 <div
-                  class="absolute inset-y-0 left-0 rounded-full transition-all duration-300"
+                  class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 motion-reduce:transition-none"
                   :class="
                     getProgressBarClass(
                       subscription.daily_usage_usd,
@@ -142,19 +149,19 @@
 
             <!-- Weekly Usage -->
             <div v-if="subscription.group?.weekly_limit_usd" class="space-y-2">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <span class="text-sm font-medium text-ink dark:text-ink-muted">
                   {{ t('userSubscriptions.weekly') }}
                 </span>
-                <span class="text-sm text-ink-muted dark:text-ink-muted">
+                <span class="min-w-0 break-words text-sm tabular-nums text-ink-muted dark:text-ink-muted">
                   ${{ (subscription.weekly_usage_usd || 0).toFixed(2) }} / ${{
                     subscription.group.weekly_limit_usd.toFixed(2)
                   }}
                 </span>
               </div>
-              <div class="relative h-2 overflow-hidden rounded-full bg-line dark:bg-line-strong">
+              <div class="relative h-1.5 overflow-hidden rounded-full bg-surface-muted" role="progressbar" :aria-label="`${subscription.group?.name || subscription.group_id} ${t('userSubscriptions.weekly')}`" :aria-valuenow="parseFloat(getProgressWidth(subscription.weekly_usage_usd, subscription.group.weekly_limit_usd))" :aria-valuemin="0" :aria-valuemax="100">
                 <div
-                  class="absolute inset-y-0 left-0 rounded-full transition-all duration-300"
+                  class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 motion-reduce:transition-none"
                   :class="
                     getProgressBarClass(
                       subscription.weekly_usage_usd,
@@ -183,19 +190,19 @@
 
             <!-- Monthly Usage -->
             <div v-if="subscription.group?.monthly_limit_usd" class="space-y-2">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <span class="text-sm font-medium text-ink dark:text-ink-muted">
                   {{ t('userSubscriptions.monthly') }}
                 </span>
-                <span class="text-sm text-ink-muted dark:text-ink-muted">
+                <span class="min-w-0 break-words text-sm tabular-nums text-ink-muted dark:text-ink-muted">
                   ${{ (subscription.monthly_usage_usd || 0).toFixed(2) }} / ${{
                     subscription.group.monthly_limit_usd.toFixed(2)
                   }}
                 </span>
               </div>
-              <div class="relative h-2 overflow-hidden rounded-full bg-line dark:bg-line-strong">
+              <div class="relative h-1.5 overflow-hidden rounded-full bg-surface-muted" role="progressbar" :aria-label="`${subscription.group?.name || subscription.group_id} ${t('userSubscriptions.monthly')}`" :aria-valuenow="parseFloat(getProgressWidth(subscription.monthly_usage_usd, subscription.group.monthly_limit_usd))" :aria-valuemin="0" :aria-valuemax="100">
                 <div
-                  class="absolute inset-y-0 left-0 rounded-full transition-all duration-300"
+                  class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 motion-reduce:transition-none"
                   :class="
                     getProgressBarClass(
                       subscription.monthly_usage_usd,
@@ -229,7 +236,7 @@
                 !subscription.group?.weekly_limit_usd &&
                 !subscription.group?.monthly_limit_usd
               "
-              class="flex items-center justify-center rounded-xl border-2 border-emerald-200 bg-emerald-50 py-6 shadow-pixel-sm dark:border-emerald-800 dark:bg-emerald-900/20"
+              class="flex items-center justify-center gap-3 py-4"
             >
               <div class="flex items-center gap-3">
                 <span class="text-4xl text-emerald-600 dark:text-emerald-400">∞</span>
@@ -261,7 +268,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
-import { platformBorderClass, platformBadgeClass, platformButtonClass, platformLabel } from '@/utils/platformColors'
+import { platformBadgeClass, platformLabel } from '@/utils/platformColors'
 import {
   getExpirationDateRelation,
   getRemainingDurationParts,
@@ -288,6 +295,7 @@ const subscriptionExpirationEnabled = computed(
 
 const subscriptions = ref<UserSubscription[]>([])
 const loading = ref(true)
+const loadFailed = ref(false)
 
 function subscriptionHasPeakRate(subscription: UserSubscription): boolean {
   return hasPeakRate(subscription.group)
@@ -300,8 +308,10 @@ function subscriptionPeakRateLabel(subscription: UserSubscription): string {
 async function loadSubscriptions() {
   try {
     loading.value = true
+    loadFailed.value = false
     subscriptions.value = await subscriptionsAPI.getMySubscriptions()
   } catch (error) {
+    loadFailed.value = true
     console.error('Failed to load subscriptions:', error)
     appStore.showError(t('userSubscriptions.failedToLoad'))
   } finally {
@@ -311,7 +321,7 @@ async function loadSubscriptions() {
 
 function getProgressWidth(used: number | undefined, limit: number | null | undefined): string {
   if (!limit || limit === 0) return '0%'
-  const percentage = Math.min(((used || 0) / limit) * 100, 100)
+  const percentage = Math.max(0, Math.min(((used || 0) / limit) * 100, 100))
   return `${percentage}%`
 }
 
@@ -320,7 +330,7 @@ function getProgressBarClass(used: number | undefined, limit: number | null | un
   const percentage = ((used || 0) / limit) * 100
   if (percentage >= 90) return 'bg-red-500'
   if (percentage >= 70) return 'bg-orange-500'
-  return 'bg-green-500'
+  return 'bg-primary-500'
 }
 
 function formatExpirationDate(expiresAt: string): string {

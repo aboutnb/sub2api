@@ -3,32 +3,31 @@
     :show="show"
     :title="t('payment.admin.refundOrder')"
     width="normal"
+    :pending="submitting"
     @close="emit('cancel')"
   >
-    <form id="refund-form" @submit.prevent="handleSubmit" class="space-y-4">
+    <form id="refund-form" @submit.prevent="handleSubmit" class="query-controls space-y-4">
       <!-- Refund Request Info -->
       <div
         v-if="order?.refund_requested_at || order?.refund_request_reason"
-        class="rounded-lg border border-violet-200 bg-violet-50 p-3 dark:border-violet-800 dark:bg-violet-900/20"
+        class="border-b border-line pb-4"
       >
-        <div class="flex items-center gap-2 text-sm font-medium text-violet-700 dark:text-violet-300">
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+        <div class="flex items-center gap-2 text-sm font-medium text-ink-strong">
+          <Icon name="infoCircle" size="sm" />
           {{ t('payment.admin.refundRequestInfo') }}
         </div>
-        <div v-if="order?.refund_requested_at" class="mt-2 flex justify-between text-sm">
-          <span class="text-violet-600 dark:text-violet-400">{{ t('payment.admin.refundRequestedAt') }}</span>
-          <span class="text-violet-800 dark:text-violet-200">{{ formatDateTime(order.refund_requested_at) }}</span>
+        <div v-if="order?.refund_requested_at" class="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
+          <span class="text-ink-muted">{{ t('payment.admin.refundRequestedAt') }}</span>
+          <span class="text-ink">{{ formatDateTime(order.refund_requested_at) }}</span>
         </div>
-        <div v-if="order?.refund_request_reason" class="mt-1 text-sm">
-          <span class="text-violet-600 dark:text-violet-400">{{ t('payment.admin.refundRequestReason') }}:</span>
-          <span class="ml-1 text-violet-800 dark:text-violet-200">{{ order.refund_request_reason }}</span>
+        <div v-if="order?.refund_request_reason" class="mt-1 break-words text-sm">
+          <span class="text-ink-muted">{{ t('payment.admin.refundRequestReason') }}:</span>
+          <span class="ml-1 text-ink">{{ order.refund_request_reason }}</span>
         </div>
       </div>
 
       <!-- Order Info -->
-      <div class="rounded-lg bg-surface-muted p-3 dark:bg-surface-muted">
+      <div class="space-y-2 border-b border-line pb-4 tabular-nums [&>div]:flex-wrap [&>div]:gap-x-4 [&>div]:gap-y-1">
         <div class="flex justify-between text-sm">
           <span class="text-ink-muted dark:text-ink-muted">{{ t('payment.orders.orderId') }}</span>
           <span class="font-mono text-ink-strong dark:text-white">#{{ order?.id }}</span>
@@ -49,14 +48,14 @@
 
       <!-- Deduct Balance -->
       <div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <input
             id="deduct-balance"
             v-model="form.deduct_balance"
             type="checkbox"
-            class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500"
+            class="h-4 w-4 rounded border-line-strong accent-primary-600 focus:ring-primary-500"
           />
-          <label for="deduct-balance" class="text-sm text-ink dark:text-ink-muted">
+          <label for="deduct-balance" class="flex min-h-11 cursor-pointer items-center text-sm text-ink dark:text-ink-muted">
             {{ t('payment.admin.deductBalance') }}
           </label>
           <span class="text-xs text-ink-muted dark:text-ink-muted">{{ t('payment.admin.deductBalanceHint') }}</span>
@@ -64,11 +63,11 @@
 
         <!-- User Balance Info (when deduct_balance is checked) -->
         <div v-if="form.deduct_balance && userBalance != null" class="mt-3 grid grid-cols-2 gap-3">
-          <div class="rounded-lg bg-surface-muted p-3 text-sm dark:bg-surface-muted">
+          <div class="min-w-0 break-words text-sm">
             <div class="text-ink-muted dark:text-ink-muted">{{ t('payment.admin.userBalance') }}</div>
             <div class="mt-1 font-semibold text-ink-strong dark:text-white">{{ creditedAmountSymbol }}{{ userBalance.toFixed(2) }}</div>
           </div>
-          <div class="rounded-lg bg-surface-muted p-3 text-sm dark:bg-surface-muted">
+          <div class="min-w-0 break-words border-l border-line pl-3 text-sm">
             <div class="text-ink-muted dark:text-ink-muted">{{ t('payment.admin.orderAmount') }}</div>
             <div class="mt-1 font-semibold text-ink-strong dark:text-white">{{ creditedAmountSymbol }}{{ order?.amount?.toFixed(2) }}</div>
           </div>
@@ -77,7 +76,7 @@
         <!-- Insufficient balance warning -->
         <div
           v-if="form.deduct_balance && balanceInsufficient"
-          class="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+          class="mt-2 border-l-2 border-amber-400 pl-3 text-sm text-amber-700 dark:text-amber-300"
         >
           {{ t('payment.admin.insufficientBalance') }}
         </div>
@@ -85,7 +84,7 @@
         <!-- No deduction info -->
         <div
           v-if="!form.deduct_balance"
-          class="mt-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-700 dark:bg-blue-900/20 dark:text-blue-300"
+          class="mt-2 border-l-2 border-brand pl-3 text-sm text-ink-muted"
         >
           {{ t('payment.admin.noDeduction') }}
         </div>
@@ -93,10 +92,11 @@
 
       <!-- Refund Amount -->
       <div>
-        <label class="input-label">{{ t('payment.admin.refundAmount') }}</label>
+        <label for="admin-refund-amount" class="input-label">{{ t('payment.admin.refundAmount') }}</label>
         <div class="relative">
           <span class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted">{{ creditedAmountSymbol }}</span>
           <input
+            id="admin-refund-amount"
             v-model.number="form.amount"
             type="number"
             step="0.01"
@@ -113,8 +113,9 @@
 
       <!-- Reason -->
       <div>
-        <label class="input-label">{{ t('payment.admin.refundReason') }}</label>
+        <label for="admin-refund-reason" class="input-label">{{ t('payment.admin.refundReason') }}</label>
         <textarea
+          id="admin-refund-reason"
           v-model="form.reason"
           rows="3"
           class="input"
@@ -126,7 +127,7 @@
       <!-- Warning -->
       <div
         v-if="warning"
-        class="rounded-lg bg-yellow-50 p-3 text-sm text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-300"
+        class="border-l-2 border-amber-400 pl-3 text-sm text-amber-700 dark:text-amber-300"
       >
         {{ warning }}
       </div>
@@ -137,24 +138,24 @@
           id="force-refund"
           v-model="form.force"
           type="checkbox"
-          class="h-4 w-4 rounded border-line-strong text-red-600 focus:ring-red-500"
+          class="h-4 w-4 rounded border-line-strong accent-red-600 focus:ring-red-500"
         />
-        <label for="force-refund" class="text-sm font-medium text-red-600 dark:text-red-400">
+        <label for="force-refund" class="flex min-h-11 cursor-pointer items-center text-sm font-medium text-red-600 dark:text-red-400">
           {{ t('payment.admin.forceRefund') }}
         </label>
       </div>
     </form>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button type="button" @click="emit('cancel')" class="btn btn-secondary">
+      <div class="flex flex-wrap justify-end gap-3">
+        <button type="button" @click="emit('cancel')" :disabled="submitting" class="btn btn-ghost">
           {{ t('common.cancel') }}
         </button>
         <button
           type="submit"
           form="refund-form"
           :disabled="submitting || form.amount <= 0 || (requireForce && !form.force)"
-          class="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-dark-800"
+          class="btn btn-danger"
         >
           {{ submitting ? t('common.processing') : t('payment.admin.confirmRefund') }}
         </button>
@@ -167,6 +168,7 @@
 import { reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import Icon from '@/components/icons/Icon.vue'
 import type { PaymentOrder } from '@/types/payment'
 import { formatOrderDateTime } from '@/components/payment/orderUtils'
 import { currencySymbol } from '@/components/payment/currency'
@@ -236,6 +238,7 @@ function formatDateTime(dateStr: string): string {
 }
 
 function handleSubmit() {
+  if (props.submitting) return
   if (form.amount <= 0 || form.amount > maxRefundable.value) return
   if (props.requireForce && !form.force) return
   emit('confirm', { ...form })

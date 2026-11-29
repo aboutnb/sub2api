@@ -1,5 +1,17 @@
 export default {
     scheduledTests: {
+      qualityProbe: 'Answer quality test',
+      qualityVerdict: 'Grading result',
+      qualityCorrect: 'Correct answer',
+      qualityIncorrect: 'Incorrect answer',
+      qualityUnknown: 'Inconclusive (excluded from quality scoring)',
+      qualityAlreadyExists: 'This account already has a quality test rule. Edit the existing rule below.',
+      qualityProbeHint: 'An independent judge compares the response with the reference answer for quality metrics and scheduling. Account settings stay unchanged. Both calls consume upstream quota.',
+      qualityGroupsFailed: 'Could not load judge groups. Reopen the dialog to retry.',
+      qualityRequired: 'Enter the question, reference answer, judge group, model and grading prompt.',
+      latencyBudget: 'Latency limit (ms, 0 disables)',
+      overBudget: 'Over latency limit',
+      withinBudget: 'Within latency limit',
       title: 'Scheduled Tests',
       addPlan: 'Add Plan',
       editPlan: 'Edit Plan',

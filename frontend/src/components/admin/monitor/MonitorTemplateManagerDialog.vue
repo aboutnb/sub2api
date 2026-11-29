@@ -6,16 +6,14 @@
     @close="$emit('close')"
   >
     <!-- provider tabs -->
-    <div class="mb-4 border-b border-line dark:border-line">
-      <div role="tablist" class="flex flex-wrap gap-1">
+    <div v-if="!editing" class="mb-4">
+      <div role="group" :aria-label="t('admin.channelMonitor.form.provider')" class="flex flex-wrap gap-1">
         <button
           v-for="tab in providerTabs"
           :key="tab.value"
           type="button"
-          role="tab"
-          :aria-selected="activeProvider === tab.value"
-          class="px-4 py-2 text-sm font-medium transition-colors"
-          :class="tabClass(tab.value)"
+          :aria-pressed="activeProvider === tab.value"
+          class="btn btn-ghost"
           @click="activeProvider = tab.value"
         >
           {{ tab.label }}
@@ -53,12 +51,12 @@
         v-for="tpl in templatesForActiveProvider"
         v-else
         :key="tpl.id"
-        class="rounded-lg border border-line bg-white p-4 dark:border-line dark:bg-surface"
+        class="border-b border-line py-4 last:border-b-0"
       >
-        <div class="flex items-start justify-between gap-3">
+        <div class="flex flex-col items-start justify-between gap-3 sm:flex-row">
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <span class="font-medium text-ink-strong dark:text-white">{{ tpl.name }}</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="break-all font-medium text-ink-strong dark:text-white">{{ tpl.name }}</span>
               <span
                 class="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs"
                 :class="modeBadgeClass(tpl.body_override_mode)"
@@ -79,7 +77,7 @@
                 {{ t('admin.channelMonitor.template.associatedCount', { n: tpl.associated_monitors }) }}
               </span>
             </div>
-            <p v-if="tpl.description" class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">
+            <p v-if="tpl.description" class="mt-1 break-words text-sm text-ink-muted">
               {{ tpl.description }}
             </p>
             <p class="mt-1 text-xs text-ink-muted">
@@ -88,9 +86,10 @@
               }) }}
             </p>
           </div>
-          <div class="flex flex-shrink-0 gap-2">
+          <div class="flex shrink-0 flex-wrap gap-1">
             <button
-              class="btn btn-secondary btn-sm"
+              type="button"
+              class="btn btn-ghost btn-sm"
               :disabled="tpl.associated_monitors === 0"
               :title="t('admin.channelMonitor.template.applyTooltip')"
               @click="confirmApply(tpl)"
@@ -98,10 +97,10 @@
               <Icon name="refresh" size="sm" class="mr-1" />
               {{ t('admin.channelMonitor.template.applyButton') }}
             </button>
-            <button class="btn btn-secondary btn-sm" @click="openEditForm(tpl)">
+            <button type="button" class="btn btn-ghost btn-sm" @click="openEditForm(tpl)">
               {{ t('common.edit') }}
             </button>
-            <button class="btn btn-secondary btn-sm text-red-600" @click="handleDelete(tpl)">
+            <button type="button" class="btn btn-ghost text-danger" @click="handleDelete(tpl)">
               {{ t('common.delete') }}
             </button>
           </div>
@@ -112,12 +111,13 @@
     <!-- edit / create form -->
     <div v-else class="space-y-4">
       <div>
-        <label class="input-label">
+        <label for="monitor-template-name" class="input-label">
           {{ t('admin.channelMonitor.template.form.name') }}
           <span class="text-red-500">*</span>
         </label>
         <input
           v-model="form.name"
+          id="monitor-template-name"
           type="text"
           required
           class="input"
@@ -130,13 +130,13 @@
           {{ t('admin.channelMonitor.form.provider') }}
           <span class="text-red-500">*</span>
         </label>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4" role="group" :aria-label="t('admin.channelMonitor.form.provider')">
           <button
             v-for="opt in providerTabs"
             :key="opt.value"
             type="button"
-            class="rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors"
-            :class="providerPickerClass(opt.value, form.provider === opt.value)"
+            :aria-pressed="form.provider === opt.value"
+            class="btn btn-ghost justify-start"
             @click="form.provider = opt.value"
           >
             {{ opt.label }}
@@ -144,15 +144,15 @@
         </div>
       </div>
 
-      <div v-if="form.provider === PROVIDER_OPENAI" class="rounded-lg border border-blue-100 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/10">
+      <div v-if="form.provider === PROVIDER_OPENAI" class="border-y border-line py-4">
         <label class="input-label">{{ t('admin.channelMonitor.form.apiMode') }}</label>
         <div class="grid gap-3 sm:grid-cols-2">
           <button
             v-for="opt in apiModeOptions"
             :key="opt.value"
             type="button"
-            class="rounded-lg border-2 px-3 py-2 text-left transition-colors"
-            :class="apiModeButtonClass(opt.value)"
+            :aria-pressed="form.api_mode === opt.value"
+            class="btn btn-ghost flex-col items-start text-left"
             @click="form.api_mode = opt.value"
           >
             <span class="block text-sm font-semibold">{{ opt.label }}</span>
@@ -162,11 +162,12 @@
       </div>
 
       <div>
-        <label class="input-label">
+        <label for="monitor-template-description" class="input-label">
           {{ t('admin.channelMonitor.template.form.description') }}
         </label>
         <input
           v-model="form.description"
+          id="monitor-template-description"
           type="text"
           class="input"
           :placeholder="t('admin.channelMonitor.template.form.descriptionPlaceholder')"
@@ -186,7 +187,7 @@
     </div>
 
     <template #footer>
-      <div class="flex w-full items-center justify-between">
+      <div class="flex w-full flex-wrap items-center justify-between gap-3">
         <!-- Left: back to list / nothing -->
         <div>
           <button v-if="editing" class="btn btn-secondary" @click="backToList">
@@ -243,7 +244,6 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import MonitorAdvancedRequestConfig from '@/components/admin/monitor/MonitorAdvancedRequestConfig.vue'
 import MonitorTemplateApplyPickerDialog from '@/components/admin/monitor/MonitorTemplateApplyPickerDialog.vue'
-import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
 import {
   PROVIDER_ANTHROPIC,
   PROVIDER_OPENAI,
@@ -269,7 +269,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const { providerPickerClass } = useChannelMonitorFormat()
 
 const providerTabs = computed<{ value: Provider; label: string }[]>(() => [
   { value: PROVIDER_ANTHROPIC, label: t('monitorCommon.providers.anthropic') },
@@ -477,12 +476,6 @@ async function doDelete() {
 }
 
 // --- misc ---
-function tabClass(value: Provider): string {
-  return activeProvider.value === value
-    ? 'border-b-2 border-primary-500 text-primary-600 dark:text-primary-400'
-    : 'border-b-2 border-transparent text-ink-muted hover:text-ink dark:text-ink-muted dark:hover:text-gray-200'
-}
-
 function modeBadgeClass(mode: BodyOverrideMode): string {
   switch (mode) {
     case 'merge':
@@ -519,14 +512,6 @@ watch(() => form.provider, (provider) => {
 
 function normalizeAPIMode(mode: APIMode | undefined | null): APIMode {
   return mode === API_MODE_RESPONSES ? API_MODE_RESPONSES : API_MODE_CHAT_COMPLETIONS
-}
-
-function apiModeButtonClass(mode: APIMode): string {
-  const active = form.api_mode === mode
-  if (active) {
-    return 'border-primary-500 bg-white text-primary-700 shadow-sm dark:border-primary-400 dark:bg-primary-500/15 dark:text-primary-300'
-  }
-  return 'border-blue-100 bg-white/70 text-ink hover:border-primary-300 dark:border-line dark:bg-surface dark:text-ink-muted'
 }
 
 function apiModeLabel(mode: APIMode): string {

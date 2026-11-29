@@ -1,8 +1,8 @@
 <template>
-  <div v-if="entry.status === 'idle'" class="mt-0.5 text-xs">
+  <div v-if="entry.status === 'idle'" class="shrink-0">
     <button
       type="button"
-      class="text-primary-600 underline decoration-dashed underline-offset-2 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+      class="btn btn-ghost"
       @click="handleFetch"
     >
       {{ t('usage.ipGeo.fetch') }}
@@ -11,7 +11,8 @@
 
   <div
     v-else-if="entry.status === 'loading'"
-    class="mt-0.5 flex items-center gap-1 text-xs text-ink-muted dark:text-ink-muted"
+    class="flex min-h-[var(--av-button-height)] shrink-0 items-center gap-2 text-sm text-ink-muted"
+    role="status"
   >
     <svg class="h-3 w-3 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path
@@ -24,36 +25,37 @@
     {{ t('usage.ipGeo.fetching') }}
   </div>
 
-  <div v-else-if="entry.status === 'success'" class="mt-0.5 flex items-center gap-1 text-xs">
+  <div v-else-if="entry.status === 'success'" class="flex shrink-0 items-center gap-1">
     <button
       type="button"
-      class="truncate text-ink-muted underline decoration-dotted underline-offset-2 hover:text-primary-600 dark:text-ink-muted dark:hover:text-primary-400"
+      class="btn btn-ghost"
       :title="tooltipText"
       @click="handleOpenDetail"
     >
-      {{ entry.label }}
+      <span class="max-w-40 truncate">{{ entry.label }}</span>
     </button>
     <button
       type="button"
-      class="text-ink-muted hover:text-primary-600 dark:hover:text-primary-400"
+      class="btn btn-ghost btn-icon"
       :title="t('usage.ipGeo.refreshTitle')"
+      :aria-label="t('usage.ipGeo.refreshTitle')"
       @click="handleRefresh"
     >
       <Icon name="refresh" size="xs" />
     </button>
   </div>
 
-  <div v-else-if="entry.status === 'error'" class="mt-0.5 text-xs">
+  <div v-else-if="entry.status === 'error'" class="shrink-0">
     <button
       type="button"
-      class="text-red-600 underline decoration-dashed underline-offset-2 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+      class="btn btn-ghost text-danger"
       @click="handleFetch"
     >
       {{ t('usage.ipGeo.failed') }}
     </button>
   </div>
 
-  <div v-else class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">
+  <div v-else class="flex min-h-[var(--av-button-height)] shrink-0 items-center text-sm text-ink-muted">
     {{ t('usage.ipGeo.private') }}
   </div>
 </template>

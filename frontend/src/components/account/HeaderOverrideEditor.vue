@@ -3,23 +3,26 @@
     <div
       v-for="(row, index) in rows"
       :key="getHeaderOverrideRowKey(row)"
-      class="flex items-center gap-2"
+      class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
     >
       <input
         v-model="row.name"
         type="text"
-        class="input flex-1"
+        class="input min-w-0"
+        :aria-label="t('admin.accounts.headerOverride.namePlaceholder')"
         :placeholder="t('admin.accounts.headerOverride.namePlaceholder')"
       />
       <input
         v-model="row.value"
         type="text"
-        class="input flex-1"
+        class="input col-start-1 row-start-2 min-w-0 sm:col-start-auto sm:row-start-auto"
+        :aria-label="t('admin.accounts.headerOverride.valuePlaceholder')"
         :placeholder="t('admin.accounts.headerOverride.valuePlaceholder')"
       />
       <button
         type="button"
-        class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+        class="btn btn-ghost btn-icon col-start-2 row-span-2 row-start-1 sm:col-start-auto sm:row-span-1 sm:row-start-auto text-danger"
+        :aria-label="t('common.delete')"
         @click="removeRow(index)"
       >
         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -36,7 +39,7 @@
 
   <button
     type="button"
-    class="w-full rounded-lg border-2 border-dashed border-line-strong px-4 py-2 text-ink transition-colors hover:border-line-strong hover:text-ink dark:border-line-strong dark:text-ink-muted dark:hover:border-line-strong dark:hover:text-ink-muted"
+    class="btn btn-ghost"
     @click="addRow"
   >
     <svg class="mr-1 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

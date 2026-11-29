@@ -2,7 +2,7 @@
   <div class="empty-state">
     <!-- Icon -->
     <div
-      class="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-line-strong bg-primary-50 shadow-pixel-sm dark:border-line-strong dark:bg-primary-900/20"
+      class="mb-5 flex h-16 w-16 items-center justify-center text-ink-muted"
     >
       <slot name="icon">
         <component v-if="icon" :is="icon" class="empty-state-icon h-8 w-8" aria-hidden="true" />
@@ -29,7 +29,7 @@
     </h3>
 
     <!-- Description -->
-    <p class="empty-state-description">
+    <p v-if="description" class="empty-state-description">
       {{ description }}
     </p>
 
@@ -40,6 +40,7 @@
           :is="actionTo ? 'RouterLink' : 'button'"
           v-if="actionText"
           :to="actionTo"
+          :type="actionTo ? undefined : 'button'"
           @click="!actionTo && $emit('action')"
           class="btn btn-primary"
         >
@@ -74,7 +75,7 @@ const props = withDefaults(defineProps<Props>(), {
   actionIcon: true
 })
 
-const displayTitle = computed(() => props.title || t('common.noData'))
+const displayTitle = computed(() => props.title || props.message || t('common.noData'))
 
 defineEmits(['action'])
 </script>

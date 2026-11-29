@@ -67,6 +67,8 @@ describe('AccountActionMenu viewport positioning', () => {
     expect(getLeft()).toBe(982 - 208)
     expect(getTop() + menuHeight).toBeLessThanOrEqual(window.innerHeight - 8)
     expect(getMenu().textContent).toContain('admin.accounts.recoverState')
+    expect(getMenu().classList.contains('workspace-options')).toBe(true)
+    expect(getMenu().classList.contains('shadow-lg')).toBe(false)
   })
 
   it('opens below the trigger when the complete menu fits', async () => {

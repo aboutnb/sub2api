@@ -436,6 +436,8 @@ export default {
         }
       },
       alertEvents: {
+        range: '时间范围',
+        emailStatus: '邮件状态',
         title: '告警事件',
         description: '最近的告警触发/恢复记录（仅邮件通知）',
         loading: '加载中...',

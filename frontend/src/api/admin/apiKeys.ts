@@ -27,6 +27,10 @@ export async function updateApiKeyGroup(id: number, groupId: number | null): Pro
 }
 
 export const apiKeysAPI = {
+  async blockIP(id: number, ip: string): Promise<{ ip: string; api_key_id: number }> {
+    const { data } = await apiClient.post(`/admin/api-keys/${id}/blocked-ips`, { ip })
+    return data
+  },
   updateApiKeyGroup
 }
 

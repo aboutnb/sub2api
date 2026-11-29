@@ -6,6 +6,8 @@ import { opsAPI } from '@/api/admin/ops'
 import type { EmailNotificationConfig, AlertSeverity } from '../types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
+import Toggle from '@/components/common/Toggle.vue'
+import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -20,6 +22,12 @@ const alertRecipientInput = ref('')
 const reportRecipientInput = ref('')
 const alertRecipientError = ref('')
 const reportRecipientError = ref('')
+const reportSchedules = [
+  { label: 'dailySummary', enabled: 'daily_summary_enabled', schedule: 'daily_summary_schedule' },
+  { label: 'weeklySummary', enabled: 'weekly_summary_enabled', schedule: 'weekly_summary_schedule' },
+  { label: 'errorDigest', enabled: 'error_digest_enabled', schedule: 'error_digest_schedule' },
+  { label: 'accountHealth', enabled: 'account_health_enabled', schedule: 'account_health_schedule' },
+] as const
 
 const severityOptions: Array<{ value: AlertSeverity | ''; label: string }> = [
   { value: '', label: t('admin.ops.email.minSeverityAll') },
@@ -42,7 +50,7 @@ async function loadConfig() {
 }
 
 async function saveConfig() {
-  if (!draft.value) return
+  if (!draft.value || saving.value) return
   if (!editorValidation.value.valid) {
     appStore.showError(editorValidation.value.errors[0] || t('admin.ops.email.validation.invalid'))
     return
@@ -181,15 +189,16 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="rounded-2xl border-2 border-line bg-white p-6 shadow-card dark:border-line dark:bg-surface">
-    <div class="mb-4 flex items-start justify-between gap-4">
+  <div class="py-4">
+    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
         <h3 class="text-sm font-bold text-ink-strong dark:text-white">{{ t('admin.ops.email.title') }}</h3>
         <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.ops.email.description') }}</p>
       </div>
       <div class="flex items-center gap-2">
         <button
-          class="flex items-center gap-1.5 rounded-lg bg-surface-muted px-3 py-1.5 text-xs font-bold text-ink transition-colors hover:bg-line disabled:cursor-not-allowed disabled:opacity-50 dark:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-600"
+          type="button"
+          class="btn btn-sm btn-ghost gap-1.5"
           :disabled="loading"
           @click="loadConfig"
         >
@@ -198,7 +207,7 @@ onMounted(() => {
           </svg>
           {{ t('common.refresh') }}
         </button>
-        <button class="btn btn-sm btn-secondary" :disabled="!config" @click="openEditor">{{ t('common.edit') }}</button>
+        <button type="button" class="btn btn-sm btn-ghost gap-1.5" :disabled="!config" @click="openEditor"><Icon name="edit" size="sm" />{{ t('common.edit') }}</button>
       </div>
     </div>
 
@@ -207,8 +216,8 @@ onMounted(() => {
       <span v-else>{{ t('admin.ops.email.noData') }}</span>
     </div>
 
-    <div v-else class="space-y-6">
-      <div class="rounded-2xl bg-surface-muted p-4 dark:bg-surface-muted/50">
+    <div v-else class="grid gap-6 border-t border-line pt-4 lg:grid-cols-2">
+      <div class="min-w-0">
         <h4 class="mb-2 text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.ops.email.alertTitle') }}</h4>
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div class="text-xs text-ink dark:text-ink-muted">
@@ -234,7 +243,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="rounded-2xl bg-surface-muted p-4 dark:bg-surface-muted/50">
+      <div class="min-w-0 border-t border-line pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
         <h4 class="mb-2 text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.ops.email.reportTitle') }}</h4>
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div class="text-xs text-ink dark:text-ink-muted">
@@ -252,31 +261,32 @@ onMounted(() => {
     </div>
   </div>
 
-  <BaseDialog :show="showEditor" :title="t('admin.ops.email.title')" width="extra-wide" @close="showEditor = false">
-    <div v-if="draft" class="space-y-6">
+  <BaseDialog :show="showEditor" :pending="saving" :title="t('admin.ops.email.title')" width="extra-wide" @close="showEditor = false">
+    <fieldset v-if="draft" :disabled="saving" class="min-w-0 space-y-6">
       <div
         v-if="!editorValidation.valid"
-        class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200"
+        role="alert"
+        class="border-l-2 border-amber-400 py-2 pl-3 text-xs text-amber-800 dark:text-amber-200"
       >
         <div class="font-bold">{{ t('admin.ops.email.validation.title') }}</div>
         <ul class="mt-1 list-disc space-y-1 pl-4">
           <li v-for="msg in editorValidation.errors" :key="msg">{{ msg }}</li>
         </ul>
       </div>
-      <div class="rounded-2xl bg-surface-muted p-4 dark:bg-surface-muted/50">
+      <div class="border-t border-line pt-5">
         <h4 class="mb-3 text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.ops.email.alertTitle') }}</h4>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('common.enabled') }}</div>
-            <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
-              <input v-model="draft.alert.enabled" type="checkbox" class="h-4 w-4 rounded border-line-strong" />
+            <div class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
+              <Toggle v-model="draft.alert.enabled" :disabled="saving" :aria-label="t('admin.ops.email.alertTitle')" />
               <span>{{ draft.alert.enabled ? t('common.enabled') : t('common.disabled') }}</span>
-            </label>
+            </div>
           </div>
 
           <div>
             <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.email.minSeverity') }}</div>
-            <Select v-model="draft.alert.min_severity" :options="severityOptions" />
+            <Select v-model="draft.alert.min_severity" :options="severityOptions" :disabled="saving" :aria-label="t('admin.ops.email.minSeverity')" />
           </div>
 
           <div class="md:col-span-2">
@@ -284,29 +294,33 @@ onMounted(() => {
             <div class="flex gap-2">
               <input
                 v-model="alertRecipientInput"
+                :aria-invalid="!!alertRecipientError"
+                :aria-describedby="alertRecipientError ? 'ops-alert-recipient-error' : undefined"
                 type="email"
-                class="input"
+                class="input min-w-0 flex-1"
+                :aria-label="t('admin.ops.email.alertTitle') + ': ' + t('admin.ops.email.recipients')"
                 :placeholder="t('admin.ops.email.recipients')"
                 @keydown.enter.prevent="addRecipient('alert')"
               />
-              <button class="btn btn-secondary whitespace-nowrap" type="button" @click="addRecipient('alert')">
+              <button class="btn btn-ghost whitespace-nowrap" type="button" @click="addRecipient('alert')">
                 {{ t('common.add') }}
               </button>
             </div>
-            <p v-if="alertRecipientError" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ alertRecipientError }}</p>
+            <p v-if="alertRecipientError" id="ops-alert-recipient-error" role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ alertRecipientError }}</p>
             <div class="mt-2 flex flex-wrap gap-2">
               <span
                 v-for="email in draft.alert.recipients"
                 :key="email"
-                class="inline-flex items-center gap-2 rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
+                class="inline-flex max-w-full items-center gap-1 rounded-md bg-primary-50 pl-2 text-xs text-primary-700 dark:bg-primary-900/20 dark:text-primary-300"
               >
-                {{ email }}
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{ email }}</span>
                 <button
                   type="button"
-                  class="text-blue-700/80 hover:text-blue-900 dark:text-blue-300"
+                  class="btn btn-ghost btn-icon shrink-0"
+                  :aria-label="t('common.delete') + ': ' + email"
                   @click="removeRecipient('alert', email)"
                 >
-                  ×
+                  <Icon name="x" size="sm" />
                 </button>
               </span>
             </div>
@@ -315,33 +329,33 @@ onMounted(() => {
 
           <div>
             <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.email.rateLimitPerHour') }}</div>
-            <input v-model.number="draft.alert.rate_limit_per_hour" type="number" min="0" max="100000" class="input" />
+            <input v-model.number="draft.alert.rate_limit_per_hour" :aria-label="t('admin.ops.email.rateLimitPerHour')" type="number" min="0" max="100000" class="input" />
           </div>
 
           <div>
             <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.email.batchWindowSeconds') }}</div>
-            <input v-model.number="draft.alert.batching_window_seconds" type="number" min="0" max="86400" class="input" />
+            <input v-model.number="draft.alert.batching_window_seconds" :aria-label="t('admin.ops.email.batchWindowSeconds')" type="number" min="0" max="86400" class="input" />
           </div>
 
           <div>
             <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.email.includeResolved') }}</div>
-            <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
-              <input v-model="draft.alert.include_resolved_alerts" type="checkbox" class="h-4 w-4 rounded border-line-strong" />
+            <div class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
+              <Toggle v-model="draft.alert.include_resolved_alerts" :disabled="saving" :aria-label="t('admin.ops.email.includeResolved')" />
               <span>{{ draft.alert.include_resolved_alerts ? t('common.enabled') : t('common.disabled') }}</span>
-            </label>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="rounded-2xl bg-surface-muted p-4 dark:bg-surface-muted/50">
+      <div class="border-t border-line pt-5">
         <h4 class="mb-3 text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.ops.email.reportTitle') }}</h4>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('common.enabled') }}</div>
-            <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
-              <input v-model="draft.report.enabled" type="checkbox" class="h-4 w-4 rounded border-line-strong" />
+            <div class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
+              <Toggle v-model="draft.report.enabled" :disabled="saving" :aria-label="t('admin.ops.email.reportTitle')" />
               <span>{{ draft.report.enabled ? t('common.enabled') : t('common.disabled') }}</span>
-            </label>
+            </div>
           </div>
 
           <div class="md:col-span-2">
@@ -349,29 +363,33 @@ onMounted(() => {
             <div class="flex gap-2">
               <input
                 v-model="reportRecipientInput"
+                :aria-invalid="!!reportRecipientError"
+                :aria-describedby="reportRecipientError ? 'ops-report-recipient-error' : undefined"
                 type="email"
-                class="input"
+                class="input min-w-0 flex-1"
+                :aria-label="t('admin.ops.email.reportTitle') + ': ' + t('admin.ops.email.recipients')"
                 :placeholder="t('admin.ops.email.recipients')"
                 @keydown.enter.prevent="addRecipient('report')"
               />
-              <button class="btn btn-secondary whitespace-nowrap" type="button" @click="addRecipient('report')">
+              <button class="btn btn-ghost whitespace-nowrap" type="button" @click="addRecipient('report')">
                 {{ t('common.add') }}
               </button>
             </div>
-            <p v-if="reportRecipientError" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ reportRecipientError }}</p>
+            <p v-if="reportRecipientError" id="ops-report-recipient-error" role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ reportRecipientError }}</p>
             <div class="mt-2 flex flex-wrap gap-2">
               <span
                 v-for="email in draft.report.recipients"
                 :key="email"
-                class="inline-flex items-center gap-2 rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
+                class="inline-flex max-w-full items-center gap-1 rounded-md bg-primary-50 pl-2 text-xs text-primary-700 dark:bg-primary-900/20 dark:text-primary-300"
               >
-                {{ email }}
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{ email }}</span>
                 <button
                   type="button"
-                  class="text-blue-700/80 hover:text-blue-900 dark:text-blue-300"
+                  class="btn btn-ghost btn-icon shrink-0"
+                  :aria-label="t('common.delete') + ': ' + email"
                   @click="removeRecipient('report', email)"
                 >
-                  ×
+                  <Icon name="x" size="sm" />
                 </button>
               </span>
             </div>
@@ -379,59 +397,30 @@ onMounted(() => {
 
           <div class="md:col-span-2">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div>
-                <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.email.dailySummary') }}</div>
-                <div class="flex items-center gap-2">
-                  <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
-                    <input v-model="draft.report.daily_summary_enabled" type="checkbox" class="h-4 w-4 rounded border-line-strong" />
-                  </label>
-                  <input v-model="draft.report.daily_summary_schedule" type="text" class="input" :placeholder="t('admin.ops.email.cronPlaceholder')" />
+              <div v-for="report in reportSchedules" :key="report.schedule" class="min-w-0 border-t border-line pt-2">
+                <div class="flex items-center justify-between gap-3">
+                  <label :for="`ops-${report.schedule}`" class="text-sm font-medium text-ink">{{ t(`admin.ops.email.${report.label}`) }}</label>
+                  <Toggle v-model="draft.report[report.enabled]" :disabled="saving" :aria-label="t(`admin.ops.email.${report.label}`)" />
                 </div>
-              </div>
-              <div>
-                <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.email.weeklySummary') }}</div>
-                <div class="flex items-center gap-2">
-                  <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
-                    <input v-model="draft.report.weekly_summary_enabled" type="checkbox" class="h-4 w-4 rounded border-line-strong" />
-                  </label>
-                  <input v-model="draft.report.weekly_summary_schedule" type="text" class="input" :placeholder="t('admin.ops.email.cronPlaceholder')" />
-                </div>
-              </div>
-              <div>
-                <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.email.errorDigest') }}</div>
-                <div class="flex items-center gap-2">
-                  <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
-                    <input v-model="draft.report.error_digest_enabled" type="checkbox" class="h-4 w-4 rounded border-line-strong" />
-                  </label>
-                  <input v-model="draft.report.error_digest_schedule" type="text" class="input" :placeholder="t('admin.ops.email.cronPlaceholder')" />
-                </div>
+                <input :id="`ops-${report.schedule}`" v-model="draft.report[report.schedule]" type="text" class="input font-mono text-sm" :placeholder="t('admin.ops.email.cronPlaceholder')" />
               </div>
               <div>
                 <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.email.errorDigestMinCount') }}</div>
-                <input v-model.number="draft.report.error_digest_min_count" type="number" min="0" max="1000000" class="input" />
-              </div>
-              <div>
-                <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.email.accountHealth') }}</div>
-                <div class="flex items-center gap-2">
-                  <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
-                    <input v-model="draft.report.account_health_enabled" type="checkbox" class="h-4 w-4 rounded border-line-strong" />
-                  </label>
-                  <input v-model="draft.report.account_health_schedule" type="text" class="input" :placeholder="t('admin.ops.email.cronPlaceholder')" />
-                </div>
+                <input v-model.number="draft.report.error_digest_min_count" :aria-label="t('admin.ops.email.errorDigestMinCount')" type="number" min="0" max="1000000" class="input" />
               </div>
               <div>
                 <div class="mb-1 text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.email.accountHealthThreshold') }}</div>
-                <input v-model.number="draft.report.account_health_error_rate_threshold" type="number" min="0" max="100" step="0.1" class="input" />
+                <input v-model.number="draft.report.account_health_error_rate_threshold" :aria-label="t('admin.ops.email.accountHealthThreshold')" type="number" min="0" max="100" step="0.1" class="input" />
               </div>
             </div>
             <div class="mt-2 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.ops.email.reportHint') }}</div>
           </div>
         </div>
       </div>
-    </div>
+    </fieldset>
     <template #footer>
       <div class="flex justify-end gap-2">
-        <button class="btn btn-secondary" @click="showEditor = false">{{ t('common.cancel') }}</button>
+        <button class="btn btn-ghost" :disabled="saving" @click="showEditor = false">{{ t('common.cancel') }}</button>
         <button class="btn btn-primary" :disabled="saving || !editorValidation.valid" @click="saveConfig">
           {{ saving ? t('common.saving') : t('common.save') }}
         </button>

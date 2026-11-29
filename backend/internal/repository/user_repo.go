@@ -344,6 +344,9 @@ func (r *userRepository) Update(ctx context.Context, userIn *service.User, field
 	if fields.RechargeBonusDisabled {
 		updateOp = updateOp.SetRechargeBonusDisabled(userIn.RechargeBonusDisabled)
 	}
+	if fields.DefaultModelPricing {
+		updateOp = updateOp.SetDefaultModelPricing(userIn.DefaultModelPricing)
+	}
 	if fields.PasswordHash {
 		updateOp = updateOp.SetPasswordHash(userIn.PasswordHash)
 	}

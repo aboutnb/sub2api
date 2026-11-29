@@ -356,6 +356,7 @@ describe('UseKeyModal', () => {
       button.text().includes('helpCenter.copyConfig')
     )
     expect(copyButton).toBeDefined()
+    expect(copyButton!.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
     await copyButton!.trigger('click')
     expect(copyToClipboardMock).toHaveBeenCalledWith(
       expect.stringContaining('ANTHROPIC_AUTH_TOKEN="sk-grok-claude-test"'),
@@ -531,6 +532,10 @@ describe('UseKeyModal', () => {
 
     const apiKeyMode = wrapper.get('[data-testid="codex-auth-mode-api-key"]')
     await nextTick()
+    expect(apiKeyMode.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    expect(apiKeyMode.attributes('aria-checked')).toBe('true')
+    expect(apiKeyMode.classes()).not.toContain('shadow-sm')
+    expect(wrapper.get('[data-testid="codex-auth-mode-legacy"]').classes()).toContain('btn-ghost')
 
     const codeBlocks = wrapper.findAll('pre code').map((code) => code.text())
     const configToml = codeBlocks.find((content) => content.includes('model_provider = "OpenAI"'))

@@ -50,6 +50,7 @@ vi.mock('@/components/common/BaseDialog.vue', () => ({
 }))
 
 import UserPlatformQuotaModal from '../UserPlatformQuotaModal.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import type { PlatformQuotaUpdateItem, UserSubscription } from '@/types'
 
 function makeUser(overrides: { subscriptions?: UserSubscription[] } = {}) {
@@ -181,7 +182,6 @@ describe('UserPlatformQuotaModal', () => {
   })
 
   it('全部清空把所有 limit 置 null（确认通过）', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     apiMocks.getPlatformQuotas.mockResolvedValueOnce({
       platform_quotas: [
         { platform: 'anthropic', daily_limit_usd: 10, weekly_limit_usd: 50, monthly_limit_usd: 100,
@@ -194,16 +194,19 @@ describe('UserPlatformQuotaModal', () => {
     expect(clearBtn).toBeTruthy()
     await clearBtn!.trigger('click')
     await flushPromises()
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(w.getComponent(ConfirmDialog).props('show')).toBe(true)
+    expect(w.findAll('input[type=number]')[0].element.value).toBe('10')
+    w.getComponent(ConfirmDialog).vm.$emit('confirm')
+    await flushPromises()
     const inputs = w.findAll('input[type=number]')
     for (const inp of inputs) {
       expect((inp.element as HTMLInputElement).value).toBe('')
     }
-    confirmSpy.mockRestore()
+    expect(apiMocks.updatePlatformQuotas).not.toHaveBeenCalled()
+    w.unmount()
   })
 
   it('全部清空 confirm 取消则保持原值', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
     apiMocks.getPlatformQuotas.mockResolvedValueOnce({
       platform_quotas: [
         { platform: 'anthropic', daily_limit_usd: 10, weekly_limit_usd: 50, monthly_limit_usd: 100,
@@ -214,12 +217,14 @@ describe('UserPlatformQuotaModal', () => {
     const clearBtn = w.findAll('button').find((b) => b.text() === 'admin.users.platformQuota.clearAll')
     await clearBtn!.trigger('click')
     await flushPromises()
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    w.getComponent(ConfirmDialog).vm.$emit('cancel')
+    await flushPromises()
+    expect(w.getComponent(ConfirmDialog).props('show')).toBe(false)
     // anthropic daily 应保持 10（未被清空）
     const inputs = w.findAll('input[type=number]')
     const dailyVal = (inputs[0].element as HTMLInputElement).value
     expect(dailyVal).toBe('10')
-    confirmSpy.mockRestore()
+    w.unmount()
   })
 
   // 只有已保存限额的平台在后端有配额记录，重置按钮才可用
@@ -239,8 +244,10 @@ describe('UserPlatformQuotaModal', () => {
 
   it('未配置限额的平台重置按钮禁用并提示不可用', async () => {
     const w = await mountAndOpen()
-    const resetBtns = w.findAll('button').filter((b) => b.text() === '↻')
+    const resetBtns = w.findAll('tbody button[aria-label]')
     expect(resetBtns.length).toBe(39) // 13 平台 × 3 窗口
+    expect(new Set(resetBtns.map(b => b.attributes('aria-label'))).size).toBe(39)
+    expect(resetBtns.every(b => b.find('svg').exists())).toBe(true)
     for (const b of resetBtns) {
       expect((b.element as HTMLButtonElement).disabled).toBe(true)
       expect(b.attributes('title')).toBe('admin.users.platformQuota.reset.unavailable')
@@ -250,33 +257,61 @@ describe('UserPlatformQuotaModal', () => {
   it('已保存限额的平台重置按钮可用，其余仍禁用', async () => {
     apiMocks.getPlatformQuotas.mockResolvedValue(anthropicConfigured)
     const w = await mountAndOpen()
-    const resetBtns = w.findAll('button').filter((b) => b.text() === '↻')
+    const resetBtns = w.findAll('tbody button[aria-label]')
     const enabled = resetBtns.filter((b) => !(b.element as HTMLButtonElement).disabled)
     expect(enabled.length).toBe(3) // anthropic 的 daily/weekly/monthly
     expect(enabled[0].attributes('title')).toBe('admin.users.platformQuota.reset.button')
   })
 
+  it('shows busy feedback only on the window being reset', async () => {
+    apiMocks.getPlatformQuotas.mockResolvedValue(anthropicConfigured)
+    let complete!: (value: typeof anthropicConfigured) => void
+    apiMocks.resetPlatformQuotaWindow.mockImplementationOnce(() => new Promise(resolve => { complete = resolve }))
+    const w = await mountAndOpen()
+    const buttons = w.findAll('tbody button[aria-label]')
+    await buttons[0].trigger('click')
+    expect(apiMocks.resetPlatformQuotaWindow).not.toHaveBeenCalled()
+    w.getComponent(ConfirmDialog).vm.$emit('confirm')
+    await flushPromises()
+    expect(w.getComponent(ConfirmDialog).props('pending')).toBe(true)
+    w.getComponent(ConfirmDialog).vm.$emit('confirm')
+    w.getComponent(ConfirmDialog).vm.$emit('cancel')
+    await flushPromises()
+    expect(apiMocks.resetPlatformQuotaWindow).toHaveBeenCalledTimes(1)
+    expect(w.getComponent(ConfirmDialog).props('show')).toBe(true)
+    expect(buttons[0].attributes('aria-busy')).toBe('true')
+    expect(buttons[0].attributes('disabled')).toBeDefined()
+    expect(buttons[0].find('svg').classes()).toContain('animate-spin')
+    expect(buttons[1].attributes('aria-busy')).toBe('false')
+    complete(anthropicConfigured)
+    await flushPromises()
+    expect(buttons[0].attributes('aria-busy')).toBe('false')
+    expect(buttons[0].attributes('disabled')).toBeUndefined()
+    expect(w.getComponent(ConfirmDialog).props('show')).toBe(false)
+    w.unmount()
+  })
+
   it('重置按钮 confirm 取消则不调用 API', async () => {
     apiMocks.getPlatformQuotas.mockResolvedValue(anthropicConfigured)
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const w = await mountAndOpen()
-    const resetBtns = w.findAll('button').filter((b) => b.text() === '↻')
+    const resetBtns = w.findAll('tbody button[aria-label]')
     expect(resetBtns.length).toBeGreaterThan(0)
     await resetBtns[0].trigger('click')
+    w.getComponent(ConfirmDialog).vm.$emit('cancel')
     await flushPromises()
     expect(apiMocks.resetPlatformQuotaWindow).not.toHaveBeenCalled()
-    confirmSpy.mockRestore()
+    w.unmount()
   })
 
   it('重置按钮 confirm 确认则调用 API', async () => {
     apiMocks.getPlatformQuotas.mockResolvedValue(anthropicConfigured)
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const w = await mountAndOpen()
-    const resetBtns = w.findAll('button').filter((b) => b.text() === '↻')
+    const resetBtns = w.findAll('tbody button[aria-label]')
     await resetBtns[0].trigger('click') // 第一个是 anthropic.daily
+    w.getComponent(ConfirmDialog).vm.$emit('confirm')
     await flushPromises()
     expect(apiMocks.resetPlatformQuotaWindow).toHaveBeenCalledWith(99, 'anthropic', 'daily')
-    confirmSpy.mockRestore()
+    w.unmount()
   })
 
   describe('subscription warning banner', () => {

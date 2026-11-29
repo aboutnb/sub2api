@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/rpmlimit"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/redis/go-redis/v9"
 )
@@ -38,6 +39,12 @@ const (
 // RPMCacheImpl RPM 计数器缓存 Redis 实现
 type RPMCacheImpl struct {
 	rdb *redis.Client
+}
+
+var _ service.StrictRPMCache = (*RPMCacheImpl)(nil)
+
+func (c *RPMCacheImpl) TryAcquireRPM(ctx context.Context, accountID int64, limit int) (bool, int, time.Time, error) {
+	return rpmlimit.Acquire(ctx, c.rdb, accountID, limit)
 }
 
 // NewRPMCache 创建 RPM 计数器缓存

@@ -36,7 +36,7 @@ export function createVideoModelPricesForm(
   for (const [rawFamily, rawTiers] of Object.entries(prices ?? {})) {
     const family = normalizeFamily(rawFamily)
     if (!family || !rawTiers || typeof rawTiers !== 'object') continue
-    form[family] = emptyTiers()
+    form[family] = family === 'minimax-h3' ? {} : emptyTiers()
     for (const [rawResolution, rawPrice] of Object.entries(rawTiers)) {
       const price = normalizePrice(rawPrice)
       if (price !== null) form[family][rawResolution.trim().toLowerCase()] = price
@@ -70,7 +70,7 @@ export function videoModelPriceFamilyRows(form: VideoModelPricesForm) {
   const known = new Set<string>(grokVideoPriceFamilies.map(({ key }) => key))
   const extra = Object.keys(form)
     .map(normalizeFamily)
-    .filter((family) => family && !known.has(family))
+    .filter((family) => family && family !== 'minimax-h3' && !known.has(family))
     .sort()
     .map((key) => ({ key, label: key }))
   return [...grokVideoPriceFamilies, ...extra]

@@ -1,14 +1,9 @@
 <template>
-  <div v-if="entryVisible" ref="rootRef" class="relative shrink-0" @keydown.esc="closeMenu">
+  <div v-if="entryVisible" ref="rootRef" class="rose-checkin relative shrink-0" @keydown.esc="closeMenu">
     <button
       type="button"
       data-testid="checkin-shortcut"
-      class="h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 sm:text-sm"
-      :class="status?.checked_in_today
-        ? 'flex bg-emerald-50 text-emerald-700 hover:bg-emerald-100 focus-visible:ring-emerald-400/50 dark:bg-emerald-900/20 dark:text-emerald-300 dark:hover:bg-emerald-900/30'
-        : quickActionAvailable
-          ? 'flex bg-amber-50 text-amber-700 hover:bg-amber-100 focus-visible:ring-amber-400/50 dark:bg-amber-900/20 dark:text-amber-300 dark:hover:bg-amber-900/30'
-          : 'flex bg-primary-50 text-primary-700 hover:bg-primary-100 focus-visible:ring-primary-400/50 dark:bg-primary-900/20 dark:text-primary-300 dark:hover:bg-primary-900/30'"
+      class="btn btn-ghost"
       :disabled="submitting"
       :aria-label="shortcutLabel"
       :title="shortcutLabel"
@@ -37,7 +32,7 @@
         id="checkin-shortcut-menu"
         data-testid="checkin-shortcut-menu"
         role="menu"
-        class="checkin-shortcut-popover absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-lg border border-line bg-white py-1 shadow-xl dark:border-line dark:bg-surface"
+        class="checkin-shortcut-popover workspace-options absolute right-0 top-full z-50 mt-1 w-56 overflow-hidden"
         @click.stop
       >
         <div v-if="status?.normal_enabled">
@@ -45,11 +40,11 @@
             type="button"
             role="menuitem"
             data-testid="quick-checkin-menu-normal"
-            class="flex h-11 w-full items-center gap-3 px-3 text-left text-sm font-medium text-ink transition-colors hover:bg-amber-50 hover:text-amber-700 focus:bg-amber-50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:text-ink-strong dark:hover:bg-amber-900/20 dark:hover:text-amber-300"
+            class="workspace-option flex w-full items-center text-left text-sm text-ink transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="submitting"
             @click="requestCheckin('normal')"
           >
-            <span class="flex h-7 w-7 items-center justify-center rounded-md bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400">
+            <span class="flex h-5 w-5 shrink-0 items-center justify-center text-primary-600 dark:text-primary-300">
               <Icon name="checkCircle" size="sm" />
             </span>
             <span>{{ t('checkin.normal') }}</span>
@@ -61,11 +56,11 @@
           type="button"
           role="menuitem"
           data-testid="quick-checkin-menu-lucky"
-          class="flex h-11 w-full items-center gap-3 px-3 text-left text-sm font-medium text-ink transition-colors hover:bg-violet-50 hover:text-violet-700 focus:bg-violet-50 focus:outline-none dark:text-ink-strong dark:hover:bg-violet-900/20 dark:hover:text-violet-300"
+          class="workspace-option flex w-full items-center text-left text-sm text-ink transition-colors disabled:cursor-not-allowed disabled:opacity-50"
           :disabled="submitting"
           @click="requestCheckin('lucky')"
         >
-          <span class="flex h-7 w-7 items-center justify-center rounded-md bg-violet-100 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400">
+          <span class="flex h-5 w-5 shrink-0 items-center justify-center text-primary-600 dark:text-primary-300">
             <Icon name="sparkles" size="sm" />
           </span>
           <span>{{ t('checkin.lucky') }}</span>
@@ -75,10 +70,10 @@
           to="/checkin"
           role="menuitem"
           data-testid="open-checkin-page"
-          class="mt-1 flex h-10 items-center gap-3 border-t border-line px-3 pt-1 text-sm text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink-strong focus:bg-surface-muted focus:outline-none dark:border-line dark:text-ink-muted dark:hover:bg-dark-700 dark:hover:text-white"
+          class="workspace-option mt-1 flex items-center border-t border-line text-sm text-ink-muted transition-colors hover:text-ink-strong"
           @click="closeMenu"
         >
-          <span class="flex h-7 w-7 items-center justify-center">
+          <span class="flex h-5 w-5 shrink-0 items-center justify-center">
             <CheckinCenterIcon class="h-4 w-4" />
           </span>
           <span>{{ t('checkin.openPage') }}</span>
@@ -338,6 +333,13 @@ onBeforeUnmount(() => {
 .checkin-menu-leave-to {
   opacity: 0;
   transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkin-menu-enter-active,
+  .checkin-menu-leave-active {
+    transition: none;
+  }
 }
 
 @media (max-width: 639.98px) {

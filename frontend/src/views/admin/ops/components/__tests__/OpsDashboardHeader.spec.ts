@@ -20,6 +20,47 @@ function mountHeader(value = overview) {
 }
 
 describe('OpsDashboardHeader output TPS', () => {
+  it('shares detail actions while retaining request, error and job destinations', async () => {
+    const wrapper = mountHeader()
+    const actions = wrapper.findAll('button').filter(button => button.text() === 'admin.ops.requestDetails.details')
+    expect(actions).toHaveLength(7)
+    for (const action of actions) {
+      expect(action.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+      expect(action.attributes('type')).toBe('button')
+      await action.trigger('click')
+    }
+    expect(wrapper.emitted('openRequestDetails')).toEqual([
+      [{ title: 'admin.ops.requestDetails.title' }],
+      [{ title: 'admin.ops.requestDetails.title', kind: 'error' }],
+      [{ title: 'admin.ops.latencyDuration', sort: 'duration_desc' }],
+      [{ title: 'admin.ops.ttftLabel', kind: 'success', sort: 'ttft_desc' }],
+    ])
+    expect(wrapper.emitted('openErrorDetails')).toEqual([['request'], ['upstream']])
+    const jobs = wrapper.findAllComponents({ name: 'BaseDialog' }).find(dialog => dialog.props('title') === 'admin.ops.jobs')!
+    expect(jobs.props('show')).toBe(true)
+    jobs.vm.$emit('close')
+    await flushPromises()
+    expect(jobs.props('show')).toBe(false)
+    await wrapper.setProps({ fullscreen: true })
+    expect(wrapper.findAll('button').some(button => button.text() === 'admin.ops.requestDetails.details')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps all six resource metrics in one desktop row with responsive fallbacks', () => {
+    const wrapper = mountHeader()
+    const metrics = wrapper.get('[data-testid="system-health-metrics"]')
+    expect(metrics.element.children).toHaveLength(6)
+    expect(metrics.classes()).toEqual(expect.arrayContaining(['grid-cols-2', 'sm:grid-cols-3', 'xl:grid-cols-6']))
+    expect(metrics.classes()).not.toContain('2xl:grid-cols-6')
+    expect(metrics.classes()).toContain('[&>div]:py-1')
+    const requests = wrapper.get('[data-testid="request-health-metrics"]')
+    expect(requests.element.children).toHaveLength(7)
+    expect(requests.classes()).toContain('xl:grid-cols-4')
+    expect(requests.classes()).toContain('[&>div]:py-2')
+    expect(metrics.text()).toContain('admin.ops.jobs')
+    expect(metrics.find('button').exists()).toBe(true)
+    wrapper.unmount()
+  })
 
   it('shows per-request P50, slower-tail percentiles and sample count separately from traffic TPS', async () => {
     const wrapper = mountHeader({ ...overview, output_tps: { p5: 2.35, p10: 3.7, p50: 55, avg: 277.75, sample_count: 4 } })

@@ -480,6 +480,14 @@ func (r ChannelMonitorRuntime) PassiveAggregationAllowed() bool {
 	return r.Enabled && r.Mode == ChannelMonitorModeV2
 }
 
+func (r ChannelMonitorRuntime) V2Active() bool {
+	return r.Enabled && r.Mode == ChannelMonitorModeV2
+}
+
+func (r ChannelMonitorRuntime) V3Active() bool {
+	return r.Enabled && r.Mode == "v3"
+}
+
 // GetChannelMonitorRuntime reads the channel monitor feature flags directly from
 // the settings store. Fail-open: on error returns Enabled=true, Mode=v1, default interval.
 func (s *SettingService) GetChannelMonitorRuntime(ctx context.Context) ChannelMonitorRuntime {

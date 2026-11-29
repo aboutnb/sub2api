@@ -83,8 +83,8 @@
 
         <template #cell-client_ip="{ row }">
           <div @click.stop>
-            <div v-if="row.client_ip">
-              <span class="text-sm font-mono text-ink dark:text-ink-muted">{{ row.client_ip }}</span>
+            <div v-if="row.client_ip" class="flex flex-wrap items-center gap-x-2 xl:flex-nowrap">
+              <span class="min-w-0 break-all text-sm font-mono text-ink dark:text-ink-muted xl:whitespace-nowrap">{{ row.client_ip }}</span>
               <IpGeoCell :ip="row.client_ip" />
             </div>
             <span v-else class="text-sm text-ink-muted dark:text-ink-muted">-</span>

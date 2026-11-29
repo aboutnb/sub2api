@@ -12,6 +12,15 @@ func firstNonEmpty(values ...string) string {
 }
 
 type SystemSettings struct {
+	RequestCaptureEnabled               bool
+	RequestCaptureQuotaMiB              int64
+	RequestCaptureRetentionDays         int
+	ExcelBPSImageMaxImageMiB            int
+	ExcelBPSImageMaxImages              int
+	ExcelBPSImageMaxTotalMiB            int
+	ExcelBPSImageStorageMiB             int
+	ExcelBPSImageStorageEntries         int
+	ExcelBPSImageTTLMinutes             int
 	RegistrationEnabled                 bool
 	EmailVerifyEnabled                  bool
 	RegistrationEmailSuffixWhitelist    []string

@@ -3,6 +3,10 @@
     <label v-if="!hideLabel" class="mb-3 block text-sm font-medium text-ink dark:text-ink-muted">
       {{ t('payment.paymentMethod') }}
     </label>
+    <div v-if="hasCryptoMethods && hasRegularMethods" class="mb-3 flex flex-wrap gap-1" role="group" :aria-label="t('payment.paymentCategory')">
+      <button type="button" class="btn btn-ghost" :aria-pressed="activeCategory === 'regular'" @click="activeCategory = 'regular'">{{ t('payment.regularPayments') }}</button>
+      <button type="button" class="btn btn-ghost" :aria-pressed="activeCategory === 'crypto'" @click="activeCategory = 'crypto'">{{ t('payment.usdtPayments') }}</button>
+    </div>
     <div
       data-testid="payment-method-grid"
       class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
@@ -14,23 +18,13 @@
         :title="methodLabel(method)"
         :aria-pressed="selected === method.type"
         :disabled="!method.available"
-        :class="[
-          'relative flex h-16 min-w-0 items-center justify-center rounded-md border px-3 transition-colors',
-          !method.available
-            ? 'cursor-not-allowed border-line bg-surface-muted opacity-50 dark:border-line dark:bg-canvas/30'
-            : selected === method.type
-              ? methodSelectedClass(method.type)
-              : 'border-line-strong bg-transparent text-ink hover:border-primary-400 dark:border-line-strong dark:text-gray-200 dark:hover:border-primary-400',
-        ]"
+        class="btn btn-ghost min-w-0"
         @click="method.available && emit('select', method.type)"
       >
-        <span v-if="selected === method.type" class="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-500 text-white">
-          <Icon name="check" size="xs" :stroke-width="2.5" />
-        </span>
         <span class="flex w-full min-w-0 items-center justify-center gap-2">
-          <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
-          <span class="flex min-w-0 flex-col items-start leading-none">
-            <span data-testid="payment-method-label" class="block w-full truncate text-base font-semibold">
+          <img :src="methodIcon(method.type)" alt="" class="h-6 w-6 shrink-0 object-contain" />
+          <span class="flex min-w-0 flex-col items-start gap-1 leading-snug">
+            <span data-testid="payment-method-label" class="block w-full text-left text-sm font-medium [overflow-wrap:anywhere]">
               {{ methodLabel(method) }}
             </span>
             <span
@@ -41,16 +35,17 @@
             </span>
           </span>
         </span>
+        <Icon v-if="selected === method.type" name="check" size="sm" aria-hidden="true" />
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
-import { METHOD_ORDER, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from './providerConfig'
+import { BEPUSDT_TRADE_TYPES, METHOD_ORDER, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from './providerConfig'
 import alipayIcon from '@/assets/icons/alipay.svg'
 import wxpayIcon from '@/assets/icons/wxpay.svg'
 import stripeIcon from '@/assets/icons/stripe.svg'
@@ -75,6 +70,16 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const cryptoTypes = new Set(BEPUSDT_TRADE_TYPES.map(method => method.value))
+const isCryptoMethod = (type: string) => type.startsWith('usdt.') && cryptoTypes.has(type)
+const hasCryptoMethods = computed(() => props.methods.some(method => isCryptoMethod(method.type)))
+const hasRegularMethods = computed(() => props.methods.some(method => !isCryptoMethod(method.type)))
+const activeCategory = ref<'regular' | 'crypto'>(
+  props.methods.some(method => method.type === props.selected && isCryptoMethod(method.type)) ? 'crypto' : 'regular',
+)
+watch(() => props.selected, selected => {
+  activeCategory.value = isCryptoMethod(selected) ? 'crypto' : 'regular'
+})
 
 const METHOD_ICONS: Record<string, string> = {
   alipay: alipayIcon,
@@ -86,7 +91,7 @@ const METHOD_ICONS: Record<string, string> = {
 
 const sortedMethods = computed(() => {
   const order: readonly string[] = METHOD_ORDER
-  return [...props.methods].sort((a, b) => {
+  return props.methods.filter(method => !hasCryptoMethods.value || !hasRegularMethods.value || (activeCategory.value === 'crypto') === isCryptoMethod(method.type)).sort((a, b) => {
     const ai = order.indexOf(a.type)
     const bi = order.indexOf(b.type)
     return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi)
@@ -104,11 +109,4 @@ function methodLabel(method: PaymentMethodOption): string {
   return method.display_name || t(`payment.methods.${method.type}`, method.type)
 }
 
-function methodSelectedClass(type: string): string {
-  if (isBuiltInAlipayMethod(type)) return 'border-[#02A9F1] bg-blue-50/60 text-ink-strong ring-1 ring-[#02A9F1]/20 dark:bg-canvas dark:text-gray-100'
-  if (isBuiltInWxpayMethod(type)) return 'border-[#09BB07] bg-green-50/60 text-ink-strong ring-1 ring-[#09BB07]/20 dark:bg-canvas dark:text-gray-100'
-  if (type === 'stripe') return 'border-[#676BE5] bg-indigo-50/60 text-ink-strong ring-1 ring-[#676BE5]/20 dark:bg-canvas dark:text-gray-100'
-  if (type === 'airwallex') return 'border-[#FF6B3D] bg-orange-50/60 text-ink-strong ring-1 ring-[#FF6B3D]/20 dark:border-[#FF8E3C] dark:bg-canvas dark:text-gray-100'
-  return 'border-primary-500 bg-primary-50/60 text-ink-strong ring-1 ring-primary-500/20 dark:bg-canvas dark:text-gray-100'
-}
 </script>

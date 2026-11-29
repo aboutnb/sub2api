@@ -900,10 +900,13 @@ describe("admin SettingsView payment visible method controls", () => {
     await wrapper.get('[data-testid="captcha-provider-tencent"]').trigger("click");
     await flushPromises();
 
-    const card = wrapper
-      .findAll(".card")
-      .find((node) => node.text().includes("admin.settings.captcha.title"));
-    expect(card).toBeDefined();
+    for (const provider of ['turnstile', 'tencent', 'aliyun']) {
+      const button = wrapper.get(`[data-testid="captcha-provider-${provider}"]`);
+      expect(button.classes()).toContain('btn-ghost');
+      expect(button.attributes('aria-pressed')).toBe(String(provider === 'tencent'));
+    }
+
+    const card = wrapper.get('[data-testid="captcha-settings"]');
     expect(card!.text()).not.toContain("admin.settings.turnstile.siteKey");
     expect(card!.get('a[href="https://console.cloud.tencent.com/captcha"]').exists()).toBe(true);
     expect(card!.get('a[href="https://console.cloud.tencent.com/cam/capi"]').exists()).toBe(true);
@@ -942,10 +945,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await wrapper.get('[data-testid="captcha-provider-tencent"]').trigger("click");
     await wrapper.get('[data-testid="tencent-captcha-region-intl"]').trigger("click");
 
-    const card = wrapper
-      .findAll(".card")
-      .find((node) => node.text().includes("admin.settings.captcha.title"));
-    expect(card).toBeDefined();
+    const card = wrapper.get('[data-testid="captcha-settings"]');
     expect(card!.get('a[href="https://console.tencentcloud.com/captcha/graphical"]').exists()).toBe(
       true,
     );
@@ -973,10 +973,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await wrapper.get('[data-testid="captcha-provider-aliyun"]').trigger("click");
     await flushPromises();
 
-    const card = wrapper
-      .findAll(".card")
-      .find((node) => node.text().includes("admin.settings.captcha.title"));
-    expect(card).toBeDefined();
+    const card = wrapper.get('[data-testid="captcha-settings"]');
     expect(card!.text()).toContain("admin.settings.aliyunCaptcha.region");
     expect(card!.text()).not.toContain("admin.settings.turnstile.siteKey");
     const inputs = card!.findAll("input").filter((input) => input.attributes("type") !== "checkbox");
@@ -1069,10 +1066,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await flushPromises();
     await openSecurityTab(wrapper);
 
-    const card = wrapper
-      .findAll(".card")
-      .find((node) => node.text().includes("admin.settings.apiKeyAcl.title"));
-    expect(card).toBeDefined();
+    const card = wrapper.get('[data-testid="api-key-acl-settings"]');
     const toggle = card!.get('input[type="checkbox"]');
     expect((toggle.element as HTMLInputElement).checked).toBe(false);
     expect(card!.find('[data-testid="forwarded-client-ip-headers-input"]').exists()).toBe(false);
@@ -1369,12 +1363,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await flushPromises();
     await openPaymentTab(wrapper);
     const feePayer = wrapper.get('[data-testid="invoice-fee-payer"]');
-    await feePayer
-      .findAll('button')
-      .find((button) =>
-        button.text().includes("admin.settings.payment.invoice.feePayerPlatform"),
-      )!
-      .trigger("click");
+    await feePayer.get('input[type="radio"][value="platform"]').setValue(true);
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
@@ -1743,10 +1732,10 @@ describe("admin SettingsView payment visible method controls", () => {
     await flushPromises();
     await openGatewayTab(wrapper);
 
-    const modeSelect = wrapper.get('[data-testid="openai-ttft-mode"]');
-    expect((modeSelect.element as HTMLSelectElement).value).toBe("visible");
+    const modeSelect = wrapper.getComponent('[data-testid="openai-ttft-mode"]');
+    expect(modeSelect.props('modelValue')).toBe("visible");
 
-    await modeSelect.setValue("semantic");
+    modeSelect.vm.$emit('update:modelValue', 'semantic');
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 

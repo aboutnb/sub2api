@@ -101,7 +101,7 @@ describe('ChannelsView Ultra Fast pricing', () => {
     await clickButton(wrapper, 'admin.groups.platforms.openai')
     await wrapper.findAll('label').find(label => label.text().includes('OpenAI group'))!
       .get('input[type="checkbox"]').setValue(true)
-    await wrapper.findAll('button').filter(button => button.text() === '+ common.add').at(-1)!.trigger('click')
+    await wrapper.get('[data-testid="add-channel-pricing"]').trigger('click')
     await flushPromises()
     const modelInput = wrapper.get('input[placeholder="admin.channels.form.modelsPlaceholder"]')
     await modelInput.setValue('gpt-6-astra')
@@ -115,6 +115,85 @@ describe('ChannelsView Ultra Fast pricing', () => {
     multiplierInput(wrapper).dispatchEvent(new Event('input', { bubbles: true }))
     await flushPromises()
   }
+
+  it('validates and round-trips CNY prices and peak periods through the channel form', async () => {
+    const wrapper = await createPricingForm()
+    await clickButton(wrapper, 'admin.channels.form.basicSettings')
+    const currency = wrapper.findAllComponents({ name: 'Select' }).find(select => select.attributes('aria-label') === 'admin.channels.form.billingCurrency')!
+    expect(currency).toBeDefined()
+    currency.vm.$emit('update:modelValue', 'CNY')
+    await flushPromises()
+    await wrapper.get('#channel-form').trigger('submit')
+    await flushPromises()
+    expect(create).not.toHaveBeenCalled()
+    expect(showError).toHaveBeenCalledWith('admin.channels.form.cnyPriceRequired')
+    showError.mockClear()
+    await clickButton(wrapper, 'admin.groups.platforms.openai')
+    const card = wrapper.findComponent(PricingEntryCard)
+    expect(card.props('currency')).toBe('CNY')
+    card.vm.$emit('update', { ...card.props('entry'), input_price: 10, output_price: 20, cache_write_price: 0, cache_read_price: 1,
+      time_pricing: { timezone: 'Asia/Shanghai', periods: [{ start_time: '22:00:00', end_time: '02:00:00', multiplier: '1.20' }] } })
+    await flushPromises()
+    await wrapper.get('#channel-form').trigger('submit')
+    await flushPromises()
+    expect(showError).not.toHaveBeenCalled()
+    expect(create).toHaveBeenCalledOnce()
+    expect(create.mock.lastCall![0].features_config.billing_currency).toBe('CNY')
+    expect(create.mock.lastCall![0].model_pricing[0].input_price).toBe(10e-6)
+    await clickButton(wrapper, 'common.edit')
+    await clickButton(wrapper, 'admin.groups.platforms.openai')
+    const reopened = wrapper.findComponent(PricingEntryCard)
+    expect(reopened.props('currency')).toBe('CNY')
+    expect(reopened.props('entry').input_price).toBe(10)
+    expect(reopened.props('entry').time_pricing?.periods[0].multiplier).toBe('1.20')
+    await wrapper.get('#channel-form').trigger('submit')
+    await flushPromises()
+    expect(update.mock.lastCall![1].features_config.billing_currency).toBe('CNY')
+    expect(update.mock.lastCall![1].model_pricing[0].time_pricing.periods[0].multiplier).toBe(1.2)
+    wrapper.unmount()
+  })
+
+  it('keeps the compact statistics rule editor editable and removable', async () => {
+    const wrapper = await createPricingForm()
+    await clickButton(wrapper, '+ admin.channels.form.addRule')
+    const name = wrapper.get('input[aria-label="admin.channels.form.ruleName"]')
+    await name.setValue('Reporting rate')
+    expect((name.element as HTMLInputElement).value).toBe('Reporting rate')
+    expect(wrapper.get('input[aria-label="admin.channels.form.searchAccountPlaceholder"]').exists()).toBe(true)
+    const rule = name.element.parentElement!.parentElement!
+    const group = rule.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    expect(group).not.toBeNull()
+    group.checked = true
+    group.dispatchEvent(new Event('change', { bubbles: true }))
+    await flushPromises()
+    expect(group.closest('label')!.classList.contains('bg-primary-50')).toBe(true)
+    group.checked = false
+    group.dispatchEvent(new Event('change', { bubbles: true }))
+    await flushPromises()
+    expect(group.closest('label')!.classList.contains('bg-primary-50')).toBe(false)
+    await clickButton(wrapper, 'common.delete')
+    expect(wrapper.find('input[aria-label="admin.channels.form.ruleName"]').exists()).toBe(false)
+    expect(create).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('renders channel groups as open, touch-friendly options', async () => {
+    const wrapper = await createPricingForm()
+    const picker = wrapper.get('[data-testid="channel-group-picker"]')
+    const group = wrapper.findAll('label').find(label => label.text().includes('OpenAI group'))!
+
+    expect(picker.classes()).toContain('border-t')
+    expect(picker.classes()).not.toContain('rounded-lg')
+    expect(picker.classes()).not.toContain('bg-gray-50')
+    expect(group.classes()).toContain('min-h-9')
+    expect(group.classes()).not.toContain('border')
+    expect(group.get('input').classes()).toContain('h-4')
+    expect(group.classes()).toContain('bg-primary-50')
+
+    await group.get('input').setValue(false)
+    expect(group.classes()).not.toContain('bg-primary-50')
+    wrapper.unmount()
+  })
 
   it('persists, reopens, updates and clears the multiplier through the real pricing card', async () => {
     const wrapper = await createPricingForm()

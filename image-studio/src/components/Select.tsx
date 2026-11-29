@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useId } from 'react'
 import { createPortal } from 'react-dom'
 import { DEFAULT_DROPDOWN_MAX_HEIGHT } from '../lib/dropdown'
 import { ChevronDownIcon, EditIcon, PlusIcon, TrashIcon, DragHandleIcon } from './icons'
@@ -30,6 +30,7 @@ interface SelectProps {
 
 export default function Select({ value, onChange, onReorder, options, disabled, className, onOpenChange, showValueTooltips = false }: SelectProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const menuId = useId()
   const [menuMaxHeight, setMenuMaxHeight] = useState(DEFAULT_DROPDOWN_MAX_HEIGHT)
   const [placement, setPlacement] = useState<'bottom' | 'top'>('bottom')
   const [draggedValue, setDraggedValue] = useState<string | number | null>(null)
@@ -47,7 +48,7 @@ export default function Select({ value, onChange, onReorder, options, disabled, 
   const touchDragRef = useRef<{ value: string | number, startX: number, startY: number, moved: boolean } | null>(null)
   const dragScrollIntervalRef = useRef<number | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   const triggerTooltip = useTooltip()
   const [hoveredOptionTooltip, setHoveredOptionTooltip] = useState<string | number | null>(null)
@@ -179,9 +180,20 @@ export default function Select({ value, onChange, onReorder, options, disabled, 
   }
 
   return (
-    <div ref={containerRef} className="relative w-full">
-      <div
+    <div ref={containerRef} className="relative w-full" onKeyDown={(event) => {
+      if (event.key === 'Escape' && isOpen) {
+        event.preventDefault()
+        event.stopPropagation()
+        setIsOpen(false)
+        triggerRef.current?.focus()
+      }
+    }}>
+      <button
+        type="button"
         ref={triggerRef}
+        disabled={disabled}
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? menuId : undefined}
         data-select-trigger
         {...(showValueTooltips ? triggerTooltip.handlers : {})}
         onClick={(e) => {
@@ -200,11 +212,12 @@ export default function Select({ value, onChange, onReorder, options, disabled, 
             {selectedOption?.label ?? value}
           </ViewportTooltip>
         )}
-      </div>
+      </button>
 
       {isOpen && (
         <div
-          className={`absolute z-50 w-full overflow-hidden overflow-y-auto rounded-xl border border-gray-200/60 bg-white/95 py-1 shadow-[0_8px_30px_rgb(0,0,0,0.12)] ring-1 ring-black/5 backdrop-blur-xl dark:border-white/[0.08] dark:bg-gray-900/95 dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] dark:ring-white/10 custom-scrollbar ${
+          id={menuId}
+          className={`studio-menu-surface absolute z-50 w-full overflow-hidden overflow-y-auto p-1 custom-scrollbar ${
             placement === 'top' ? 'bottom-full mb-1.5 animate-dropdown-up' : 'top-full mt-1.5 animate-dropdown-down'
           }`}
           style={{ maxHeight: menuMaxHeight }}
@@ -213,6 +226,19 @@ export default function Select({ value, onChange, onReorder, options, disabled, 
             <div
               key={option.value}
               data-option-value={String(option.value)}
+              role="button"
+              tabIndex={0}
+              aria-label={option.label}
+              aria-pressed={option.value === value}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onChange(option.value)
+                  setIsOpen(false)
+                  triggerRef.current?.focus()
+                }
+              }}
               draggable={option.draggable}
               onDragStart={(e) => {
                 if (!option.draggable) return
@@ -403,17 +429,7 @@ export default function Select({ value, onChange, onReorder, options, disabled, 
                 clearOptionTooltipTimer()
                 setHoveredOptionTooltip(null)
               }}
-              className={`relative flex min-h-9 cursor-pointer items-center justify-between gap-2 px-3 py-2 text-xs transition-colors ${
-                draggedValue === option.value
-                  ? 'opacity-40 bg-gray-100 dark:bg-white/[0.04]'
-                  : option.variant === 'action'
-                  ? 'font-semibold text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-500/10'
-                  : option.variant === 'danger'
-                  ? 'font-semibold text-red-500 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10'
-                  : option.value === value
-                  ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-medium'
-                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/[0.06]'
-              }`}
+              className={`studio-select-option relative flex cursor-pointer items-center justify-between gap-2 ${draggedValue === option.value ? 'opacity-40' : ''} ${option.variant === 'danger' ? 'studio-danger-action' : ''}`}
             >
               {dragOverValue === option.value && dragDropPosition === 'before' && draggedValue !== option.value && (
                 <div className="absolute -top-[1px] left-0 right-0 h-[2px] bg-blue-500 rounded-full z-40 shadow-sm pointer-events-none" />
@@ -446,6 +462,7 @@ export default function Select({ value, onChange, onReorder, options, disabled, 
                       key={action.label}
                       type="button"
                       title={action.label}
+                      aria-label={action.label}
                       onPointerDown={(event) => {
                         event.stopPropagation()
                       }}
@@ -455,9 +472,7 @@ export default function Select({ value, onChange, onReorder, options, disabled, 
                         action.onClick()
                         setIsOpen(false)
                       }}
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded transition ${action.variant === 'danger'
-                        ? 'text-red-500 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10'
-                        : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/[0.08] dark:hover:text-gray-200'}`}
+                      className={`studio-quiet-action ${action.label === '编辑' || action.label === '删除' ? 'studio-icon-action' : ''} ${action.variant === 'danger' ? 'studio-danger-action' : ''}`}
                     >
                       {action.label === '编辑' ? (
                         <EditIcon className="w-3.5 h-3.5" />

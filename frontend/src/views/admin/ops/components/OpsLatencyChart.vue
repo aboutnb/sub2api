@@ -7,6 +7,7 @@ import type { OpsLatencyHistogramResponse } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend)
@@ -56,6 +57,7 @@ const options = computed(() => {
   return {
     responsive: true,
     maintainAspectRatio: false,
+    animation: false as const,
     plugins: {
       legend: { display: false },
       tooltip: {
@@ -69,12 +71,12 @@ const options = computed(() => {
     scales: {
       x: {
         grid: { display: false },
-        ticks: { color: c.text, font: { size: 10 } }
+        ticks: { color: c.text, font: { size: 12 }, maxRotation: 0, autoSkip: true }
       },
       y: {
         beginAtZero: true,
         grid: { color: c.grid, borderDash: [4, 4] },
-        ticks: { color: c.text, font: { size: 10 } }
+        ticks: { color: c.text, font: { size: 12 }, precision: 0 }
       }
     }
   }
@@ -82,24 +84,31 @@ const options = computed(() => {
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-2xl border-2 border-line bg-white p-6 shadow-card dark:border-line dark:bg-surface">
-    <div class="mb-4 flex items-center justify-between">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-ink-strong dark:text-white">
-        <svg class="h-4 w-4 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-        {{ t('admin.ops.latencyHistogram') }}
+  <div class="flex h-full min-w-0 flex-col rounded-xl bg-surface p-4 sm:p-5" :aria-busy="loading">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <h3 class="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink-strong">
+        <Icon name="clock" size="sm" class="shrink-0 text-primary-500" aria-hidden="true" />
+        <span class="min-w-0 break-words">{{ t('admin.ops.latencyHistogram') }}</span>
         <HelpTooltip :content="t('admin.ops.tooltips.latencyHistogram')" />
       </h3>
+      <span v-if="hasData" class="text-xs tabular-nums text-ink-muted">
+        {{ t('admin.ops.requests') }} · {{ latencyData?.total_requests.toLocaleString() }}
+      </span>
     </div>
 
-    <div class="min-h-0 flex-1">
-      <Bar v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
+    <div class="relative min-h-0 min-w-0 flex-1">
+      <template v-if="state === 'ready' && chartData">
+        <Bar :data="chartData" :options="options" aria-hidden="true" />
+        <table class="sr-only">
+          <caption>{{ t('admin.ops.latencyHistogram') }}: {{ t('admin.ops.requests') }}</caption>
+          <tbody>
+            <tr v-for="bucket in latencyData?.buckets" :key="bucket.range">
+              <th scope="row">{{ bucket.range }}</th>
+              <td>{{ bucket.count }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </template>
       <div v-else class="flex h-full items-center justify-center">
         <div v-if="state === 'loading'" class="animate-pulse text-sm text-ink-muted">{{ t('common.loading') }}</div>
         <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />

@@ -1,7 +1,7 @@
 <template>
   <div :class="flat ? '' : 'card overflow-hidden'">
     <div
-      v-if="showIpGeoToolbar"
+      v-if="showIpGeoToolbar && data.length > 0"
       class="flex items-center justify-end gap-2 border-b border-line px-4 py-2 dark:border-line"
     >
       <span v-if="pendingIpCount > 0" class="text-xs text-ink-muted dark:text-ink-muted">
@@ -9,14 +9,14 @@
       </span>
       <button
         type="button"
-        class="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-400 dark:hover:bg-primary-900/30"
+        class="btn btn-ghost"
         :disabled="ipGeoBatchLoading || pendingIpCount === 0"
         @click="handleBatchFetchIpGeo"
       >
         {{ ipGeoBatchLoading ? t('usage.ipGeo.batchFetching') : t('usage.ipGeo.batchFetch') }}
       </button>
     </div>
-    <div class="min-w-0">
+    <div v-show="loading || data.length > 0" class="min-w-0" data-testid="usage-table-content">
       <DataTable
         :columns="columns"
         :data="data"
@@ -33,7 +33,8 @@
           <div class="text-sm">
             <button
               v-if="row.user?.email"
-              class="inline-flex min-h-9 items-center rounded-lg px-2 font-medium text-primary-600 underline decoration-dashed underline-offset-2 transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-400 dark:hover:bg-primary-900/30 dark:hover:text-primary-300"
+              type="button"
+              class="btn btn-ghost underline decoration-dashed underline-offset-2"
               @click="$emit('userClick', row.user_id, row.user?.email)"
               :title="t('admin.usage.clickToViewBalance')"
             >
@@ -197,15 +198,20 @@
               </div>
             </div>
             <!-- Token Detail Tooltip -->
-            <div
-              class="group relative"
+            <button
+              type="button"
+              class="btn btn-ghost btn-inline btn-icon"
+              :aria-label="t('usage.tokenDetails')"
+              :aria-describedby="tokenTooltipVisible && tokenTooltipData?.id === row.id ? `${detailId}-tokens` : undefined"
               @mouseenter="showTokenTooltip($event, row)"
-              @mouseleave="hideTokenTooltip"
+              @mouseleave="leaveTokenTooltip"
+              @focus="showTokenTooltip($event, row)"
+              @click="showTokenTooltip($event, row)"
+              @blur="leaveTokenTooltip"
+              @keydown.esc.stop="dismissDetails"
             >
-              <div class="flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-surface-muted transition-colors group-hover:bg-blue-100 dark:bg-surface-muted dark:group-hover:bg-blue-900/50">
-                <Icon name="infoCircle" size="xs" class="text-ink-muted group-hover:text-blue-500 dark:text-ink-muted dark:group-hover:text-blue-400" />
-              </div>
-            </div>
+              <Icon name="infoCircle" size="sm" />
+            </button>
           </div>
         </template>
 
@@ -220,15 +226,20 @@
                 class="inline-flex items-center rounded px-1 py-px text-[10px] font-semibold leading-tight bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/30"
               >{{ t('admin.usage.longContext') }}</span>
               <!-- Cost Detail Tooltip -->
-              <div
-                class="group relative"
+              <button
+                type="button"
+                class="btn btn-ghost btn-inline btn-icon"
+                :aria-label="t('usage.costDetails')"
+                :aria-describedby="tooltipVisible && tooltipData?.id === row.id ? `${detailId}-cost` : undefined"
                 @mouseenter="showTooltip($event, row)"
-                @mouseleave="hideTooltip"
+                @mouseleave="leaveTooltip"
+                @focus="showTooltip($event, row)"
+                @click="showTooltip($event, row)"
+                @blur="leaveTooltip"
+                @keydown.esc.stop="dismissDetails"
               >
-                <div class="flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-surface-muted transition-colors group-hover:bg-blue-100 dark:bg-surface-muted dark:group-hover:bg-blue-900/50">
-                  <Icon name="infoCircle" size="xs" class="text-ink-muted group-hover:text-blue-500 dark:text-ink-muted dark:group-hover:text-blue-400" />
-                </div>
-              </div>
+                <Icon name="infoCircle" size="sm" />
+              </button>
             </div>
             <div v-if="showAccountBilling && row.account_rate_multiplier != null" class="mt-0.5 text-[11px] text-orange-500 dark:text-orange-400">
               A ${{ accountBilled(row).toFixed(8) }}
@@ -269,7 +280,7 @@
             </span>
             <button
               type="button"
-              class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-dark-700 dark:hover:text-ink-muted"
+              class="btn btn-ghost btn-icon btn-sm shrink-0"
               :class="copiedRequestId === row.request_id ? 'text-green-500 hover:text-green-500' : ''"
               :title="copiedRequestId === row.request_id ? t('keys.copied') : t('keys.copyToClipboard')"
               :aria-label="copiedRequestId === row.request_id ? t('keys.copied') : t('keys.copyToClipboard')"
@@ -283,20 +294,21 @@
 
         <template #cell-upstream_request_id="{ row }">
           <div v-if="row.upstream_request_id" class="flex max-w-[160px] items-center gap-1.5">
-            <span class="truncate font-mono text-xs text-gray-500 dark:text-gray-400" :title="row.upstream_request_id">
+            <span class="truncate font-mono text-xs text-ink-muted" :title="row.upstream_request_id">
               {{ row.upstream_request_id }}
             </span>
             <button
               type="button"
-              class="shrink-0 rounded p-0.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-gray-300"
+              class="btn btn-ghost btn-icon btn-sm shrink-0"
               :class="copiedRequestId === row.upstream_request_id ? 'text-green-500 hover:text-green-500' : ''"
               :title="copiedRequestId === row.upstream_request_id ? t('keys.copied') : t('keys.copyToClipboard')"
+              :aria-label="copiedRequestId === row.upstream_request_id ? t('keys.copied') : t('keys.copyToClipboard')"
               @click="copyUpstreamRequestId(row.upstream_request_id)"
             >
               <Icon :name="copiedRequestId === row.upstream_request_id ? 'check' : 'copy'" size="sm" class="h-3.5 w-3.5" />
             </button>
           </div>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-else class="text-sm text-ink-muted">-</span>
         </template>
 
         <template #cell-user_agent="{ row }">
@@ -305,29 +317,36 @@
         </template>
 
         <template #cell-ip_address="{ row }">
-          <div v-if="row.ip_address">
-            <span class="text-sm font-mono text-ink dark:text-ink-muted">{{ row.ip_address }}</span>
+          <div v-if="row.ip_address" class="flex flex-wrap items-center gap-x-2 xl:flex-nowrap">
+            <span class="min-w-0 break-all text-sm font-mono text-ink dark:text-ink-muted xl:whitespace-nowrap">{{ row.ip_address }}</span>
             <IpGeoCell :ip="row.ip_address" />
           </div>
           <span v-else class="text-sm text-ink-muted dark:text-ink-muted">-</span>
         </template>
 
-        <template #empty><EmptyState :message="t('usage.noRecords')" /></template>
       </DataTable>
     </div>
+    <EmptyState v-if="!loading && data.length === 0" :title="t('usage.noRecords')" />
   </div>
 
   <!-- Token Tooltip Portal -->
   <Teleport to="body">
     <div
       v-if="tokenTooltipVisible"
-      class="fixed z-[9999] pointer-events-none -translate-y-1/2"
+      ref="tokenTooltipElement"
+      :id="`${detailId}-tokens`"
+      role="tooltip"
+      tabindex="0"
+      class="fixed z-[9999] w-72 max-w-[calc(100vw-1rem)] -translate-y-1/2 before:absolute before:-inset-2 before:-z-10"
+      @mouseleave="hideTokenTooltip"
+      @blur="hideTokenTooltip"
+      @keydown.esc.stop="dismissDetails"
       :style="{
         left: tokenTooltipPosition.x + 'px',
         top: tokenTooltipPosition.y + 'px'
       }"
     >
-      <div class="whitespace-nowrap rounded-lg border border-ink-strong bg-gray-900 px-3 py-2.5 text-xs text-white shadow-xl dark:border-gray-600 dark:bg-surface">
+      <div class="usage-detail-tooltip max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-line bg-surface px-3 py-2.5 text-xs text-ink">
         <div class="space-y-1.5">
           <div>
             <div class="text-xs font-semibold text-ink-muted mb-1">{{ t('usage.tokenDetails') }}</div>
@@ -405,7 +424,6 @@
             <span class="font-semibold text-blue-400">{{ ((tokenTooltipData?.input_tokens || 0) + (tokenTooltipData?.output_tokens || 0) + (tokenTooltipData?.cache_creation_tokens || 0) + (tokenTooltipData?.cache_read_tokens || 0)).toLocaleString() }}</span>
           </div>
         </div>
-        <div class="absolute right-full top-1/2 h-0 w-0 -translate-y-1/2 border-b-[6px] border-r-[6px] border-t-[6px] border-b-transparent border-r-gray-900 border-t-transparent dark:border-r-gray-800"></div>
       </div>
     </div>
   </Teleport>
@@ -414,13 +432,20 @@
   <Teleport to="body">
     <div
       v-if="tooltipVisible"
-      class="fixed z-[9999] pointer-events-none -translate-y-1/2"
+      ref="tooltipElement"
+      :id="`${detailId}-cost`"
+      role="tooltip"
+      tabindex="0"
+      class="fixed z-[9999] w-80 max-w-[calc(100vw-1rem)] -translate-y-1/2 before:absolute before:-inset-2 before:-z-10"
+      @mouseleave="hideTooltip"
+      @blur="hideTooltip"
+      @keydown.esc.stop="dismissDetails"
       :style="{
         left: tooltipPosition.x + 'px',
         top: tooltipPosition.y + 'px'
       }"
     >
-      <div class="whitespace-nowrap rounded-lg border border-ink-strong bg-gray-900 px-3 py-2.5 text-xs text-white shadow-xl dark:border-gray-600 dark:bg-surface">
+      <div class="usage-detail-tooltip max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-line bg-surface px-3 py-2.5 text-xs text-ink">
         <div class="space-y-1.5">
           <!-- Cost Breakdown -->
           <div class="mb-2 border-b border-ink-strong pb-1.5">
@@ -510,7 +535,7 @@
           <!-- Rate and Summary -->
           <div class="flex items-center justify-between gap-6">
             <span class="text-ink-muted">{{ t('usage.serviceTier') }}</span>
-            <span class="font-semibold text-cyan-300">{{ getUsageServiceTierLabel(tooltipData?.service_tier, t) }}</span>
+            <span class="font-semibold text-cyan-700 dark:text-cyan-300">{{ getUsageServiceTierLabel(tooltipData?.service_tier, t) }}</span>
           </div>
           <div class="flex items-center justify-between gap-6">
             <span class="text-ink-muted">{{ t('usage.rate') }}</span>
@@ -542,14 +567,13 @@
             </div>
           </template>
         </div>
-        <div class="absolute right-full top-1/2 h-0 w-0 -translate-y-1/2 border-b-[6px] border-r-[6px] border-t-[6px] border-b-transparent border-r-gray-900 border-t-transparent dark:border-r-gray-800"></div>
       </div>
     </div>
   </Teleport>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime, formatReasoningEffort, reasoningEffortValuesEqual } from '@/utils/format'
@@ -707,12 +731,15 @@ const copyUpstreamRequestId = (upstreamRequestId: string) =>
   copyIdentifier(upstreamRequestId, t('admin.usage.upstreamRequestIdCopied'))
 
 // Tooltip state - cost
+const detailId = useId()
 const tooltipVisible = ref(false)
+const tooltipElement = ref<HTMLElement | null>(null)
 const tooltipPosition = ref({ x: 0, y: 0 })
 const tooltipData = ref<AdminUsageLog | null>(null)
 
 // Tooltip state - token
 const tokenTooltipVisible = ref(false)
+const tokenTooltipElement = ref<HTMLElement | null>(null)
 const tokenTooltipPosition = ref({ x: 0, y: 0 })
 const tokenTooltipData = ref<AdminUsageLog | null>(null)
 
@@ -752,14 +779,40 @@ const formatDuration = (ms: number | null | undefined): string => {
   return `${Math.floor(totalSec / 3600)}h ${Math.floor((totalSec % 3600) / 60)}m`
 }
 
+function clampTooltip(element: HTMLElement | null, rect: DOMRect) {
+  const width = element?.offsetWidth ?? 0
+  const height = element?.offsetHeight ?? 0
+  const preferredX = rect.right + 8 + width <= window.innerWidth - 8
+    ? rect.right + 8
+    : rect.left - width - 8
+  return {
+    x: Math.max(8, Math.min(preferredX, window.innerWidth - width - 8)),
+    y: Math.max(height / 2 + 8, Math.min(rect.top + rect.height / 2, window.innerHeight - height / 2 - 8)),
+  }
+}
+
+let activeDetailTrigger: EventTarget | null = null
+let dismissedHoverTrigger: EventTarget | null = null
+
+function allowDetailOpen(event: MouseEvent | FocusEvent) {
+  if (event.type === 'mouseenter' && dismissedHoverTrigger === event.currentTarget) return false
+  dismissedHoverTrigger = null
+  activeDetailTrigger = event.currentTarget
+  return true
+}
+
 // Cost tooltip functions
-const showTooltip = (event: MouseEvent, row: AdminUsageLog) => {
+const showTooltip = async (event: MouseEvent | FocusEvent, row: AdminUsageLog) => {
+  if (!allowDetailOpen(event)) return
+  hideTokenTooltip()
   const target = event.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
   tooltipData.value = row
   tooltipPosition.value.x = rect.right + 8
   tooltipPosition.value.y = rect.top + rect.height / 2
   tooltipVisible.value = true
+  await nextTick()
+  if (tooltipVisible.value && tooltipData.value?.id === row.id) tooltipPosition.value = clampTooltip(tooltipElement.value, rect)
 }
 
 const hideTooltip = () => {
@@ -767,18 +820,58 @@ const hideTooltip = () => {
   tooltipData.value = null
 }
 
+const leaveTooltip = (event: MouseEvent | FocusEvent) => {
+  if (event.type === 'mouseleave') dismissedHoverTrigger = null
+  if (event.relatedTarget instanceof Node && tooltipElement.value?.contains(event.relatedTarget)) return
+  hideTooltip()
+}
+
 // Token tooltip functions
-const showTokenTooltip = (event: MouseEvent, row: AdminUsageLog) => {
+const showTokenTooltip = async (event: MouseEvent | FocusEvent, row: AdminUsageLog) => {
+  if (!allowDetailOpen(event)) return
+  hideTooltip()
   const target = event.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
   tokenTooltipData.value = row
   tokenTooltipPosition.value.x = rect.right + 8
   tokenTooltipPosition.value.y = rect.top + rect.height / 2
   tokenTooltipVisible.value = true
+  await nextTick()
+  if (tokenTooltipVisible.value && tokenTooltipData.value?.id === row.id) tokenTooltipPosition.value = clampTooltip(tokenTooltipElement.value, rect)
 }
 
 const hideTokenTooltip = () => {
   tokenTooltipVisible.value = false
   tokenTooltipData.value = null
 }
+
+const leaveTokenTooltip = (event: MouseEvent | FocusEvent) => {
+  if (event.type === 'mouseleave') dismissedHoverTrigger = null
+  if (event.relatedTarget instanceof Node && tokenTooltipElement.value?.contains(event.relatedTarget)) return
+  hideTokenTooltip()
+}
+
+function dismissDetails(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return
+  if (tooltipVisible.value || tokenTooltipVisible.value) dismissedHoverTrigger = activeDetailTrigger
+  hideTooltip()
+  hideTokenTooltip()
+}
+onMounted(() => document.addEventListener('keydown', dismissDetails))
+onBeforeUnmount(() => document.removeEventListener('keydown', dismissDetails))
 </script>
+
+<style scoped>
+.usage-detail-tooltip { overflow-wrap: anywhere; }
+.usage-detail-tooltip :deep(.text-white) { @apply text-ink-strong; }
+.usage-detail-tooltip :deep(.border-ink-strong) { @apply border-line; }
+.usage-detail-tooltip :deep(.text-blue-400),
+.usage-detail-tooltip :deep(.text-sky-300),
+.usage-detail-tooltip :deep(.text-violet-300),
+.usage-detail-tooltip :deep(.text-fuchsia-300),
+.usage-detail-tooltip :deep(.text-pink-300) { @apply text-primary-700 dark:text-primary-300; }
+.usage-detail-tooltip :deep(.text-amber-400),
+.usage-detail-tooltip :deep(.text-orange-400) { @apply text-amber-700 dark:text-amber-300; }
+.usage-detail-tooltip :deep(.text-rose-400) { @apply text-rose-700 dark:text-rose-300; }
+.usage-detail-tooltip :deep(.text-green-400) { @apply text-green-700 dark:text-green-300; }
+</style>

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import BackupView from '../BackupView.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 
 const {
   getS3Config,
@@ -11,6 +12,7 @@ const {
   deleteBackup,
   listBackups,
   getDownloadURL,
+  restoreBackup,
 } = vi.hoisted(() => ({
   getS3Config: vi.fn(),
   getImageStorageConfig: vi.fn(),
@@ -19,6 +21,7 @@ const {
   deleteBackup: vi.fn(),
   listBackups: vi.fn(),
   getDownloadURL: vi.fn(),
+  restoreBackup: vi.fn(),
 }))
 
 vi.mock('@/api', () => ({
@@ -37,7 +40,7 @@ vi.mock('@/api', () => ({
       getBackup: vi.fn(),
       deleteBackup,
       getDownloadURL,
-      restoreBackup: vi.fn(),
+      restoreBackup,
     },
   },
 }))
@@ -97,6 +100,7 @@ describe('admin BackupView', () => {
     getSchedule.mockResolvedValue({ enabled: false, cron_expr: '', retain_days: 14, retain_count: 10 })
     updateSchedule.mockReset().mockResolvedValue({})
     deleteBackup.mockReset().mockResolvedValue(undefined)
+    restoreBackup.mockReset()
     listBackups.mockResolvedValue({ items: [] })
     getDownloadURL.mockReset()
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -285,18 +289,75 @@ describe('admin BackupView', () => {
 
   it('归档删除需要单独确认，有限归档不会显示永不过期', async () => {
     listBackups.mockResolvedValue({ items: [{ ...baseRecord('archived'), monthly_archive: { dates: ['2026-09-01', '2026-09-15'], retain_count: 12 } }] })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const wrapper = mountBackupView()
     await flushPromises()
     expect(wrapper.text()).toContain('admin.backup.archive.badge')
     expect(wrapper.get('tbody tr td:nth-child(6)').text()).toBe('admin.backup.archive.retainLatest')
     const button = wrapper.findAll('button').find(button => button.text() === 'common.delete')!
     await button.trigger('click')
-    expect(confirm).toHaveBeenCalledWith('admin.backup.archive.deleteConfirm')
+    const dialog = wrapper.findComponent(ConfirmDialog)
+    expect(dialog.props('message')).toContain('admin.backup.archive.deleteConfirm')
+    expect(dialog.props('message')).toContain('archived.sql.gz')
     expect(deleteBackup).not.toHaveBeenCalled()
-    confirm.mockReturnValue(true)
+    dialog.vm.$emit('cancel')
+    await flushPromises()
+    expect(dialog.props('show')).toBe(false)
     await button.trigger('click')
+    dialog.vm.$emit('confirm')
     await flushPromises()
     expect(deleteBackup).toHaveBeenCalledWith('archived', true)
+  })
+
+  it('locks deletion while pending and preserves the selected backup', async () => {
+    listBackups.mockResolvedValue({ items: [baseRecord('first'), baseRecord('second')] })
+    let finish!: () => void
+    deleteBackup.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
+    const wrapper = mountBackupView()
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === 'common.delete')!.trigger('click')
+    const dialog = wrapper.findComponent(ConfirmDialog)
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(dialog.props('pending')).toBe(true)
+    dialog.vm.$emit('confirm')
+    dialog.vm.$emit('cancel')
+    await flushPromises()
+    expect(deleteBackup).toHaveBeenCalledTimes(1)
+    expect(deleteBackup).toHaveBeenCalledWith('first', false)
+    expect(dialog.props('show')).toBe(true)
+    finish()
+    await flushPromises()
+    expect(dialog.props('show')).toBe(false)
+  })
+
+  it('requires a restore password, clears it on cancel and closes confirmation before step-up', async () => {
+    listBackups.mockResolvedValue({ items: [baseRecord('restore-target')] })
+    restoreBackup.mockRejectedValueOnce(new Error('unavailable'))
+    const wrapper = mountBackupView()
+    await flushPromises()
+    const button = wrapper.findAll('button').find(button => button.text() === 'admin.backup.actions.restore')!
+    await button.trigger('click')
+    const dialog = wrapper.findComponent(ConfirmDialog)
+    expect(dialog.props('confirmDisabled')).toBe(true)
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(restoreBackup).not.toHaveBeenCalled()
+    const input = () => document.body.querySelector('#backup-restore-password') as HTMLInputElement
+    input().value = 'temporary-test-password'
+    input().dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    dialog.vm.$emit('cancel')
+    await flushPromises()
+    await button.trigger('click')
+    expect(input().value).toBe('')
+    input().value = 'temporary-test-password'
+    input().dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    dialog.vm.$emit('confirm')
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(dialog.props('show')).toBe(false)
+    expect(restoreBackup).toHaveBeenCalledTimes(1)
+    expect(restoreBackup).toHaveBeenCalledWith('restore-target', 'temporary-test-password')
   })
 })

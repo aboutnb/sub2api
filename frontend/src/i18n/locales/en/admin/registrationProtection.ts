@@ -1,5 +1,6 @@
 export default {
   registrationProtection: {
+    sections: { quotas: 'Successful signup quotas', failures: 'Failed attempts and blocks', observation: 'Unusual source observation' },
     releaseSourceHint: 'Release this temporary source restriction and reset its failure counter. Successful signup quotas and other active restrictions remain. The action is audited.',
     title: 'Registration Protection', description: 'Control bulk signups by source and review risk records and account restrictions. Existing logins and balances are unaffected.',
     tabs: { settings: 'Protection settings', sources: 'Source records', accounts: 'Risk accounts' },

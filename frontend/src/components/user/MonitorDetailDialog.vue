@@ -11,10 +11,10 @@
     <div v-else-if="!detail" class="py-8 text-center text-sm text-ink-muted">
       {{ t('channelStatus.detailLoadError') }}
     </div>
-    <div v-else class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
+    <div v-else class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500" role="region" :aria-label="title" tabindex="0">
+      <table class="w-full min-w-[760px] text-left text-sm tabular-nums">
         <thead class="border-b border-line dark:border-line">
-          <tr class="text-xs uppercase tracking-wider text-ink-muted dark:text-ink-muted">
+          <tr class="text-xs text-ink-muted">
             <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.model') }}</th>
             <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.latestStatus') }}</th>
             <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.latestLatency') }}</th>
@@ -28,9 +28,9 @@
           <tr
             v-for="m in detail.models"
             :key="m.model"
-            class="border-b border-line dark:border-line"
+            class="border-b border-line last:border-0"
           >
-            <td class="py-2 pr-3 font-medium text-ink-strong dark:text-gray-100">{{ formatMonitorModel(m.model) }}</td>
+            <td class="max-w-64 break-words py-3 pr-3 font-medium text-ink-strong">{{ formatMonitorModel(m.model) }}</td>
             <td class="py-2 pr-3">
               <span
                 class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px]"
@@ -51,7 +51,7 @@
 
     <template #footer>
       <div class="flex justify-end">
-        <button @click="$emit('close')" class="btn btn-secondary">
+        <button @click="$emit('close')" class="btn btn-ghost">
           {{ t('channelStatus.closeDetail') }}
         </button>
       </div>

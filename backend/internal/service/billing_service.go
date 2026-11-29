@@ -208,8 +208,10 @@ type UsageTokens struct {
 
 // CostBreakdown 费用明细
 type CostBreakdown struct {
-	InputCost                 float64 // 文本输入费用（不含图片输入，图片输入单独记入 ImageInputCost）
-	ImageInputCost            float64 // 图片输入 token 费用（如 gpt-image-2 图片编辑）
+	customerCacheCosts        []CustomerCacheCostDetail // Display-only evidence from this exact calculation.
+	modelBillingMultiplier    float64                   // Customer-only model surcharge; zero means 1x.
+	InputCost                 float64                   // 文本输入费用（不含图片输入，图片输入单独记入 ImageInputCost）
+	ImageInputCost            float64                   // 图片输入 token 费用（如 gpt-image-2 图片编辑）
 	OutputCost                float64
 	ImageOutputCost           float64
 	CacheCreationCost         float64
@@ -327,6 +329,7 @@ func isDeepSeekProModel(model string) bool {
 
 // BillingService 计费服务
 type BillingService struct {
+	globalPricing  *globalModelPricingStore
 	cfg            *config.Config
 	pricingService *PricingService
 	fallbackPrices map[string]*ModelPricing // 硬编码回退价格
@@ -1557,6 +1560,22 @@ func (s *BillingService) CacheStoragePricePerTokenHour(model string) float64 {
 // getModelPricingAt 保留带计费时点的内部调用接口。DeepSeek 默认低谷价
 // 仅由模型决定，峰谷倍率由统一计费入口按请求时点处理。
 func (s *BillingService) getModelPricingAt(model string, pricingAt time.Time) (*ModelPricing, error) {
+	if p := s.globalModelPrice(model); p != nil {
+		if p.BillingMode != BillingModeToken && p.BillingMode != "" {
+			return nil, ErrModelPricingUnavailable
+		}
+		base, _ := s.getCatalogModelPricingAt(model, pricingAt)
+		if base == nil {
+			base = &ModelPricing{CacheReadPricePerToken: *p.InputPrice, CacheCreationPricePerToken: *p.InputPrice}
+		}
+		resolved := &ResolvedPricing{BasePricing: base}
+		(&ModelPricingResolver{}).applyTokenOverrides(p, resolved)
+		return resolved.BasePricing, nil
+	}
+	return s.getCatalogModelPricingAt(model, pricingAt)
+}
+
+func (s *BillingService) getCatalogModelPricingAt(model string, pricingAt time.Time) (*ModelPricing, error) {
 	// 标准化模型名称（转小写）
 	model = strings.ToLower(model)
 
@@ -1621,6 +1640,11 @@ func (s *BillingService) getModelPricingAt(model string, pricingAt time.Time) (*
 // GetModelPricingWithChannel 获取模型定价，渠道配置的价格覆盖默认值。
 // 与其他 token 字段一致，渠道留空的图片输入/输出价沿用目录价，见 applyChannelImagePriceOverrides。
 func (s *BillingService) GetModelPricingWithChannel(model string, channelPricing *ChannelModelPricing) (*ModelPricing, error) {
+	if channelPricing != nil && channelPricing.BillingCurrency == "CNY" {
+		resolved := &ResolvedPricing{}
+		(&ModelPricingResolver{}).applyTokenOverrides(channelPricing, resolved)
+		return resolved.BasePricing, nil
+	}
 	pricing, err := s.GetModelPricing(model)
 	if err != nil {
 		return nil, err
@@ -1697,6 +1721,7 @@ func applyChannelTokenPriceOverrides(pricing *ModelPricing, channelPricing *Chan
 
 // CostInput 统一计费输入
 type CostInput struct {
+	User                      *User
 	Ctx                       context.Context
 	Model                     string
 	GroupID                   *int64 // 用于渠道定价查找
@@ -1719,6 +1744,11 @@ type CostInput struct {
 // CalculateCostUnified 统一计费入口，支持三种计费模式。
 // 使用 ModelPricingResolver 解析定价，然后根据 BillingMode 分发计算。
 func (s *BillingService) CalculateCostUnified(input CostInput) (*CostBreakdown, error) {
+	if input.User != nil && input.User.DefaultModelPricing {
+		if pricing, err := s.GetModelPricing(input.Model); (err == nil && pricing != nil) || s.globalModelPrice(input.Model) != nil {
+			input.GroupID, input.Group, input.Resolved = nil, nil, nil
+		}
+	}
 	if input.Resolver == nil {
 		// 无 Resolver，回退到旧路径
 		applyLongContextBilling := true
@@ -2556,6 +2586,9 @@ func (s *BillingService) getVideoUnitPrice(model string, resolution string, grou
 
 // getDefaultImagePrice 获取 LiteLLM 默认图片价格
 func (s *BillingService) getDefaultImagePrice(model string, imageSize string) float64 {
+	if p := s.globalModelPrice(model); p != nil && (p.BillingMode == BillingModeImage || p.BillingMode == BillingModePerRequest) && p.PerRequestPrice != nil {
+		return *p.PerRequestPrice
+	}
 	if price, ok := getDefaultGrokImagineImagePrice(model, imageSize); ok {
 		return price
 	}
@@ -2587,6 +2620,9 @@ func (s *BillingService) getDefaultImagePrice(model string, imageSize string) fl
 }
 
 func (s *BillingService) getDefaultVideoPrice(model string, resolution string) float64 {
+	if p := s.globalModelPrice(model); p != nil && p.BillingMode == BillingModeVideo && p.PerRequestPrice != nil {
+		return *p.PerRequestPrice
+	}
 	if price, ok := getDefaultGrokImagineVideoPrice(model, resolution); ok {
 		return price
 	}

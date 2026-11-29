@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/service/basispoints"
+	"golang.org/x/sync/singleflight"
 	"log/slog"
 	"math/rand"
 	"net/http"
@@ -222,25 +224,41 @@ func (s *OpenAICodexUsageSnapshot) Normalize() *NormalizedCodexLimits {
 
 // OpenAIUsage represents OpenAI API response usage
 type OpenAIUsage struct {
-	InputTokens                 int `json:"input_tokens"`
-	ImageInputTokens            int `json:"image_input_tokens,omitempty"`
-	ImageCacheReadTokens        int `json:"image_cache_read_tokens,omitempty"`
-	OutputTokens                int `json:"output_tokens"`
-	CacheCreationInputTokens    int `json:"cache_creation_input_tokens,omitempty"`
-	CacheCreation5mTokens       int `json:"cache_creation_5m_tokens,omitempty"`
-	CacheCreation1hTokens       int `json:"cache_creation_1h_tokens,omitempty"`
-	CacheCreation30mInputTokens int `json:"cache_creation_30m_input_tokens,omitempty"`
-	CacheCreation12hInputTokens int `json:"cache_creation_12h_input_tokens,omitempty"`
-	CacheReadInputTokens        int `json:"cache_read_input_tokens,omitempty"`
-	ImageOutputTokens           int `json:"image_output_tokens,omitempty"`
+	cacheReadMediaObserved      bool
+	InputTokens                 int  `json:"input_tokens"`
+	ImageInputTokens            int  `json:"image_input_tokens,omitempty"`
+	ImageCacheReadTokens        int  `json:"image_cache_read_tokens,omitempty"`
+	OutputTokens                int  `json:"output_tokens"`
+	CacheCreationInputTokens    int  `json:"cache_creation_input_tokens,omitempty"`
+	CacheCreation5mTokens       int  `json:"cache_creation_5m_tokens,omitempty"`
+	CacheCreation1hTokens       int  `json:"cache_creation_1h_tokens,omitempty"`
+	CacheCreation30mInputTokens int  `json:"cache_creation_30m_input_tokens,omitempty"`
+	CacheCreation12hInputTokens int  `json:"cache_creation_12h_input_tokens,omitempty"`
+	CacheReadInputTokens        int  `json:"cache_read_input_tokens,omitempty"`
+	CacheReadKnown              bool `json:"-"`
+	ImageOutputTokens           int  `json:"image_output_tokens,omitempty"`
 
 	cacheCreationInputTokensPresent bool
 }
 
 // OpenAIForwardResult represents the result of forwarding
 type OpenAIForwardResult struct {
-	RequestID  string
-	ResponseID string
+	FixedToolBilling       bool
+	OCRPages               int
+	MiniMaxH3BaseCost      *float64
+	AuthConnectionID       string
+	RegionalMetered        bool
+	UsageUnavailable       bool
+	UpstreamProtocol       string
+	ProtocolDecisionReason string
+	FirstUpstreamEventMs   *int
+	FirstActualContentMs   *int
+	FirstActualContentKind string
+	QueueWait              time.Duration
+	QueueTiming            *QueueTiming
+	QueueWaitMeasured      bool
+	RequestID              string
+	ResponseID             string
 	// UpstreamHeaders 是直接上游的响应头，用于按账户配置解析上游请求标识。
 	UpstreamHeaders http.Header
 	Usage           OpenAIUsage
@@ -304,6 +322,8 @@ type OpenAIForwardResult struct {
 	SearchCount int
 	// AudioUsage carries Voice billing units when present.
 	AudioUsage *AudioUsage
+
+	antiDistillationRequestID string
 
 	wsReplayInput                []json.RawMessage
 	wsReplayInputExists          bool
@@ -406,6 +426,11 @@ type openAIWSRetryMetrics struct {
 }
 
 type accountWriteThrottle struct {
+	closed      bool
+	cancel      context.CancelFunc
+	workers     sync.WaitGroup
+	ctx         context.Context
+	pending     map[codexWriteKey]*codexPendingWrite
 	minInterval time.Duration
 	mu          sync.Mutex
 	lastByID    map[int64]time.Time
@@ -451,34 +476,88 @@ var ErrNoAvailableCompactAccounts = errors.New("no available accounts support /r
 
 // OpenAIGatewayService handles OpenAI API gateway operations
 type OpenAIGatewayService struct {
-	accountRepo           AccountRepository
-	usageLogRepo          UsageLogRepository
-	usageBillingRepo      UsageBillingRepository
-	userRepo              UserRepository
-	userSubRepo           UserSubscriptionRepository
-	cache                 GatewayCache
-	cfg                   *config.Config
-	codexDetector         CodexClientRestrictionDetector
-	schedulerSnapshot     *SchedulerSnapshotService
-	concurrencyService    *ConcurrencyService
-	billingService        *BillingService
-	rateLimitService      *RateLimitService
-	billingCacheService   *BillingCacheService
-	userGroupRateResolver *userGroupRateResolver
-	httpUpstream          HTTPUpstream
-	pluginManager         *PluginManager
-	deferredService       *DeferredService
-	openAITokenProvider   *OpenAITokenProvider
-	grokTokenProvider     *GrokTokenProvider
-	toolCorrector         *CodexToolCorrector
-	openaiWSResolver      OpenAIWSProtocolResolver
-	resolver              *ModelPricingResolver
-	channelService        *ChannelService
-	balanceNotifyService  *BalanceNotifyService
-	settingService        *SettingService
-	userPlatformQuotaRepo UserPlatformQuotaRepository
-	liveAttestation       liveattestation.Provider
-	liveAttestationCipher SecretEncryptor
+	agentMessageRecovery           openAIAgentRecoveryState
+	smartProtocolHistory           openAISmartProtocolHistory
+	requestTimezoneEgress          openAIRequestTimezoneEgress
+	requestTimezoneProber          ProxyExitInfoProber
+	codexWSAnchors                 codexWSAnchorStore
+	excelBPSRecoveryMu             sync.Mutex
+	excelBPSRecoveryCancel         context.CancelFunc
+	excelBPSRecoveryDone           chan struct{}
+	excelBPSRecoveryStopped        bool
+	excelBPSWarmMu                 sync.Mutex
+	excelBPSWarmCancel             context.CancelFunc
+	excelBPSWarmDone               chan struct{}
+	excelBPSWarmStopped            bool
+	excelBPSImagesMu               sync.Mutex
+	excelBPSImages                 *basispoints.ImageRelay
+	excelBPSImageAdmission         excelBPSImageAdmission
+	excelBPSAttachments            basispoints.AttachmentCache
+	excelBPSIPPoolMu               sync.Mutex
+	excelBPSIPPoolSyncedAt         time.Time
+	excelBPSModelCooldowns         excelBPSModelCooldowns
+	excelBPSCooldownUntil          sync.Map // key: int64(accountID), value: time.Time
+	harvestIPPoolMu                sync.Mutex
+	harvestIPPoolExits             []harvestIPPoolExit
+	harvestIPPoolSyncedAt          time.Time
+	harvestIPPoolCursor            atomic.Uint64
+	codexHarvestRunMu              sync.RWMutex
+	proxyRepo                      ProxyRepository
+	rpmCache                       RPMCache
+	safetyPromptStore              *SafetyPromptStore
+	excelOAuthReauth               *OpenAIOAuthReauthService
+	openaiWSNodeOwnerOnce          sync.Once
+	openaiWSNodeOwnerToken         string
+	openAITurnAdmissionCache       openAITurnAdmissionLocalCache
+	excelBPSModelsCache            openAIModelsCache
+	astraCandyMu                   sync.Mutex
+	astraCandySeen                 map[[32]byte]time.Time
+	astraCandyRunning              int
+	openaiCodexTickets             sync.Map
+	openaiCodexTicketStateMu       sync.Mutex
+	openaiCodexTicketCursors       sync.Map // codexHarvestTier -> *atomic.Uint64
+	openaiCodexTicketFlight        singleflight.Group
+	openaiCodexTicketProbeCooldown sync.Map // accountID\x00model -> time.Time
+	openaiCodexTicketChatHold      sync.Map // accountID -> *int64 in-flight bound chats
+	openaiCodexTicketLifecycleMu   sync.Mutex
+	openaiCodexTicketCancel        context.CancelFunc
+	openaiCodexTicketDone          chan struct{}
+	openaiCodexTicketStopped       bool
+	requireLatestTurnAdmission     bool
+	regionalMetering               *RegionalMetering
+	codexHarvest                   *CodexHarvestService
+	codexHarvestRoundActive        atomic.Bool
+	priorityScheduling             prioritySchedulingState
+	priorityAnalysis               priorityAnalysisFlights
+	accountRepo                    AccountRepository
+	usageLogRepo                   UsageLogRepository
+	usageBillingRepo               UsageBillingRepository
+	userRepo                       UserRepository
+	userSubRepo                    UserSubscriptionRepository
+	cache                          GatewayCache
+	cfg                            *config.Config
+	codexDetector                  CodexClientRestrictionDetector
+	schedulerSnapshot              *SchedulerSnapshotService
+	concurrencyService             *ConcurrencyService
+	billingService                 *BillingService
+	rateLimitService               *RateLimitService
+	billingCacheService            *BillingCacheService
+	userGroupRateResolver          *userGroupRateResolver
+	httpUpstream                   HTTPUpstream
+	pluginManager                  *PluginManager
+	deferredService                *DeferredService
+	openAITokenProvider            *OpenAITokenProvider
+	grokTokenProvider              *GrokTokenProvider
+	toolCorrector                  *CodexToolCorrector
+	openaiWSResolver               OpenAIWSProtocolResolver
+	resolver                       *ModelPricingResolver
+	channelService                 *ChannelService
+	balanceNotifyService           *BalanceNotifyService
+	settingService                 *SettingService
+	groupAntiDistillation          *GroupAntiDistillationService
+	userPlatformQuotaRepo          UserPlatformQuotaRepository
+	liveAttestation                liveattestation.Provider
+	liveAttestationCipher          SecretEncryptor
 
 	openaiWSPoolOnce               sync.Once
 	openaiWSStateStoreOnce         sync.Once
@@ -543,6 +622,7 @@ func NewOpenAIGatewayService(
 	balanceNotifyService *BalanceNotifyService,
 	settingService *SettingService,
 	userPlatformQuotaRepo UserPlatformQuotaRepository,
+	opts ...OpenAIGatewayOption,
 ) *OpenAIGatewayService {
 	// enforceCodexIdentityHeaders 是 HTTP / 透传 / WS / 探针 等出站路径共用的纯函数收口点，
 	// 拿不到配置，故在此发布进程级开关快照。配置取反义，零值即「强制统一出口开启」。
@@ -586,6 +666,11 @@ func NewOpenAIGatewayService(
 		responseHeaderFilter:  compileResponseHeaderFilter(cfg),
 		codexSnapshotThrottle: newAccountWriteThrottle(openAICodexSnapshotPersistMinInterval),
 		openaiModelTransient:  newOpenAIAccountModelTransientState(openAIModelTransientDefaultMax),
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(svc)
+		}
 	}
 	if rateLimitService != nil {
 		rateLimitService.SetAccountRuntimeBlocker(svc)

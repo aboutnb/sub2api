@@ -38,6 +38,8 @@ describe('OpenAIReferralCell', () => {
   it('shows cached capacity without sending requests, then refreshes when opening the form', async () => {
     const wrapper = mountCell(account({ extra: { codex_referral_snapshot: eligibility } }))
     expect(wrapper.get('[data-testid="referral-count"]').text()).toContain('2')
+    expect(wrapper.get('[data-testid="referral-count"]').classes()).toEqual(['btn', 'btn-ghost'])
+    expect(wrapper.get('[data-testid="referral-open"]').classes()).toEqual(['btn', 'btn-ghost'])
     expect(refreshOpenAIReferrals).not.toHaveBeenCalled()
     await open(wrapper)
     expect(refreshOpenAIReferrals).toHaveBeenCalledWith(1)

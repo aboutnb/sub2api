@@ -72,6 +72,19 @@ describe('UserEditModal concurrency', () => {
     update.mockResolvedValue({})
   })
 
+  it('saves both enabling and disabling default model pricing', async () => {
+    const wrapper = mountModal(3)
+    const checkbox = wrapper.get('[data-test="default-model-pricing"]')
+    expect((checkbox.element as HTMLInputElement).checked).toBe(false)
+    for (const enabled of [true, false]) {
+      await checkbox.setValue(enabled)
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(update).toHaveBeenLastCalledWith(7, expect.objectContaining({ default_model_pricing: enabled }))
+    }
+    wrapper.unmount()
+  })
+
   it('saves an unlimited (0) concurrency instead of blocking the whole form', async () => {
     const wrapper = mountModal(0)
 

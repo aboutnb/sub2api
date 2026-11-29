@@ -1605,6 +1605,8 @@ describe('EditAccountModal', () => {
     expect(wrapper.text()).toContain('admin.accounts.openai.codexImageToolEnabledDesc')
 
     await wrapper.get('button[data-testid="codex-image-tool-enabled"]').trigger('click')
+    expect(wrapper.get('[data-testid="codex-image-tool-enabled"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="codex-image-tool-disabled"]').attributes('aria-pressed')).toBe('false')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
     expect(updateAccountMock).toHaveBeenCalledTimes(1)

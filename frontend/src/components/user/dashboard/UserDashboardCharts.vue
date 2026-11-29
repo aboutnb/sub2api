@@ -1,16 +1,10 @@
 <template>
-  <div class="space-y-5">
+  <div class="dashboard-charts space-y-5">
     <!-- Date Range Filter -->
-    <div class="card relative overflow-hidden p-4 sm:p-5">
-      <div
-        class="absolute left-4 top-0 h-1 w-12 rounded-b-sm bg-accent-400 sm:left-5"
-        aria-hidden="true"
-      />
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-end">
-        <div class="min-w-0 flex-1">
-          <span class="mb-2 block text-xs font-bold uppercase tracking-wide text-ink dark:text-ink-muted">
-            {{ t('dashboard.timeRange') }}
-          </span>
+    <div class="dashboard-filters" role="group" :aria-label="t('dashboard.timeRange')">
+      <div class="dashboard-filter-controls">
+        <div class="dashboard-date-control">
+          <span class="sr-only">{{ t('dashboard.timeRange') }}</span>
           <DateRangePicker
             :start-date="startDate"
             :end-date="endDate"
@@ -19,45 +13,34 @@
             @change="$emit('dateRangeChange', $event)"
           />
         </div>
-        <div class="min-w-0 sm:w-40">
-          <span class="mb-2 block text-xs font-bold uppercase tracking-wide text-ink dark:text-ink-muted">
-            {{ t('dashboard.granularity') }}
-          </span>
-          <div class="w-full">
-            <Select
-              :model-value="granularity"
-              :options="[
-                { value: 'day', label: t('dashboard.day') },
-                { value: 'hour', label: t('dashboard.hour') }
-              ]"
-              @update:model-value="$emit('update:granularity', $event)"
-              @change="$emit('granularityChange')"
-            />
-          </div>
+        <div class="dashboard-granularity" role="group" :aria-label="t('dashboard.granularity')">
+          <span class="sr-only">{{ t('dashboard.granularity') }}</span>
+          <button v-for="value in ['day', 'hour']" :key="value" type="button" class="btn btn-ghost"
+            :aria-pressed="granularity === value"
+            @click="changeGranularity(value)">{{ t(`dashboard.${value}`) }}</button>
         </div>
         <button
           type="button"
-          class="btn btn-secondary w-full sm:w-auto"
+          class="dashboard-refresh btn btn-ghost btn-icon"
+          :aria-label="t('common.refresh')"
+          :title="t('common.refresh')"
           :disabled="loading"
           @click="$emit('refresh')"
         >
-          {{ t('common.refresh') }}
+          <Icon name="refresh" size="sm" :class="{ 'animate-spin motion-reduce:animate-none': loading }" aria-hidden="true" />
         </button>
       </div>
     </div>
 
     <!-- Charts Grid -->
-    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <div class="dashboard-chart-grid">
+      <TokenUsageTrend class="dashboard-trend" :trend-data="trend" :loading="loading" refined />
       <!-- Model Distribution Chart -->
       <section
-        class="card relative overflow-hidden p-4 sm:p-5"
+        class="dashboard-models card relative overflow-hidden p-4 sm:p-5"
         :aria-busy="loading"
         :aria-label="t('dashboard.modelDistribution')"
       >
-        <div
-          class="absolute left-4 top-0 h-1 w-12 rounded-b-sm bg-primary-400 sm:left-5"
-          aria-hidden="true"
-        />
         <div
           v-if="loading"
           class="absolute inset-0 z-10 flex items-center justify-center bg-white/80 backdrop-blur-sm dark:bg-surface/80"
@@ -65,22 +48,22 @@
           <LoadingSpinner size="md" />
         </div>
         <div class="mb-4 flex items-center gap-2">
-          <span class="h-2.5 w-2.5 rounded-sm bg-primary-400" aria-hidden="true" />
           <h3 class="text-base font-bold text-ink-strong dark:text-white">
             {{ t('dashboard.modelDistribution') }}
           </h3>
         </div>
-        <div class="flex flex-col items-center gap-5 sm:flex-row sm:items-start sm:gap-6">
-          <div class="h-44 w-44 shrink-0 sm:h-48 sm:w-48">
-            <Doughnut v-if="modelData" :data="modelData" :options="doughnutOptions" />
-            <div
-              v-else
-              class="flex h-full items-center justify-center rounded-xl border-2 border-dashed border-line bg-surface-muted/70 px-4 text-center text-sm text-ink-muted dark:border-line-strong dark:bg-canvas/30 dark:text-ink-muted"
-            >
-              {{ t('dashboard.noDataAvailable') }}
+        <div class="dashboard-model-content">
+          <div v-if="models.length" class="model-ranking">
+            <div v-for="(model, index) in models" :key="model.model" class="model-ranking-item">
+              <div class="flex items-center justify-between gap-3 text-xs">
+                <span class="truncate font-medium" :title="model.model">{{ model.model }}</span>
+                <span class="shrink-0 tabular-nums text-ink-muted">{{ modelShare(model.total_tokens).toFixed(1) }}%</span>
+              </div>
+              <div class="model-track"><div :style="{ width: `${modelShare(model.total_tokens)}%`, backgroundColor: modelColor(index) }" /></div>
             </div>
           </div>
-          <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto rounded-xl border-2 border-line dark:border-line-strong">
+          <p v-else class="py-8 text-center text-sm text-ink-muted">{{ t('dashboard.noDataAvailable') }}</p>
+          <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto rounded-xl border-0 dark:border-line-strong">
             <table class="min-w-[30rem] w-full text-xs">
               <caption class="sr-only">
                 {{ t('dashboard.modelDistribution') }}
@@ -94,7 +77,7 @@
                   <th class="px-3 py-2 text-right font-bold">{{ t('dashboard.standard') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y-2 divide-line dark:divide-line">
+              <tbody class="divide-y divide-line dark:divide-line">
                 <tr v-for="(model, index) in models" :key="model.model">
                   <td
                     class="max-w-[9rem] px-3 py-2 font-semibold text-ink-strong dark:text-white"
@@ -128,8 +111,6 @@
         </div>
       </section>
 
-      <!-- Token Usage Trend Chart -->
-      <TokenUsageTrend :trend-data="trend" :loading="loading" />
     </div>
   </div>
 </template>
@@ -139,47 +120,54 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
-import Select from '@/components/common/Select.vue'
-import { Doughnut } from 'vue-chartjs'
+import Icon from '@/components/icons/Icon.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
-import { useChartTheme } from '@/composables/useChartTheme'
 import type { TrendDataPoint, ModelStat } from '@/types'
 import { formatCostFixed as formatCost, formatNumberLocaleString as formatNumber, formatTokensK as formatTokens } from '@/utils/format'
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Title, Tooltip, Legend, Filler } from 'chart.js'
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Title, Tooltip, Legend, Filler)
 
 const props = defineProps<{ loading: boolean, startDate: string, endDate: string, granularity: string, trend: TrendDataPoint[], models: ModelStat[] }>()
-defineEmits(['update:startDate', 'update:endDate', 'update:granularity', 'dateRangeChange', 'granularityChange', 'refresh'])
+const emit = defineEmits(['update:startDate', 'update:endDate', 'update:granularity', 'dateRangeChange', 'granularityChange', 'refresh'])
+function changeGranularity(value: string) {
+  if (value === props.granularity) return
+  emit('update:granularity', value)
+  emit('granularityChange')
+}
 const { t } = useI18n()
-const { chartTheme } = useChartTheme()
 
-const modelColor = (index: number) =>
-  chartTheme.value.series[index % chartTheme.value.series.length]
+const modelColor = (index: number) => ['#b46180', '#9482a1', '#789c99', '#c6a06e', '#7a94b4'][index % 5]
+const modelTotal = computed(() => props.models.reduce((sum, model) => sum + Math.max(0, model.total_tokens), 0))
+const modelShare = (tokens: number) => modelTotal.value > 0 ? Math.max(0, tokens) / modelTotal.value * 100 : 0
 
-const modelData = computed(() => !props.models?.length ? null : {
-  labels: props.models.map((m: ModelStat) => m.model),
-  datasets: [{
-    data: props.models.map((m: ModelStat) => m.total_tokens),
-    backgroundColor: props.models.map((_: ModelStat, index: number) => modelColor(index)),
-    borderWidth: 0
-  }]
-})
-
-const doughnutOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { display: false },
-    tooltip: {
-      backgroundColor: chartTheme.value.tooltipBackground,
-      titleColor: chartTheme.value.tooltipTitle,
-      bodyColor: chartTheme.value.tooltipBody,
-      borderColor: chartTheme.value.tooltipBorder,
-      borderWidth: 1,
-      callbacks: {
-        label: (context: any) => `${context.label}: ${formatTokens(context.parsed)} tokens`
-      }
-    }
-  }
-}))
 </script>
+
+<style scoped>
+.dashboard-filters { display: flex; justify-content: flex-end; padding: 0; }
+.dashboard-filter-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.dashboard-date-control { min-width: 0; max-width: 100%; }
+.dashboard-date-control :deep(.date-picker-trigger) { width: auto; }
+.dashboard-granularity { display: flex; flex-shrink: 0; gap: 2px; border-radius: 8px; background: var(--av-color-bg-surface-muted); }
+.dashboard-granularity .btn { flex-shrink: 0; white-space: nowrap; }
+.dashboard-filter-controls button:focus-visible { outline: 2px solid var(--av-color-brand-primary); outline-offset: 2px; }
+.dashboard-chart-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 28px; }
+.dashboard-trend, .dashboard-models { background: transparent; padding: 0; box-shadow: none; border-radius: 0; }
+.dashboard-models { padding-left: 24px; border-left: 1px solid var(--av-color-border-default); }
+.dashboard-trend :deep(h3), .dashboard-models h3 { font-size: 14px; font-weight: 600; margin-bottom: 20px; }
+.dashboard-trend :deep(.h-48) { height: 230px; }
+.dashboard-model-content { display: flex; flex-direction: column; gap: 20px; }
+.model-ranking { display: grid; gap: 14px; max-height: 132px; overflow-y: auto; width: 100%; }
+.model-track { height: 5px; background: var(--av-color-bg-surface-muted); border-radius: 4px; margin-top: 8px; overflow: hidden; }
+.model-track > div { height: 100%; border-radius: inherit; }
+.dashboard-model-content table { min-width: 360px; }
+.dashboard-model-content > div:last-child { border-radius: 0; }
+@media (max-width: 1023px) {
+  .dashboard-chart-grid { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-models { padding-left: 0; border-left: 0; }
+}
+@media (max-width: 639px) {
+  .dashboard-model-content table { min-width: 100%; }
+  .dashboard-model-content th, .dashboard-model-content td { padding-inline: 5px; font-size: 11px; }
+  .dashboard-filters { justify-content: flex-start; }
+  .dashboard-filter-controls { gap: 4px; }
+  .dashboard-trend :deep(.h-48) { height: 210px; }
+}
+</style>

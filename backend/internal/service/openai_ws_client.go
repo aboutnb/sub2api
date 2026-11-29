@@ -309,6 +309,9 @@ func (c *coderOpenAIWSClientConn) WriteJSON(ctx context.Context, value any) erro
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if raw, ok := value.(openAIWSPreparedJSON); ok {
+		return c.conn.Write(ctx, coderws.MessageText, raw)
+	}
 	return wsjson.Write(ctx, c.conn, value)
 }
 

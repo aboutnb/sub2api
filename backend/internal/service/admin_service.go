@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"net/http"
+	"sync"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -179,7 +180,9 @@ type CreateUserInput struct {
 }
 
 type UpdateUserInput struct {
+	ObserverSetup         *ObserverSetupOptions
 	RechargeBonusDisabled *bool
+	DefaultModelPricing   *bool
 	Email                 string
 	Password              string
 	Username              *string
@@ -405,22 +408,26 @@ type UpdateGroupInput struct {
 }
 
 type CreateAccountInput struct {
-	ProxyMode          string // 受限写入在验权后选择代理。
-	Name               string
-	Notes              *string
-	Platform           string
-	Type               string
-	Credentials        map[string]any
-	Extra              map[string]any
-	ProxyID            *int64
-	Concurrency        int
-	Priority           int
-	RateMultiplier     *float64 // 账号计费倍率（>=0，允许 0）
-	LoadFactor         *int
-	GroupIDs           []int64
-	ExpiresAt          *int64
-	AutoPauseOnExpired *bool
-	ProbeEnabled       *bool
+	InitialAPIKeyDisposition *OAuthAPIKeyDispositionConfig `json:"-"`
+	InitialQualityPlan       *ScheduledTestPlan            `json:"-"`
+	InitialAdmissionPlan     *ScheduledTestPlan            `json:"-"`
+	InitialOpenAITwoFA       bool                          `json:"-"`
+	ProxyMode                string                        // 受限写入在验权后选择代理。
+	Name                     string
+	Notes                    *string
+	Platform                 string
+	Type                     string
+	Credentials              map[string]any
+	Extra                    map[string]any
+	ProxyID                  *int64
+	Concurrency              int
+	Priority                 int
+	RateMultiplier           *float64 // 账号计费倍率（>=0，允许 0）
+	LoadFactor               *int
+	GroupIDs                 []int64
+	ExpiresAt                *int64
+	AutoPauseOnExpired       *bool
+	ProbeEnabled             *bool
 	// SkipDefaultGroupBind prevents auto-binding to platform default group when GroupIDs is empty.
 	SkipDefaultGroupBind bool
 	// SkipMixedChannelCheck skips the mixed channel risk check when binding groups.
@@ -438,6 +445,7 @@ type ShadowOptions struct {
 }
 
 type UpdateAccountInput struct {
+	Platform              string // Empty preserves the existing platform.
 	ProxyMode             string // 受限写入在验权后选择代理。
 	Name                  string
 	Notes                 *string
@@ -535,6 +543,7 @@ type BulkUpdateAccountsResult struct {
 }
 
 type CreateProxyInput struct {
+	MihomoNodeID   string
 	Name           string
 	Protocol       string
 	Host           string
@@ -624,6 +633,7 @@ type ProxyQualityCheckItem struct {
 
 // ProxyExitInfo represents proxy exit information from ip-api.com
 type ProxyExitInfo struct {
+	Timezone    string
 	IP          string
 	City        string
 	Region      string
@@ -696,6 +706,9 @@ var ErrRPMStatusUnavailable = infraerrors.New(http.StatusNotImplemented, "RPM_ST
 
 // adminServiceImpl implements AdminService
 type adminServiceImpl struct {
+	mihomoProxyMu        sync.Mutex
+	lottery              *LotteryService
+	excelOAuthReauth     *OpenAIOAuthReauthService
 	cfg                  *config.Config
 	userRepo             UserRepository
 	groupRepo            GroupRepository
@@ -803,4 +816,14 @@ func NewAdminService(
 		channelCacheInvalidator: channelCacheInvalidator,
 		userPlatformQuotaRepo:   userPlatformQuotaRepo,
 	}
+}
+
+type ObserverSetupOptions struct {
+	CreateDedicatedGroup bool `json:"create_dedicated_group"`
+	RevokePublicGroups   bool `json:"revoke_public_groups"`
+	GrantResources       bool `json:"grant_resources"`
+}
+
+func (o *ObserverSetupOptions) enabled() bool {
+	return o != nil && (o.CreateDedicatedGroup || o.RevokePublicGroups || o.GrantResources)
 }

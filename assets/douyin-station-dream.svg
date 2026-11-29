@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440" viewBox="0 0 1080 1440">
+<rect width="1080" height="1440" fill="#f8faf9"/>
+<path d="M70 85H1010M70 1355H1010" stroke="#202522" stroke-width="3"/>
+<g font-family="PingFang SC, sans-serif" fill="#202522">
+<text x="75" y="155" font-size="30">一个 AI 中转站站长的白日梦</text>
+<text x="70" y="365" font-size="88" font-weight="800">能不能赐我</text>
+<rect x="65" y="420" width="950" height="235" fill="#c8f264"/>
+<text x="85" y="590" font-size="152" font-weight="800">10万用户？</text>
+<text x="75" y="805" font-size="53" font-weight="600">让我做个美梦，</text>
+<text x="75" y="890" font-size="53" font-weight="600">半夜都能笑醒的那种。</text>
+<path d="M75 990H1005" stroke="#bcc5c0" stroke-width="2"/>
+<text x="75" y="1080" font-size="35">认真问一句：</text>
+<text x="75" y="1150" font-size="43" font-weight="700">你们选中转站，最在意什么？</text>
+<text x="75" y="1280" font-size="31" fill="#57615b">谢谢，我没招了，但还能改。</text>
+</g></svg>

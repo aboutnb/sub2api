@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
 
 import RiskControlView from '../RiskControlView.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import type { ContentModerationAPIKeyStatus, ContentModerationConfig, UpdateContentModerationConfig } from '@/api/admin/riskControl'
 
 const {
@@ -14,6 +15,7 @@ const {
   getGroups,
   getProxies,
   testAPIKeys,
+  clearFlaggedHashes,
   showError,
   showSuccess,
 } = vi.hoisted(() => ({
@@ -24,6 +26,7 @@ const {
   getGroups: vi.fn(),
   getProxies: vi.fn(),
   testAPIKeys: vi.fn(),
+  clearFlaggedHashes: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),
 }))
@@ -37,7 +40,7 @@ vi.mock('@/api/admin', () => ({
       listLogs,
       testAPIKeys,
       deleteFlaggedHash: vi.fn(),
-      clearFlaggedHashes: vi.fn(),
+      clearFlaggedHashes,
       unbanUser: vi.fn(),
     },
     groups: {
@@ -202,6 +205,7 @@ describe('admin RiskControlView', () => {
     showError.mockReset()
     showSuccess.mockReset()
     testAPIKeys.mockReset()
+    clearFlaggedHashes.mockReset()
 
     getConfig.mockResolvedValue(baseConfig())
     getStatus.mockResolvedValue(runtimeStatus())
@@ -218,6 +222,54 @@ describe('admin RiskControlView', () => {
       api_key_masks: [],
       api_key_statuses: [],
     }))
+  })
+
+  it('renders a shared unban action only for an automatically banned disabled user', async () => {
+    listLogs.mockResolvedValue({ items: [
+      { id: 1, user_id: 7, user_status: 'disabled', auto_banned: true },
+      { id: 2, user_id: 8, user_status: 'active', auto_banned: true },
+      { id: 3, user_id: 9, user_status: 'disabled', auto_banned: false },
+    ], total: 3, page: 1, page_size: 20, pages: 1 })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    const actions = wrapper.findAll('button').filter(button => button.text() === 'admin.riskControl.unbanUser')
+    expect(actions).toHaveLength(1)
+    expect(actions[0].classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'text-success']))
+    expect(actions[0].attributes('type')).toBe('button')
+    wrapper.unmount()
+  })
+
+  it('reviews hash cleanup, cancels safely and preserves failures for retry without duplicate requests', async () => {
+    getStatus.mockResolvedValue({ ...runtimeStatus(), flagged_hash_count: 2 })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    await findButtonByText(wrapper, 'admin.riskControl.tabs.runtime').trigger('click')
+    await findButtonByText(wrapper, 'admin.riskControl.clearFlaggedHashes').trigger('click')
+    const dialog = wrapper.getComponent(ConfirmDialog)
+    expect(dialog.props('show')).toBe(true)
+    expect(clearFlaggedHashes).not.toHaveBeenCalled()
+    dialog.vm.$emit('cancel')
+    await flushPromises()
+    expect(dialog.props('show')).toBe(false)
+    await findButtonByText(wrapper, 'admin.riskControl.clearFlaggedHashes').trigger('click')
+    clearFlaggedHashes.mockRejectedValueOnce(new Error('unavailable'))
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(dialog.props('show')).toBe(true)
+    expect(dialog.get('[role="alert"]').text()).toBe('admin.riskControl.flaggedHashesClearFailed')
+    let resolve!: (value: { deleted: number }) => void
+    clearFlaggedHashes.mockReturnValueOnce(new Promise(done => { resolve = done }))
+    dialog.vm.$emit('confirm')
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(clearFlaggedHashes).toHaveBeenCalledTimes(2)
+    expect(dialog.props('pending')).toBe(true)
+    resolve({ deleted: 2 })
+    await flushPromises()
+    expect(dialog.props('show')).toBe(false)
+    expect(showSuccess).toHaveBeenCalledWith('admin.riskControl.flaggedHashesCleared')
+    wrapper.unmount()
   })
 
   it.each(['openai', 'typesafe'] as const)('shows the selected draft engine keys while %s remains active', async (activeEngine) => {
@@ -435,6 +487,17 @@ describe('admin RiskControlView', () => {
     expect(wrapper.text()).toContain('admin.riskControl.records')
     expect(wrapper.text()).toContain('12')
     expect(wrapper.text()).toContain('2 / 32,768')
+
+    const workerMetrics = wrapper.get('[data-test="worker-metrics"]')
+    expect(workerMetrics.element.tagName).toBe('DL')
+    expect(workerMetrics.classes()).toContain('sm:grid-cols-4')
+
+    const workerSlots = wrapper.get('[data-test="worker-pool-slots"]')
+    expect(workerSlots.attributes('role')).toBe('list')
+    expect(workerSlots.attributes('aria-label')).toBe('admin.riskControl.workerPool')
+    expect(workerSlots.findAll('[role="listitem"]')).toHaveLength(4)
+    expect(workerSlots.find('[role="listitem"]').attributes('aria-label')).toContain('workerIdle')
+    expect(workerSlots.find('[role="listitem"]').classes()).not.toContain('border')
   })
 
   it('shows pre-block synchronous moderation metrics separately from worker queue', async () => {
@@ -524,8 +587,6 @@ describe('admin RiskControlView', () => {
     ]))
     expect(syncCard.element.parentElement).toBe(runtimeCards.element)
     expect(apiKeyLoadCard.element.parentElement).toBe(runtimeCards.element)
-    expect(syncCard.classes()).toContain('card')
-    expect(apiKeyLoadCard.classes()).toContain('card')
     expect(syncCard.get('h2').text()).toBe('admin.riskControl.preBlockSyncStatus')
     expect(syncCard.text()).toContain('admin.riskControl.preBlockSyncHint')
     expect(apiKeyLoadCard.get('h2').text()).toBe('admin.riskControl.preBlockAPIKeyLoad')

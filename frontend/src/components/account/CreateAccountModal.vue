@@ -43,8 +43,9 @@
       v-if="step === 1"
       id="create-account-form"
       @submit.prevent="handleSubmit"
-      class="space-y-5"
+      class="account-config-form query-controls space-y-5"
     >
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
         <label class="input-label">{{ t('admin.accounts.accountName') }}</label>
         <input
@@ -60,11 +61,12 @@
         <label class="input-label">{{ t('admin.accounts.notes') }}</label>
         <textarea
           v-model="form.notes"
-          rows="3"
+          rows="2"
           class="input"
           :placeholder="t('admin.accounts.notesPlaceholder')"
         ></textarea>
         <p class="input-hint">{{ t('admin.accounts.notesHint') }}</p>
+      </div>
       </div>
 
       <!-- Platform Selection - Segmented Control Style -->
@@ -74,12 +76,8 @@
           <button
             type="button"
             @click="form.platform = 'anthropic'"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'anthropic'
-                ? 'bg-white text-orange-600 shadow-sm dark:bg-line-strong dark:text-orange-400'
-                : 'text-ink hover:text-ink-strong dark:text-ink-muted dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === 'anthropic'"
           >
             <Icon name="sparkles" size="sm" />
             Anthropic
@@ -87,12 +85,8 @@
           <button
             type="button"
             @click="form.platform = 'openai'"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'openai'
-                ? 'bg-white text-green-600 shadow-sm dark:bg-line-strong dark:text-green-400'
-                : 'text-ink hover:text-ink-strong dark:text-ink-muted dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === 'openai'"
           >
             <svg
               class="h-4 w-4"
@@ -112,12 +106,8 @@
           <button
             type="button"
             @click="form.platform = 'gemini'"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'gemini'
-                ? 'bg-white text-blue-600 shadow-sm dark:bg-line-strong dark:text-blue-400'
-                : 'text-ink hover:text-ink-strong dark:text-ink-muted dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === 'gemini'"
           >
             <svg
               class="h-4 w-4"
@@ -137,12 +127,8 @@
           <button
             type="button"
             @click="form.platform = 'antigravity'"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'antigravity'
-                ? 'bg-white text-purple-600 shadow-sm dark:bg-line-strong dark:text-purple-400'
-                : 'text-ink hover:text-ink-strong dark:text-ink-muted dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === 'antigravity'"
           >
             <Icon name="cloud" size="sm" />
             Antigravity
@@ -150,12 +136,8 @@
           <button
             type="button"
             @click="form.platform = 'grok'"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'grok'
-                ? 'bg-white text-zinc-900 shadow-sm dark:bg-line-strong dark:text-zinc-100'
-                : 'text-ink hover:text-ink-strong dark:text-ink-muted dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === 'grok'"
           >
             <PlatformIcon platform="grok" size="sm" />
             Grok
@@ -163,12 +145,8 @@
           <button
             type="button"
             @click="selectTypeSafePlatform()"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'typesafe'
-                ? 'bg-white text-sky-700 shadow-sm dark:bg-dark-600 dark:text-sky-300'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === 'typesafe'"
           >
             <PlatformIcon platform="typesafe" size="sm" />
             TypeSafe / Jev
@@ -179,12 +157,8 @@
           <button
             type="button"
             @click="selectCNPlatform('kimi')"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'kimi'
-                ? 'bg-white text-pink-600 shadow-sm dark:bg-line-strong dark:text-pink-400'
-                : 'text-ink hover:text-ink-strong dark:text-ink-muted dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === 'kimi'"
           >
             <PlatformIcon platform="kimi" size="sm" />
             Kimi
@@ -192,12 +166,8 @@
           <button
             type="button"
             @click="selectCNPlatform('zhipu')"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'zhipu'
-                ? 'bg-white text-indigo-600 shadow-sm dark:bg-line-strong dark:text-indigo-400'
-                : 'text-ink hover:text-ink-strong dark:text-ink-muted dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === 'zhipu'"
           >
             <PlatformIcon platform="zhipu" size="sm" />
             Zhipu GLM
@@ -205,12 +175,8 @@
           <button
             type="button"
             @click="selectCNPlatform('deepseek')"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'deepseek'
-                ? 'bg-white text-teal-600 shadow-sm dark:bg-line-strong dark:text-teal-400'
-                : 'text-ink hover:text-ink-strong dark:text-ink-muted dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === 'deepseek'"
           >
             <PlatformIcon platform="deepseek" size="sm" />
             DeepSeek
@@ -218,12 +184,8 @@
           <button
             type="button"
             @click="selectCNPlatform('minimax')"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'minimax'
-                ? 'bg-white text-rose-600 shadow-sm dark:bg-dark-600 dark:text-rose-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === 'minimax'"
           >
             <PlatformIcon platform="minimax" size="sm" />
             MiniMax
@@ -236,12 +198,8 @@
             type="button"
             data-testid="platform-button-opencode_go"
             @click="selectOpenCodeGoPlatform()"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'opencode_go'
-                ? 'bg-white text-amber-700 shadow-sm dark:bg-dark-600 dark:text-amber-300'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === 'opencode_go'"
           >
             <PlatformIcon platform="opencode_go" size="sm" />
             OpenCode
@@ -253,12 +211,8 @@
             type="button"
             :data-testid="`platform-button-${spec.id}`"
             @click="selectGenericMultiProtocolPlatform(spec.id)"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === spec.id
-                ? 'bg-white text-primary-600 shadow-sm dark:bg-dark-600 dark:text-primary-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
+            class="btn btn-ghost"
+            :aria-pressed="form.platform === spec.id"
           >
             <PlatformIcon :platform="spec.id" size="sm" />
             {{ spec.display_name }}
@@ -273,20 +227,11 @@
           <button
             type="button"
             @click="accountCategory = 'oauth-based'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountCategory === 'oauth-based'
-                ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20'
-                : 'border-line hover:border-orange-300 dark:border-line-strong dark:hover:border-orange-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountCategory === 'oauth-based'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountCategory === 'oauth-based'
-                  ? 'bg-orange-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="sparkles" size="sm" />
             </div>
@@ -303,20 +248,11 @@
           <button
             type="button"
             @click="accountCategory = 'apikey'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountCategory === 'apikey'
-                ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-line hover:border-purple-300 dark:border-line-strong dark:hover:border-purple-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountCategory === 'apikey'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountCategory === 'apikey'
-                  ? 'bg-purple-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="key" size="sm" />
             </div>
@@ -333,20 +269,11 @@
           <button
             type="button"
             @click="accountCategory = 'bedrock'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountCategory === 'bedrock'
-                ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-                : 'border-line hover:border-amber-300 dark:border-line-strong dark:hover:border-amber-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountCategory === 'bedrock'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountCategory === 'bedrock'
-                  ? 'bg-amber-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="cloud" size="sm" />
             </div>
@@ -363,20 +290,11 @@
           <button
             type="button"
             @click="accountCategory = 'service_account'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountCategory === 'service_account'
-                ? 'border-sky-500 bg-sky-50 dark:bg-sky-900/20'
-                : 'border-line hover:border-sky-300 dark:border-line-strong dark:hover:border-sky-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountCategory === 'service_account'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountCategory === 'service_account'
-                  ? 'bg-sky-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="cloud" size="sm" />
             </div>
@@ -403,20 +321,11 @@
           <button
             type="button"
             @click="accountCategory = 'oauth-based'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountCategory === 'oauth-based'
-                ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
-                : 'border-line hover:border-green-300 dark:border-line-strong dark:hover:border-green-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountCategory === 'oauth-based'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountCategory === 'oauth-based'
-                  ? 'bg-green-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="key" size="sm" />
             </div>
@@ -429,20 +338,11 @@
           <button
             type="button"
             @click="accountCategory = 'apikey'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountCategory === 'apikey'
-                ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-line hover:border-purple-300 dark:border-line-strong dark:hover:border-purple-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountCategory === 'apikey'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountCategory === 'apikey'
-                  ? 'bg-purple-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="key" size="sm" />
             </div>
@@ -462,20 +362,11 @@
           <button
             type="button"
             @click="accountCategory = 'oauth-based'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountCategory === 'oauth-based'
-                ? 'border-zinc-800 bg-zinc-50 dark:bg-zinc-900/30'
-                : 'border-line hover:border-zinc-400 dark:border-line-strong dark:hover:border-zinc-600'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountCategory === 'oauth-based'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountCategory === 'oauth-based'
-                  ? 'bg-zinc-900 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <PlatformIcon platform="grok" size="sm" />
             </div>
@@ -489,20 +380,11 @@
             type="button"
             data-testid="grok-account-type-api-key"
             @click="accountCategory = 'apikey'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountCategory === 'apikey'
-                ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-line hover:border-purple-300 dark:border-line-strong dark:hover:border-purple-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountCategory === 'apikey'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountCategory === 'apikey'
-                  ? 'bg-purple-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="key" size="sm" />
             </div>
@@ -521,18 +403,11 @@
           <button
             type="button"
             @click="openCodeAccountMode = 'zen'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              openCodeAccountMode === 'zen'
-                ? cnAccentActiveClass
-                : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="openCodeAccountMode === 'zen'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                openCodeAccountMode === 'zen' ? cnAccentIconClass : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="creditCard" size="sm" />
             </div>
@@ -544,18 +419,11 @@
           <button
             type="button"
             @click="openCodeAccountMode = 'go'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              openCodeAccountMode === 'go'
-                ? cnAccentActiveClass
-                : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="openCodeAccountMode === 'go'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                openCodeAccountMode === 'go' ? cnAccentIconClass : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="bolt" size="sm" />
             </div>
@@ -576,18 +444,11 @@
             :key="mode"
             type="button"
             @click="accountMode = mode"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountMode === mode
-                ? cnAccentActiveClass
-                : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountMode === mode"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountMode === mode ? cnAccentIconClass : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="creditCard" size="sm" />
             </div>
@@ -604,20 +465,11 @@
           <button
             type="button"
             @click="accountMode = 'payg'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountMode === 'payg'
-                ? cnAccentActiveClass
-                : 'border-line hover:border-line-strong dark:border-line-strong dark:hover:border-gray-600'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountMode === 'payg'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountMode === 'payg'
-                  ? cnAccentIconClass
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="creditCard" size="sm" />
             </div>
@@ -631,20 +483,11 @@
             v-if="form.platform !== 'deepseek'"
             type="button"
             @click="accountMode = 'coding'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountMode === 'coding'
-                ? cnAccentActiveClass
-                : 'border-line hover:border-line-strong dark:border-line-strong dark:hover:border-gray-600'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountMode === 'coding'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountMode === 'coding'
-                  ? cnAccentIconClass
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="bolt" size="sm" />
             </div>
@@ -665,20 +508,11 @@
             :key="opt.value"
             type="button"
             @click="apiProtocol = opt.value"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              apiProtocol === opt.value
-                ? cnAccentActiveClass
-                : 'border-line hover:border-line-strong dark:border-line-strong dark:hover:border-gray-600'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="apiProtocol === opt.value"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                apiProtocol === opt.value
-                  ? cnAccentIconClass
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon :name="opt.value === 'adaptive' ? 'swap' : opt.value === 'anthropic' ? 'sparkles' : opt.value === 'responses' ? 'terminal' : 'chat'" size="sm" />
             </div>
@@ -727,7 +561,7 @@
           <button
             type="button"
             @click="showGeminiHelpDialog = true"
-            class="flex items-center gap-1 rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20"
+            class="btn btn-ghost"
           >
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" />
@@ -735,24 +569,15 @@
             {{ t('admin.accounts.gemini.helpButton') }}
           </button>
         </div>
-        <div class="mt-2 grid grid-cols-3 gap-3" data-tour="account-form-type">
+        <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3" data-tour="account-form-type">
           <button
             type="button"
             @click="accountCategory = 'oauth-based'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountCategory === 'oauth-based'
-                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                : 'border-line hover:border-blue-300 dark:border-line-strong dark:hover:border-blue-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountCategory === 'oauth-based'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountCategory === 'oauth-based'
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="key" size="sm" />
             </div>
@@ -769,20 +594,11 @@
           <button
             type="button"
             @click="accountCategory = 'apikey'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountCategory === 'apikey'
-                ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-line hover:border-purple-300 dark:border-line-strong dark:hover:border-purple-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountCategory === 'apikey'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountCategory === 'apikey'
-                  ? 'bg-purple-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <svg
                 class="h-4 w-4"
@@ -811,20 +627,11 @@
           <button
             type="button"
             @click="accountCategory = 'service_account'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              accountCategory === 'service_account'
-                ? 'border-sky-500 bg-sky-50 dark:bg-sky-900/20'
-                : 'border-line hover:border-sky-300 dark:border-line-strong dark:hover:border-sky-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="accountCategory === 'service_account'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountCategory === 'service_account'
-                  ? 'bg-sky-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="cloud" size="sm" />
             </div>
@@ -872,20 +679,11 @@
             <button
               type="button"
               @click="handleSelectGeminiOAuthType('google_one')"
-              :class="[
-                'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-                geminiOAuthType === 'google_one'
-                  ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                  : 'border-line hover:border-purple-300 dark:border-line-strong dark:hover:border-purple-700'
-              ]"
+              class="btn btn-ghost justify-start text-left"
+              :aria-pressed="geminiOAuthType === 'google_one'"
             >
               <div
-                :class="[
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                  geminiOAuthType === 'google_one'
-                    ? 'bg-purple-500 text-white'
-                    : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-                ]"
+                class="flex h-5 w-5 shrink-0 items-center justify-center"
               >
                 <Icon name="user" size="sm" />
               </div>
@@ -915,20 +713,11 @@
             <button
               type="button"
               @click="handleSelectGeminiOAuthType('code_assist')"
-              :class="[
-                'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-                geminiOAuthType === 'code_assist'
-                  ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                  : 'border-line hover:border-blue-300 dark:border-line-strong dark:hover:border-blue-700'
-              ]"
+              class="btn btn-ghost justify-start text-left"
+              :aria-pressed="geminiOAuthType === 'code_assist'"
             >
               <div
-                :class="[
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                  geminiOAuthType === 'code_assist'
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-                ]"
+                class="flex h-5 w-5 shrink-0 items-center justify-center"
               >
                 <Icon name="cloud" size="sm" />
               </div>
@@ -971,7 +760,8 @@
             <button
               type="button"
               @click="showAdvancedOAuth = !showAdvancedOAuth"
-              class="flex items-center gap-2 text-sm text-ink hover:text-ink-strong dark:text-ink-muted dark:hover:text-gray-200"
+              :aria-expanded="showAdvancedOAuth"
+              class="btn btn-ghost"
             >
               <svg
                 :class="['h-4 w-4 transition-transform', showAdvancedOAuth ? 'rotate-90' : '']"
@@ -998,21 +788,11 @@
               type="button"
               :disabled="!geminiAIStudioOAuthEnabled"
               @click="handleSelectGeminiOAuthType('ai_studio')"
-              :class="[
-                'flex w-full items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-                !geminiAIStudioOAuthEnabled ? 'cursor-not-allowed opacity-60' : '',
-                geminiOAuthType === 'ai_studio'
-                  ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-                  : 'border-line hover:border-amber-300 dark:border-line-strong dark:hover:border-amber-700'
-              ]"
+              class="btn btn-ghost w-full justify-start text-left"
+              :aria-pressed="geminiOAuthType === 'ai_studio'"
             >
               <div
-                :class="[
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                  geminiOAuthType === 'ai_studio'
-                    ? 'bg-amber-500 text-white'
-                    : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-                ]"
+                class="flex h-5 w-5 shrink-0 items-center justify-center"
               >
                 <svg
                   class="h-4 w-4"
@@ -1059,12 +839,12 @@
               </span>
             </button>
 
-            <div
+            <p
               v-if="!geminiAIStudioOAuthEnabled"
-              class="pointer-events-none absolute right-0 top-full z-50 mt-2 w-80 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:border-amber-700 dark:bg-amber-900/40 dark:text-amber-200"
+              class="mt-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
             >
               {{ t('admin.accounts.oauth.gemini.aiStudioNotConfiguredTip') }}
-            </div>
+            </p>
           </div>
         </div>
 
@@ -1072,33 +852,26 @@
         <div v-if="accountCategory === 'oauth-based'" class="mt-4" data-testid="gemini-oauth-tier">
           <label class="input-label">{{ t('admin.accounts.gemini.tier.label') }}</label>
           <div class="mt-2">
-            <select
+            <Select
               v-if="geminiOAuthType === 'google_one'"
               v-model="geminiTierGoogleOne"
-              class="input"
-            >
-              <option value="google_one_free">{{ t('admin.accounts.gemini.tier.googleOne.free') }}</option>
-              <option value="google_ai_pro">{{ t('admin.accounts.gemini.tier.googleOne.pro') }}</option>
-              <option value="google_ai_ultra">{{ t('admin.accounts.gemini.tier.googleOne.ultra') }}</option>
-            </select>
+              :aria-label="t('admin.accounts.gemini.tier.label')"
+              :options="googleOneTierOptions"
+            />
 
-            <select
+            <Select
               v-else-if="geminiOAuthType === 'code_assist'"
               v-model="geminiTierGcp"
-              class="input"
-            >
-              <option value="gcp_standard">{{ t('admin.accounts.gemini.tier.gcp.standard') }}</option>
-              <option value="gcp_enterprise">{{ t('admin.accounts.gemini.tier.gcp.enterprise') }}</option>
-            </select>
+              :aria-label="t('admin.accounts.gemini.tier.label')"
+              :options="gcpTierOptions"
+            />
 
-            <select
+            <Select
               v-else
               v-model="geminiTierAIStudio"
-              class="input"
-            >
-              <option value="aistudio_free">{{ t('admin.accounts.gemini.tier.aiStudio.free') }}</option>
-              <option value="aistudio_paid">{{ t('admin.accounts.gemini.tier.aiStudio.paid') }}</option>
-            </select>
+              :aria-label="t('admin.accounts.gemini.tier.label')"
+              :options="aiStudioTierOptions"
+            />
           </div>
           <p class="input-hint">{{ t('admin.accounts.gemini.tier.hint') }}</p>
         </div>
@@ -1111,20 +884,11 @@
           <button
             type="button"
             @click="antigravityAccountType = 'oauth'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              antigravityAccountType === 'oauth'
-                ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-line hover:border-purple-300 dark:border-line-strong dark:hover:border-purple-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="antigravityAccountType === 'oauth'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                antigravityAccountType === 'oauth'
-                  ? 'bg-purple-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="key" size="sm" />
             </div>
@@ -1137,20 +901,11 @@
           <button
             type="button"
             @click="antigravityAccountType = 'upstream'"
-            :class="[
-              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-              antigravityAccountType === 'upstream'
-                ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-line hover:border-purple-300 dark:border-line-strong dark:hover:border-purple-700'
-            ]"
+            class="btn btn-ghost justify-start text-left"
+            :aria-pressed="antigravityAccountType === 'upstream'"
           >
             <div
-              :class="[
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                antigravityAccountType === 'upstream'
-                  ? 'bg-purple-500 text-white'
-                  : 'bg-surface-muted text-ink-muted dark:bg-line-strong dark:text-ink-muted'
-              ]"
+              class="flex h-5 w-5 shrink-0 items-center justify-center"
             >
               <Icon name="cloud" size="sm" />
             </div>
@@ -1267,25 +1022,12 @@
             </div>
             <div v-if="vertexProjectId.trim()">
               <label class="input-label">Location</label>
-              <select
+              <Select
                 v-model="vertexLocation"
-                required
-                class="input font-mono"
-              >
-                <optgroup
-                  v-for="group in VERTEX_LOCATION_OPTIONS"
-                  :key="group.label"
-                  :label="group.label"
-                >
-                  <option
-                    v-for="option in group.options"
-                    :key="option.value"
-                    :value="option.value"
-                  >
-                    {{ option.label }}
-                  </option>
-                </optgroup>
-              </select>
+                :options="vertexLocationOptions"
+                aria-label="Location"
+                searchable
+              />
               <p class="input-hint">{{ t('admin.accounts.vertexLocationHint') }}</p>
             </div>
           </div>
@@ -1356,25 +1098,12 @@
             </div>
             <div>
               <label class="input-label">Location</label>
-              <select
+              <Select
                 v-model="vertexLocation"
-                required
-                class="input font-mono"
-              >
-                <optgroup
-                  v-for="group in VERTEX_LOCATION_OPTIONS"
-                  :key="group.label"
-                  :label="group.label"
-                >
-                  <option
-                    v-for="option in group.options"
-                    :key="option.value"
-                    :value="option.value"
-                  >
-                    {{ option.label }}
-                  </option>
-                </optgroup>
-              </select>
+                :options="vertexLocationOptions"
+                aria-label="Location"
+                searchable
+              />
               <p class="input-hint">{{ t('admin.accounts.vertexLocationHint') }}</p>
             </div>
           </div>
@@ -1425,7 +1154,8 @@
                 <button
                   type="button"
                   @click="removeAntigravityModelMapping(index)"
-                  class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+                  class="btn btn-ghost btn-icon text-danger"
+                  :aria-label="t('common.delete')"
                 >
                   <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path
@@ -1450,7 +1180,7 @@
           <button
             type="button"
             @click="addAntigravityModelMapping"
-            class="mb-3 w-full rounded-lg border-2 border-dashed border-line-strong px-4 py-2 text-ink transition-colors hover:border-line-strong hover:text-ink dark:border-line-strong dark:text-ink-muted dark:hover:border-line-strong dark:hover:text-ink-muted"
+            class="btn btn-ghost mb-3"
           >
             <svg class="mr-1 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -1464,7 +1194,7 @@
               :key="preset.label"
               type="button"
               @click="addAntigravityPresetMapping(preset.from, preset.to)"
-              :class="['rounded-lg px-3 py-1 text-xs transition-colors', preset.color]"
+              class="btn btn-ghost"
             >
               + {{ preset.label }}
             </button>
@@ -1582,10 +1312,7 @@
         <!-- Gemini API Key tier selection -->
         <div v-if="form.platform === 'gemini' && isOfficialGeminiBaseUrl(apiKeyBaseUrl)">
           <label class="input-label">{{ t('admin.accounts.gemini.tier.label') }}</label>
-          <select v-model="geminiTierAIStudio" class="input" data-testid="gemini-apikey-tier">
-            <option value="aistudio_free">{{ t('admin.accounts.gemini.tier.aiStudio.free') }}</option>
-            <option value="aistudio_paid">{{ t('admin.accounts.gemini.tier.aiStudio.paid') }}</option>
-          </select>
+          <Select v-model="geminiTierAIStudio" :options="aiStudioTierOptions" :aria-label="t('admin.accounts.gemini.tier.label')" data-testid="gemini-apikey-tier" />
           <p class="input-hint">{{ t('admin.accounts.gemini.tier.aiStudioHint') }}</p>
         </div>
 
@@ -1608,12 +1335,8 @@
               <button
                 type="button"
                 @click="modelRestrictionMode = 'whitelist'"
-                :class="[
-                  'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                  modelRestrictionMode === 'whitelist'
-                    ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'bg-surface-muted text-ink hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500'
-                ]"
+                class="btn btn-ghost flex-1"
+                :aria-pressed="modelRestrictionMode === 'whitelist'"
               >
                 <svg
                   class="mr-1.5 inline h-4 w-4"
@@ -1633,12 +1356,8 @@
               <button
                 type="button"
                 @click="modelRestrictionMode = 'mapping'"
-                :class="[
-                  'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                  modelRestrictionMode === 'mapping'
-                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                    : 'bg-surface-muted text-ink hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500'
-                ]"
+                class="btn btn-ghost flex-1"
+                :aria-pressed="modelRestrictionMode === 'mapping'"
               >
                 <svg
                   class="mr-1.5 inline h-4 w-4"
@@ -1730,7 +1449,8 @@
                 <button
                   type="button"
                   @click="removeModelMapping(index)"
-                  class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+                  class="btn btn-ghost btn-icon text-danger"
+                  :aria-label="t('common.delete')"
                 >
                   <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path
@@ -1747,7 +1467,7 @@
             <button
               type="button"
               @click="addModelMapping"
-              class="mb-3 w-full rounded-lg border-2 border-dashed border-line-strong px-4 py-2 text-ink transition-colors hover:border-line-strong hover:text-ink dark:border-line-strong dark:text-ink-muted dark:hover:border-line-strong dark:hover:text-ink-muted"
+            class="btn btn-ghost mb-3"
             >
               <svg
                 class="mr-1 inline h-4 w-4"
@@ -1772,7 +1492,7 @@
                   :key="preset.label"
                   type="button"
                   @click="addPresetMapping(preset.from, preset.to)"
-                  :class="['rounded-lg px-3 py-1 text-xs transition-colors', preset.color]"
+              class="btn btn-ghost"
                 >
                   + {{ preset.label }}
                 </button>
@@ -1790,21 +1510,11 @@
                 {{ t('admin.accounts.poolModeHint') }}
               </p>
             </div>
-            <button
-              type="button"
-              @click="poolModeEnabled = !poolModeEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                poolModeEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  poolModeEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle
+              @update:model-value="poolModeEnabled = !poolModeEnabled"
+              :model-value="poolModeEnabled"
+              :aria-label="t('admin.accounts.poolMode')"
+            />
           </div>
           <div v-if="poolModeEnabled" class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
             <p class="text-xs text-blue-700 dark:text-blue-400">
@@ -1896,21 +1606,12 @@
                 {{ t('admin.accounts.customErrorCodesHint') }}
               </p>
             </div>
-            <button
-              type="button"
-              @click="customErrorCodesEnabled = !customErrorCodesEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                customErrorCodesEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  customErrorCodesEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle
+              @update:model-value="customErrorCodesEnabled = !customErrorCodesEnabled"
+              data-testid="account-error-codes-toggle"
+              :model-value="customErrorCodesEnabled"
+              :aria-label="t('admin.accounts.customErrorCodes')"
+            />
           </div>
 
           <div v-if="customErrorCodesEnabled" class="space-y-3">
@@ -1928,12 +1629,9 @@
                 :key="code.value"
                 type="button"
                 @click="toggleErrorCode(code.value)"
-                :class="[
-                  'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-                  selectedErrorCodes.includes(code.value)
-                    ? 'bg-red-100 text-red-700 ring-1 ring-red-500 dark:bg-red-900/30 dark:text-red-400'
-                    : 'bg-surface-muted text-ink hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500'
-                ]"
+                class="btn btn-ghost"
+                :aria-pressed="selectedErrorCodes.includes(code.value)"
+                :data-testid="`account-error-code-${code.value}`"
               >
                 {{ code.value }} {{ code.label }}
               </button>
@@ -1946,11 +1644,17 @@
                 type="number"
                 min="100"
                 max="599"
-                class="input flex-1"
+                class="input min-w-0 flex-1"
                 :placeholder="t('admin.accounts.enterErrorCode')"
                 @keyup.enter="addCustomErrorCode"
               />
-              <button type="button" @click="addCustomErrorCode" class="btn btn-secondary px-3">
+              <button
+                type="button"
+                @click="addCustomErrorCode"
+                class="btn btn-ghost btn-icon"
+                :aria-label="t('common.add')"
+                data-testid="account-error-code-add"
+              >
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path
                     stroke-linecap="round"
@@ -1967,13 +1671,14 @@
               <span
                 v-for="code in selectedErrorCodes.sort((a, b) => a - b)"
                 :key="code"
-                class="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-sm font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                class="inline-flex items-center gap-1 rounded-lg bg-surface-muted pl-2 text-sm text-ink"
               >
                 {{ code }}
                 <button
                   type="button"
                   @click="removeErrorCode(code)"
-                  class="hover:text-red-900 dark:hover:text-red-300"
+                  class="btn btn-ghost btn-icon text-danger"
+                  :aria-label="`${t('common.delete')} ${code}`"
                 >
                   <Icon name="x" size="sm" :stroke-width="2" />
                 </button>
@@ -1997,21 +1702,11 @@
                 {{ t('admin.accounts.headerOverride.hint') }}
               </p>
             </div>
-            <button
-              type="button"
-              @click="headerOverrideEnabled = !headerOverrideEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                headerOverrideEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  headerOverrideEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle
+              @update:model-value="headerOverrideEnabled = !headerOverrideEnabled"
+              :model-value="headerOverrideEnabled"
+              :aria-label="t('admin.accounts.headerOverride.title')"
+            />
           </div>
 
           <div v-if="headerOverrideEnabled" class="space-y-3">
@@ -2104,41 +1799,7 @@
         <!-- Shared: Region -->
         <div>
           <label class="input-label">{{ t('admin.accounts.bedrockRegion') }}</label>
-          <select v-model="bedrockRegion" class="input">
-            <optgroup label="US">
-              <option value="us-east-1">us-east-1 (N. Virginia)</option>
-              <option value="us-east-2">us-east-2 (Ohio)</option>
-              <option value="us-west-1">us-west-1 (N. California)</option>
-              <option value="us-west-2">us-west-2 (Oregon)</option>
-              <option value="us-gov-east-1">us-gov-east-1 (GovCloud US-East)</option>
-              <option value="us-gov-west-1">us-gov-west-1 (GovCloud US-West)</option>
-            </optgroup>
-            <optgroup label="Europe">
-              <option value="eu-west-1">eu-west-1 (Ireland)</option>
-              <option value="eu-west-2">eu-west-2 (London)</option>
-              <option value="eu-west-3">eu-west-3 (Paris)</option>
-              <option value="eu-central-1">eu-central-1 (Frankfurt)</option>
-              <option value="eu-central-2">eu-central-2 (Zurich)</option>
-              <option value="eu-south-1">eu-south-1 (Milan)</option>
-              <option value="eu-south-2">eu-south-2 (Spain)</option>
-              <option value="eu-north-1">eu-north-1 (Stockholm)</option>
-            </optgroup>
-            <optgroup label="Asia Pacific">
-              <option value="ap-northeast-1">ap-northeast-1 (Tokyo)</option>
-              <option value="ap-northeast-2">ap-northeast-2 (Seoul)</option>
-              <option value="ap-northeast-3">ap-northeast-3 (Osaka)</option>
-              <option value="ap-south-1">ap-south-1 (Mumbai)</option>
-              <option value="ap-south-2">ap-south-2 (Hyderabad)</option>
-              <option value="ap-southeast-1">ap-southeast-1 (Singapore)</option>
-              <option value="ap-southeast-2">ap-southeast-2 (Sydney)</option>
-            </optgroup>
-            <optgroup label="Canada">
-              <option value="ca-central-1">ca-central-1 (Canada)</option>
-            </optgroup>
-            <optgroup label="South America">
-              <option value="sa-east-1">sa-east-1 (São Paulo)</option>
-            </optgroup>
-          </select>
+          <Select v-model="bedrockRegion" :options="bedrockRegionOptions" :aria-label="t('admin.accounts.bedrockRegion')" searchable data-testid="bedrock-region" />
           <p class="input-hint">{{ t('admin.accounts.bedrockRegionHint') }}</p>
         </div>
 
@@ -2164,24 +1825,16 @@
             <button
               type="button"
               @click="modelRestrictionMode = 'whitelist'"
-              :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                modelRestrictionMode === 'whitelist'
-                  ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                  : 'bg-surface-muted text-ink hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500'
-              ]"
+              class="btn btn-ghost flex-1"
+              :aria-pressed="modelRestrictionMode === 'whitelist'"
             >
               {{ t('admin.accounts.modelWhitelist') }}
             </button>
             <button
               type="button"
               @click="modelRestrictionMode = 'mapping'"
-              :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                modelRestrictionMode === 'mapping'
-                  ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                  : 'bg-surface-muted text-ink hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500'
-              ]"
+              class="btn btn-ghost flex-1"
+              :aria-pressed="modelRestrictionMode === 'mapping'"
             >
               {{ t('admin.accounts.modelMapping') }}
             </button>
@@ -2208,7 +1861,7 @@
               <input v-model="mapping.from" type="text" class="input flex-1" :placeholder="t('admin.accounts.fromModel')" />
               <span class="text-ink-muted">→</span>
               <input v-model="mapping.to" type="text" class="input flex-1" :placeholder="t('admin.accounts.toModel')" />
-              <button type="button" @click="modelMappings.splice(index, 1)" class="text-red-500 hover:text-red-700">
+              <button type="button" @click="modelMappings.splice(index, 1)" class="btn btn-ghost btn-icon text-danger" :aria-label="t('common.delete')">
                 <Icon name="trash" size="sm" />
               </button>
             </div>
@@ -2222,7 +1875,7 @@
                 :key="preset.from"
                 type="button"
                 @click="addPresetMapping(preset.from, preset.to)"
-                :class="['rounded-lg px-3 py-1 text-xs transition-colors', preset.color]"
+              class="btn btn-ghost"
               >
                 + {{ preset.label }}
               </button>
@@ -2239,21 +1892,11 @@
                 {{ t('admin.accounts.poolModeHint') }}
               </p>
             </div>
-            <button
-              type="button"
-              @click="poolModeEnabled = !poolModeEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                poolModeEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  poolModeEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle
+              @update:model-value="poolModeEnabled = !poolModeEnabled"
+              :model-value="poolModeEnabled"
+              :aria-label="t('admin.accounts.poolMode')"
+            />
           </div>
           <div v-if="poolModeEnabled" class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
             <p class="text-xs text-blue-700 dark:text-blue-400">
@@ -2411,22 +2054,12 @@
               {{ t('admin.accounts.grokCustomBaseUrl.hint') }}
             </p>
           </div>
-          <button
-            type="button"
+          <Toggle
             data-testid="grok-custom-base-url-toggle"
-            @click="grokOAuthCustomBaseUrlEnabled = !grokOAuthCustomBaseUrlEnabled"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              grokOAuthCustomBaseUrlEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                grokOAuthCustomBaseUrlEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+            @update:model-value="grokOAuthCustomBaseUrlEnabled = !grokOAuthCustomBaseUrlEnabled"
+            :model-value="grokOAuthCustomBaseUrlEnabled"
+            :aria-label="t('admin.accounts.grokCustomBaseUrl.title')"
+          />
         </div>
         <div v-if="grokOAuthCustomBaseUrlEnabled" class="space-y-2">
           <input
@@ -2452,21 +2085,11 @@
               {{ t('admin.accounts.headerOverride.hint') }}
             </p>
           </div>
-          <button
-            type="button"
-            @click="headerOverrideEnabled = !headerOverrideEnabled"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              headerOverrideEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                headerOverrideEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <Toggle
+            @update:model-value="headerOverrideEnabled = !headerOverrideEnabled"
+            :model-value="headerOverrideEnabled"
+            :aria-label="t('admin.accounts.headerOverride.title')"
+          />
         </div>
 
         <div v-if="headerOverrideEnabled" class="space-y-3">
@@ -2506,24 +2129,16 @@
             <button
               type="button"
               @click="modelRestrictionMode = 'whitelist'"
-              :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                modelRestrictionMode === 'whitelist'
-                  ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                  : 'bg-surface-muted text-ink hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500'
-              ]"
+              class="btn btn-ghost flex-1"
+              :aria-pressed="modelRestrictionMode === 'whitelist'"
             >
               {{ t('admin.accounts.modelWhitelist') }}
             </button>
             <button
               type="button"
               @click="modelRestrictionMode = 'mapping'"
-              :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                modelRestrictionMode === 'mapping'
-                  ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                  : 'bg-surface-muted text-ink hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500'
-              ]"
+              class="btn btn-ghost flex-1"
+              :aria-pressed="modelRestrictionMode === 'mapping'"
             >
               {{ t('admin.accounts.modelMapping') }}
             </button>
@@ -2588,7 +2203,8 @@
                 <button
                   type="button"
                   @click="removeModelMapping(index)"
-                  class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+                  class="btn btn-ghost btn-icon text-danger"
+                  :aria-label="t('common.delete')"
                 >
                   <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path
@@ -2605,7 +2221,7 @@
             <button
               type="button"
               @click="addModelMapping"
-              class="mb-3 w-full rounded-lg border-2 border-dashed border-line-strong px-4 py-2 text-ink transition-colors hover:border-line-strong hover:text-ink dark:border-line-strong dark:text-ink-muted dark:hover:border-line-strong dark:hover:text-ink-muted"
+            class="btn btn-ghost mb-3"
             >
               + {{ t('admin.accounts.addMapping') }}
             </button>
@@ -2617,7 +2233,7 @@
                 :key="'oauth-' + preset.label"
                 type="button"
                 @click="addPresetMapping(preset.from, preset.to)"
-                :class="['rounded-lg px-3 py-1 text-xs transition-colors', preset.color]"
+              class="btn btn-ghost"
               >
                 + {{ preset.label }}
               </button>
@@ -2655,7 +2271,7 @@
               :key="preset.label"
               type="button"
               @click="addTempUnschedRule(preset.rule)"
-              class="rounded-lg bg-surface-muted px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500"
+              class="btn btn-ghost"
             >
               + {{ preset.label }}
             </button>
@@ -2665,7 +2281,7 @@
             <div
               v-for="(rule, index) in tempUnschedRules"
               :key="getTempUnschedRuleKey(rule)"
-              class="rounded-lg border border-line p-3 dark:border-line-strong"
+              class="border-t border-line py-3"
             >
               <div class="mb-2 flex items-center justify-between">
                 <span class="text-xs font-medium text-ink-muted dark:text-ink-muted">
@@ -2676,7 +2292,8 @@
                     type="button"
                     :disabled="index === 0"
                     @click="moveTempUnschedRule(index, -1)"
-                    class="rounded p-1 text-ink-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-gray-200"
+                    class="btn btn-ghost btn-icon"
+                    :aria-label="t('common.support.moveUp')"
                   >
                     <Icon name="chevronUp" size="sm" :stroke-width="2" />
                   </button>
@@ -2684,7 +2301,8 @@
                     type="button"
                     :disabled="index === tempUnschedRules.length - 1"
                     @click="moveTempUnschedRule(index, 1)"
-                    class="rounded p-1 text-ink-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-gray-200"
+                    class="btn btn-ghost btn-icon"
+                    :aria-label="t('common.support.moveDown')"
                   >
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -2693,7 +2311,8 @@
                   <button
                     type="button"
                     @click="removeTempUnschedRule(index)"
-                    class="rounded p-1 text-red-500 transition-colors hover:text-red-600"
+                    class="btn btn-ghost btn-icon text-danger"
+                    :aria-label="t('common.delete')"
                   >
                     <Icon name="x" size="sm" :stroke-width="2" />
                   </button>
@@ -2737,12 +2356,7 @@
                       :aria-checked="rule.scope === option.value"
                       :data-testid="`temp-unsched-scope-${option.value}`"
                       @click="rule.scope = option.value"
-                      :class="[
-                        'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-                        rule.scope === option.value
-                          ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
-                      ]"
+                      class="btn btn-ghost justify-start text-left"
                     >
                       <span
                         :class="[
@@ -2786,7 +2400,7 @@
           <button
             type="button"
             @click="addTempUnschedRule()"
-            class="w-full rounded-lg border-2 border-dashed border-line-strong px-4 py-2 text-sm text-ink transition-colors hover:border-line-strong hover:text-ink dark:border-line-strong dark:text-ink-muted dark:hover:border-line-strong dark:hover:text-ink-muted"
+            class="btn btn-ghost"
           >
             <svg
               class="mr-1 inline h-4 w-4"
@@ -2815,21 +2429,11 @@
               {{ t('admin.accounts.interceptWarmupRequestsDesc') }}
             </p>
           </div>
-          <button
-            type="button"
-            @click="interceptWarmupRequests = !interceptWarmupRequests"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              interceptWarmupRequests ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                interceptWarmupRequests ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <Toggle
+            @update:model-value="interceptWarmupRequests = !interceptWarmupRequests"
+            :model-value="interceptWarmupRequests"
+            :aria-label="t('admin.accounts.interceptWarmupRequests')"
+          />
         </div>
       </div>
 
@@ -2854,21 +2458,11 @@
                 {{ t('admin.accounts.quotaControl.windowCost.hint') }}
               </p>
             </div>
-            <button
-              type="button"
-              @click="windowCostEnabled = !windowCostEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                windowCostEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  windowCostEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle
+              @update:model-value="windowCostEnabled = !windowCostEnabled"
+              :model-value="windowCostEnabled"
+              :aria-label="t('admin.accounts.quotaControl.windowCost.label')"
+            />
           </div>
 
           <div v-if="windowCostEnabled" class="grid grid-cols-2 gap-4">
@@ -2914,21 +2508,11 @@
                 {{ t('admin.accounts.quotaControl.sessionLimit.hint') }}
               </p>
             </div>
-            <button
-              type="button"
-              @click="sessionLimitEnabled = !sessionLimitEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                sessionLimitEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  sessionLimitEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle
+              @update:model-value="sessionLimitEnabled = !sessionLimitEnabled"
+              :model-value="sessionLimitEnabled"
+              :aria-label="t('admin.accounts.quotaControl.sessionLimit.label')"
+            />
           </div>
 
           <div v-if="sessionLimitEnabled" class="grid grid-cols-2 gap-4">
@@ -2971,21 +2555,11 @@
                 {{ t('admin.accounts.quotaControl.rpmLimit.hint') }}
               </p>
             </div>
-            <button
-              type="button"
-              @click="rpmLimitEnabled = !rpmLimitEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                rpmLimitEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  rpmLimitEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle
+              @update:model-value="rpmLimitEnabled = !rpmLimitEnabled"
+              :model-value="rpmLimitEnabled"
+              :aria-label="t('admin.accounts.quotaControl.rpmLimit.label')"
+            />
           </div>
 
           <div v-if="rpmLimitEnabled" class="space-y-4">
@@ -3009,12 +2583,8 @@
                 <button
                   type="button"
                   @click="rpmStrategy = 'tiered'"
-                  :class="[
-                    'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
-                    rpmStrategy === 'tiered'
-                      ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                      : 'bg-surface-muted text-ink hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500'
-                  ]"
+                  class="btn btn-ghost flex-1"
+                  :aria-pressed="rpmStrategy === 'tiered'"
                 >
                   <div class="text-center">
                     <div>{{ t('admin.accounts.quotaControl.rpmLimit.strategyTiered') }}</div>
@@ -3024,12 +2594,8 @@
                 <button
                   type="button"
                   @click="rpmStrategy = 'sticky_exempt'"
-                  :class="[
-                    'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
-                    rpmStrategy === 'sticky_exempt'
-                      ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                      : 'bg-surface-muted text-ink hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500'
-                  ]"
+                  class="btn btn-ghost flex-1"
+                  :aria-pressed="rpmStrategy === 'sticky_exempt'"
                 >
                   <div class="text-center">
                     <div>{{ t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt') }}</div>
@@ -3060,15 +2626,12 @@
             <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted mb-2">
               {{ t('admin.accounts.quotaControl.rpmLimit.userMsgQueueHint') }}
             </p>
-            <div class="flex space-x-2">
+            <div class="flex flex-wrap gap-2">
               <button type="button" v-for="opt in umqModeOptions" :key="opt.value"
                 @click="userMsgQueueMode = opt.value"
-                :class="[
-                  'px-3 py-1.5 text-sm rounded-md border transition-colors',
-                  userMsgQueueMode === opt.value
-                    ? 'bg-primary-600 text-white border-primary-600'
-                    : 'bg-white dark:bg-surface-muted text-ink dark:text-ink-muted border-line-strong dark:border-line-strong hover:bg-surface-muted dark:hover:bg-dark-600'
-                ]">
+                class="btn btn-ghost"
+                :aria-pressed="userMsgQueueMode === opt.value"
+                data-testid="account-queue-mode">
                 {{ opt.label }}
               </button>
             </div>
@@ -3084,29 +2647,15 @@
                 {{ t('admin.accounts.quotaControl.tlsFingerprint.hint') }}
               </p>
             </div>
-            <button
-              type="button"
-              @click="tlsFingerprintEnabled = !tlsFingerprintEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                tlsFingerprintEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  tlsFingerprintEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle
+              @update:model-value="tlsFingerprintEnabled = !tlsFingerprintEnabled"
+              :model-value="tlsFingerprintEnabled"
+              :aria-label="t('admin.accounts.quotaControl.tlsFingerprint.label')"
+            />
           </div>
           <!-- Profile selector -->
           <div v-if="tlsFingerprintEnabled" class="mt-3">
-            <select v-model="tlsFingerprintProfileId" class="input">
-              <option :value="null">{{ t('admin.accounts.quotaControl.tlsFingerprint.defaultProfile') }}</option>
-              <option v-if="tlsFingerprintProfiles.length > 0" :value="-1">{{ t('admin.accounts.quotaControl.tlsFingerprint.randomProfile') }}</option>
-              <option v-for="p in tlsFingerprintProfiles" :key="p.id" :value="p.id">{{ p.name }}</option>
-            </select>
+            <Select :model-value="tlsFingerprintProfileId" :options="fingerprintOptions" :aria-label="t('admin.accounts.quotaControl.tlsFingerprint.label')" @update:model-value="tlsFingerprintProfileId = $event === null ? null : Number($event)" />
           </div>
         </div>
 
@@ -3119,21 +2668,11 @@
                 {{ t('admin.accounts.quotaControl.sessionIdMasking.hint') }}
               </p>
             </div>
-            <button
-              type="button"
-              @click="sessionIdMaskingEnabled = !sessionIdMaskingEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                sessionIdMaskingEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  sessionIdMaskingEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle
+              @update:model-value="sessionIdMaskingEnabled = !sessionIdMaskingEnabled"
+              :model-value="sessionIdMaskingEnabled"
+              :aria-label="t('admin.accounts.quotaControl.sessionIdMasking.label')"
+            />
           </div>
         </div>
 
@@ -3146,31 +2685,20 @@
                 {{ t('admin.accounts.quotaControl.cacheTTLOverride.hint') }}
               </p>
             </div>
-            <button
-              type="button"
-              @click="cacheTTLOverrideEnabled = !cacheTTLOverrideEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                cacheTTLOverrideEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  cacheTTLOverrideEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle
+              @update:model-value="cacheTTLOverrideEnabled = !cacheTTLOverrideEnabled"
+              :model-value="cacheTTLOverrideEnabled"
+              :aria-label="t('admin.accounts.quotaControl.cacheTTLOverride.label')"
+            />
           </div>
           <div v-if="cacheTTLOverrideEnabled" class="mt-3">
             <label class="input-label text-xs">{{ t('admin.accounts.quotaControl.cacheTTLOverride.target') }}</label>
-            <select
+            <Select
               v-model="cacheTTLOverrideTarget"
-              class="mt-1 block w-full rounded-md border border-line-strong bg-white px-3 py-2 text-sm shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-line-strong dark:bg-surface-muted dark:text-white"
-            >
-              <option value="5m">5m</option>
-              <option value="1h">1h</option>
-            </select>
+              class="mt-1"
+              :options="[{ value: '5m', label: '5m' }, { value: '1h', label: '1h' }]"
+              :aria-label="t('admin.accounts.quotaControl.cacheTTLOverride.target')"
+            />
             <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">
               {{ t('admin.accounts.quotaControl.cacheTTLOverride.targetHint') }}
             </p>
@@ -3186,21 +2714,11 @@
                 {{ t('admin.accounts.quotaControl.customBaseUrl.hint') }}
               </p>
             </div>
-            <button
-              type="button"
-              @click="customBaseUrlEnabled = !customBaseUrlEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                customBaseUrlEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  customBaseUrlEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle
+              @update:model-value="customBaseUrlEnabled = !customBaseUrlEnabled"
+              :model-value="customBaseUrlEnabled"
+              :aria-label="t('admin.accounts.quotaControl.customBaseUrl.label')"
+            />
           </div>
           <div v-if="customBaseUrlEnabled" class="mt-3">
             <input
@@ -3223,12 +2741,8 @@
             <button
               type="button"
               @click="proxyMode = 'direct'"
-              :class="[
-                'rounded-lg border px-4 py-3 text-left transition-all',
-                proxyMode === 'direct'
-                  ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                  : 'border-line hover:border-primary-300 dark:border-line-strong dark:hover:border-primary-700'
-              ]"
+              class="btn btn-ghost flex-col items-start text-left"
+              :aria-pressed="proxyMode === 'direct'"
             >
               <div class="text-sm font-medium text-ink-strong dark:text-white">
                 {{ t('admin.accounts.proxyModeDirect') }}
@@ -3240,12 +2754,8 @@
             <button
               type="button"
               @click="proxyMode = 'project_mihomo'"
-              :class="[
-                'rounded-lg border px-4 py-3 text-left transition-all',
-                proxyMode === 'project_mihomo'
-                  ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                  : 'border-line hover:border-primary-300 dark:border-line-strong dark:hover:border-primary-700'
-              ]"
+              class="btn btn-ghost flex-col items-start text-left"
+              :aria-pressed="proxyMode === 'project_mihomo'"
             >
               <div class="text-sm font-medium text-ink-strong dark:text-white">
                 {{ t('admin.accounts.proxyModeProjectMihomo') }}
@@ -3334,22 +2844,12 @@
               {{ t('admin.accounts.openai.oauthPassthroughDesc') }}
             </p>
           </div>
-          <button
-            type="button"
+          <Toggle
             data-testid="create-openai-passthrough-toggle"
-            @click="openaiPassthroughEnabled = !openaiPassthroughEnabled"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              openaiPassthroughEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                openaiPassthroughEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+            @update:model-value="openaiPassthroughEnabled = !openaiPassthroughEnabled"
+            :model-value="openaiPassthroughEnabled"
+            :aria-label="t('admin.accounts.openai.oauthPassthrough')"
+          />
         </div>
         <label v-if="openaiPassthroughEnabled" class="mt-3 flex items-start gap-2">
           <input
@@ -3379,22 +2879,12 @@
               {{ t('admin.accounts.openai.flattenNamespacesDesc') }}
             </p>
           </div>
-          <button
-            type="button"
+          <Toggle
             data-testid="create-openai-flatten-namespaces-toggle"
-            @click="openaiFlattenNamespacesEnabled = !openaiFlattenNamespacesEnabled"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              openaiFlattenNamespacesEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                openaiFlattenNamespacesEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+            @update:model-value="openaiFlattenNamespacesEnabled = !openaiFlattenNamespacesEnabled"
+            :model-value="openaiFlattenNamespacesEnabled"
+            :aria-label="t('admin.accounts.openai.flattenNamespaces')"
+          />
         </div>
       </div>
 
@@ -3432,21 +2922,11 @@
               {{ t('admin.accounts.anthropic.apiKeyPassthroughDesc') }}
             </p>
           </div>
-          <button
-            type="button"
-            @click="anthropicPassthroughEnabled = !anthropicPassthroughEnabled"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              anthropicPassthroughEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                anthropicPassthroughEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <Toggle
+            @update:model-value="anthropicPassthroughEnabled = !anthropicPassthroughEnabled"
+            :model-value="anthropicPassthroughEnabled"
+            :aria-label="t('admin.accounts.anthropic.apiKeyPassthrough')"
+          />
         </div>
       </div>
 
@@ -3461,10 +2941,7 @@
               {{ t('admin.accounts.anthropic.apiKeyAuthSchemeDesc') }}
             </p>
           </div>
-          <select v-model="anthropicAPIKeyAuthScheme" class="input w-52 text-sm">
-            <option value="x_api_key">{{ t('admin.accounts.anthropic.apiKeyAuthSchemeXApiKey') }}</option>
-            <option value="authorization_bearer">{{ t('admin.accounts.anthropic.apiKeyAuthSchemeBearer') }}</option>
-          </select>
+          <Select v-model="anthropicAPIKeyAuthScheme" class="w-52 max-w-full shrink-0" :options="authSchemeOptions" :aria-label="t('admin.accounts.anthropic.apiKeyAuthScheme')" />
         </div>
       </div>
 
@@ -3480,11 +2957,7 @@
               {{ t('admin.accounts.anthropic.webSearchEmulationDesc') }}
             </p>
           </div>
-          <select v-model="webSearchEmulationMode" class="input w-24 text-sm">
-            <option value="default">{{ t('admin.accounts.anthropic.webSearchDefault') }}</option>
-            <option value="enabled">{{ t('admin.accounts.anthropic.webSearchEnabled') }}</option>
-            <option value="disabled">{{ t('admin.accounts.anthropic.webSearchDisabled') }}</option>
-          </select>
+          <Select v-model="webSearchEmulationMode" class="w-28 max-w-full shrink-0" :options="webSearchModeOptions" :aria-label="t('admin.accounts.anthropic.webSearchEmulation')" />
         </div>
       </div>
 
@@ -3500,24 +2973,12 @@
               {{ t('admin.accounts.openai.longContextBillingDesc') }}
             </p>
           </div>
-          <button
-            type="button"
+          <Toggle
             data-testid="openai-long-context-billing-toggle"
-            role="switch"
-            :aria-checked="openAILongContextBillingEnabled"
-            @click="toggleOpenAILongContextBilling"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              openAILongContextBillingEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                openAILongContextBillingEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+            :model-value="openAILongContextBillingEnabled"
+            :aria-label="t('admin.accounts.openai.longContextBilling')"
+            @update:model-value="toggleOpenAILongContextBilling"
+          />
         </div>
       </div>
 
@@ -3532,21 +2993,11 @@
               {{ t('admin.accounts.openai.codexCLIOnlyDesc') }}
             </p>
           </div>
-          <button
-            type="button"
-            @click="codexCLIOnlyEnabled = !codexCLIOnlyEnabled"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              codexCLIOnlyEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                codexCLIOnlyEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <Toggle
+            @update:model-value="codexCLIOnlyEnabled = !codexCLIOnlyEnabled"
+            :model-value="codexCLIOnlyEnabled"
+            :aria-label="t('admin.accounts.openai.codexCLIOnly')"
+          />
         </div>
         <div
           v-if="codexCLIOnlyEnabled"
@@ -3558,21 +3009,11 @@
               {{ t('admin.accounts.openai.codexCLIOnlyAppServerDesc') }}
             </p>
           </div>
-          <button
-            type="button"
-            @click="codexCLIOnlyAppServerEnabled = !codexCLIOnlyAppServerEnabled"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              codexCLIOnlyAppServerEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                codexCLIOnlyAppServerEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <Toggle
+            @update:model-value="codexCLIOnlyAppServerEnabled = !codexCLIOnlyAppServerEnabled"
+            :model-value="codexCLIOnlyAppServerEnabled"
+            :aria-label="t('admin.accounts.openai.codexCLIOnlyAppServer')"
+          />
         </div>
       </div>
 
@@ -3622,13 +3063,14 @@
               <input v-model="mapping.from" type="text" class="input flex-1" :placeholder="t('admin.accounts.fromModel')" />
               <span class="text-ink-muted">→</span>
               <input v-model="mapping.to" type="text" class="input flex-1" :placeholder="t('admin.accounts.toModel')" />
-              <button type="button" @click="removeOpenAICompactModelMapping(index)" class="text-red-500 hover:text-red-700">
+              <button type="button" @click="removeOpenAICompactModelMapping(index)" class="btn btn-ghost btn-icon text-danger" :aria-label="t('common.delete')">
                 <Icon name="trash" size="sm" />
               </button>
             </div>
           </div>
-          <button type="button" @click="addOpenAICompactModelMapping" class="btn btn-secondary text-sm">
-            + {{ t('admin.accounts.addMapping') }}
+          <button type="button" @click="addOpenAICompactModelMapping" class="btn btn-ghost">
+            <Icon name="plus" size="sm" />
+            {{ t('admin.accounts.addMapping') }}
           </button>
         </div>
       </div>
@@ -3694,24 +3136,12 @@
             {{ t('admin.accounts.openai.imagesUrlToB64JsonDesc') }}
           </p>
         </div>
-        <button
-          type="button"
+        <Toggle
           data-testid="openai-images-url-to-b64-json-toggle"
-          role="switch"
-          :aria-checked="openAIImagesUrlToB64JsonEnabled"
-          @click="openAIImagesUrlToB64JsonEnabled = !openAIImagesUrlToB64JsonEnabled"
-          :class="[
-            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-            openAIImagesUrlToB64JsonEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-          ]"
-        >
-          <span
-            :class="[
-              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-              openAIImagesUrlToB64JsonEnabled ? 'translate-x-5' : 'translate-x-0'
-            ]"
-          />
-        </button>
+          @update:model-value="openAIImagesUrlToB64JsonEnabled = !openAIImagesUrlToB64JsonEnabled"
+          :model-value="openAIImagesUrlToB64JsonEnabled"
+          :aria-label="t('admin.accounts.openai.imagesUrlToB64Json')"
+        />
       </div>
 
       <!-- OpenAI images: size tier routing -->
@@ -3732,21 +3162,11 @@
               {{ t('admin.accounts.autoPauseOnExpiredDesc') }}
             </p>
           </div>
-          <button
-            type="button"
-            @click="autoPauseOnExpired = !autoPauseOnExpired"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              autoPauseOnExpired ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                autoPauseOnExpired ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <Toggle
+            @update:model-value="autoPauseOnExpired = !autoPauseOnExpired"
+            :model-value="autoPauseOnExpired"
+            :aria-label="t('admin.accounts.autoPauseOnExpired')"
+          />
         </div>
       </div>
 
@@ -3763,22 +3183,7 @@
               {{ t('admin.accounts.mixedScheduling') }}
             </span>
           </label>
-          <div class="group relative">
-            <span
-              class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-line text-xs text-ink-muted hover:bg-line-strong dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500"
-            >
-              ?
-            </span>
-            <!-- Tooltip（向下显示避免被弹窗裁剪） -->
-            <div
-              class="pointer-events-none absolute left-0 top-full z-[100] mt-1.5 w-72 rounded bg-gray-900 px-3 py-2 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 dark:bg-surface-muted"
-            >
-              {{ t('admin.accounts.mixedSchedulingTooltip') }}
-              <div
-                class="absolute bottom-full left-3 border-4 border-transparent border-b-gray-900 dark:border-b-gray-700"
-              ></div>
-            </div>
-          </div>
+          <HelpTooltip :content="t('admin.accounts.mixedSchedulingTooltip')" trigger="click" width-class="w-72" />
         </div>
         <div v-if="form.platform === 'antigravity'" class="mt-3 flex items-center gap-2">
           <label class="flex cursor-pointer items-center gap-2">
@@ -3791,21 +3196,7 @@
               {{ t('admin.accounts.allowOverages') }}
             </span>
           </label>
-          <div class="group relative">
-            <span
-              class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-line text-xs text-ink-muted hover:bg-line-strong dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500"
-            >
-              ?
-            </span>
-            <div
-              class="pointer-events-none absolute left-0 top-full z-[100] mt-1.5 w-72 rounded bg-gray-900 px-3 py-2 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 dark:bg-surface-muted"
-            >
-              {{ t('admin.accounts.allowOveragesTooltip') }}
-              <div
-                class="absolute bottom-full left-3 border-4 border-transparent border-b-gray-900 dark:border-b-gray-700"
-              ></div>
-            </div>
-          </div>
+          <HelpTooltip :content="t('admin.accounts.allowOveragesTooltip')" trigger="click" width-class="w-72" />
         </div>
 
         <!-- Group Selection - 仅标准模式显示 -->
@@ -4300,6 +3691,48 @@ interface OAuthFlowExposed {
 }
 
 const { t } = useI18n()
+const bedrockRegionOptions = [
+  ['us-east-1', 'US · N. Virginia'], ['us-east-2', 'US · Ohio'],
+  ['us-west-1', 'US · N. California'], ['us-west-2', 'US · Oregon'],
+  ['us-gov-east-1', 'US · GovCloud US-East'], ['us-gov-west-1', 'US · GovCloud US-West'],
+  ['eu-west-1', 'Europe · Ireland'], ['eu-west-2', 'Europe · London'],
+  ['eu-west-3', 'Europe · Paris'], ['eu-central-1', 'Europe · Frankfurt'],
+  ['eu-central-2', 'Europe · Zurich'], ['eu-south-1', 'Europe · Milan'],
+  ['eu-south-2', 'Europe · Spain'], ['eu-north-1', 'Europe · Stockholm'],
+  ['ap-northeast-1', 'Asia Pacific · Tokyo'], ['ap-northeast-2', 'Asia Pacific · Seoul'],
+  ['ap-northeast-3', 'Asia Pacific · Osaka'], ['ap-south-1', 'Asia Pacific · Mumbai'],
+  ['ap-south-2', 'Asia Pacific · Hyderabad'], ['ap-southeast-1', 'Asia Pacific · Singapore'],
+  ['ap-southeast-2', 'Asia Pacific · Sydney'], ['ca-central-1', 'Canada'],
+  ['sa-east-1', 'South America · São Paulo'],
+].map(([value, location]) => ({ value, label: `${value} (${location})` }))
+const vertexLocationOptions = VERTEX_LOCATION_OPTIONS.flatMap(group => group.options.map(option => ({ value: option.value, label: `${group.label} · ${option.label}` })))
+const googleOneTierOptions = computed(() => [
+  { value: 'google_one_free', label: t('admin.accounts.gemini.tier.googleOne.free') },
+  { value: 'google_ai_pro', label: t('admin.accounts.gemini.tier.googleOne.pro') },
+  { value: 'google_ai_ultra', label: t('admin.accounts.gemini.tier.googleOne.ultra') },
+])
+const gcpTierOptions = computed(() => [
+  { value: 'gcp_standard', label: t('admin.accounts.gemini.tier.gcp.standard') },
+  { value: 'gcp_enterprise', label: t('admin.accounts.gemini.tier.gcp.enterprise') },
+])
+const aiStudioTierOptions = computed(() => [
+  { value: 'aistudio_free', label: t('admin.accounts.gemini.tier.aiStudio.free') },
+  { value: 'aistudio_paid', label: t('admin.accounts.gemini.tier.aiStudio.paid') },
+])
+const authSchemeOptions = computed(() => [
+  { value: 'x_api_key', label: t('admin.accounts.anthropic.apiKeyAuthSchemeXApiKey') },
+  { value: 'authorization_bearer', label: t('admin.accounts.anthropic.apiKeyAuthSchemeBearer') },
+])
+const webSearchModeOptions = computed(() => [
+  { value: 'default', label: t('admin.accounts.anthropic.webSearchDefault') },
+  { value: 'enabled', label: t('admin.accounts.anthropic.webSearchEnabled') },
+  { value: 'disabled', label: t('admin.accounts.anthropic.webSearchDisabled') },
+])
+const fingerprintOptions = computed(() => [
+  { value: null, label: t('admin.accounts.quotaControl.tlsFingerprint.defaultProfile') },
+  ...(tlsFingerprintProfiles.value.length ? [{ value: -1, label: t('admin.accounts.quotaControl.tlsFingerprint.randomProfile') }] : []),
+  ...tlsFingerprintProfiles.value.map(profile => ({ value: profile.id, label: profile.name })),
+])
 const browserTimeZone = getBrowserTimeZone()
 
 const oauthStepTitle = computed(() => {
@@ -4533,39 +3966,6 @@ const cnProtocolOptions = computed<Array<{ value: CnApiProtocol; labelKey: strin
 function resetAdaptiveBaseUrls(platform: string, mode: string) {
   adaptiveBaseUrls.value = defaultCNAdaptiveBaseUrls(platform, mode)
 }
-// 当前选中平台的品牌色（选中卡片描边 / 图标底色），与 platformColors 取色一致。
-const cnAccentActiveClass = computed(() => {
-  switch (form.platform) {
-    case 'kimi':
-      return 'border-pink-500 bg-pink-50 dark:bg-pink-900/20'
-    case 'zhipu':
-      return 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
-    case 'deepseek':
-      return 'border-teal-500 bg-teal-50 dark:bg-teal-900/20'
-    case 'minimax':
-      return 'border-rose-500 bg-rose-50 dark:bg-rose-900/20'
-    case 'opencode_go':
-      return 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-    default:
-      return 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-  }
-})
-const cnAccentIconClass = computed(() => {
-  switch (form.platform) {
-    case 'kimi':
-      return 'bg-pink-500 text-white'
-    case 'zhipu':
-      return 'bg-indigo-500 text-white'
-    case 'deepseek':
-      return 'bg-teal-500 text-white'
-    case 'minimax':
-      return 'bg-rose-500 text-white'
-    case 'opencode_go':
-      return 'bg-amber-500 text-white'
-    default:
-      return 'bg-primary-500 text-white'
-  }
-})
 // 切换国产供应商平台：强制 apikey 类型，deepseek 无 coding 套餐故锁定 payg，
 // 协议回落 adaptive，并把 base url 重置为该平台默认端点。
 function selectCNPlatform(platform: CnProviderPlatform) {

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Icon from '@/components/icons/Icon.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import { opsAPI, type OpsAccountAvailabilityStatsResponse, type OpsConcurrencyStatsResponse, type OpsUserConcurrencyStatsResponse } from '@/api/admin/ops'
 
 interface Props {
@@ -341,28 +343,25 @@ watch(
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-2xl border-2 border-line bg-white p-6 shadow-card dark:border-line dark:bg-surface">
+  <div class="flex h-full min-w-0 flex-col rounded-xl bg-surface p-4 sm:p-5" :aria-busy="loading">
     <!-- 头部 -->
-    <div class="mb-4 flex shrink-0 items-center justify-between gap-3">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-ink-strong dark:text-white">
-        <svg class="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-        </svg>
+    <div class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
+      <h3 class="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink-strong">
+        <Icon name="bolt" size="sm" class="shrink-0 text-primary-500" aria-hidden="true" />
         {{ t('admin.ops.concurrency.title') }}
       </h3>
-      <div class="flex items-center gap-2">
+      <div class="ml-auto flex shrink-0 items-center gap-1">
         <!-- 用户视图切换按钮 -->
         <button
           type="button"
-          class="tab btn-icon btn-sm"
+          class="btn btn-ghost btn-icon btn-sm"
+          :class="showByUser ? 'bg-primary-50 text-primary-700 dark:bg-primary-950/30 dark:text-primary-300' : ''"
           :aria-pressed="showByUser"
           :aria-label="showByUser ? t('admin.ops.concurrency.switchToPlatform') : t('admin.ops.concurrency.switchToUser')"
           :title="showByUser ? t('admin.ops.concurrency.switchToPlatform') : t('admin.ops.concurrency.switchToUser')"
           @click="showByUser = !showByUser"
         >
-          <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-          </svg>
+          <Icon name="user" size="sm" aria-hidden="true" />
         </button>
         <!-- 刷新按钮 -->
         <button
@@ -373,57 +372,57 @@ watch(
           :title="t('common.refresh')"
           @click="loadData"
         >
-          <svg class="h-4 w-4" :class="{ 'animate-spin': loading }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
+          <Icon name="refresh" size="sm" class="motion-reduce:animate-none" :class="{ 'animate-spin': loading }" aria-hidden="true" />
         </button>
       </div>
     </div>
 
     <!-- 错误提示 -->
-    <div v-if="errorMessage" class="mb-3 shrink-0 rounded-xl bg-red-50 p-2.5 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">
-      {{ errorMessage }}
+    <div v-if="errorMessage" role="alert" class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
+      <span class="min-w-0 break-words [overflow-wrap:anywhere]">{{ errorMessage }}</span>
+      <button type="button" class="btn btn-ghost btn-sm shrink-0" :disabled="loading" @click="loadData">{{ t('common.refresh') }}</button>
     </div>
 
     <!-- 禁用状态 -->
     <div
       v-if="!realtimeEnabled"
-      class="flex flex-1 items-center justify-center rounded-xl border border-dashed border-line text-sm text-ink-muted dark:border-line dark:text-ink-muted"
+      class="flex flex-1 items-center justify-center p-6 text-center text-sm text-ink-muted"
     >
       {{ t('admin.ops.concurrency.disabledHint') }}
     </div>
 
     <!-- 数据展示区域 -->
-    <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line dark:border-line">
+    <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden">
       <!-- 维度标题栏 -->
-      <div class="flex shrink-0 items-center justify-between border-b border-line bg-surface-muted px-3 py-2 dark:border-line dark:bg-canvas">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-ink-muted dark:text-ink-muted">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 py-2">
+        <span class="text-xs font-medium text-ink-muted">
           {{ displayTitle }}
         </span>
-        <span class="text-[10px] text-ink-muted dark:text-ink-muted">
+        <span v-if="displayRows.length || (!loading && !errorMessage)" class="text-xs tabular-nums text-ink-muted">
           {{ t('admin.ops.concurrency.totalRows', { count: displayRows.length }) }}
         </span>
       </div>
 
       <!-- 空状态 -->
       <div v-if="displayRows.length === 0" class="flex flex-1 items-center justify-center text-sm text-ink-muted dark:text-ink-muted">
-        {{ t('admin.ops.concurrency.empty') }}
+        <span v-if="loading" role="status">{{ t('common.loading') }}</span>
+        <EmptyState v-else-if="!errorMessage" :title="t('admin.ops.concurrency.empty')" />
       </div>
 
       <!-- 用户视图 -->
-      <div v-else-if="displayDimension === 'user'" class="custom-scrollbar max-h-[360px] flex-1 space-y-2 overflow-y-auto p-3">
-        <div v-for="row in (displayRows as UserRow[])" :key="row.key" class="rounded-lg bg-surface-muted p-2.5 dark:bg-canvas">
+      <div v-else-if="displayDimension === 'user'" class="custom-scrollbar max-h-[360px] flex-1 divide-y divide-line overflow-y-auto">
+        <div v-for="row in (displayRows as UserRow[])" :key="row.key" class="min-w-0 px-1 py-3">
           <!-- 用户信息和并发 -->
-          <div class="mb-1.5 flex items-center justify-between gap-2">
-            <div class="flex min-w-0 flex-1 items-center gap-1.5">
-              <span class="truncate text-[11px] font-bold text-ink-strong dark:text-white" :title="row.username || row.user_email">
+          <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
+            <div class="flex min-w-0 flex-1 basis-32 flex-col gap-1">
+              <span class="break-words text-sm font-medium text-ink-strong" :title="row.username || row.user_email">
                 {{ row.username || row.user_email }}
               </span>
-              <span v-if="row.username" class="shrink-0 truncate text-[10px] text-ink-muted dark:text-ink-muted" :title="row.user_email">
+              <span v-if="row.username" class="break-all text-xs text-ink-muted" :title="row.user_email">
                 {{ row.user_email }}
               </span>
             </div>
-            <div class="flex shrink-0 items-center gap-2 text-[10px]">
+            <div class="ml-auto flex shrink-0 items-center gap-2 text-xs tabular-nums">
               <span class="font-mono font-bold text-ink-strong dark:text-white"> {{ row.current_in_use }}/{{ row.max_capacity }} </span>
               <span :class="['font-bold', getLoadTextClass(row.load_percentage)]"> {{ Math.round(row.load_percentage) }}% </span>
             </div>
@@ -444,19 +443,19 @@ watch(
       </div>
 
       <!-- 汇总视图（平台/分组） -->
-      <div v-else-if="displayDimension === 'platform' || displayDimension === 'group'" class="custom-scrollbar max-h-[360px] flex-1 space-y-2 overflow-y-auto p-3">
-        <div v-for="row in (displayRows as SummaryRow[])" :key="row.key" class="rounded-lg bg-surface-muted p-3 dark:bg-canvas">
+      <div v-else-if="displayDimension === 'platform' || displayDimension === 'group'" class="custom-scrollbar max-h-[360px] flex-1 divide-y divide-line overflow-y-auto">
+        <div v-for="row in (displayRows as SummaryRow[])" :key="row.key" class="min-w-0 px-1 py-3">
           <!-- 标题行 -->
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <div class="truncate text-[11px] font-bold text-ink-strong dark:text-white" :title="row.name">
+          <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
+            <div class="flex min-w-0 flex-1 basis-32 flex-wrap items-center gap-2">
+              <div class="min-w-0 break-words text-sm font-medium text-ink-strong" :title="row.name">
                 {{ row.name }}
               </div>
-              <span v-if="displayDimension === 'group' && row.platform" class="text-[10px] text-ink-muted dark:text-ink-muted">
+              <span v-if="displayDimension === 'group' && row.platform" class="text-xs text-ink-muted">
                 {{ row.platform.toUpperCase() }}
               </span>
             </div>
-            <div class="flex shrink-0 items-center gap-2 text-[10px]">
+            <div class="ml-auto flex shrink-0 items-center gap-2 text-xs tabular-nums">
               <span class="font-mono font-bold text-ink-strong dark:text-white"> {{ row.used_concurrency }}/{{ row.total_concurrency }} </span>
               <span :class="['font-bold', getLoadTextClass(row.concurrency_percentage)]"> {{ row.concurrency_percentage }}% </span>
             </div>
@@ -472,7 +471,7 @@ watch(
           </div>
 
           <!-- 统计信息 -->
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
             <!-- 账号统计 -->
             <div class="flex items-center gap-1">
               <svg class="h-3 w-3 text-ink-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -518,21 +517,21 @@ watch(
       </div>
 
       <!-- 账号详细视图 -->
-      <div v-else class="custom-scrollbar max-h-[360px] flex-1 space-y-2 overflow-y-auto p-3">
-        <div v-for="row in (displayRows as AccountRow[])" :key="row.key" class="rounded-lg bg-surface-muted p-2.5 dark:bg-canvas">
+      <div v-else class="custom-scrollbar max-h-[360px] flex-1 divide-y divide-line overflow-y-auto">
+        <div v-for="row in (displayRows as AccountRow[])" :key="row.key" class="min-w-0 px-1 py-3">
           <!-- 账号名称和并发 -->
-          <div class="mb-1.5 flex items-center justify-between gap-2">
-            <div class="min-w-0 flex-1">
-              <div class="truncate text-[11px] font-bold text-ink-strong dark:text-white" :title="row.name">
+          <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0 flex-1 basis-32">
+              <div class="break-words text-sm font-medium text-ink-strong" :title="row.name">
                 {{ row.name }}
               </div>
-              <div class="mt-0.5 text-[9px] text-ink-muted dark:text-ink-muted">
+              <div class="mt-1 break-words text-xs text-ink-muted">
                 {{ row.group_name }}
               </div>
             </div>
-            <div class="flex shrink-0 items-center gap-2">
+            <div class="ml-auto flex flex-wrap items-center gap-2">
               <!-- 并发使用 -->
-              <span class="font-mono text-[11px] font-bold text-ink-strong dark:text-white"> {{ row.current_in_use }}/{{ row.max_capacity }} </span>
+              <span class="text-xs font-semibold tabular-nums text-ink-strong"> {{ row.current_in_use }}/{{ row.max_capacity }} </span>
               <!-- 状态徽章 -->
               <span
                 v-if="row.is_available"

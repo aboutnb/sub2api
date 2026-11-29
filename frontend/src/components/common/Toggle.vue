@@ -20,7 +20,7 @@
       :class="modelValue ? 'bg-primary-500' : 'bg-line dark:bg-line-strong'"
     />
     <span
-      class="pointer-events-none absolute left-0.5 top-1/2 inline-block h-5 w-5 -translate-y-1/2 transform rounded-md border border-line-control bg-white shadow-sm ring-0 transition duration-200 ease-in-out"
+      class="pointer-events-none absolute left-0.5 top-1/2 inline-block h-5 w-5 -translate-y-1/2 transform rounded-md border border-line-control bg-white ring-0 transition duration-200 ease-in-out"
       :class="[modelValue ? 'translate-x-5' : 'translate-x-0']"
     />
   </button>

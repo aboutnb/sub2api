@@ -5,18 +5,18 @@
     width="normal"
     @close="$emit('close')"
   >
-    <div class="space-y-2">
+    <div class="divide-y divide-line">
       <div
         v-for="r in results"
         :key="r.model"
-        class="flex items-center justify-between rounded-lg border border-line px-3 py-2 text-sm dark:border-line-strong"
+        class="flex flex-col gap-3 py-4 text-sm first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
       >
-        <div class="flex flex-col">
+        <div class="flex min-w-0 flex-1 flex-col break-words">
           <span class="font-medium text-ink-strong dark:text-white">{{ formatMonitorModel(r.model) }}</span>
           <span v-if="r.message" class="text-xs text-ink-muted dark:text-ink-muted">{{ r.message }}</span>
           <MonitorQuotaView :snapshot="r.quota" class="mt-1" />
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2">
           <span
             class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px]"
             :class="statusBadgeClass(r.status)"

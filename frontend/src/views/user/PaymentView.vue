@@ -28,7 +28,7 @@
         <template v-else>
           <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div class="min-w-0">
-              <h1 class="text-2xl font-semibold text-gray-950 dark:text-white">{{ t('payment.title') }}</h1>
+              <h1 class="text-2xl font-semibold text-gray-950 dark:text-white">{{ t(props.embeddedUsdtOnly ? 'nav.usdtRecharge' : 'payment.title') }}</h1>
               <div v-if="activeTab === 'recharge'" class="mt-1 flex min-w-0 items-center gap-2 text-sm text-ink-muted dark:text-ink-muted">
                 <Icon name="userCircle" size="sm" class="shrink-0" />
                 <span class="truncate">{{ user?.username || '' }}</span>
@@ -43,7 +43,7 @@
           <div
             v-if="tabs.length > 1 && !selectedPlan"
             role="tablist"
-            class="grid grid-cols-2 border-b border-line dark:border-line"
+            class="flex flex-wrap items-center gap-1"
           >
             <button
               v-for="tab in tabs"
@@ -51,8 +51,7 @@
               type="button"
               role="tab"
               :aria-selected="activeTab === tab.key"
-              class="relative flex min-h-11 items-center justify-center gap-2 px-4 py-3 text-sm font-medium transition-colors after:absolute after:inset-x-5 after:-bottom-px after:h-0.5 after:transition-colors"
-              :class="activeTab === tab.key ? 'text-primary-700 after:bg-primary-500 dark:text-primary-300' : 'text-ink-muted after:bg-transparent hover:text-ink-strong dark:text-ink-muted dark:hover:text-gray-200'"
+              class="btn btn-ghost"
               @click="activeTab = tab.key"
             >
               <Icon :name="tab.key === 'recharge' ? 'creditCard' : 'gift'" size="sm" />
@@ -100,6 +99,14 @@
                     :min="globalMinAmount"
                     :max="globalMaxAmount"
                   />
+                  <div v-if="rechargeCoupons.length" class="mt-4 max-w-md">
+                    <label for="recharge-coupon" class="input-label">{{ t('payment.coupon.select') }}</label>
+                    <Select id="recharge-coupon" :model-value="selectedCouponId" :options="couponOptions" :aria-label="t('payment.coupon.select')" :disabled="submitting" @update:model-value="selectedCouponId = $event == null ? null : Number($event)" />
+                    <p v-if="selectedCouponId && couponQuote" class="mt-2 text-sm text-emerald-700 dark:text-emerald-300" role="status">
+                      {{ t('payment.coupon.applied', { discount: formatSelectedPaymentAmount(couponQuote.discount_amount), bonus: couponQuote.coupon_bonus.toFixed(2) }) }}
+                    </p>
+                    <p v-if="selectedCouponId && couponQuoteError" class="mt-2 text-sm text-amber-700 dark:text-amber-300" role="alert">{{ couponQuoteError }}</p>
+                  </div>
                   <p v-if="amountError" class="mt-3 flex items-start gap-2 text-xs text-amber-700 dark:text-amber-300">
                     <Icon name="exclamationTriangle" size="sm" class="mt-0.5 shrink-0" />
                     <span>{{ amountError }}</span>
@@ -144,6 +151,14 @@
                         <dt>{{ t('payment.rechargeBonus.discountLabelWithPercent', { percent: bonusQuote.percent }) }}</dt>
                         <dd>-{{ formatSelectedPaymentAmount(discountAmount) }}</dd>
                       </div>
+                      <div v-if="couponQuote?.coupon_id === selectedCouponId && couponQuote.discount_amount > 0" class="flex justify-between gap-4" data-testid="coupon-discount-row">
+                        <dt class="text-ink-muted dark:text-ink-muted">{{ t('payment.coupon.discount') }}</dt>
+                        <dd class="font-medium tabular-nums">-{{ formatSelectedPaymentAmount(couponQuote.discount_amount) }}</dd>
+                      </div>
+                      <div v-if="couponQuote?.coupon_id === selectedCouponId && couponQuote.coupon_bonus > 0" class="flex justify-between gap-4">
+                        <dt class="text-ink-muted dark:text-ink-muted">{{ t('payment.coupon.bonus') }}</dt>
+                        <dd class="font-medium tabular-nums text-emerald-600 dark:text-emerald-400">+${{ couponQuote.coupon_bonus.toFixed(2) }}</dd>
+                      </div>
                       <div v-if="feeRate > 0" class="flex justify-between gap-4">
                         <dt class="text-ink-muted dark:text-ink-muted">{{ t('payment.fee') }} ({{ feeRate }}%)</dt>
                         <dd class="font-medium tabular-nums text-ink-strong dark:text-white">{{ formatSelectedPaymentAmount(feeAmount) }}</dd>
@@ -158,8 +173,8 @@
                       </div>
                     </dl>
 
-                    <p v-if="balanceRechargeMultiplier !== 1" class="text-xs leading-5 text-ink-muted dark:text-ink-muted">
-                      {{ t('payment.rechargeRatePreview', { currency: selectedCurrency, usd: formatBalanceRechargeMultiplier(balanceRechargeMultiplier) }) }}
+                    <p class="text-xs leading-5 text-ink-muted dark:text-ink-muted" data-testid="recharge-rate-preview">
+                      {{ t('payment.rechargeRatePreview', { currency: currencySymbol(selectedCurrency), usd: formatBalanceRechargeMultiplier(balanceRechargeMultiplier) }) }}
                     </p>
                   </div>
                   <div v-else class="flex min-h-40 flex-col items-center justify-center text-center text-ink-muted dark:text-ink-muted">
@@ -187,7 +202,7 @@
               <div data-test="subscription-checkout-layout" class="grid overflow-hidden rounded-lg border border-line bg-white shadow-sm lg:grid-cols-[minmax(0,1fr)_340px] dark:border-line dark:bg-surface/60">
                 <section class="min-w-0">
                   <div class="p-5 sm:p-6">
-                    <button type="button" class="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink-strong dark:text-ink-muted dark:hover:text-white" @click="selectedPlan = null">
+                    <button type="button" class="btn btn-ghost mb-5" @click="selectedPlan = null">
                       <Icon name="arrowLeft" size="sm" />
                       <span>{{ t('common.back') }}</span>
                     </button>
@@ -333,21 +348,11 @@
       </template>
     </div>
     <!-- Renewal Plan Selection Modal -->
-    <Teleport to="body">
-      <Transition name="modal">
-        <div v-if="showRenewalModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" @click.self="closeRenewalModal">
-          <div class="relative flex max-h-full w-full max-w-lg flex-col rounded-lg border border-line bg-white p-6 shadow-2xl dark:border-line dark:bg-canvas">
-            <button class="absolute right-4 top-4 rounded-md p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink dark:hover:bg-dark-700 dark:hover:text-gray-200" :title="t('common.close')" @click="closeRenewalModal">
-              <Icon name="x" size="md" />
-            </button>
-            <h3 class="mb-4 shrink-0 text-lg font-semibold text-ink-strong dark:text-white">{{ t('payment.selectPlan') }}</h3>
-            <div class="min-h-0 space-y-4 overflow-y-auto">
+    <BaseDialog :show="showRenewalModal" :title="t('payment.selectPlan')" close-on-click-outside @close="closeRenewalModal">
+            <div class="space-y-4">
               <SubscriptionPlanCard v-for="plan in renewalPlans" :key="plan.id" :plan="plan" :active-subscriptions="activeSubscriptions" @select="selectPlanFromModal" />
             </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
+    </BaseDialog>
     <!-- Image Preview Overlay -->
     <Teleport to="body">
       <Transition name="modal">
@@ -364,6 +369,8 @@ import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import Select from '@/components/common/Select.vue'
 import '@/styles/announcement-markdown.css'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -371,7 +378,7 @@ import { usePaymentStore } from '@/stores/payment'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { useAppStore } from '@/stores'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
-import { paymentAPI } from '@/api/payment'
+import { paymentAPI, type RechargeCoupon, type RechargeCouponQuote } from '@/api/payment'
 import { extractApiErrorMessage, extractI18nErrorMessage } from '@/utils/apiError'
 import { isMobileDevice } from '@/utils/device'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel, type PeakRateFields } from '@/utils/peak-rate'
@@ -380,7 +387,7 @@ import { formatBalanceRechargeMultiplier, normalizeRechargeBonusMode, normalizeR
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
-import { METHOD_ORDER, getPaymentPopupFeaturesForMethod } from '@/components/payment/providerConfig'
+import { BEPUSDT_TRADE_TYPES, METHOD_ORDER, getPaymentPopupFeaturesForMethod } from '@/components/payment/providerConfig'
 import {
   formatRechargeBonusPercent,
   resolveRechargeBonusPercent,
@@ -401,7 +408,7 @@ import { platformAccentBarClass, platformBadgeLightClass, platformBadgeClass, pl
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
 import PaymentStatusPanel from '@/components/payment/PaymentStatusPanel.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { DEFAULT_PAYMENT_CURRENCY, formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
+import { DEFAULT_PAYMENT_CURRENCY, currencySymbol, formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
 import { planValiditySuffix as validitySuffixOf } from '@/components/payment/validity'
 import type { PaymentMethodOption } from '@/components/payment/PaymentMethodSelector.vue'
 import { buildPaymentErrorToastMessage, describePaymentScenarioError } from './paymentUx'
@@ -409,6 +416,7 @@ import { hasWechatResumeQuery, parseWechatResumeRoute, stripWechatResumeQuery } 
 
 const i18n = useI18n()
 const { t } = i18n
+const props = defineProps<{ embeddedUsdtOnly?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
@@ -443,6 +451,12 @@ const activeTab = ref<'recharge' | 'subscription'>('recharge')
 const amount = ref<number | null>(null)
 const selectedMethod = ref('')
 const selectedPlan = ref<SubscriptionPlan | null>(null)
+const rechargeCoupons = ref<RechargeCoupon[]>([])
+const couponOptions = computed(() => [{ value: null, label: t('payment.coupon.none') }, ...rechargeCoupons.value.map(coupon => ({ value: coupon.id, label: `${coupon.snapshot.name} · ${coupon.snapshot.value} ${coupon.snapshot.kind === 'percent' || coupon.snapshot.kind === 'bonus' ? '%' : coupon.snapshot.currency}` }))])
+const selectedCouponId = ref<number | null>(null)
+const couponQuote = ref<RechargeCouponQuote | null>(null)
+const couponQuoteError = ref('')
+let couponQuoteRevision = 0
 const previewImage = ref('')
 
 const paymentPhase = ref<'select' | 'paying'>('select')
@@ -643,7 +657,7 @@ const renderedBonusNotice = computed(() => {
 
 // 订阅功能开关（public settings 的 subscription_enabled，opt-out）。关闭后购买页只保留充值：
 // 不再渲染「订阅」tab，只剩单个 tab 时顶部切换器也随之隐藏。
-const subscriptionEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
+const subscriptionEnabled = computed(() => !props.embeddedUsdtOnly && resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
 
 const tabs = computed(() => {
   const result: { key: 'recharge' | 'subscription'; label: string }[] = []
@@ -661,7 +675,13 @@ watch(tabs, (available) => {
   if (leavingSubscription) selectedPlan.value = null
 })
 
-const visibleMethods = computed(() => getVisibleMethods(checkout.value.methods))
+const embeddedUSDTMethods = new Set(BEPUSDT_TRADE_TYPES.map(method => method.value).filter(type => type.startsWith('usdt.')))
+const visibleMethods = computed(() => {
+  const methods = getVisibleMethods(checkout.value.methods)
+  return props.embeddedUsdtOnly
+    ? Object.fromEntries(Object.entries(methods).filter(([type]) => embeddedUSDTMethods.has(type)))
+    : methods
+})
 const enabledMethods = computed(() => Object.keys(visibleMethods.value))
 const validAmount = computed(() => amount.value ?? 0)
 const balanceRechargeMultiplier = computed(() => {
@@ -784,7 +804,7 @@ const methodOptions = computed<PaymentMethodOption[]>(() =>
       type,
       display_name: ml?.display_name,
       fee_rate: ml?.fee_rate ?? 0,
-      available: ml?.available !== false && amountFitsMethod(payBaseAmount.value, type),
+      available: ml?.available !== false && amountFitsMethod(couponQuote.value?.pay_base ?? payBaseAmount.value, type),
     }
   })
 )
@@ -794,17 +814,21 @@ const subscriptionFeeRate = computed(() =>
   checkout.value.subscription_fee_enabled !== false ? feeRate.value : 0
 )
 const feeAmount = computed(() =>
-  feeRate.value > 0 && payBaseAmount.value > 0
+  couponQuote.value?.coupon_id === selectedCouponId.value
+    ? Math.max(0, couponQuote.value.pay_amount - couponQuote.value.pay_base)
+    : feeRate.value > 0 && payBaseAmount.value > 0
     ? Math.ceil(((payBaseAmount.value * feeRate.value) / 100) * 100) / 100
     : 0
 )
 const totalAmount = computed(() =>
-  feeRate.value > 0 && payBaseAmount.value > 0
+  couponQuote.value?.coupon_id === selectedCouponId.value
+    ? couponQuote.value.pay_amount
+    : feeRate.value > 0 && payBaseAmount.value > 0
     ? Math.round((payBaseAmount.value + feeAmount.value) * 100) / 100
     : payBaseAmount.value
 )
-const creditedAmount = computed(() => Math.round((bonusQuote.value.credited + (rechargeFeeCredited.value ? feeAmount.value * balanceRechargeMultiplier.value : 0)) * 100) / 100)
-const bonusCreditedAmount = computed(() => bonusQuote.value.bonus)
+const creditedAmount = computed(() => couponQuote.value?.coupon_id === selectedCouponId.value ? couponQuote.value.credited : Math.round((bonusQuote.value.credited + (rechargeFeeCredited.value ? feeAmount.value * balanceRechargeMultiplier.value : 0)) * 100) / 100)
+const bonusCreditedAmount = computed(() => couponQuote.value?.coupon_id === selectedCouponId.value ? Math.max(0, couponQuote.value.bonus_amount - couponQuote.value.coupon_bonus) : bonusQuote.value.bonus)
 const showCreditedAmount = computed(() =>
   balanceRechargeMultiplier.value !== 1
     || (rechargeFeeCredited.value && feeRate.value > 0)
@@ -814,23 +838,40 @@ const showCreditedAmount = computed(() =>
 const amountError = computed(() => {
   if (validAmount.value <= 0) return ''
   // No method can handle this amount
-  if (!enabledMethods.value.some((m) => amountFitsMethod(payBaseAmount.value, m))) {
+  const effectiveAmount = couponQuote.value?.coupon_id === selectedCouponId.value ? couponQuote.value.pay_base : payBaseAmount.value
+  if (!enabledMethods.value.some((m) => amountFitsMethod(effectiveAmount, m))) {
     return t('payment.amountNoMethod')
   }
   // Selected method can't handle this amount (but others can)
   const ml = selectedLimit.value
   if (ml) {
-    if (ml.single_min > 0 && payBaseAmount.value < ml.single_min) return t('payment.amountTooLow', { min: formatSelectedPaymentAmount(ml.single_min) })
-    if (ml.single_max > 0 && payBaseAmount.value > ml.single_max) return t('payment.amountTooHigh', { max: formatSelectedPaymentAmount(ml.single_max) })
+    if (ml.single_min > 0 && effectiveAmount < ml.single_min) return t('payment.amountTooLow', { min: formatSelectedPaymentAmount(ml.single_min) })
+    if (ml.single_max > 0 && effectiveAmount > ml.single_max) return t('payment.amountTooHigh', { max: formatSelectedPaymentAmount(ml.single_max) })
   }
   return ''
 })
 
 const canSubmit = computed(() =>
   validAmount.value > 0
-    && amountFitsMethod(payBaseAmount.value, selectedMethod.value)
+    && (!selectedCouponId.value || couponQuote.value?.coupon_id === selectedCouponId.value)
+    && amountFitsMethod(couponQuote.value?.pay_base ?? payBaseAmount.value, selectedMethod.value)
     && selectedLimit.value?.available !== false
 )
+
+async function refreshCouponQuote() {
+  const revision = ++couponQuoteRevision
+  couponQuote.value = null
+  couponQuoteError.value = ''
+  if (!selectedCouponId.value || validAmount.value <= 0 || !selectedMethod.value) return
+  try {
+    const result = await paymentAPI.quoteCoupon({ coupon_id: selectedCouponId.value, amount: validAmount.value, payment_type: selectedMethod.value })
+    if (revision === couponQuoteRevision && result.data.coupon_id === selectedCouponId.value) couponQuote.value = result.data
+  } catch (error) {
+    if (revision === couponQuoteRevision) couponQuoteError.value = extractApiErrorMessage(error) || t('payment.coupon.invalid')
+  }
+}
+
+watch([selectedCouponId, validAmount, selectedMethod], () => { void refreshCouponQuote() })
 
 const subPaymentAmount = computed(() => {
   const price = selectedPlan.value?.price ?? 0
@@ -1012,6 +1053,9 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
     }
     if (options.wechatResumeToken) {
       payload.wechat_resume_token = options.wechatResumeToken
+    }
+    if (orderType === 'balance' && !options.isResume && selectedCouponId.value) {
+      payload.coupon_id = selectedCouponId.value
     }
 
     const result = await paymentStore.createOrder(payload) as CreateOrderResult & { resume_token?: string }
@@ -1327,6 +1371,11 @@ async function resumeWechatPaymentFromQuery() {
 onMounted(async () => {
   try {
     checkout.value = (await paymentAPI.getCheckoutInfo()).data
+    try {
+      rechargeCoupons.value = (await paymentAPI.getMyCoupons()).data.filter(item => item.status === 'available' && new Date(item.expires_at).getTime() > Date.now())
+    } catch {
+      rechargeCoupons.value = []
+    }
 
     if (enabledMethods.value.length) {
       const order: readonly string[] = METHOD_ORDER
@@ -1337,7 +1386,7 @@ onMounted(async () => {
       })
       selectedMethod.value = sorted[0]
     }
-    if (typeof window !== 'undefined') {
+    if (!props.embeddedUsdtOnly && typeof window !== 'undefined') {
       if (hasWechatResumeQuery(route.query)) {
         removeRecoverySnapshot()
       }
@@ -1362,7 +1411,7 @@ onMounted(async () => {
         removeRecoverySnapshot()
       }
     }
-    await resumeWechatPaymentFromQuery()
+    if (!props.embeddedUsdtOnly) await resumeWechatPaymentFromQuery()
     // balance_disabled → the tabs watcher above moves activeTab to the subscription tab (when enabled).
     // Handle renewal navigation: ?tab=subscription&group=123 (ignored when subscriptions are disabled)
     if (route.query.tab === 'subscription' && subscriptionEnabled.value) {

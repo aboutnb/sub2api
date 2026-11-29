@@ -1,11 +1,13 @@
 <template>
-  <div class="app-shell min-h-screen">
+  <div class="app-shell rose-shell min-h-screen" :class="{ 'admin-shell': route.path.startsWith('/admin') }">
     <a class="skip-to-main" href="#app-main-content" @click.prevent="focusMain">
       {{ t('common.skipToMain') === 'common.skipToMain' ? 'Skip to main content' : t('common.skipToMain') }}
     </a>
-    <!-- Warm paper and subtle pixel-grid decoration shared by every signed-in page. -->
+    <!-- Shared canvas behind the application navigation and content. -->
     <div class="app-shell-backdrop pointer-events-none fixed inset-0" aria-hidden="true"></div>
     <WaterRippleBackdrop />
+
+    <AppHeader :inert="mobileSidebarModalOpen ? true : undefined" :aria-hidden="mobileSidebarModalOpen ? 'true' : undefined" />
 
     <!-- Sidebar -->
     <AppSidebar />
@@ -22,7 +24,6 @@
       :inert="mobileSidebarModalOpen ? true : undefined"
     >
       <!-- Header -->
-      <AppHeader />
 
       <!-- Main Content -->
       <main
@@ -32,7 +33,12 @@
         tabindex="-1"
       >
         <div class="app-main-content mx-auto w-full min-w-0 max-w-[1680px]">
+          <header v-if="route.path.startsWith('/admin') && route.path !== '/admin/dashboard' && pageTitle" class="app-page-heading mb-5">
+            <h1 class="text-xl font-semibold text-ink-strong">{{ pageTitle }}</h1>
+          </header>
+          <div class="app-page-body min-w-0">
           <slot />
+          </div>
         </div>
       </main>
     </div>
@@ -41,6 +47,7 @@
 
 <script setup lang="ts">
 import '@/styles/onboarding.css'
+import '@/styles/rose-shell.css'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -51,11 +58,17 @@ import { useOnboardingStore } from '@/stores/onboarding'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
 import WaterRippleBackdrop from './WaterRippleBackdrop.vue'
+import { resolveRouteMetaKeys } from '@/router/title'
+import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const route = useRoute()
 const { t } = useI18n()
+const pageTitle = computed(() => {
+  const keys = resolveRouteMetaKeys(route, { billingMode: resolveSiteBillingMode(appStore.cachedPublicSettings) })
+  return keys.titleKey ? t(keys.titleKey) : (route.meta.title as string || '')
+})
 const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
 const mobileOpen = computed(() => appStore.mobileOpen)
 const isAdmin = computed(() => authStore.user?.role === 'admin')

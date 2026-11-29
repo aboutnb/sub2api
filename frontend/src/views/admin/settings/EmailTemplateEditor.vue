@@ -1,7 +1,7 @@
 <template>
-  <div class="card">
+  <div class="min-w-0 space-y-5">
     <div
-      class="flex flex-col gap-3 border-b border-line px-6 py-4 dark:border-line lg:flex-row lg:items-start lg:justify-between"
+      class="flex flex-col gap-3 pb-2 lg:flex-row lg:items-start lg:justify-between"
     >
       <div>
         <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
@@ -14,24 +14,24 @@
       <div class="flex flex-wrap gap-2">
         <button
           type="button"
-          class="btn btn-secondary btn-sm"
-          :disabled="loadingTemplate || previewing || !canPreview"
-          @click="refreshPreview"
+          class="btn btn-ghost btn-sm"
+          :disabled="loadingTemplate || previewing || restoring || !canPreview"
+          @click="refreshPreview(true)"
         >
           {{ previewing ? t("admin.settings.emailTemplates.previewing") : t("admin.settings.emailTemplates.preview") }}
         </button>
         <button
           type="button"
-          class="btn btn-secondary btn-sm"
-          :disabled="loadingTemplate || restoring || !selectedEvent || !selectedLocale"
-          @click="restoreOfficial"
+          class="btn btn-ghost btn-sm"
+          :disabled="loadingTemplate || saving || previewing || restoring || !selectedEvent || !selectedLocale"
+          @click="requestRestore"
         >
           {{ restoring ? t("admin.settings.emailTemplates.restoring") : t("admin.settings.emailTemplates.restoreOfficial") }}
         </button>
         <button
           type="button"
           class="btn btn-primary btn-sm"
-          :disabled="loadingTemplate || saving || !canSave"
+          :disabled="loadingTemplate || saving || restoring || !canSave"
           @click="saveTemplate"
         >
           {{ saving ? t("admin.settings.emailTemplates.saving") : t("admin.settings.emailTemplates.save") }}
@@ -39,7 +39,7 @@
       </div>
     </div>
 
-    <div class="space-y-6 p-6">
+    <div class="min-w-0 space-y-6">
       <div
         v-if="loadingList"
         class="flex items-center gap-2 text-sm text-ink-muted dark:text-ink-muted"
@@ -56,52 +56,38 @@
             <label class="input-label" for="email-template-event">
               {{ t("admin.settings.emailTemplates.event") }}
             </label>
-            <select
+            <Select
               id="email-template-event"
               v-model="selectedEvent"
-              class="input"
-              :disabled="loadingTemplate || eventOptions.length === 0"
-            >
-              <option
-                v-for="option in eventOptions"
-                :key="option.value"
-                :value="option.value"
-              >
-                {{ formatEventOptionLabel(option) }}
-              </option>
-            </select>
+              :options="eventSelectOptions"
+              :aria-label="t('admin.settings.emailTemplates.event')"
+              :disabled="loadingTemplate || saving || restoring || !!restoreTarget || eventOptions.length === 0"
+            />
           </div>
           <div>
             <label class="input-label" for="email-template-locale">
               {{ t("admin.settings.emailTemplates.locale") }}
             </label>
-            <select
+            <Select
               id="email-template-locale"
               v-model="selectedLocale"
-              class="input"
-              :disabled="loadingTemplate || localeOptions.length === 0"
-            >
-              <option
-                v-for="localeOption in localeOptions"
-                :key="localeOption"
-                :value="localeOption"
-              >
-                {{ formatLocale(localeOption) }}
-              </option>
-            </select>
+              :options="localeSelectOptions"
+              :aria-label="t('admin.settings.emailTemplates.locale')"
+              :disabled="loadingTemplate || saving || restoring || !!restoreTarget || localeOptions.length === 0"
+            />
           </div>
         </div>
 
         <div
           v-if="selectedEventMeta"
-          class="rounded-lg border border-primary-100 bg-primary-50/70 p-4 dark:border-primary-900/50 dark:bg-primary-950/20"
+          class="border-l-2 border-line pl-4"
         >
           <div class="flex flex-wrap items-center gap-2">
             <div class="text-sm font-semibold text-ink-strong dark:text-white">
               {{ selectedEventMeta.label }}
             </div>
             <span
-              class="rounded-full bg-white px-2.5 py-1 text-xs font-medium text-ink shadow-sm ring-1 ring-line dark:bg-surface dark:text-ink-muted dark:ring-line-strong"
+              class="rounded bg-action-soft px-2.5 py-1 text-xs font-medium text-action"
             >
               {{ selectedEventMeta.categoryLabel }}
             </span>
@@ -129,13 +115,13 @@
 
         <div
           v-if="!eventOptions.length || !localeOptions.length"
-          class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300"
+          class="border-l-2 border-amber-400 py-2 pl-3 text-sm text-amber-700 dark:text-amber-300"
         >
           {{ t("admin.settings.emailTemplates.empty") }}
         </div>
 
-        <div v-else class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <div class="space-y-4">
+        <div v-else class="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
+          <div class="min-w-0 space-y-4">
             <div>
               <label class="input-label" for="email-template-subject">
                 {{ t("admin.settings.emailTemplates.subject") }}
@@ -145,7 +131,7 @@
                 v-model="subject"
                 type="text"
                 class="input"
-                :disabled="loadingTemplate"
+                :disabled="loadingTemplate || saving || restoring"
                 :placeholder="t('admin.settings.emailTemplates.subjectPlaceholder')"
               />
             </div>
@@ -159,13 +145,13 @@
                 v-model="html"
                 rows="18"
                 class="input min-h-[28rem] resize-y font-mono text-sm leading-6"
-                :disabled="loadingTemplate"
+                :disabled="loadingTemplate || saving || restoring"
                 :placeholder="t('admin.settings.emailTemplates.htmlPlaceholder')"
               ></textarea>
             </div>
 
             <div
-              class="rounded-lg border border-line bg-surface-muted p-4 dark:border-line dark:bg-surface/60"
+              class="border-t border-line pt-4"
             >
               <div class="text-sm font-medium text-ink-strong dark:text-white">
                 {{ t("admin.settings.emailTemplates.placeholders") }}
@@ -178,7 +164,7 @@
                   v-for="placeholder in placeholderList"
                   :key="placeholder"
                   type="button"
-                  class="rounded-full border border-line bg-white px-3 py-1 font-mono text-xs text-ink transition-colors hover:border-primary-300 hover:text-primary-600 dark:border-line-strong dark:bg-surface-muted dark:text-gray-200 dark:hover:border-primary-500 dark:hover:text-primary-300"
+                  class="btn btn-ghost break-all font-mono"
                   @click="copyPlaceholder(placeholder)"
                 >
                   {{ placeholder }}
@@ -187,18 +173,18 @@
             </div>
           </div>
 
-          <div class="space-y-4">
+          <section ref="previewPanel" tabindex="-1" :aria-label="t('admin.settings.emailTemplates.livePreview')" class="min-w-0 scroll-mt-44 space-y-4 focus-visible:outline-none">
             <div
-              class="rounded-lg border border-line bg-white dark:border-line dark:bg-surface"
+              class="min-w-0 space-y-3"
             >
               <div
-                class="flex items-center justify-between border-b border-line px-4 py-3 dark:border-line"
+                class="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3"
               >
                 <div>
                   <div class="text-sm font-medium text-ink-strong dark:text-white">
                     {{ t("admin.settings.emailTemplates.livePreview") }}
                   </div>
-                  <div class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">
+                  <div class="mt-0.5 text-xs text-ink-muted [overflow-wrap:anywhere] dark:text-ink-muted">
                     {{ previewSubject || t("admin.settings.emailTemplates.noPreview") }}
                   </div>
                 </div>
@@ -209,9 +195,9 @@
                   {{ t("admin.settings.emailTemplates.customized") }}
                 </span>
               </div>
-              <div class="bg-surface-muted p-3 dark:bg-canvas">
+              <div class="min-w-0">
                 <iframe
-                  class="h-[36rem] w-full rounded-md border border-line bg-white dark:border-line"
+                  class="h-[36rem] w-full border border-line bg-white"
                   sandbox=""
                   :srcdoc="previewHtml"
                   :title="t('admin.settings.emailTemplates.livePreview')"
@@ -222,15 +208,28 @@
             <p class="text-xs text-ink-muted dark:text-ink-muted">
               {{ t("admin.settings.emailTemplates.previewSecurityHint") }}
             </p>
-          </div>
+          </section>
         </div>
       </template>
     </div>
+    <ConfirmDialog
+      :show="!!restoreTarget"
+      :title="t('admin.settings.emailTemplates.restoreOfficial')"
+      :message="t('admin.settings.emailTemplates.restoreConfirm')"
+      :pending="restoring"
+      danger
+      @confirm="restoreOfficial"
+      @cancel="cancelRestore"
+    >
+      <p v-if="restoreTarget" class="text-sm font-medium text-ink-strong [overflow-wrap:anywhere]">
+        {{ restoreTarget.label }} · {{ formatLocale(restoreTarget.locale) }}
+      </p>
+    </ConfirmDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api";
 import type {
@@ -239,6 +238,8 @@ import type {
 } from "@/api/admin/settings";
 import { useAppStore } from "@/stores";
 import { extractApiErrorMessage } from "@/utils/apiError";
+import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
+import Select from "@/components/common/Select.vue";
 
 const { t, locale } = useI18n();
 const appStore = useAppStore();
@@ -317,8 +318,11 @@ const loadingTemplate = ref(false);
 const saving = ref(false);
 const previewing = ref(false);
 const restoring = ref(false);
+const restoreTarget = ref<{ event: string; locale: string; label: string } | null>(null);
 const eventOptions = ref<EmailTemplateOption[]>([]);
 const localeOptions = ref<string[]>([]);
+const eventSelectOptions = computed(() => eventOptions.value.map(option => ({ value: option.value, label: formatEventOptionLabel(option) })));
+const localeSelectOptions = computed(() => localeOptions.value.map(value => ({ value, label: formatLocale(value) })));
 const selectedEvent = ref("");
 const selectedLocale = ref("");
 const subject = ref("");
@@ -327,6 +331,7 @@ const isCustomTemplate = ref(false);
 const placeholders = ref<string[]>([]);
 const previewSubject = ref("");
 const previewHtml = ref("");
+const previewPanel = ref<HTMLElement | null>(null);
 const initializingSelection = ref(false);
 
 interface EventDisplayMeta {
@@ -690,7 +695,7 @@ async function saveTemplate() {
   }
 }
 
-async function refreshPreview() {
+async function refreshPreview(reveal = false) {
   if (!canPreview.value) {
     previewSubject.value = "";
     previewHtml.value = "";
@@ -706,6 +711,11 @@ async function refreshPreview() {
     });
     previewSubject.value = preview.subject;
     previewHtml.value = preview.html;
+    if (reveal) {
+      await nextTick();
+      previewPanel.value?.focus({ preventScroll: true });
+      previewPanel.value?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
   } catch (err: unknown) {
     appStore.showError(extractApiErrorMessage(err, t("common.error")));
   } finally {
@@ -713,15 +723,23 @@ async function refreshPreview() {
   }
 }
 
+function requestRestore() {
+  if (loadingTemplate.value || saving.value || restoring.value || previewing.value || !selectedEvent.value || !selectedLocale.value) return;
+  const option = eventOptions.value.find(item => item.value === selectedEvent.value);
+  restoreTarget.value = { event: selectedEvent.value, locale: selectedLocale.value, label: option ? formatEventOptionLabel(option) : selectedEvent.value };
+}
+
+function cancelRestore() { if (!restoring.value) restoreTarget.value = null; }
+
 async function restoreOfficial() {
-  if (!selectedEvent.value || !selectedLocale.value) return;
-  if (!window.confirm(t("admin.settings.emailTemplates.restoreConfirm"))) return;
+  if (restoring.value || !restoreTarget.value) return;
+  const target = restoreTarget.value;
 
   restoring.value = true;
   try {
     const template = await adminAPI.settings.restoreOfficialEmailTemplate(
-      selectedEvent.value,
-      selectedLocale.value,
+      target.event,
+      target.locale,
     );
     applyTemplate(template);
     await refreshPreview();
@@ -730,6 +748,7 @@ async function restoreOfficial() {
     appStore.showError(extractApiErrorMessage(err, t("common.error")));
   } finally {
     restoring.value = false;
+    restoreTarget.value = null;
   }
 }
 

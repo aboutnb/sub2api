@@ -21,6 +21,13 @@ func executeUserIdempotentJSON(
 	ttl time.Duration,
 	execute func(context.Context) (any, error),
 ) {
+	executeUserIdempotentResponse(c, scope, payload, ttl, execute, func(data any) any { return data })
+}
+
+// present runs after journaling, so one-time secrets never enter the retry store.
+func executeUserIdempotentResponse(c *gin.Context, scope string, payload any, ttl time.Duration,
+	execute func(context.Context) (any, error), present func(any) any,
+) {
 	coordinator := service.DefaultIdempotencyCoordinator()
 	if coordinator == nil {
 		data, err := execute(c.Request.Context())
@@ -28,7 +35,7 @@ func executeUserIdempotentJSON(
 			response.ErrorFrom(c, err)
 			return
 		}
-		response.Success(c, data)
+		response.Success(c, present(data))
 		return
 	}
 
@@ -61,5 +68,5 @@ func executeUserIdempotentJSON(
 	if result != nil && result.Replayed {
 		c.Header("X-Idempotency-Replayed", "true")
 	}
-	response.Success(c, result.Data)
+	response.Success(c, present(result.Data))
 }

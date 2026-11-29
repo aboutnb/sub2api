@@ -28,6 +28,7 @@ type UserWithConcurrency struct {
 
 // UserHandler handles admin user management
 type UserHandler struct {
+	autoCredit            service.AutoCreditRepository
 	adminService          service.AdminService
 	concurrencyService    *service.ConcurrencyService
 	userPlatformQuotaRepo service.UserPlatformQuotaRepository // T13 admin quota view
@@ -76,6 +77,7 @@ type CreateUserRequest struct {
 // 使用指针类型来区分"未提供"和"设置为0"
 type UpdateUserRequest struct {
 	RechargeBonusDisabled *bool    `json:"recharge_bonus_disabled"`
+	DefaultModelPricing   *bool    `json:"default_model_pricing"`
 	Email                 string   `json:"email" binding:"omitempty,email"`
 	Password              string   `json:"password" binding:"omitempty,min=6"`
 	Username              *string  `json:"username"`
@@ -370,6 +372,7 @@ func (h *UserHandler) Update(c *gin.Context) {
 	// 使用指针类型直接传递，nil 表示未提供该字段
 	user, err := h.adminService.UpdateUser(c.Request.Context(), userID, &service.UpdateUserInput{
 		RechargeBonusDisabled: req.RechargeBonusDisabled,
+		DefaultModelPricing:   req.DefaultModelPricing,
 		Email:                 req.Email,
 		Password:              req.Password,
 		Username:              req.Username,

@@ -13,12 +13,13 @@ import (
 )
 
 const (
-	providerPricingSchemaVersion = "1.1"
-	providerPricingCurrency      = "CNY"
-	providerPricingDefaultUnit   = "per_1m_tokens"
-	providerPricingSiteName      = "aivoza"
-	providerPricingSiteDomain    = "aivoza.com"
-	ProviderPricingCacheTTL      = 30 * time.Minute
+	providerPricingSchemaVersion   = "1.1"
+	providerPricingCurrency        = "CNY"
+	providerPricingDefaultUnit     = "per_1m_tokens"
+	providerPricingSiteName        = "aivoza"
+	providerPricingSiteDomain      = "aivoza.com"
+	ProviderPricingCacheTTL        = 30 * time.Minute
+	ProviderPricingDefaultCurrency = providerPricingCurrency
 )
 
 // ProviderPricingSnapshot is the cached, protocol-neutral price document.

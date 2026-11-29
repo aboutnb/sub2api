@@ -3,6 +3,7 @@ import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import UserOrdersView from '../UserOrdersView.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import type { PaymentOrder } from '@/types/payment'
 
 const {
@@ -15,6 +16,7 @@ const {
   applyInvoice,
   abandonInvoiceDraft,
   getInvoices,
+  cancelInvoice,
   getInvoiceTaxPayments,
   checkSavedInvoiceTaxPayment,
   showError,
@@ -29,6 +31,7 @@ const {
   applyInvoice: vi.fn(),
   abandonInvoiceDraft: vi.fn(),
   getInvoices: vi.fn(),
+  cancelInvoice: vi.fn(),
   getInvoiceTaxPayments: vi.fn(),
   checkSavedInvoiceTaxPayment: vi.fn(),
   showError: vi.fn(),
@@ -50,7 +53,7 @@ vi.mock('@/api/payment', () => ({
     checkSavedInvoiceTaxPayment,
     cancelOrder: vi.fn(),
     requestRefund: vi.fn(),
-    cancelInvoice: vi.fn(),
+    cancelInvoice,
     downloadInvoicePDF: vi.fn(),
   },
 }))
@@ -176,7 +179,10 @@ describe('UserOrdersView invoice workflow', () => {
 
     const wrapper = mountView()
     await flushPromises()
-    await wrapper.find('[data-order-id="101"] button').trigger('click')
+    const applyButton = wrapper.get('[data-order-id="101"] button')
+    expect(applyButton.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    expect(applyButton.attributes('type')).toBe('button')
+    await applyButton.trigger('click')
 
     expect(wrapper.find('[data-test="invoice-tax-mode"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="invoice-fixed-fee-payer"]').text()).toContain('payment.invoice.taxRequired')
@@ -271,6 +277,7 @@ describe('UserOrdersView invoice workflow', () => {
     expect(wrapper.find('#invoice-title').exists()).toBe(false)
 
     const taxPaymentOption = wrapper.find('[data-test="invoice-tax-payment-option"]')
+    expect(taxPaymentOption.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
     expect(taxPaymentOption.attributes('aria-pressed')).toBe('false')
     await taxPaymentOption.trigger('click')
     expect(taxPaymentOption.attributes('aria-pressed')).toBe('true')
@@ -379,6 +386,37 @@ describe('UserOrdersView invoice workflow', () => {
     expect(cards.text()).toContain('INV-33')
     expect(cards.text()).toContain('payment.invoice.cancelApplication')
     expect(table.text()).toContain('Example Technology Ltd.')
+    const tableCancel = table.findAll('button').find(button => button.text().includes('payment.invoice.cancelApplication'))!
+    expect(tableCancel.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'text-danger']))
+    expect(tableCancel.attributes('type')).toBe('button')
+    const cancel = () => cards.findAll('button').find(button => button.text().includes('payment.invoice.cancelApplication'))!
+    await cancel().trigger('click')
+    const confirmation = wrapper.getComponent(ConfirmDialog)
+    expect(confirmation.props('show')).toBe(true)
+    expect(confirmation.text()).toContain('INV-33')
+    expect(cancelInvoice).not.toHaveBeenCalled()
+    confirmation.vm.$emit('cancel')
+    await flushPromises()
+    expect(confirmation.props('show')).toBe(false)
+    await cancel().trigger('click')
+    cancelInvoice.mockRejectedValueOnce(new Error('unavailable'))
+    confirmation.vm.$emit('confirm')
+    await flushPromises()
+    expect(confirmation.props('show')).toBe(true)
+    expect(confirmation.get('[role="alert"]').text()).toBe('payment.invoice.cancelFailed')
+    let resolve!: (value: unknown) => void
+    cancelInvoice.mockReturnValueOnce(new Promise(done => { resolve = done }))
+    confirmation.vm.$emit('confirm')
+    confirmation.vm.$emit('confirm')
+    await flushPromises()
+    expect(cancelInvoice).toHaveBeenCalledTimes(2)
+    expect(cancelInvoice).toHaveBeenLastCalledWith(33)
+    expect(confirmation.props('pending')).toBe(true)
+    resolve({ data: {} })
+    await flushPromises()
+    expect(confirmation.props('show')).toBe(false)
+    expect(showSuccess).toHaveBeenCalledWith('payment.invoice.applicationCanceled')
+    wrapper.unmount()
   })
 
   it('uses the platform-paid branch without showing a user override', async () => {
@@ -454,6 +492,9 @@ describe('UserOrdersView invoice workflow', () => {
 
     const options = wrapper.findAll('[data-test="invoice-tax-payment-option"]')
     expect(options).toHaveLength(2)
+    for (const option of options) {
+      expect(option.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    }
     await options[1].trigger('click')
     expect(open).toHaveBeenCalledWith('https://pay.example.test/wxpay-18', '_blank', 'noopener,noreferrer')
     await wrapper.findAll('button').find(button => button.text() === 'payment.invoice.checkTaxPayment')!.trigger('click')

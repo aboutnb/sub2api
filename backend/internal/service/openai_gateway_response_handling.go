@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requesttiming"
 	"net/http"
 	"sort"
 	"strconv"
@@ -523,6 +524,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		if data, ok := extractOpenAISSEDataLine(line); ok {
 			dataBytes := []byte(data)
 			eventType := effectiveOpenAISSEEventType(dataBytes, pendingSSEEventType)
+			requesttiming.Output(ctx, false, false, timingTerminal(eventType))
 			if keepaliveEventDirect || forwardsKeepaliveDirect(eventType) {
 				keepaliveEventDirect = true
 				eventInProgress = true
@@ -1645,8 +1647,25 @@ func openAIUsageFromGJSON(value gjson.Result) (OpenAIUsage, bool) {
 		CacheCreation30mInputTokens: cache30m,
 		CacheCreation12hInputTokens: cache12h,
 		CacheReadInputTokens:        cacheReadTokens,
+		CacheReadKnown:              openAICacheReadKnownFromUsage(value),
 		ImageOutputTokens:           int(imageOutputTokens),
 	}, true
+}
+
+func openAICacheReadKnownFromUsage(value gjson.Result) bool {
+	for _, path := range []string{
+		"input_tokens_details.cached_tokens",
+		"prompt_tokens_details.cached_tokens",
+		"cache_read_input_tokens",
+		"cache_read_tokens",
+		"cached_tokens",
+		"prompt_cache_hit_tokens",
+	} {
+		if value.Get(path).Exists() {
+			return true
+		}
+	}
+	return false
 }
 
 func openAICacheReadTokensFromUsage(value gjson.Result) int {

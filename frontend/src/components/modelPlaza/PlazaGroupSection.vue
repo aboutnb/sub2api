@@ -1,7 +1,6 @@
 <template>
   <section
-    class="overflow-hidden rounded-2xl border-2 bg-white shadow-card dark:bg-surface/75"
-    :class="[platformBorderStrongClass(group.platform)]"
+    class="plaza-group min-w-0 overflow-hidden rounded-xl border border-line"
   >
     <!-- 分组头部:名称/平台/倍率徽章/专属/订阅徽章 + 描述 -->
     <header class="border-b border-line px-5 py-4 dark:border-line/60">
@@ -32,19 +31,19 @@
           {{ t('modelPlaza.badges.subscription') }}
         </span>
       </div>
-      <p v-if="group.description" class="mt-2 text-sm text-ink-muted dark:text-ink-muted">
+      <p v-if="group.description" class="mt-2 break-words text-sm text-ink-muted [overflow-wrap:anywhere]">
         {{ group.description }}
       </p>
       <p
         v-if="peakNote"
-        class="mt-1.5 inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400"
+        class="mt-1.5 inline-flex max-w-full items-start gap-1 text-xs leading-5 text-amber-600 dark:text-amber-400"
       >
         <Icon name="clock" size="xs" class="h-3 w-3" />
         {{ peakNote }}
       </p>
       <p
         v-if="longContextNote"
-        class="mt-1.5 flex items-center gap-1 text-xs text-ink-muted dark:text-ink-muted"
+        class="mt-1.5 flex items-start gap-1 text-xs leading-5 text-ink-muted"
       >
         <Icon name="infoCircle" size="xs" class="h-3 w-3" />
         {{ longContextNote }}
@@ -53,9 +52,11 @@
 
     <!-- 模型价格表:整行(含 hover 底色/分区底色)顶到卡片边缘,左右留白由表格首列/末列的 padding 提供 -->
     <div>
+      <p class="px-5 pt-3 text-xs text-ink-muted">{{ t('modelPlaza.table.defaultPriceHint') }}</p>
       <PlazaModelPricingTable
         v-if="group.models.length > 0"
         :models="group.models"
+        default-reference
         :platform="group.platform"
         :rate-multiplier="group.rate_multiplier"
         :user-rate-multiplier="group.user_rate_multiplier ?? null"
@@ -81,7 +82,6 @@ import GroupBadge from '@/components/common/GroupBadge.vue'
 import PlazaModelPricingTable from './PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import type { GroupPlatform, SubscriptionType } from '@/types'
-import { platformBorderStrongClass } from '@/utils/platformColors'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { useAppStore } from '@/stores/app'
 

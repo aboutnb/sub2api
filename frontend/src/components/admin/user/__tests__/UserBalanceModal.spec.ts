@@ -10,6 +10,27 @@ enableAutoUnmount(afterEach)
 beforeEach(() => { vi.clearAllMocks(); vi.spyOn(console, 'error').mockImplementation(() => {}) })
 afterEach(() => vi.restoreAllMocks())
 describe('balance operation error feedback', () => {
+  it.each(['add', 'subtract'] as const)('preserves %s preview, labels and confirmation semantics', async (operation) => {
+    const w = mount(UserBalanceModal, {
+      props: { show: true, operation, user: { id: 1, email: 'long-account-name@example.com', balance: 5.25 } as AdminUser },
+      global: { stubs: { BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' } } },
+    })
+    const amount = w.get('#admin-balance-amount')
+    expect(w.get('label[for="admin-balance-amount"]').text()).toBe(
+      operation === 'add' ? 'admin.users.depositAmount' : 'admin.users.withdrawAmount',
+    )
+    expect(w.get('label[for="admin-balance-notes"]').text()).toBe('admin.users.notes')
+    await amount.setValue('1.25')
+    expect(w.get('[aria-live="polite"]').text()).toContain(operation === 'add' ? '$6.50' : '$4.00')
+    expect(w.get('button[type="submit"]').classes()).toContain(operation === 'add' ? 'btn-primary' : 'btn-danger')
+    expect(mocks.updateBalance).not.toHaveBeenCalled()
+    if (operation === 'subtract') {
+      await w.findAll('button').find(button => button.text() === 'admin.users.withdrawAll')!.trigger('click')
+      expect(w.get('[aria-live="polite"]').text()).toContain('$0.00')
+      expect(mocks.updateBalance).not.toHaveBeenCalled()
+    }
+  })
+
   it.each([
     [{ message: 'User balance changed; retry' }, 'User balance changed; retry'],
     [{ response: { data: { detail: 'Legacy detail' } } }, 'Legacy detail'],

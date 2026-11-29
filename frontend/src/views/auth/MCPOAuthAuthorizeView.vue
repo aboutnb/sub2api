@@ -1,10 +1,10 @@
 <template>
-  <main class="min-h-screen bg-gray-50 px-4 py-8 dark:bg-dark-950 sm:py-12">
-    <section class="card mx-auto max-w-2xl p-5 sm:p-8" aria-labelledby="mcp-consent-title" :aria-busy="loading || submitting">
+  <main class="min-h-screen bg-canvas px-5 py-8 text-ink sm:px-8 sm:py-12">
+    <section class="mx-auto max-w-2xl" aria-labelledby="mcp-consent-title" :aria-busy="loading || submitting">
       <div class="mb-6 flex items-start gap-3">
-        <div class="rounded-xl bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"><Icon name="mcp" size="lg" /></div>
+        <div class="shrink-0 pt-1 text-primary-600 dark:text-primary-400"><Icon name="mcp" size="lg" /></div>
         <div>
-          <h1 id="mcp-consent-title" class="text-xl font-semibold text-gray-900 dark:text-white">{{ t('mcp.consentTitle') }}</h1>
+          <h1 id="mcp-consent-title" class="text-xl font-semibold text-ink-strong">{{ t('mcp.consentTitle') }}</h1>
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ t('mcp.consentDescription') }}</p>
         </div>
       </div>
@@ -14,20 +14,20 @@
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('mcp.consentRetryHint') }}</p>
         <RouterLink to="/settings/mcp" class="btn btn-secondary">{{ t('mcp.backToConnections') }}</RouterLink>
       </div>
-      <form v-else-if="consent" class="space-y-6" @submit.prevent="decide(true)">
-        <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-dark-700 dark:bg-dark-900">
-          <dl class="space-y-4 text-sm">
+      <form v-else-if="consent" class="query-controls space-y-6" @submit.prevent="decide(true)">
+        <div class="border-y border-line py-5">
+          <dl class="grid gap-5 text-sm sm:grid-cols-2">
             <div>
               <dt class="text-gray-500 dark:text-gray-400">{{ t('mcp.applicationName') }}</dt>
-              <dd data-testid="client-name" class="mt-1 break-all text-lg font-semibold text-gray-900 dark:text-white">{{ consent.client_name }}</dd>
+              <dd data-testid="client-name" class="mt-1 break-all text-lg font-semibold text-ink-strong">{{ consent.client_name }}</dd>
             </div>
             <div>
               <dt class="text-gray-500 dark:text-gray-400">{{ t('mcp.clientId') }}</dt>
-              <dd class="mt-1 truncate font-mono text-xs text-gray-700 dark:text-gray-200" :title="consent.client_id">{{ consent.client_id }}</dd>
+              <dd class="mt-1 font-mono text-xs text-ink [overflow-wrap:anywhere]">{{ consent.client_id }}</dd>
             </div>
             <div>
               <dt class="text-gray-500 dark:text-gray-400">{{ t('mcp.returnAddress') }}</dt>
-              <dd data-testid="redirect-origin" class="mt-1 break-all font-semibold text-gray-900 dark:text-white">{{ redirectOrigin }}</dd>
+              <dd data-testid="redirect-origin" class="mt-1 break-all font-semibold text-ink-strong">{{ redirectOrigin }}</dd>
               <dd data-testid="redirect-uri" class="mt-1 break-all font-mono text-xs text-gray-600 dark:text-gray-300">{{ consent.redirect_uri }}</dd>
             </div>
             <div>
@@ -36,7 +36,7 @@
               <dd class="mt-1 break-all font-mono text-xs text-gray-600 dark:text-gray-300">{{ consent.resource }}</dd>
             </div>
           </dl>
-          <p class="mt-4 border-t border-gray-200 pt-4 text-sm text-amber-800 dark:border-dark-700 dark:text-amber-300">{{ t('mcp.untrustedApplicationHint') }}</p>
+          <p class="mt-5 border-l-2 border-amber-400 pl-3 text-sm text-amber-800 dark:text-amber-300">{{ t('mcp.untrustedApplicationHint') }}</p>
         </div>
         <p v-if="authStore.user?.email" class="break-all text-sm text-gray-600 dark:text-gray-300">{{ t('mcp.signedInAs', { email: authStore.user.email }) }}</p>
         <div>

@@ -32,6 +32,14 @@ var effortFamilies = []struct {
 
 // EffortLevelsForModel returns the output_config.effort values accepted by a
 // Claude model, ordered from the lightest to the deepest reasoning level.
+func SupportsAdaptiveThinking(model string) bool {
+	id := normalizeEffortModelID(model)
+	if id == "claude-opus-4-5" || strings.HasPrefix(id, "claude-opus-4-5-") {
+		return false
+	}
+	return EffortLevelsForModel(model) != nil
+}
+
 func EffortLevelsForModel(model string) []string {
 	id := normalizeEffortModelID(model)
 	for _, entry := range effortFamilies {

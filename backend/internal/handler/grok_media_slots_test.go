@@ -420,3 +420,64 @@ func TestGrokMediaVideoCompletionStillClaimsBillingOnce(t *testing.T) {
 	}
 	require.Len(t, bindings.billed, 1)
 }
+
+func TestMiniMaxH3CompletionUsesFrozenQuoteOnce(t *testing.T) {
+	h, _, bindings, _ := newGrokMediaSlotHandler(t, false, false)
+	c, _ := grokMediaSlotContext(context.Background(), false)
+	key, _ := middleware2.GetAPIKeyFromContext(c)
+	subject := middleware2.AuthSubject{UserID: 10, Concurrency: 5}
+	task := "minimax-h3:task"
+	result := &service.OpenAIForwardResult{ResponseID: task, VideoCount: 1}
+	require.Nil(t, prepareGrokVideoCompletionBilling(c.Request.Context(), h, zap.NewNop(), key, subject, task, result))
+	require.Empty(t, bindings.billed)
+	quote := 0.42
+	require.NoError(t, h.gatewayService.StoreGrokVideoPendingBilling(c.Request.Context(), task, subject.UserID, key.ID, service.GrokVideoPendingBilling{
+		Model: service.MiniMaxH3PriceFamily, MiniMaxH3BaseCost: &quote, VideoDurationSeconds: 6,
+	}))
+	bill := prepareGrokVideoCompletionBilling(c.Request.Context(), h, zap.NewNop(), key, subject, task, result)
+	require.NotNil(t, bill)
+	require.NotNil(t, bill.MiniMaxH3BaseCost)
+	require.Equal(t, quote, *bill.MiniMaxH3BaseCost)
+	for range 20 {
+		require.Nil(t, prepareGrokVideoCompletionBilling(c.Request.Context(), h, zap.NewNop(), key, subject, task, result))
+	}
+	require.Len(t, bindings.billed, 1)
+}
+
+func TestMiniMaxH3CreatePersistsQuoteAndOwner(t *testing.T) {
+	h, slots, bindings, upstream := newGrokMediaSlotHandler(t, false, false, service.PlatformMiniMax)
+	c, w := grokMediaSlotContext(context.Background(), true)
+	key, _ := middleware2.GetAPIKeyFromContext(c)
+	key.Group.Platform = service.PlatformMiniMax
+	key.Group.VideoModelPrices = map[string]map[string]float64{service.MiniMaxH3PriceFamily: {service.MiniMaxH3PerSecond: 0.1}}
+	key.Group.AllowImageGeneration = false // H3 is enabled by its own explicit tariff.
+	c.Request.Body = io.NopCloser(strings.NewReader(`{"model":"MiniMax-H3","prompt":"test","seconds":"6"}`))
+	upstream.call = func(req *http.Request, _ int64) (*http.Response, error) {
+		require.Equal(t, http.MethodPost, req.Method)
+		require.True(t, strings.HasSuffix(req.URL.Path, "/v1/videos"))
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"id":"task","status":"pending"}`))}, nil
+	}
+	h.MiniMaxH3Videos(c)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.Equal(t, 1, upstream.calls)
+	pending, err := h.gatewayService.LoadGrokVideoPendingBilling(context.Background(), "minimax-h3:task", 10, 20)
+	require.NoError(t, err)
+	require.NotNil(t, pending)
+	require.NotNil(t, pending.MiniMaxH3BaseCost)
+	require.InDelta(t, 0.6, *pending.MiniMaxH3BaseCost, 1e-9)
+	require.Empty(t, bindings.billed)
+	slots.assertReleased(t)
+}
+
+func TestMiniMaxH3MissingQuoteBlocksDeliveryBeforeUpstream(t *testing.T) {
+	h, slots, _, upstream := newGrokMediaSlotHandler(t, false, false, service.PlatformMiniMax)
+	c, w := grokMediaSlotContext(context.Background(), false)
+	key, _ := middleware2.GetAPIKeyFromContext(c)
+	key.Group.Platform = service.PlatformMiniMax
+	require.NoError(t, h.gatewayService.BindGrokMediaVideoRequestAccount(context.Background(), key.GroupID, "minimax-h3:task", 10, 20, 1))
+	h.MiniMaxH3Videos(c)
+	require.Equal(t, http.StatusServiceUnavailable, w.Code, w.Body.String())
+	require.Zero(t, upstream.calls)
+	require.Empty(t, slots.users)
+	require.Empty(t, slots.accounts)
+}

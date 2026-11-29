@@ -109,6 +109,47 @@ describe('BulkEditAccountModal', () => {
     )
   })
 
+  it('shares error-code action styles and keeps changes in the draft', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const wrapper = mountModal()
+    await wrapper.get('#bulk-edit-custom-error-codes-enabled').setValue(true)
+    const code = wrapper.get('[data-testid="bulk-error-code-429"]')
+    expect(code.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    await code.trigger('click')
+    expect(confirm).toHaveBeenCalledWith('admin.accounts.customErrorCodes429Warning')
+    expect(code.attributes('aria-pressed')).toBe('false')
+    confirm.mockReturnValue(true)
+    await code.trigger('click')
+    expect(code.attributes('aria-pressed')).toBe('true')
+    const remove = wrapper.get('[data-testid="bulk-error-code-remove-429"]')
+    expect(remove.classes()).toEqual(expect.arrayContaining(['btn', 'btn-icon']))
+    expect(remove.attributes('aria-label')).toBe('common.delete 429')
+    await remove.trigger('click')
+    expect(code.attributes('aria-pressed')).toBe('false')
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+    wrapper.unmount()
+    confirm.mockRestore()
+  })
+
+  it('preserves deselection of queue modes with shared pressed actions', async () => {
+    const wrapper = mountModal({ selectedPlatforms: ['anthropic'], selectedTypes: ['oauth'] })
+    const modes = wrapper.findAll('[data-testid="bulk-queue-mode"]')
+    expect(modes).toHaveLength(3)
+    for (const mode of modes) {
+      expect(mode.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+      expect(mode.attributes('aria-pressed')).toBe('false')
+    }
+    await modes[1].trigger('click')
+    expect(modes[1].attributes('aria-pressed')).toBe('true')
+    await modes[2].trigger('click')
+    expect(modes[1].attributes('aria-pressed')).toBe('false')
+    expect(modes[2].attributes('aria-pressed')).toBe('true')
+    await modes[2].trigger('click')
+    expect(modes[2].attributes('aria-pressed')).toBe('false')
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('后端拒绝修改同步账号倍率时展示专用错误', async () => {
     vi.mocked(adminAPI.accounts.bulkUpdate).mockRejectedValueOnce({
       status: 409,
@@ -130,7 +171,7 @@ describe('BulkEditAccountModal', () => {
     const selector = wrapper.findComponent(ModelWhitelistSelector)
     expect(selector.exists()).toBe(true)
 
-    await selector.find('div.cursor-pointer').trigger('click')
+    await selector.get('[data-testid="model-picker-trigger"]').trigger('click')
 
     expect(wrapper.text()).toContain('gemini-3.1-flash-image')
     expect(wrapper.text()).toContain('gemini-2.5-flash-image')
@@ -142,11 +183,25 @@ describe('BulkEditAccountModal', () => {
 
     const mappingTab = wrapper.findAll('button').find((btn) => btn.text().includes('admin.accounts.modelMapping'))
     expect(mappingTab).toBeTruthy()
+    expect(mappingTab!.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    expect(mappingTab!.attributes('aria-pressed')).toBe('false')
     await mappingTab!.trigger('click')
+    expect(mappingTab!.attributes('aria-pressed')).toBe('true')
 
     expect(wrapper.text()).toContain('3.1-Flash-Image透传')
     expect(wrapper.text()).toContain('3-Pro-Image→3.1')
     expect(wrapper.text()).not.toContain('GPT-5.3 Codex Spark')
+    const add = wrapper.get('[data-testid="bulk-model-mapping-add"]')
+    expect(add.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    const before = wrapper.findAll('input[placeholder="admin.accounts.requestModel"]').length
+    await add.trigger('click')
+    expect(wrapper.findAll('input[placeholder="admin.accounts.requestModel"]')).toHaveLength(before + 1)
+    const remove = wrapper.findAll('button[aria-label="common.delete"]')[0]
+    expect(remove.classes()).toEqual(expect.arrayContaining(['btn', 'btn-icon', 'text-danger']))
+    await remove.trigger('click')
+    expect(wrapper.findAll('input[placeholder="admin.accounts.requestModel"]')).toHaveLength(before)
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('仅勾选模型限制且白名单留空时，应提交空 model_mapping 以支持所有模型', async () => {

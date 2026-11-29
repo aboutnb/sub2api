@@ -74,6 +74,36 @@ describe('OpsErrorDetailModal', () => {
     expect(wrapper.text()).toContain('admin.ops.errorDetail.upstreamStatus')
     expect(wrapper.text()).toContain('429')
     expect(wrapper.findAll('pre')).toHaveLength(2)
+    for (const log of wrapper.findAll('pre')) {
+      expect(log.attributes('tabindex')).toBe('0')
+      expect(log.attributes('aria-label')).toBeTruthy()
+    }
     expect(wrapper.text()).not.toContain('admin.ops.errorDetail.payloads.upstream_detail')
+    wrapper.unmount()
+  })
+
+  it('exposes upstream preview expansion and keyboard-readable logs', async () => {
+    mocks.getRequestErrorDetail.mockResolvedValue({
+      id: 2, created_at: '2026-11-27T00:00:00Z', phase: 'request',
+      status_code: 502, request_id: 'request-preview', message: 'Upstream failed'
+    })
+    mocks.listRequestErrorUpstreamErrors.mockResolvedValue({ items: [{
+      id: 3, status_code: 503, error_body: '{"error":"provider unavailable"}'
+    }] })
+    const wrapper = shallowMount(OpsErrorDetailModal, {
+      props: { show: true, errorId: 2, errorType: 'request' },
+      global: { stubs: { BaseDialog: { template: '<div><slot /></div>' }, Icon: true } }
+    })
+    await flushPromises()
+    const toggle = wrapper.get('button[aria-expanded]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    const preview = wrapper.get('pre[aria-label="admin.ops.errorDetail.responsePreview.expand"]')
+    expect(preview.attributes('tabindex')).toBe('0')
+    expect(preview.text()).toContain('provider unavailable')
+    await toggle.trigger('click')
+    expect(wrapper.find('pre[aria-label="admin.ops.errorDetail.responsePreview.expand"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })

@@ -84,6 +84,8 @@ func extractProtocolSegments(protocol string, document any) []promptSegment {
 	root, _ := document.(map[string]any)
 	protocol = strings.ToLower(strings.TrimSpace(protocol))
 	switch protocol {
+	case "deepseek_tools":
+		return userPromptSegments([]string{stringValue(root["query"]), stringValue(root["text"]), stringValue(root["url"])})
 	case "openai_chat_completions", "openai_chat", "chat_completions":
 		return extractChatLikeSegments(root)
 	case "anthropic_messages", "claude_messages", "messages":

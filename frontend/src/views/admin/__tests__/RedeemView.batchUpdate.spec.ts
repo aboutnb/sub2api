@@ -175,7 +175,11 @@ describe('admin RedeemView batch update', () => {
     await wrapper.get('[data-test="batch-status-select"]').setValue('disabled')
     await wrapper.get('[data-test="batch-field-notes"]').setValue(true)
     await wrapper.get('[data-test="batch-notes-input"]').setValue('maintenance')
-    await wrapper.get('[data-test="batch-update-form"]').trigger('submit')
+    const submitButton = wrapper.get('[data-test="batch-update-submit"]')
+    expect((submitButton.element as HTMLButtonElement).form).toBe(
+      wrapper.get('[data-test="batch-update-form"]').element
+    )
+    await submitButton.trigger('click')
     await flushPromises()
 
     expect(batchUpdateRedeemCodes).toHaveBeenCalledWith([1], {
@@ -183,5 +187,6 @@ describe('admin RedeemView batch update', () => {
       notes: 'maintenance'
     })
     expect(showSuccess).toHaveBeenCalledWith('admin.redeem.batchUpdateSuccess')
+    wrapper.unmount()
   })
 })

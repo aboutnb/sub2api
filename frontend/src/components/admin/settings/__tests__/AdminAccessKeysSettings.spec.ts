@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminAccessKeysSettings from '../AdminAccessKeysSettings.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import zh from '@/i18n/locales/zh/adminAccessKeys'
 import en from '@/i18n/locales/en/adminAccessKeys'
 import { createI18n } from 'vue-i18n'
@@ -41,7 +42,7 @@ describe('管理员受限密钥配置', () => {
     await flushPromises()
     await wrapper.get('[data-test="create"]').trigger('click')
     await wrapper.get('[data-test="name"]').setValue('分组模型工具')
-    await wrapper.get('[data-test="groups-0"]').setValue(['7'])
+    await wrapper.get('[data-test="groups-0"] input[value="7"]').setValue(true)
     expect(wrapper.text()).toContain('分组模型白名单会限制分组可调用的模型')
     await wrapper.get('input[value="groups.models.read"]').setValue(true)
     await wrapper.get('input[value="groups.models.write"]').setValue(true)
@@ -59,7 +60,7 @@ describe('管理员受限密钥配置', () => {
     await flushPromises()
     await wrapper.get('[data-test="create"]').trigger('click')
     await wrapper.get('[data-test="name"]').setValue('自动化')
-    await wrapper.get('[data-test="groups-0"]').setValue(['7'])
+    await wrapper.get('[data-test="groups-0"] input[value="7"]').setValue(true)
     await wrapper.get('[data-test="add-rule"]').trigger('click')
     await wrapper.get('[data-test="save"]').trigger('click')
     await flushPromises()
@@ -103,17 +104,28 @@ describe('管理员受限密钥配置', () => {
     mocks.update.mockResolvedValueOnce({ ...item, enabled: false })
     await click('停用')
     expect(wrapper.text()).toContain('已停用')
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     mocks.rotate.mockResolvedValueOnce({ item: { ...item, enabled: false }, key: 'rotated-once' })
     await click('轮换')
+    expect(mocks.rotate).not.toHaveBeenCalled()
+    wrapper.getComponent(ConfirmDialog).vm.$emit('cancel')
+    await flushPromises()
+    expect(mocks.stepUp).toHaveBeenCalledTimes(2)
+    await click('轮换')
+    wrapper.getComponent(ConfirmDialog).vm.$emit('confirm')
+    await flushPromises()
     expect(mocks.rotate).toHaveBeenCalledWith('key-1')
     expect(wrapper.text()).toContain('rotated-once')
     mocks.revoke.mockRejectedValueOnce(new Error('撤销失败'))
     await click('永久撤销')
+    expect(mocks.revoke).not.toHaveBeenCalled()
+    wrapper.getComponent(ConfirmDialog).vm.$emit('confirm')
+    await flushPromises()
     expect(wrapper.text()).toContain('自动化')
     expect(wrapper.text()).toContain('撤销失败')
     mocks.revoke.mockResolvedValueOnce({ message: 'ok' })
     await click('永久撤销')
+    wrapper.getComponent(ConfirmDialog).vm.$emit('confirm')
+    await flushPromises()
     expect(wrapper.text()).toContain('adm_sc_1')
     expect(wrapper.text()).toContain('已撤销')
     expect(wrapper.findAll('button').some(button => button.text() === '删除记录')).toBe(true)
@@ -129,16 +141,18 @@ describe('管理员受限密钥配置', () => {
     const remove = () => wrapper.findAll('button').find(button => button.text() === '删除记录')!
     expect(remove()).toBeDefined()
     expect(wrapper.findAll('button').some(button => button.text() === '永久撤销')).toBe(false)
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     try {
       await remove().trigger('click')
-      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('删除只是从列表移除，历史操作记录仍会继续保留'))
+      expect(wrapper.getComponent(ConfirmDialog).props('message')).toContain('删除只是从列表移除，历史操作记录仍会继续保留')
       expect(mocks.deleteRecord).not.toHaveBeenCalled()
       expect(wrapper.text()).toContain('revoked-prefix')
+      wrapper.getComponent(ConfirmDialog).vm.$emit('cancel')
+      await flushPromises()
+      expect(mocks.stepUp).not.toHaveBeenCalled()
 
-      confirm.mockReturnValue(true)
       mocks.deleteRecord.mockRejectedValueOnce(new Error('删除失败'))
       await remove().trigger('click')
+      wrapper.getComponent(ConfirmDialog).vm.$emit('confirm')
       await flushPromises()
       expect(wrapper.text()).toContain('删除失败')
       expect(wrapper.text()).toContain('revoked-prefix')
@@ -146,6 +160,8 @@ describe('管理员受限密钥配置', () => {
       let resolve!: (value: { message: string }) => void
       mocks.deleteRecord.mockReturnValueOnce(new Promise(r => { resolve = r }))
       await remove().trigger('click')
+      wrapper.getComponent(ConfirmDialog).vm.$emit('confirm')
+      await flushPromises()
       expect(remove().attributes('disabled')).toBeDefined()
       expect(wrapper.text()).toContain('revoked-prefix')
       resolve({ message: 'ok' })
@@ -155,7 +171,6 @@ describe('管理员受限密钥配置', () => {
       expect(wrapper.text()).not.toContain('revoked-prefix')
       expect(wrapper.text()).toContain('历史操作记录仍会继续保留')
     } finally {
-      confirm.mockRestore()
       wrapper.unmount()
     }
   })

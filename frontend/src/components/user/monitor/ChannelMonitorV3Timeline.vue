@@ -1,6 +1,6 @@
 <template>
-  <div class="mt-4 border-t border-white/70 pt-3 dark:border-line/60">
-    <div class="mb-2 flex justify-between text-[10px] font-semibold uppercase tracking-widest text-ink-muted">
+  <div class="mt-4 pt-3">
+    <div class="mb-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs leading-relaxed text-ink-muted">
       <span>{{ t('monitorCommon.history60pts', { n: length }) }}</span>
       <span class="tabular-nums">{{ t('monitorCommon.nextUpdateIn', { n: countdownSeconds }) }}</span>
     </div>
@@ -49,7 +49,7 @@
       </div>
     </div>
 
-    <div class="mt-1 flex justify-between text-[9px] uppercase tracking-widest text-ink-muted">
+    <div class="mt-2 flex justify-between text-xs text-ink-muted">
       <span>{{ t('monitorCommon.past') }}</span>
       <span>{{ t('monitorCommon.now') }}</span>
     </div>

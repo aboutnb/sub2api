@@ -108,6 +108,8 @@ const DataTableStub = {
       </template>
       <div v-for="row in data" :key="row.id">
         <slot name="cell-last_used_at" :value="row.last_used_at" :row="row" />
+        <slot name="cell-balance" :value="row.balance" :row="row" />
+        <slot name="cell-balance_platform_quota" :row="row" />
         <div :data-test="'actions-' + row.id"><slot name="cell-actions" :row="row" /></div>
       </div>
     </div>
@@ -130,7 +132,8 @@ const BulkEditUserModalStub = {
   `
 }
 
-const mountBulkDeleteView = () => mount(UsersView, {
+const mountBulkDeleteView = (attachTo?: HTMLElement) => mount(UsersView, {
+  attachTo,
   global: {
     stubs: {
       AppLayout: { template: '<div><slot /></div>' },
@@ -168,9 +171,10 @@ const mountBulkDeleteView = () => mount(UsersView, {
   }
 })
 
-const getToggleStatusButton = (wrapper: ReturnType<typeof mountBulkDeleteView>, id: number) => {
+const getToggleStatusButton = async (wrapper: ReturnType<typeof mountBulkDeleteView>, id: number) => {
+  await wrapper.get('[data-test="actions-' + id + '"] .action-menu-trigger').trigger('click')
   const button = wrapper
-    .get(`[data-test="actions-${id}"]`)
+    .get('#user-row-actions')
     .findAll('button')
     .find((candidate) => /admin\.users\.(disable|enable)$/.test(candidate.text()))
   if (!button) throw new Error(`toggle status button not found for user ${id}`)
@@ -207,6 +211,122 @@ describe('admin UsersView', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('exposes settings expansion and uses the shared quiet menu surface', async () => {
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+    const toolbar = wrapper.get('[data-testid="user-toolbar-actions"]')
+    expect(toolbar.classes()).toContain('filter-actions')
+    expect(toolbar.get('.btn-primary').classes()).not.toContain('w-full')
+    expect(toolbar.get('[aria-controls="user-column-settings-menu"] icon-stub').attributes('name')).toBe('grid')
+    for (const id of ['user-filter-settings-menu', 'user-column-settings-menu']) {
+      const trigger = wrapper.get(`[aria-controls="${id}"]`)
+      expect(trigger.classes()).toEqual(['btn', 'btn-ghost'])
+      expect(trigger.get('icon-stub').attributes('size')).toBe('md')
+      expect(trigger.attributes('aria-expanded')).toBe('false')
+      await trigger.trigger('click')
+      expect(trigger.attributes('aria-expanded')).toBe('true')
+      expect(wrapper.get(`#${id}`).classes()).toContain('workspace-options')
+      expect(wrapper.get(`#${id} button`).classes()).toContain('admin-users-menu-option')
+      await trigger.trigger('click')
+      expect(wrapper.find(`#${id}`).exists()).toBe(false)
+    }
+    wrapper.unmount()
+  })
+
+  it.each(['user-filter-settings-menu', 'user-column-settings-menu'])(
+    'closes %s with Escape and restores its trigger focus', async (id) => {
+      const wrapper = mountBulkDeleteView()
+      await flushPromises()
+      const trigger = wrapper.get(`[aria-controls="${id}"]`)
+      const focus = vi.spyOn(trigger.element as HTMLButtonElement, 'focus')
+      await trigger.trigger('click')
+      await wrapper.get(`#${id} button`).trigger('keydown', { key: 'Escape' })
+      expect(wrapper.find(`#${id}`).exists()).toBe(false)
+      expect(trigger.attributes('aria-expanded')).toBe('false')
+      expect(focus).toHaveBeenCalledOnce()
+      wrapper.unmount()
+    }
+  )
+
+  it('keeps user actions reachable in the restyled popup', async () => {
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+    const trigger = wrapper.get('.action-menu-trigger')
+    await trigger.trigger('click')
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    const menu = wrapper.get('.action-menu-content')
+    expect(menu.classes()).toContain('workspace-options')
+    expect(menu.findAll('.admin-users-menu-option')).toHaveLength(8)
+    expect(wrapper.get('[data-test="actions-42"]').findAll('button')).toHaveLength(2)
+    expect(trigger.find('icon-stub').attributes('name')).toBe('chevronDown')
+    await trigger.trigger('click')
+    expect(wrapper.find('.action-menu-content').exists()).toBe(false)
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    wrapper.unmount()
+  })
+
+  it('anchors keyboard-opened actions to the row and restores focus on Escape', async () => {
+    const wrapper = mountBulkDeleteView(document.body)
+    await flushPromises()
+    const trigger = wrapper.get('.action-menu-trigger')
+    vi.spyOn(trigger.element, 'getBoundingClientRect').mockReturnValue({
+      top: 600, bottom: 634, left: 800, right: 860, width: 60, height: 34,
+      x: 800, y: 600, toJSON: () => ({})
+    })
+    await trigger.trigger('click', { clientX: 0, clientY: 0 })
+    const menu = wrapper.get('#user-row-actions')
+    expect((menu.element as HTMLElement).style.left).toBe('652px')
+    expect((menu.element as HTMLElement).style.bottom).not.toBe('')
+    expect(document.activeElement).toBe(menu.get('button').element)
+    await menu.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('#user-row-actions').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
+    wrapper.unmount()
+  })
+
+  it('dismisses the action popup when keyboard focus leaves it', async () => {
+    const wrapper = mountBulkDeleteView(document.body)
+    await flushPromises()
+    await wrapper.get('.action-menu-trigger').trigger('click')
+    expect(wrapper.find('#user-row-actions').exists()).toBe(true)
+    ;(wrapper.get('[aria-controls="user-filter-settings-menu"]').element as HTMLElement).focus()
+    await flushPromises()
+    expect(wrapper.find('#user-row-actions').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps narrow-screen actions inside the viewport and closes on resize', async () => {
+    const width = window.innerWidth
+    const height = window.innerHeight
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 480 })
+    const wrapper = mountBulkDeleteView(document.body)
+    try {
+      await flushPromises()
+      const trigger = wrapper.get('.action-menu-trigger')
+      vi.spyOn(trigger.element, 'getBoundingClientRect').mockReturnValue({
+        top: 400, bottom: 444, left: 270, right: 314, width: 44, height: 44,
+        x: 270, y: 400, toJSON: () => ({})
+      })
+      await trigger.trigger('click')
+      const style = (wrapper.get('#user-row-actions').element as HTMLElement).style
+      expect(parseFloat(style.left) + parseFloat(style.width)).toBeLessThanOrEqual(312)
+      expect(parseFloat(style.maxHeight)).toBeLessThanOrEqual(392)
+      window.dispatchEvent(new Event('resize'))
+      await flushPromises()
+      expect(wrapper.find('#user-row-actions').exists()).toBe(false)
+      expect(document.activeElement).toBe(trigger.element)
+      const other = wrapper.get('[aria-controls="user-filter-settings-menu"]').element as HTMLElement
+      other.focus()
+      window.dispatchEvent(new Event('resize'))
+      expect(document.activeElement).toBe(other)
+    } finally {
+      wrapper.unmount()
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: height })
+    }
   })
 
   it('cancels bulk deletion without deleting or clearing selected users', async () => {
@@ -298,13 +418,13 @@ describe('admin UsersView', () => {
     await flushPromises()
     expect(wrapper.get('[data-test="row-state"]').text()).toBe('42:active:3,43:active:0')
 
-    await getToggleStatusButton(wrapper, 42).trigger('click')
+    await (await getToggleStatusButton(wrapper, 42)).trigger('click')
     await flushPromises()
 
     expect(toggleStatus.mock.calls).toEqual([[42, 'disabled']])
     expect(listUsers).toHaveBeenCalledTimes(1)
     expect(wrapper.get('[data-test="row-state"]').text()).toBe('42:disabled:3,43:active:0')
-    expect(getToggleStatusButton(wrapper, 42).text()).toBe('admin.users.enable')
+    expect((await getToggleStatusButton(wrapper, 42)).text()).toBe('admin.users.enable')
     expect(showSuccess).toHaveBeenCalledWith('admin.users.userDisabled')
     wrapper.unmount()
   })
@@ -315,7 +435,7 @@ describe('admin UsersView', () => {
     const wrapper = mountBulkDeleteView()
     await flushPromises()
 
-    await getToggleStatusButton(wrapper, 42).trigger('click')
+    await (await getToggleStatusButton(wrapper, 42)).trigger('click')
     await flushPromises()
 
     expect(listUsers).toHaveBeenCalledTimes(1)
@@ -332,7 +452,7 @@ describe('admin UsersView', () => {
     const wrapper = mountBulkDeleteView()
     await flushPromises()
 
-    await getToggleStatusButton(wrapper, 42).trigger('click')
+    await (await getToggleStatusButton(wrapper, 42)).trigger('click')
     listUsers.mockImplementationOnce(() => new Promise(() => {}))
     await wrapper.get('[data-test="sort-last-used"]').trigger('click')
     await flushPromises()
@@ -473,10 +593,19 @@ describe('admin UsersView', () => {
 
     expect(wrapper.get('[data-test="row-order"]').text()).toBe('last-used-first@example.com,usage-first@example.com')
 
-    await wrapper.get('[data-test="usage-sort-trigger-usage"]').trigger('click')
+    for (const selector of ['[data-testid="user-balance-history"]', '[data-testid="user-platform-quota"]']) {
+      expect(wrapper.get(selector).classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+      expect(wrapper.get(selector).attributes('type')).toBe('button')
+    }
+    const sortTrigger = wrapper.get('[data-test="usage-sort-trigger-usage"]')
+    expect(sortTrigger.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    expect(sortTrigger.attributes('aria-expanded')).toBe('false')
+    await sortTrigger.trigger('click')
+    expect(sortTrigger.attributes('aria-expanded')).toBe('true')
     await flushPromises()
     await wrapper.get('[data-test="usage-sort-usage-today"]').trigger('click')
     await flushPromises()
+    expect(sortTrigger.attributes('aria-expanded')).toBe('false')
 
     expect(wrapper.get('[data-test="row-order"]').text()).toBe('usage-first@example.com,last-used-first@example.com')
     expect(localStorage.getItem('admin-users-usage-sort')).toContain('"key":"usage"')

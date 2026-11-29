@@ -533,6 +533,8 @@ export default {
         edit: 'Bulk Edit',
         delete: 'Bulk Delete',
         confirmDelete: 'Delete the selected {count} account(s)? This action cannot be undone.',
+        confirmResetStatus: 'Reset the error status of the selected {count} account(s)? Ensure the underlying issues have been resolved.',
+        confirmRefreshToken: 'Refresh tokens for the selected {count} account(s)? Updates will be requested for each account and results shown when complete.',
         deleteSuccess: 'Deleted {count} account(s)',
         enableScheduling: 'Enable Scheduling',
         disableScheduling: 'Disable Scheduling',
@@ -745,6 +747,8 @@ export default {
         responsesWebsocketsV2Desc:
           'Disabled by default. Enable to allow responses_websockets_v2 capability (still gated by global and account-type switches).',
         wsMode: 'WS mode',
+        wsSseAcceleration: 'HTTP streaming over WS',
+        wsSseAccelerationDesc: 'Use the upstream WS pool for eligible OAuth streaming requests. Global WS settings still apply. Only handshake failures fall back to HTTP; submitted requests are not replayed.',
         wsModeDesc:
           'Applies only to the current OpenAI account type. Select Off to disable WS. Other modes use the selected connection method only when gateway.openai_ws.mode_router_v2_enabled=true; otherwise, they use the context pool.',
         wsModeOff: 'Off (off)',

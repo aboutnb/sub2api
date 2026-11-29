@@ -232,6 +232,70 @@ func TestAPIKeyService_GetByKey_UsesL2Cache(t *testing.T) {
 	require.Equal(t, map[string][]int64{"claude-opus-*": {1, 2}}, apiKey.Group.ModelRouting)
 }
 
+func TestAPIKeyService_RefreshQueuedKeyBypassesAuthCache(t *testing.T) {
+	const credential = "sk-queued-refresh"
+	groupID := int64(42)
+	var repoCalls, cacheReads int32
+	repo := &authRepoStub{
+		getByKeyForAuth: func(_ context.Context, key string) (*APIKey, error) {
+			require.Equal(t, credential, key)
+			atomic.AddInt32(&repoCalls, 1)
+			return &APIKey{
+				ID:      7,
+				UserID:  8,
+				GroupID: &groupID,
+				Status:  StatusActive,
+				Quota:   17.5,
+				User:    &User{ID: 8, Status: StatusActive, Balance: 30},
+				Group:   &Group{ID: groupID, Status: StatusActive, RateMultiplier: 1.25},
+			}, nil
+		},
+	}
+	cache := &authCacheStub{
+		getAuthCache: func(context.Context, string) (*APIKeyAuthCacheEntry, error) {
+			atomic.AddInt32(&cacheReads, 1)
+			return nil, errors.New("queued refresh must bypass the auth cache")
+		},
+	}
+	svc := NewAPIKeyService(repo, nil, nil, nil, nil, cache, &config.Config{})
+
+	apiKey, err := svc.RefreshQueuedKey(context.Background(), credential)
+	require.NoError(t, err)
+	require.Equal(t, int32(1), atomic.LoadInt32(&repoCalls))
+	require.Zero(t, atomic.LoadInt32(&cacheReads))
+	require.Equal(t, credential, apiKey.Key)
+	require.Equal(t, int64(42), *apiKey.GroupID)
+	require.Equal(t, 17.5, apiKey.Quota)
+	require.Equal(t, 1.25, apiKey.Group.RateMultiplier)
+}
+
+func TestAPIKeyService_RefreshQueuedKeyDoesNotResurrectRevokedKeyFromCache(t *testing.T) {
+	var cacheReads int32
+	repo := &authRepoStub{
+		getByKeyForAuth: func(context.Context, string) (*APIKey, error) {
+			return nil, ErrAPIKeyNotFound
+		},
+	}
+	cache := &authCacheStub{
+		getAuthCache: func(context.Context, string) (*APIKeyAuthCacheEntry, error) {
+			atomic.AddInt32(&cacheReads, 1)
+			return &APIKeyAuthCacheEntry{Snapshot: &APIKeyAuthSnapshot{
+				Version:  apiKeyAuthSnapshotVersion,
+				APIKeyID: 7,
+				UserID:   8,
+				Status:   StatusActive,
+				User:     APIKeyAuthUserSnapshot{ID: 8, Status: StatusActive},
+			}}, nil
+		},
+	}
+	svc := NewAPIKeyService(repo, nil, nil, nil, nil, cache, &config.Config{})
+
+	apiKey, err := svc.RefreshQueuedKey(context.Background(), "revoked-credential")
+	require.Nil(t, apiKey)
+	require.ErrorIs(t, err, ErrAPIKeyNotFound)
+	require.Zero(t, atomic.LoadInt32(&cacheReads))
+}
+
 func TestAPIKeyService_SnapshotRoundTrip_PreservesMessagesDispatchModelConfig(t *testing.T) {
 	svc := NewAPIKeyService(nil, nil, nil, nil, nil, nil, &config.Config{})
 	groupID := int64(9)

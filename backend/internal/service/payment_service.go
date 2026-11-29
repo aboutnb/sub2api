@@ -71,6 +71,7 @@ func generateRandomString(n int) string {
 }
 
 type CreateOrderRequest struct {
+	PaymentSubtype  string
 	UserID          int64
 	Amount          float64
 	PaymentType     string
@@ -84,6 +85,8 @@ type CreateOrderRequest struct {
 	PaymentSource   string
 	OrderType       string
 	PlanID          int64
+	CouponID        int64
+	couponQuote     *CouponQuote
 	Locale          string
 }
 
@@ -188,6 +191,8 @@ type TopUsersByCurrency map[string][]TopUserStat
 // --- Service ---
 
 type PaymentService struct {
+	easyPayRecoveryMu        sync.Mutex
+	easyPayRecoveryAfter     int64
 	providerMu               sync.Mutex
 	providersLoaded          bool
 	entClient                *dbent.Client
@@ -200,7 +205,12 @@ type PaymentService struct {
 	groupRepo                GroupRepository
 	resumeService            *PaymentResumeService
 	affiliateService         *AffiliateService
+	lotteryService           *LotteryService
 	notificationEmailService *NotificationEmailService
+}
+
+func (s *PaymentService) SetLotteryService(lotteryService *LotteryService) {
+	s.lotteryService = lotteryService
 }
 
 func NewPaymentService(entClient *dbent.Client, registry *payment.Registry, loadBalancer payment.LoadBalancer, redeemService *RedeemService, subscriptionSvc *SubscriptionService, configService *PaymentConfigService, userRepo UserRepository, groupRepo GroupRepository, affiliateService *AffiliateService) *PaymentService {

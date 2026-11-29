@@ -13,6 +13,7 @@ import (
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/paymentorder"
+	"github.com/Wei-Shaw/sub2api/internal/coupon"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	"github.com/Wei-Shaw/sub2api/internal/payment/provider"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -87,6 +88,22 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		bonusAmount = quote.Bonus
 		orderAmount = quote.Credited
 	}
+	if req.CouponID != 0 {
+		if req.CouponID < 0 || req.OrderType != payment.OrderTypeBalance {
+			return nil, coupon.ErrInvalid
+		}
+		item, readErr := coupon.ReadOwned(ctx, s.entClient, req.CouponID, req.UserID, false)
+		if readErr != nil {
+			return nil, readErr
+		}
+		req.couponQuote, err = couponRechargeQuote(item, cfg, req.Amount, methodCurrency)
+		if err != nil {
+			return nil, err
+		}
+		limitAmount = req.couponQuote.PayBase
+		orderAmount = req.couponQuote.Credited
+		bonusAmount = req.couponQuote.BonusAmount
+	}
 	payAmountStr, payAmount, err := calculateCreateOrderPayAmountForOrderType(limitAmount, feeRate, methodCurrency, req.OrderType, cfg.SubscriptionUSDToCNYRate)
 	if err != nil {
 		return nil, err
@@ -105,13 +122,16 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	if sel != nil {
 		selectedCurrency = paymentProviderConfigCurrency(sel.ProviderKey, sel.Config)
 	}
-	if selectedCurrency != methodCurrency {
+	if req.CouponID > 0 && selectedCurrency != req.couponQuote.Currency {
+		return nil, coupon.ErrCurrencyMismatch
+	}
+	if selectedCurrency != methodCurrency && req.CouponID == 0 {
 		payAmountStr, payAmount, err = calculateCreateOrderPayAmountForOrderType(limitAmount, feeRate, selectedCurrency, req.OrderType, cfg.SubscriptionUSDToCNYRate)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if req.OrderType == payment.OrderTypeBalance && cfg.RechargeFeeCredited {
+	if req.OrderType == payment.OrderTypeBalance && cfg.RechargeFeeCredited && req.CouponID == 0 {
 		// Only the fee is added to the quote; it must not earn another bonus.
 		orderAmount = addCreditedRechargeFee(orderAmount, payAmount, limitAmount, cfg.BalanceRechargeMultiplier)
 	}
@@ -134,6 +154,9 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		_, _ = s.entClient.PaymentOrder.UpdateOneID(order.ID).
 			SetStatus(OrderStatusFailed).
 			Save(ctx)
+		if req.CouponID > 0 {
+			_ = s.releaseFailedOrderCoupon(ctx, order.ID)
+		}
 		return nil, err
 	}
 	return resp, nil
@@ -236,6 +259,9 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		tm = defaultOrderTimeoutMin
 	}
 	exp := time.Now().Add(time.Duration(tm) * time.Minute)
+	if sel != nil && sel.ProviderKey == payment.TypeBEpusdt && tm < 2 {
+		exp = time.Now().Add(2 * time.Minute)
+	}
 	outTradeNo, err := s.allocateOutTradeNo(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -246,6 +272,13 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 	}
 	bonusMode, _ := NormalizeRechargeBonusMode(cfg.RechargeBonusMode)
 	providerSnapshot["recharge_bonus_mode"] = bonusMode
+	if req.CouponID > 0 && req.couponQuote != nil {
+		providerSnapshot["recharge_coupon_id"] = req.CouponID
+		providerSnapshot["coupon_name"] = req.couponQuote.Name
+		providerSnapshot["coupon_discount"] = req.couponQuote.DiscountAmount
+		providerSnapshot["coupon_bonus"] = req.couponQuote.CouponBonus
+		providerSnapshot["coupon_currency"] = req.couponQuote.Currency
+	}
 	selectedInstanceID := ""
 	selectedProviderKey := ""
 	if sel != nil {
@@ -293,6 +326,9 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 	order, err = tx.PaymentOrder.UpdateOneID(order.ID).SetRechargeCode(code).Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("set recharge code: %w", err)
+	}
+	if err := s.reserveOrderCoupon(ctx, tx, req, order, cfg); err != nil {
+		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit order transaction: %w", err)
@@ -374,6 +410,10 @@ func buildPaymentOrderProviderSnapshot(sel *payment.InstanceSelection, req Creat
 	}
 	if providerKey == payment.TypeStripe {
 		snapshot["currency"] = paymentProviderConfigCurrency(providerKey, sel.Config)
+	}
+	if providerKey == payment.TypeBEpusdt {
+		snapshot["currency"] = paymentProviderConfigCurrency(providerKey, sel.Config)
+		snapshot["collection_mode"] = "embedded"
 	}
 	if providerKey == payment.TypeAirwallex {
 		if accountID := strings.TrimSpace(sel.Config["accountId"]); accountID != "" {
@@ -523,6 +563,7 @@ func (s *PaymentService) invokeProvider(ctx context.Context, order *dbent.Paymen
 		ReturnURL:   providerReturnURL,
 	}, sel, outTradeNo, payAmountStr, subject)
 	providerReq.AlipayMobilePrecreate = shouldUseAlipayMobilePrecreate(req, cfg, sel)
+	providerReq.ExpiresAt = order.ExpiresAt
 	finishProviderCall := servertiming.ObserveDependency(ctx, "payment")
 	pr, err := prov.CreatePayment(ctx, providerReq)
 	finishProviderCall()

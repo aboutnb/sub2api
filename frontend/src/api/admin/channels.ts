@@ -208,5 +208,15 @@ export async function syncPricingModels(platform: string): Promise<SyncPricingMo
   return data
 }
 
-const channelsAPI = { list, getById, create, update, remove, getModelDefaultPricing, syncPricingModels }
+export async function getGlobalPricing(): Promise<{ pricing: ChannelModelPricing[] }> {
+  const { data } = await apiClient.get('/admin/channels/global-pricing')
+  return data
+}
+
+export async function saveGlobalPricing(pricing: ChannelModelPricing[]): Promise<{ pricing: ChannelModelPricing[] }> {
+  const { data } = await apiClient.put('/admin/channels/global-pricing', { pricing })
+  return data
+}
+
+const channelsAPI = { list, getById, create, update, remove, getModelDefaultPricing, syncPricingModels, getGlobalPricing, saveGlobalPricing }
 export default channelsAPI

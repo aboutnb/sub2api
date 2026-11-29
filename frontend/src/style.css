@@ -30,28 +30,28 @@
     --av-primitive-radius-lg: 18px;
 
     /* Layer 2: mode-aware semantic color roles. RGB channels power Tailwind opacity. */
-    --av-rgb-bg-canvas: 255 250 244;
-    --av-rgb-bg-surface: 255 255 255;
-    --av-rgb-bg-surface-muted: 248 241 233;
+    --av-rgb-bg-canvas: 255 249 251;
+    --av-rgb-bg-surface: 255 253 254;
+    --av-rgb-bg-surface-muted: 250 239 244;
     --av-rgb-bg-surface-elevated: 255 255 255;
-    --av-rgb-text-strong: 23 32 51;
-    --av-rgb-text-default: 60 70 90;
-    --av-rgb-text-muted: 86 96 116;
+    --av-rgb-text-strong: 77 55 64;
+    --av-rgb-text-default: 93 68 80;
+    --av-rgb-text-muted: 122 96 109;
     --av-rgb-text-inverse: 255 255 255;
-    --av-rgb-border-default: 234 223 212;
-    --av-rgb-border-strong: 216 201 187;
+    --av-rgb-border-default: 237 222 229;
+    --av-rgb-border-strong: 211 186 198;
     /* Control boundaries are deliberately darker than decorative dividers (>= 3:1). */
-    --av-rgb-border-control: 139 141 145;
-    --av-rgb-focus: 8 124 116;
-    --av-rgb-brand-primary: 8 124 116;
-    --av-rgb-brand-primary-soft: 223 248 241;
-    --av-rgb-brand-decorative: 47 185 170;
-    --av-rgb-brand-accent: 255 138 92;
-    --av-rgb-brand-accent-strong: 201 79 43;
-    --av-rgb-action: 255 138 92;
-    --av-rgb-action-hover: 255 156 114;
-    --av-rgb-action-soft: 255 240 232;
-    --av-rgb-action-foreground: 23 32 51;
+    --av-rgb-border-control: 151 119 134;
+    --av-rgb-focus: 163 79 106;
+    --av-rgb-brand-primary: 163 79 106;
+    --av-rgb-brand-primary-soft: 249 232 238;
+    --av-rgb-brand-decorative: 190 124 147;
+    --av-rgb-brand-accent: 190 124 147;
+    --av-rgb-brand-accent-strong: 143 62 88;
+    --av-rgb-action: 163 79 106;
+    --av-rgb-action-hover: 143 62 88;
+    --av-rgb-action-soft: 249 232 238;
+    --av-rgb-action-foreground: 255 255 255;
     --av-rgb-info: 73 100 183;
     --av-rgb-success: 4 120 87;
     --av-rgb-warning: 180 83 9;
@@ -101,12 +101,12 @@
 
     --av-shadow-sm: 0 1px 2px rgb(23 32 51 / 0.07);
     --av-shadow-base: 0 3px 10px rgb(23 32 51 / 0.08);
-    --av-shadow-md: 0 10px 26px rgb(23 32 51 / 0.1);
+    --av-shadow-md: none;
     --av-shadow-lg: 0 18px 42px rgb(23 32 51 / 0.13);
-    --av-shadow-pixel-sm: 2px 2px 0 rgb(23 32 51 / 0.18);
-    --av-shadow-pixel: 4px 4px 0 rgb(23 32 51 / 0.24);
-    --av-shadow-pixel-pressed: 1px 1px 0 rgb(23 32 51 / 0.2);
-    --av-shadow-glow: 4px 4px 0 rgb(47 185 170 / 0.22);
+    --av-shadow-pixel-sm: none;
+    --av-shadow-pixel: none;
+    --av-shadow-pixel-pressed: none;
+    --av-shadow-glow: none;
 
     /* Layer 3: component contracts. */
     --av-card-background: var(--av-color-bg-surface);
@@ -115,7 +115,7 @@
     --av-input-background: var(--av-color-bg-surface);
     --av-input-border: var(--av-color-border-control);
     --av-button-border: var(--av-color-border-strong);
-    --av-input-shadow: inset 0 -2px 0 rgb(23 32 51 / 0.035);
+    --av-input-shadow: none;
     --av-overlay-background: var(--av-color-bg-surface-elevated);
     --av-overlay-border: var(--av-color-border-strong);
     --av-overlay-shadow: var(--av-shadow-lg);
@@ -332,6 +332,10 @@
     min-height: 2.75rem;
   }
 
+  :where(input[type='checkbox'], input[type='radio']) {
+    accent-color: var(--av-focus);
+  }
+
   :where(button[role='switch']) {
     position: relative;
     touch-action: manipulation;
@@ -427,11 +431,7 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background-image:
-      radial-gradient(circle at 8% 4%, rgba(255, 138, 92, 0.13), transparent 22rem),
-      radial-gradient(circle at 92% 2%, rgba(47, 185, 170, 0.14), transparent 26rem),
-      linear-gradient(var(--av-grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--av-grid) 1px, transparent 1px);
+    background-image: none;
     background-size: auto, auto, 32px 32px, 32px 32px;
     content: '';
   }
@@ -447,12 +447,12 @@
   }
 
   .public-panel {
-    @apply rounded-2xl border-2 bg-surface shadow-card;
+    @apply rounded-xl border-0 bg-surface;
     border-color: var(--av-line);
   }
 
   .brand-mark-frame {
-    @apply overflow-hidden rounded-xl border-2 border-ink-strong bg-surface shadow-pixel-sm;
+    @apply overflow-hidden rounded-xl bg-surface;
   }
 
   .pixel-kicker {
@@ -470,11 +470,7 @@
 
   .app-shell-backdrop {
     z-index: -1;
-    background-image:
-      radial-gradient(circle at 8% 6%, rgba(255, 138, 92, 0.13), transparent 22rem),
-      radial-gradient(circle at 92% 2%, rgba(47, 185, 170, 0.14), transparent 26rem),
-      linear-gradient(var(--av-grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--av-grid) 1px, transparent 1px);
+    background-image: none;
     background-size: auto, auto, 32px 32px, 32px 32px;
     mask-image: linear-gradient(to bottom, #000 0, rgba(0, 0, 0, 0.72) 24rem, transparent 72rem);
   }
@@ -503,6 +499,7 @@
   }
 
   .app-header-inner::before {
+    display: none;
     position: absolute;
     bottom: -2px;
     left: 1rem;
@@ -520,45 +517,48 @@
   /* ============ 按钮样式 ============ */
   .btn {
     @apply inline-flex items-center justify-center gap-2;
-    @apply min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold leading-5;
-    @apply cursor-pointer transition-all duration-200 ease-out;
+    @apply min-h-9 rounded-lg border border-transparent px-3 py-[7px] text-sm font-medium leading-5;
+    @apply cursor-pointer transition-colors duration-200 ease-out;
     @apply focus-visible:outline-2 focus-visible:outline-offset-2;
     @apply disabled:transform-none disabled:cursor-not-allowed disabled:opacity-50;
-    border-color: var(--av-button-border);
-    box-shadow: var(--av-shadow-sm);
+    box-shadow: none;
   }
 
   .btn:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: var(--av-shadow-base);
+    transform: none;
+    box-shadow: none;
   }
 
   .btn:active:not(:disabled) {
     transform: translateY(0);
-    box-shadow: var(--av-shadow-sm);
+    box-shadow: none;
   }
 
   .btn-primary {
-    @apply bg-action text-action-foreground shadow-pixel-sm;
-    border-color: rgb(var(--av-rgb-brand-accent-strong) / 0.55);
+    @apply bg-action text-action-foreground;
   }
 
   .btn-primary:hover:not(:disabled) {
-    @apply bg-action-hover shadow-pixel;
-    transform: translate(-1px, -1px);
+    @apply bg-action-hover;
+    transform: none;
   }
 
   .btn-primary:active:not(:disabled) {
-    transform: translate(1px, 1px);
-    box-shadow: var(--av-shadow-pixel-pressed);
+    transform: none;
+    box-shadow: none;
   }
 
   .btn-secondary {
-    @apply bg-surface text-ink-strong;
+    @apply bg-transparent text-ink-strong;
   }
 
   .btn-secondary:hover:not(:disabled) {
-    background: var(--av-teal-soft);
+    background: var(--av-color-bg-surface-muted);
+  }
+
+  .input-reveal-button {
+    @apply absolute inset-y-0 right-0 flex min-h-11 w-11 items-center justify-center rounded-lg text-ink-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50;
+    @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500;
   }
 
   .btn-ghost {
@@ -595,48 +595,12 @@
     @apply bg-amber-500;
   }
 
-  .btn-stripe {
-    @apply bg-[#635bff] text-white shadow-md shadow-[#635bff]/25;
-    @apply hover:bg-[#5851ea] hover:shadow-lg hover:shadow-[#635bff]/30;
-    @apply dark:bg-[#7a73ff] dark:shadow-[#7a73ff]/20;
-    @apply dark:hover:bg-[#635bff];
-  }
-
-  .btn-airwallex {
-    @apply bg-[#14171A] text-white shadow-md shadow-emerald-500/20;
-    @apply hover:bg-[#20252a] hover:shadow-lg hover:shadow-emerald-500/25;
-    @apply dark:bg-[#7AF0C4] dark:text-gray-950 dark:shadow-emerald-500/20;
-    @apply dark:hover:bg-[#62d9ad];
-  }
-
-  .btn-alipay {
-    @apply bg-[#00AEEF] text-white shadow-md shadow-[#00AEEF]/25;
-    @apply hover:bg-[#009dd6] hover:shadow-lg hover:shadow-[#00AEEF]/30;
-    @apply active:bg-[#008cbe];
-    @apply dark:shadow-[#00AEEF]/20;
-  }
-
-  .btn-wxpay {
-    @apply bg-[#2BB741] text-white shadow-md shadow-[#2BB741]/25;
-    @apply hover:bg-[#24a038] hover:shadow-lg hover:shadow-[#2BB741]/30;
-    @apply active:bg-[#1d8a2f];
-    @apply dark:shadow-[#2BB741]/20;
-  }
-
-  .btn-sm {
-    @apply min-h-9 min-w-9 rounded-lg px-3 py-1.5 text-xs;
-  }
-
-  .btn-md {
-    @apply rounded-xl px-4 py-2 text-sm;
-  }
-
-  .btn-lg {
-    @apply rounded-2xl px-6 py-3 text-base;
+  .btn-sm, .btn-md, .btn-lg {
+    @apply min-h-9 min-w-9 rounded-lg px-3 py-[7px] text-sm;
   }
 
   .btn-icon {
-    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl p-2.5;
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg p-[7px];
   }
 
   .btn-icon.btn-sm {
@@ -712,25 +676,24 @@
   }
 
   .glass-card {
-    @apply rounded-2xl border-2 bg-surface/90 backdrop-blur-xl;
-    @apply shadow-glass;
+    @apply rounded-xl border-0 bg-surface;
     @apply transition-all duration-300;
     border-color: var(--av-line);
   }
 
   /* ============ 卡片样式 ============ */
   .card {
-    @apply rounded-2xl border-2 bg-surface shadow-card transition-all duration-200;
+    @apply rounded-xl border-0 bg-surface transition-colors duration-200;
     border-color: var(--av-line);
   }
 
   .card-hover {
-    @apply hover:-translate-y-0.5 hover:shadow-card-hover;
+    @apply hover:bg-surface-muted;
     @apply hover:border-primary-300 dark:hover:border-primary-700;
   }
 
   .card-glass {
-    @apply border-2 bg-surface/90 shadow-glass backdrop-blur-xl;
+    @apply border-0 bg-surface;
     border-color: var(--av-line);
   }
 
@@ -754,9 +717,7 @@
   }
 
   .stat-icon {
-    @apply flex h-11 w-11 items-center justify-center rounded-xl border text-xl;
-    border-color: currentColor;
-    box-shadow: 2px 2px 0 rgba(23, 32, 51, 0.12);
+    @apply flex h-11 w-11 items-center justify-center rounded-xl text-xl;
   }
 
   .stat-icon-primary {
@@ -797,7 +758,7 @@
 
   /* ============ 表格样式 ============ */
   .table-container {
-    @apply overflow-x-auto rounded-xl border-2 border-line bg-surface;
+    @apply overflow-x-auto rounded-xl bg-surface;
   }
 
   .table {
@@ -823,7 +784,7 @@
 
   /* ============ 徽章样式 ============ */
   .badge {
-    @apply inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-xs font-bold;
+    @apply inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-medium;
   }
 
   .badge-primary {
@@ -853,16 +814,21 @@
   /* ============ 下拉菜单 ============ */
   .dropdown {
     @apply absolute z-50;
-    @apply rounded-xl border-2 border-line-strong bg-surface-elevated shadow-lg;
+    @apply rounded-lg border border-line bg-surface-elevated;
     @apply py-1;
     @apply origin-top-right animate-scale-in;
   }
 
   .dropdown-item {
-    @apply mx-1 min-h-11 rounded-lg px-3 py-2 text-sm;
+    @apply mx-1 min-h-9 rounded-lg border border-transparent px-3 text-sm font-medium leading-5;
+    padding-block: 7px;
     @apply text-ink hover:bg-surface-muted;
     @apply cursor-pointer transition-colors duration-150;
     @apply flex items-center gap-2;
+  }
+
+  @media (pointer: coarse) {
+    .dropdown-item { min-height: 44px; }
   }
 
   /* ============ 模态框 ============ */
@@ -1111,22 +1077,27 @@
 
   /* ============ 标签页 ============ */
   .tabs {
-    @apply flex flex-wrap items-center gap-[0.15rem] rounded-xl border border-line bg-surface-muted p-1;
+    @apply flex flex-wrap items-center gap-1;
   }
 
   .tab {
-    @apply inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-sm font-medium leading-5;
+    @apply inline-flex min-h-9 min-w-9 max-w-full items-center justify-center gap-2 rounded-lg border border-transparent px-3 py-[7px] text-sm font-medium leading-5;
     @apply text-ink;
-    @apply transition-all duration-200;
-    @apply hover:text-ink-strong;
+    @apply transition-colors duration-200;
+    @apply hover:bg-surface-muted hover:text-ink-strong;
   }
 
   .tab-active {
-    @apply border-brand/30 bg-brand-soft text-brand shadow-sm;
+    @apply bg-brand-soft text-brand;
   }
 
   .tab[aria-pressed='true'], .tab[aria-selected='true'], .tab[aria-checked='true'] {
-    @apply border-brand/30 bg-brand-soft font-semibold text-brand shadow-sm;
+    @apply bg-brand-soft text-brand;
+  }
+
+  .tab:focus-visible {
+    outline: 2px solid var(--av-color-focus-ring);
+    outline-offset: 2px;
   }
 
   /* Explicit filter layouts keep condition widths independent of placeholder

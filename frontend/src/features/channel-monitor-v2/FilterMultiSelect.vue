@@ -7,11 +7,7 @@
     <button
       ref="triggerRef"
       type="button"
-      class="select-trigger flex cursor-pointer list-none items-center justify-between gap-1.5 text-left"
-      :class="[
-        isOpen ? 'select-trigger-open' : '',
-        compact ? 'min-h-11 rounded-lg !px-2 !py-1 text-xs' : 'min-h-11',
-      ]"
+      class="btn btn-ghost w-full justify-between text-left"
       :aria-expanded="isOpen"
       aria-haspopup="listbox"
       :aria-label="label"
@@ -33,17 +29,20 @@
         <div
           v-if="isOpen"
           ref="dropdownRef"
-          class="select-dropdown-portal dropdown filter-dropdown"
+          class="workspace-options filter-dropdown"
           :class="[instanceId]"
           :style="dropdownStyle"
           role="listbox"
+          :aria-label="label"
           aria-multiselectable="true"
           @click.stop
           @mousedown.stop
         >
           <button
             type="button"
-            class="dropdown-item select-option select-option-group flex w-full items-center justify-between border-b border-line px-4 py-2 text-left text-sm font-semibold text-ink hover:bg-surface-muted dark:border-line dark:text-ink-muted dark:hover:bg-dark-700"
+            role="option"
+            :aria-selected="modelValue.length === 0"
+            class="workspace-option flex w-full items-center justify-between text-left"
             @click="clear"
           >
             <span>{{ allLabel }}</span>
@@ -55,8 +54,7 @@
             :key="option.value"
             type="button"
             role="option"
-            class="dropdown-item select-option flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm text-ink hover:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-700"
-            :class="modelValue.includes(option.value) ? 'select-option-selected' : ''"
+            class="workspace-option flex w-full items-center justify-between text-left"
             :aria-selected="modelValue.includes(option.value)"
             @click="toggle(option.value)"
           >
@@ -231,32 +229,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.select-trigger {
-  @apply flex w-full items-center justify-between gap-2;
-  @apply rounded-xl px-4 py-2.5 text-sm;
-  @apply bg-white dark:bg-surface;
-  @apply border border-line dark:border-line-strong;
-  @apply text-ink-strong dark:text-gray-100;
-  @apply transition-all duration-200;
-  @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
-  @apply hover:border-line-strong dark:hover:border-line-strong;
-  @apply cursor-pointer;
-}
-
-.select-trigger-open {
-  @apply border-primary-500 ring-2 ring-primary-500/30;
-}
-
-.filter-menu summary::-webkit-details-marker {
-  display: none;
-}
-
 .filter-dropdown {
-  @apply w-max min-w-[200px] max-h-[min(50vh,360px)] overflow-y-auto rounded-xl border border-line bg-white shadow-lg dark:border-line-strong dark:bg-surface;
-}
-
-.dropdown-item {
-  @apply cursor-pointer;
+  @apply w-max min-w-[200px] max-h-[min(50vh,360px)] overflow-y-auto;
 }
 
 .checkbox {

@@ -2,12 +2,9 @@
   <AppLayout>
     <div class="space-y-6">
       <section
-        class="flex flex-col gap-4 border-b border-line pb-5 dark:border-line sm:flex-row sm:items-end sm:justify-between"
+        class="flex flex-col gap-4 pb-2 sm:flex-row sm:items-end sm:justify-between"
       >
         <div class="min-w-0">
-          <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
-            {{ t("admin.plugins.title") }}
-          </h2>
           <p class="mt-1 max-w-3xl text-sm text-ink-muted dark:text-ink-muted">
             {{ t("admin.plugins.description") }}
           </p>
@@ -23,7 +20,7 @@
           </div>
         </div>
 
-        <div class="flex flex-shrink-0 items-center gap-2">
+        <div class="flex flex-shrink-0 flex-wrap items-center gap-2">
           <input
             ref="fileInput"
             class="hidden"
@@ -42,7 +39,7 @@
           </button>
           <button
             type="button"
-            class="btn btn-secondary"
+            class="btn btn-ghost btn-icon"
             :disabled="loading"
             :title="t('common.refresh')"
             @click="loadPlugins"
@@ -58,7 +55,7 @@
       </p>
 
       <div
-        class="border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200"
+        class="border-l-2 border-primary-300 pl-4 text-sm text-ink-muted dark:border-primary-700"
       >
         <p>{{ t("admin.plugins.runtimeNotice") }}</p>
         <p class="mt-1">{{ t("admin.plugins.menuNotice") }}</p>
@@ -73,7 +70,7 @@
 
       <div
         v-else-if="plugins.length === 0"
-        class="flex min-h-56 flex-col items-center justify-center border border-dashed border-line-strong px-6 text-center dark:border-line-strong"
+        class="flex min-h-56 flex-col items-center justify-center px-6 text-center"
       >
         <Icon name="cube" size="xl" class="text-ink-muted" />
         <p class="mt-3 font-medium text-ink-strong dark:text-gray-200">
@@ -84,19 +81,19 @@
         </p>
       </div>
 
-      <div v-else class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div v-else class="grid grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-2">
         <article
           v-for="plugin in plugins"
           :key="plugin.id"
-          class="card overflow-hidden border border-line dark:border-line"
+          class="min-w-0 space-y-5 border-t border-line pt-5 [overflow-wrap:anywhere]"
         >
           <div
-            class="flex flex-wrap items-start justify-between gap-3 border-b border-line p-5 dark:border-line"
+            class="flex flex-wrap items-start justify-between gap-3"
           >
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1 basis-56">
               <div class="flex flex-wrap items-center gap-2">
                 <h3
-                  class="truncate text-base font-semibold text-ink-strong dark:text-white"
+                  class="min-w-0 break-words text-base font-semibold text-ink-strong dark:text-white"
                 >
                   {{ plugin.name }}
                 </h3>
@@ -123,7 +120,7 @@
             </div>
             <button
               type="button"
-              class="btn btn-secondary btn-sm"
+              class="btn btn-ghost btn-sm"
               @click="openConfiguration(plugin)"
             >
               <Icon name="cog" size="sm" />
@@ -131,12 +128,12 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-1 gap-x-6 gap-y-4 p-5 md:grid-cols-2">
-            <div>
+          <div class="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+            <div class="min-w-0">
               <p class="text-xs font-medium uppercase text-ink-muted">
                 {{ t("admin.plugins.compatibility") }}
               </p>
-              <div class="mt-2 flex items-center gap-2">
+              <div class="mt-2 flex flex-wrap items-center gap-2">
                 <span
                   class="rounded px-2 py-0.5 text-xs font-medium"
                   :class="compatibilityClass(plugin.compatibility.status)"
@@ -148,7 +145,7 @@
                 }}</span>
               </div>
               <dl
-                class="mt-3 grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-xs"
+                class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs"
               >
                 <dt class="text-ink-muted">
                   {{ t("admin.plugins.currentVersion") }}
@@ -171,7 +168,7 @@
               </dl>
             </div>
 
-            <div>
+            <div class="min-w-0">
               <p class="text-xs font-medium uppercase text-ink-muted">
                 {{ t("admin.plugins.runtime") }}
               </p>
@@ -223,6 +220,7 @@
                 >
               </label>
               <input
+                :aria-label="t('admin.plugins.rollout') + ': ' + plugin.name"
                 :value="rolloutValues[plugin.id] ?? currentRollout(plugin)"
                 type="range"
                 min="1"
@@ -236,12 +234,12 @@
           </div>
 
           <div
-            class="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4 dark:border-line"
+            class="flex flex-wrap items-center gap-2"
           >
             <button
               type="button"
-              class="btn btn-secondary btn-sm"
-              :disabled="busyID === plugin.id"
+              class="btn btn-ghost btn-sm"
+              :disabled="busyID !== null"
               @click="testPlugin(plugin)"
             >
               <Icon name="beaker" size="sm" />
@@ -250,9 +248,9 @@
             <button
               v-if="hasEnabledBinding(plugin)"
               type="button"
-              class="btn btn-secondary btn-sm"
-              :disabled="busyID === plugin.id"
-              @click="disablePlugin(plugin)"
+              class="btn btn-ghost btn-sm"
+              :disabled="busyID !== null"
+              @click="requestPluginAction('disable', plugin)"
             >
               <Icon name="ban" size="sm" />
               {{ t("admin.plugins.disable") }}
@@ -262,7 +260,7 @@
               type="button"
               class="btn btn-primary btn-sm"
               :disabled="
-                busyID === plugin.id ||
+                busyID !== null ||
                 plugin.state === 'starting' ||
                 !plugin.compatibility.compatible
               "
@@ -274,8 +272,8 @@
             <button
               type="button"
               class="btn btn-danger btn-sm"
-              :disabled="busyID === plugin.id || hasEnabledBinding(plugin)"
-              @click="uninstallPlugin(plugin)"
+              :disabled="busyID !== null || hasEnabledBinding(plugin)"
+              @click="requestPluginAction('uninstall', plugin)"
             >
               <Icon name="trash" size="sm" />
               {{ t("admin.plugins.uninstall") }}
@@ -327,6 +325,16 @@
         </div>
       </BaseDialog>
 
+      <ConfirmDialog
+        :show="pluginAction !== null"
+        :title="pluginAction ? t(`admin.plugins.${pluginAction.kind}`) : ''"
+        :message="pluginAction ? t(pluginAction.kind === 'enable' ? 'admin.plugins.confirmUntested' : pluginAction.kind === 'disable' ? 'admin.plugins.confirmDisable' : 'admin.plugins.confirmUninstall') : ''"
+        :danger="pluginAction?.kind === 'uninstall'"
+        @confirm="confirmPluginAction"
+        @cancel="pluginAction = null"
+      >
+        <p v-if="pluginAction" class="text-sm font-medium text-ink-strong [overflow-wrap:anywhere]">{{ pluginAction.plugin.name }} · v{{ pluginAction.plugin.version }}</p>
+      </ConfirmDialog>
       <TotpStepUpDialog :controller="pluginStepUp" />
     </div>
   </AppLayout>
@@ -343,6 +351,7 @@ import {
 import { useAppStore } from "@/stores";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
+import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import Icon from "@/components/icons/Icon.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import {
@@ -370,6 +379,7 @@ const plugins = ref<PluginInstallation[]>([]);
 const loading = ref(false);
 const uploading = ref(false);
 const busyID = ref<number | null>(null);
+const pluginAction = ref<{ kind: 'enable' | 'disable' | 'uninstall'; plugin: PluginInstallation; rollout: number } | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const rolloutValues = ref<Record<number, number>>({});
 const configPlugin = ref<PluginInstallation | null>(null);
@@ -455,18 +465,33 @@ function setRollout(id: number, event: Event): void {
   rolloutValues.value[id] = Math.min(100, Math.max(1, value));
 }
 
-async function enablePlugin(plugin: PluginInstallation): Promise<void> {
-  let acceptUntested = false;
-  if (!plugin.compatibility.tested) {
-    acceptUntested = window.confirm(t("admin.plugins.confirmUntested"));
-    if (!acceptUntested) return;
+function requestPluginAction(kind: 'enable' | 'disable' | 'uninstall', plugin: PluginInstallation) {
+  if (busyID.value !== null || pluginAction.value) return;
+  pluginAction.value = { kind, plugin, rollout: rolloutValues.value[plugin.id] || 100 };
+}
+
+async function confirmPluginAction() {
+  const action = pluginAction.value;
+  if (!action || busyID.value !== null) return;
+  // Close this dialog before the step-up controller opens its own challenge.
+  pluginAction.value = null;
+  if (action.kind === 'enable') await enablePlugin(action.plugin, true, action.rollout);
+  else if (action.kind === 'disable') await disablePlugin(action.plugin);
+  else await uninstallPlugin(action.plugin);
+}
+
+async function enablePlugin(plugin: PluginInstallation, acceptUntested = false, rollout = rolloutValues.value[plugin.id] || 100): Promise<void> {
+  if (busyID.value !== null) return;
+  if (!plugin.compatibility.tested && !acceptUntested) {
+    requestPluginAction('enable', plugin);
+    return;
   }
   busyID.value = plugin.id;
   try {
     await pluginStepUp.run(() =>
       adminAPI.plugins.enable(
         plugin.id,
-        rolloutValues.value[plugin.id] || 100,
+        rollout,
         acceptUntested,
       ),
     );
@@ -480,7 +505,7 @@ async function enablePlugin(plugin: PluginInstallation): Promise<void> {
 }
 
 async function disablePlugin(plugin: PluginInstallation): Promise<void> {
-  if (!window.confirm(t("admin.plugins.confirmDisable"))) return;
+  if (busyID.value !== null) return;
   busyID.value = plugin.id;
   try {
     await pluginStepUp.run(() => adminAPI.plugins.disable(plugin.id));
@@ -494,7 +519,7 @@ async function disablePlugin(plugin: PluginInstallation): Promise<void> {
 }
 
 async function uninstallPlugin(plugin: PluginInstallation): Promise<void> {
-  if (!window.confirm(t("admin.plugins.confirmUninstall"))) return;
+  if (busyID.value !== null) return;
   busyID.value = plugin.id;
   try {
     await pluginStepUp.run(() => adminAPI.plugins.remove(plugin.id));
@@ -508,6 +533,7 @@ async function uninstallPlugin(plugin: PluginInstallation): Promise<void> {
 }
 
 async function testPlugin(plugin: PluginInstallation): Promise<void> {
+  if (busyID.value !== null) return;
   busyID.value = plugin.id;
   try {
     const result = await pluginStepUp.run(() =>

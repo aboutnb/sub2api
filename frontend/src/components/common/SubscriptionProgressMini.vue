@@ -7,13 +7,13 @@
       ref="triggerRef"
       type="button"
       @click="toggleTooltip"
-      class="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-purple-50 px-3 py-1.5 leading-tight transition-colors hover:bg-purple-100 dark:bg-purple-900/20 dark:hover:bg-purple-900/30"
+      class="nav-action flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 px-2 py-1.5 leading-tight"
       :title="t('subscriptionProgress.viewDetails')"
       :aria-label="t('subscriptionProgress.viewDetails')"
       :aria-expanded="tooltipOpen"
       aria-controls="subscription-progress-popover"
     >
-      <Icon name="creditCard" size="sm" class="text-purple-600 dark:text-purple-400" />
+      <Icon name="calendar" size="md" aria-hidden="true" />
       <div class="flex items-center gap-1.5">
         <!-- Combined progress indicator -->
         <div class="flex items-center gap-0.5">
@@ -24,7 +24,7 @@
             :class="getProgressDotClass(sub)"
           ></div>
         </div>
-        <span class="text-xs font-medium leading-tight text-purple-700 dark:text-purple-300">
+        <span class="text-xs font-medium leading-tight text-ink">
           {{ activeSubscriptions.length }}
         </span>
       </div>
@@ -35,11 +35,11 @@
       v-else
       to="/subscriptions"
       data-testid="subscription-shortcut-empty"
-      class="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl bg-purple-50 px-3 text-sm font-semibold leading-tight text-purple-700 transition-colors hover:bg-purple-100 dark:bg-purple-900/20 dark:text-purple-300 dark:hover:bg-purple-900/30"
+      class="nav-action flex min-h-11 min-w-11 items-center justify-center gap-2 px-2 text-sm font-medium leading-tight"
       :title="t('nav.mySubscriptions')"
       :aria-label="t('nav.mySubscriptions')"
     >
-      <Icon name="creditCard" size="sm" class="text-purple-600 dark:text-purple-400" />
+      <Icon name="calendar" size="md" aria-hidden="true" />
       <span class="hidden sm:inline">{{ t('nav.mySubscriptions') }}</span>
     </router-link>
 
@@ -48,7 +48,7 @@
       <div
         v-if="tooltipOpen"
         id="subscription-progress-popover"
-        class="subscription-progress-popover absolute right-0 z-50 mt-2 w-[340px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-line bg-white shadow-xl dark:border-line dark:bg-surface"
+        class="subscription-progress-popover absolute right-0 z-50 mt-1 w-[340px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-lg border border-line bg-surface"
         role="region"
         aria-labelledby="subscription-progress-title"
       >
@@ -67,13 +67,13 @@
             :key="subscription.id"
             class="border-b border-line p-3 last:border-b-0 dark:border-line/50"
           >
-            <div class="mb-2 flex items-center justify-between">
-              <span class="text-sm font-medium text-ink-strong dark:text-white">
+            <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <span class="min-w-0 break-words text-sm font-medium text-ink-strong [overflow-wrap:anywhere]">
                 {{ subscription.group?.name || `Group #${subscription.group_id}` }}
               </span>
               <span
                 v-if="subscriptionExpirationEnabled && subscription.expires_at"
-                class="text-xs"
+                class="shrink-0 text-xs"
                 :class="getDaysRemainingClass(subscription.expires_at)"
               >
                 {{ formatDaysRemaining(subscription.expires_at) }}
@@ -88,7 +88,7 @@
               <!-- Unlimited subscription badge -->
               <div
                 v-if="isUnlimited(subscription)"
-                class="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 dark:border-emerald-800 dark:bg-emerald-900/20"
+                class="flex items-center gap-2 py-1 text-emerald-700 dark:text-emerald-300"
               >
                 <span class="text-lg text-emerald-600 dark:text-emerald-400">∞</span>
                 <span class="text-xs font-medium text-emerald-700 dark:text-emerald-300">
@@ -99,12 +99,12 @@
               <!-- Progress bars for limited subscriptions -->
               <template v-else>
                 <div v-if="subscription.group?.daily_limit_usd" class="flex items-center gap-2">
-                  <span class="w-8 flex-shrink-0 text-[10px] text-ink-muted">{{
+                  <span class="w-10 flex-shrink-0 text-xs text-ink-muted">{{
                     t('subscriptionProgress.daily')
                   }}</span>
-                  <div class="h-1.5 min-w-0 flex-1 rounded-full bg-line dark:bg-line-strong">
+                  <div class="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-muted" role="progressbar" :aria-label="`${subscription.group?.name || subscription.group_id} ${t('subscriptionProgress.daily')}`" :aria-valuenow="parseFloat(getProgressWidth(subscription.daily_usage_usd, subscription.group?.daily_limit_usd))" :aria-valuemin="0" :aria-valuemax="100">
                     <div
-                      class="h-1.5 rounded-full transition-all"
+                      class="h-1.5 rounded-full transition-[width] motion-reduce:transition-none"
                       :class="
                         getProgressBarClass(
                           subscription.daily_usage_usd,
@@ -119,7 +119,7 @@
                       }"
                     ></div>
                   </div>
-                  <span class="w-24 flex-shrink-0 text-right text-[10px] text-ink-muted">
+                  <span class="w-28 max-w-[45%] shrink-0 text-right text-xs tabular-nums text-ink-muted [overflow-wrap:anywhere]">
                     {{
                       formatUsage(subscription.daily_usage_usd, subscription.group?.daily_limit_usd)
                     }}
@@ -127,12 +127,12 @@
                 </div>
 
                 <div v-if="subscription.group?.weekly_limit_usd" class="flex items-center gap-2">
-                  <span class="w-8 flex-shrink-0 text-[10px] text-ink-muted">{{
+                  <span class="w-10 flex-shrink-0 text-xs text-ink-muted">{{
                     t('subscriptionProgress.weekly')
                   }}</span>
-                  <div class="h-1.5 min-w-0 flex-1 rounded-full bg-line dark:bg-line-strong">
+                  <div class="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-muted" role="progressbar" :aria-label="`${subscription.group?.name || subscription.group_id} ${t('subscriptionProgress.weekly')}`" :aria-valuenow="parseFloat(getProgressWidth(subscription.weekly_usage_usd, subscription.group?.weekly_limit_usd))" :aria-valuemin="0" :aria-valuemax="100">
                     <div
-                      class="h-1.5 rounded-full transition-all"
+                      class="h-1.5 rounded-full transition-[width] motion-reduce:transition-none"
                       :class="
                         getProgressBarClass(
                           subscription.weekly_usage_usd,
@@ -147,7 +147,7 @@
                       }"
                     ></div>
                   </div>
-                  <span class="w-24 flex-shrink-0 text-right text-[10px] text-ink-muted">
+                  <span class="w-28 max-w-[45%] shrink-0 text-right text-xs tabular-nums text-ink-muted [overflow-wrap:anywhere]">
                     {{
                       formatUsage(subscription.weekly_usage_usd, subscription.group?.weekly_limit_usd)
                     }}
@@ -155,12 +155,12 @@
                 </div>
 
                 <div v-if="subscription.group?.monthly_limit_usd" class="flex items-center gap-2">
-                  <span class="w-8 flex-shrink-0 text-[10px] text-ink-muted">{{
+                  <span class="w-10 flex-shrink-0 text-xs text-ink-muted">{{
                     t('subscriptionProgress.monthly')
                   }}</span>
-                  <div class="h-1.5 min-w-0 flex-1 rounded-full bg-line dark:bg-line-strong">
+                  <div class="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-muted" role="progressbar" :aria-label="`${subscription.group?.name || subscription.group_id} ${t('subscriptionProgress.monthly')}`" :aria-valuenow="parseFloat(getProgressWidth(subscription.monthly_usage_usd, subscription.group?.monthly_limit_usd))" :aria-valuemin="0" :aria-valuemax="100">
                     <div
-                      class="h-1.5 rounded-full transition-all"
+                      class="h-1.5 rounded-full transition-[width] motion-reduce:transition-none"
                       :class="
                         getProgressBarClass(
                           subscription.monthly_usage_usd,
@@ -175,7 +175,7 @@
                       }"
                     ></div>
                   </div>
-                  <span class="w-24 flex-shrink-0 text-right text-[10px] text-ink-muted">
+                  <span class="w-28 max-w-[45%] shrink-0 text-right text-xs tabular-nums text-ink-muted [overflow-wrap:anywhere]">
                     {{
                       formatUsage(
                         subscription.monthly_usage_usd,
@@ -193,7 +193,7 @@
           <router-link
             to="/subscriptions"
             @click="closeTooltip"
-            class="block w-full py-1 text-center text-xs text-primary-600 hover:underline dark:text-primary-400"
+            class="flex min-h-11 w-full items-center justify-center rounded py-1 text-center text-sm text-primary-600 hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-primary-400"
           >
             {{ t('subscriptionProgress.viewAll') }}
           </router-link>
@@ -271,7 +271,7 @@ function getProgressDotClass(sub: UserSubscription): string {
   const maxPercentage = getMaxUsagePercentage(sub)
   if (maxPercentage >= 90) return 'bg-red-500'
   if (maxPercentage >= 70) return 'bg-orange-500'
-  return 'bg-green-500'
+  return 'bg-primary-500'
 }
 
 function getProgressBarClass(used: number | undefined, limit: number | null | undefined): string {
@@ -279,12 +279,12 @@ function getProgressBarClass(used: number | undefined, limit: number | null | un
   const percentage = ((used || 0) / limit) * 100
   if (percentage >= 90) return 'bg-red-500'
   if (percentage >= 70) return 'bg-orange-500'
-  return 'bg-green-500'
+  return 'bg-primary-500'
 }
 
 function getProgressWidth(used: number | undefined, limit: number | null | undefined): string {
   if (!limit || limit === 0) return '0%'
-  const percentage = Math.min(((used || 0) / limit) * 100, 100)
+  const percentage = Math.max(0, Math.min(((used || 0) / limit) * 100, 100))
   return `${percentage}%`
 }
 
@@ -365,13 +365,17 @@ onBeforeUnmount(() => {
 <style scoped>
 .dropdown-enter-active,
 .dropdown-leave-active {
-  transition: all 0.2s ease;
+  transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
 .dropdown-enter-from,
 .dropdown-leave-to {
   opacity: 0;
-  transform: scale(0.95) translateY(-4px);
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropdown-enter-active, .dropdown-leave-active { transition: none; }
 }
 
 @media (max-width: 639.98px) {

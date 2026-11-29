@@ -28,6 +28,7 @@ const (
 const openAIWSHTTPBridgeToolStateContextKey = "openai_ws_http_bridge_tool_state"
 
 type openAIWSHTTPBridgeToolState struct {
+	ClientTools   json.RawMessage // declarations before lowering; inherited by an omitted-tools turn
 	ClientMapping apicompat.ResponsesClientToolMapping
 	LoweredTools  json.RawMessage
 }

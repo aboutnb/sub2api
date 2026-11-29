@@ -47,9 +47,12 @@ func RegisterPaymentRoutes(
 	authenticated.Use(panelRateLimiter.Global())
 	{
 		authenticated.GET("/config", paymentHandler.GetPaymentConfig)
+		authenticated.GET("/crypto/:out_trade_no", paymentHandler.GetCryptoCheckout)
 		authenticated.GET("/checkout-info", paymentHandler.GetCheckoutInfo)
 		authenticated.GET("/plans", paymentHandler.GetPlans)
 		authenticated.GET("/limits", paymentHandler.GetLimits)
+		authenticated.GET("/coupons", paymentHandler.ListMyCoupons)
+		authenticated.POST("/coupons/quote", paymentHandler.QuoteCoupon)
 
 		invoices := authenticated.Group("/invoices")
 		{
@@ -110,6 +113,7 @@ func RegisterPaymentRoutes(
 		webhook.POST("/wxpay", webhookHandler.WxpayNotify)
 		webhook.POST("/stripe", webhookHandler.StripeWebhook)
 		webhook.POST("/airwallex", webhookHandler.AirwallexWebhook)
+		webhook.POST("/bepusdt", webhookHandler.BEpusdtNotify)
 	}
 
 	// --- Admin payment endpoints (admin auth) ---
@@ -120,11 +124,27 @@ func RegisterPaymentRoutes(
 	adminGroup.Use(middleware.AdminComplianceGuard(settingService))
 	{
 		// Dashboard
+		collection := adminGroup.Group("/bepusdt")
+		collection.GET("", adminPaymentHandler.GetBEpusdt)
+		collection.POST("/nodes/check", adminPaymentHandler.CheckBEpusdtNodes)
+		collection.PUT("/settings", adminPaymentHandler.SaveBEpusdtSettings)
+		collection.POST("/wallets", adminPaymentHandler.SaveBEpusdtWallet)
+		collection.PUT("/wallets/:id", adminPaymentHandler.SaveBEpusdtWallet)
+		collection.DELETE("/wallets/:id", adminPaymentHandler.DeleteBEpusdtWallet)
+		collection.POST("/rates/sync", adminPaymentHandler.SyncBEpusdtRates)
+		collection.POST("/rates", adminPaymentHandler.SaveBEpusdtRate)
+
 		adminGroup.GET("/dashboard", adminPaymentHandler.GetDashboard)
 
 		// Config
 		adminGroup.GET("/config", adminPaymentHandler.GetConfig)
 		adminGroup.PUT("/config", adminPaymentHandler.UpdateConfig)
+		adminCoupons := adminGroup.Group("/coupons")
+		adminCoupons.GET("/templates", adminPaymentHandler.ListCouponTemplates)
+		adminCoupons.POST("/templates", adminPaymentHandler.SaveCouponTemplate)
+		adminCoupons.PUT("/templates/:id", adminPaymentHandler.SaveCouponTemplate)
+		adminCoupons.POST("/issue", adminPaymentHandler.IssueCoupons)
+		adminCoupons.POST("/:id/revoke", adminPaymentHandler.RevokeCoupon)
 
 		// Orders
 		adminOrders := adminGroup.Group("/orders")

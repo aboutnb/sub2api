@@ -1,8 +1,8 @@
 <template>
-  <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+  <div class="filter-toolbar group-filter-toolbar">
     <!-- Left: Search + Filters -->
-    <div class="flex flex-1 flex-wrap items-center gap-3">
-      <div class="relative w-full sm:w-64">
+    <div class="filter-grid">
+      <div class="relative min-w-0">
         <Icon
           name="search"
           size="md"
@@ -12,6 +12,7 @@
           v-model="search"
           type="text"
           :placeholder="t('admin.channelMonitor.searchPlaceholder')"
+          :aria-label="t('admin.channelMonitor.searchPlaceholder')"
           class="input pl-10"
           @input="$emit('search-input')"
         />
@@ -21,7 +22,8 @@
         v-model="provider"
         :options="providerFilterOptions"
         :placeholder="t('admin.channelMonitor.allProviders')"
-        class="w-44"
+        :aria-label="t('admin.channelMonitor.allProviders')"
+        class="min-w-0"
         @change="$emit('reload')"
       />
 
@@ -29,24 +31,26 @@
         v-model="enabled"
         :options="enabledFilterOptions"
         :placeholder="t('admin.channelMonitor.enabledFilter')"
-        class="w-40"
+        :aria-label="t('admin.channelMonitor.enabledFilter')"
+        class="min-w-0"
         @change="$emit('reload')"
       />
     </div>
 
     <!-- Right: Actions -->
-    <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
+    <div class="filter-actions">
       <button
         @click="$emit('reload')"
         :disabled="loading"
-        class="btn btn-secondary"
+        class="btn btn-ghost btn-icon"
         :title="t('common.refresh')"
+        :aria-label="t('common.refresh')"
       >
         <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
       </button>
       <button
         @click="$emit('manage-templates')"
-        class="btn btn-secondary"
+        class="btn btn-ghost"
         :title="t('admin.channelMonitor.template.manageButton')"
       >
         <Icon name="cog" size="md" class="mr-2" />

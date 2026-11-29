@@ -7,7 +7,7 @@
       :aria-expanded="isOpen"
       aria-haspopup="dialog"
       :aria-controls="popupId"
-      :class="['date-picker-trigger', isOpen && 'date-picker-trigger-open']"
+      :class="['btn btn-secondary date-picker-trigger', isOpen && 'date-picker-trigger-open']"
     >
       <span class="date-picker-icon">
         <Icon name="calendar" size="sm" />
@@ -44,7 +44,7 @@
             type="button"
             @click="selectPreset(preset)"
             :aria-pressed="isPresetActive(preset)"
-            :class="['date-picker-preset', isPresetActive(preset) && 'date-picker-preset-active']"
+            :class="['btn btn-ghost date-picker-preset', isPresetActive(preset) && 'date-picker-preset-active']"
           >
             {{ t(preset.labelKey) }}
           </button>
@@ -84,7 +84,7 @@
 
         <!-- Apply button -->
         <div class="date-picker-actions">
-          <button type="button" @click="apply" class="date-picker-apply">
+          <button type="button" @click="apply" class="btn btn-primary date-picker-apply">
             {{ t('dates.apply') }}
           </button>
         </div>
@@ -412,38 +412,36 @@ onUnmounted(() => {
 
 <style scoped>
 .date-picker-trigger {
-  @apply flex min-h-11 w-full items-center gap-2;
-  @apply rounded-xl px-3 py-2 text-sm font-bold;
-  @apply bg-white dark:bg-surface;
-  @apply border border-line-control;
-  @apply text-ink dark:text-ink-muted;
-  @apply transition-all duration-200;
-  @apply focus:border-brand;
-  @apply hover:border-line-control;
-  @apply cursor-pointer;
+  width: 100%;
+  justify-content: space-between;
 }
 
 .date-picker-trigger-open {
-  @apply border-brand;
+  color: var(--av-color-brand-primary);
 }
 
-.date-picker-icon {
+.date-picker-icon, .date-picker-chevron {
   @apply text-ink-muted dark:text-ink-muted;
+  display: flex;
+  flex-shrink: 0;
+}
+
+.date-picker-trigger :deep(svg) {
+  width: var(--av-button-icon-size, 18px);
+  height: var(--av-button-icon-size, 18px);
 }
 
 .date-picker-value {
-  @apply font-medium;
-}
-
-.date-picker-chevron {
-  @apply text-ink-muted dark:text-ink-muted;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .date-picker-dropdown {
-  @apply bg-white dark:bg-surface;
-  @apply rounded-xl;
-  @apply border border-line-strong;
-  @apply shadow-xl;
+  @apply bg-surface;
+  @apply rounded-lg;
+  @apply border border-line;
   @apply overflow-y-auto overscroll-contain;
 }
 
@@ -451,15 +449,9 @@ onUnmounted(() => {
   @apply grid grid-cols-2 gap-1 p-2;
 }
 
-.date-picker-preset {
-  @apply min-h-9 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium;
-  @apply text-ink dark:text-ink-muted;
-  @apply hover:bg-surface-muted dark:hover:bg-dark-700;
-  @apply transition-colors duration-150;
-}
-
-.date-picker-preset-active {
-  @apply border-brand/30 bg-brand-soft font-semibold text-brand;
+.date-picker-preset.date-picker-preset-active {
+  background: var(--av-color-brand-primary-soft);
+  color: var(--av-color-brand-primary);
 }
 
 .date-picker-divider {
@@ -503,11 +495,6 @@ onUnmounted(() => {
   @apply flex justify-end p-2 pt-0;
 }
 
-.date-picker-apply {
-  @apply btn btn-primary;
-  @apply transition-all duration-150;
-}
-
 /* Dropdown animation */
 .date-picker-dropdown-enter-active,
 .date-picker-dropdown-leave-active {
@@ -518,5 +505,10 @@ onUnmounted(() => {
 .date-picker-dropdown-leave-to {
   opacity: 0;
   transform: translateY(-8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .date-picker-dropdown-enter-active,
+  .date-picker-dropdown-leave-active { transition: none; }
 }
 </style>

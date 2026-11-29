@@ -1,24 +1,24 @@
 <template>
   <BaseDialog :show="show" :title="operation === 'add' ? t('admin.users.deposit') : t('admin.users.withdraw')" width="narrow" @close="$emit('close')">
-    <form v-if="user" id="balance-form" @submit.prevent="handleBalanceSubmit" class="space-y-5">
-      <div class="flex items-center gap-3 rounded-xl bg-surface-muted p-4 dark:bg-surface-muted">
-        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100"><span class="text-lg font-medium text-primary-700">{{ user.email.charAt(0).toUpperCase() }}</span></div>
-        <div class="flex-1"><p class="font-medium text-ink-strong dark:text-gray-100">{{ user.email }}</p><p class="text-sm text-ink-muted dark:text-ink-muted">{{ t('admin.users.currentBalance') }}: ${{ formatBalance(user.balance) }}</p></div>
+    <form v-if="user" id="balance-form" @submit.prevent="handleBalanceSubmit" class="query-controls space-y-5">
+      <div class="flex items-center gap-3 border-b border-line pb-4">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-100"><span class="text-lg font-medium text-primary-700">{{ user.email.charAt(0).toUpperCase() }}</span></div>
+        <div class="min-w-0 flex-1"><p class="break-all font-medium text-ink-strong dark:text-gray-100">{{ user.email }}</p><p class="text-sm tabular-nums text-ink-muted">{{ t('admin.users.currentBalance') }}: ${{ formatBalance(user.balance) }}</p></div>
       </div>
       <div>
-        <label class="input-label">{{ operation === 'add' ? t('admin.users.depositAmount') : t('admin.users.withdrawAmount') }}</label>
+        <label for="admin-balance-amount" class="input-label">{{ operation === 'add' ? t('admin.users.depositAmount') : t('admin.users.withdrawAmount') }}</label>
         <div class="relative flex gap-2">
-          <div class="relative flex-1"><div class="absolute left-3 top-1/2 -translate-y-1/2 font-medium text-ink-muted">$</div><input v-model.number="form.amount" type="number" step="any" min="0" required class="input pl-8" /></div>
-          <button v-if="operation === 'subtract'" type="button" @click="fillAllBalance" class="btn btn-secondary whitespace-nowrap">{{ t('admin.users.withdrawAll') }}</button>
+          <div class="relative min-w-0 flex-1"><div class="absolute left-3 top-1/2 -translate-y-1/2 font-medium text-ink-muted">$</div><input id="admin-balance-amount" v-model.number="form.amount" type="number" step="any" min="0" required class="input pl-8" /></div>
+          <button v-if="operation === 'subtract'" type="button" @click="fillAllBalance" class="btn btn-ghost shrink-0 whitespace-nowrap">{{ t('admin.users.withdrawAll') }}</button>
         </div>
       </div>
-      <div><label class="input-label">{{ t('admin.users.notes') }}</label><textarea v-model="form.notes" rows="3" class="input"></textarea></div>
-      <div v-if="form.amount > 0" class="rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950"><div class="flex items-center justify-between text-sm"><span class="text-ink dark:text-ink-muted">{{ t('admin.users.newBalance') }}:</span><span class="font-bold text-ink-strong dark:text-gray-100">${{ formatBalance(calculateNewBalance()) }}</span></div></div>
+      <div><label for="admin-balance-notes" class="input-label">{{ t('admin.users.notes') }}</label><textarea id="admin-balance-notes" v-model="form.notes" rows="3" class="input"></textarea></div>
+      <div v-if="form.amount > 0" aria-live="polite" class="flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-4 text-sm"><span class="text-ink-muted">{{ t('admin.users.newBalance') }}:</span><span class="break-all text-lg font-semibold tabular-nums text-ink-strong">${{ formatBalance(calculateNewBalance()) }}</span></div>
     </form>
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button @click="$emit('close')" class="btn btn-secondary">{{ t('common.cancel') }}</button>
-        <button type="submit" form="balance-form" :disabled="submitting || !form.amount" class="btn" :class="operation === 'add' ? 'bg-emerald-600 text-white' : 'btn-danger'">{{ submitting ? t('common.saving') : t('common.confirm') }}</button>
+      <div class="flex flex-wrap justify-end gap-3">
+        <button type="button" @click="$emit('close')" class="btn btn-ghost">{{ t('common.cancel') }}</button>
+        <button type="submit" form="balance-form" :disabled="submitting || !form.amount" class="btn" :class="operation === 'add' ? 'btn-primary' : 'btn-danger'">{{ submitting ? t('common.saving') : t('common.confirm') }}</button>
       </div>
     </template>
   </BaseDialog>

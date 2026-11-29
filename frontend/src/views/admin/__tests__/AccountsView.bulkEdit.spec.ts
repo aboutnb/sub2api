@@ -165,7 +165,8 @@ describe('admin AccountsView bulk edit scope', () => {
     probeUpstreamBillingBatch.mockResolvedValue([])
   })
 
-  it('opens bulk edit in filtered-results mode from the bulk actions dropdown', async () => {
+  it.each([0, 1])('opens filtered bulk editing only when the preview contains accounts (total %s)', async (total) => {
+    listAccounts.mockResolvedValue({ items: [], total, page: 1, page_size: 20, pages: total })
     const wrapper = mount(AccountsView, {
       global: {
         stubs: {
@@ -207,8 +208,9 @@ describe('admin AccountsView bulk edit scope', () => {
     await wrapper.get('[data-test="edit-filtered"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('[data-test="bulk-edit-modal"]').attributes('data-show')).toBe('true')
-    expect(wrapper.get('[data-test="bulk-edit-modal"]').attributes('data-target-mode')).toBe('filtered')
+    expect(wrapper.get('[data-test="bulk-edit-modal"]').attributes('data-show')).toBe(String(total > 0))
+    if (total > 0) expect(wrapper.get('[data-test="bulk-edit-modal"]').attributes('data-target-mode')).toBe('filtered')
+    else expect(showError).toHaveBeenCalledWith('empty.noData')
   })
 
   it('renders the created_at column by default', async () => {

@@ -1416,6 +1416,49 @@
     }
   }
 
+  /* Standalone homepage follows the application rose visual language. */
+  .aivoza-home {
+    --av-ink: #4d3740;
+    --av-ink-soft: #7a606d;
+    --av-paper: #fff9fb;
+    --av-paper-strong: #fffdfd;
+    --av-teal: #b46180;
+    --av-teal-dark: #8f3e58;
+    --av-teal-soft: #f9e8ee;
+    --av-coral: #efd0dc;
+    --av-coral-dark: #8f3e58;
+    --av-coral-soft: #fcf0f5;
+    --av-line: #eddee3;
+    --av-title-accent: #a34f6a;
+    --av-cta-heading: #4d3740;
+    --av-cta-copy: #6f4e5e;
+    background: var(--av-paper);
+  }
+  .dark .aivoza-home {
+    --av-ink: #f8ebf1;
+    --av-ink-soft: #bea4b1;
+    --av-paper: #1e181d;
+    --av-paper-strong: #261e24;
+    --av-teal: #e5a3be;
+    --av-teal-dark: #efbbd0;
+    --av-teal-soft: #422835;
+    --av-coral: #503347;
+    --av-coral-dark: #efbbd0;
+    --av-coral-soft: #422835;
+    --av-line: #47343f;
+    --av-title-accent: #e5a3be;
+    --av-cta-heading: #f8ebf1;
+    --av-cta-copy: #e7d3dd;
+  }
+  .aivoza-home :is(.av-brand-mark,.av-button,.av-terminal-frame,.av-terminal,.av-float-card,.av-value-strip,.av-value-icon,.av-feature-card,.av-feature-icon,.av-model-card,.av-model-pixel,.av-step,.av-code-panel,.av-code,.av-cta) {
+    border: 0;
+    box-shadow: none;
+  }
+  .aivoza-home :is(.av-button,.av-feature-card):hover { transform:none; box-shadow:none; }
+  .aivoza-home .av-step::before { border:0; box-shadow:none; }
+  .av-hero::before,.av-hero::after,.av-section-soft::before,.av-section-soft::after,.av-cta::before,.av-cta::after,.av-kicker::before,.av-visual-backdrop { display:none; }
+  .av-float-card { animation:none; }
+
   @media (prefers-reduced-motion: reduce) {
     .aivoza-home *,
     .aivoza-home *::before,

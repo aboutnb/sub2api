@@ -185,6 +185,7 @@ const mountView = () =>
         GroupCapacityBadge: true,
         GroupRateMultipliersModal: true,
         GroupRPMOverridesModal: true,
+        GroupAntiDistillationPanel: true,
         ReasoningEffortPolicyFields: ValidatingFieldStub,
         CodexManifestAccountsField: ValidatingFieldStub,
         PricingEntryCard: true,

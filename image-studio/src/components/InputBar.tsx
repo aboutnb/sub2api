@@ -1374,7 +1374,7 @@ export default function InputBar() {
       <div
         key={img.id}
         data-input-image-index={idx}
-        className={`relative group inline-block h-[52px] w-[52px] shrink-0 self-start transition-opacity ${isImageDragging ? 'opacity-40' : ''}`}
+        className={`relative group inline-flex w-[52px] shrink-0 self-start flex-col items-center gap-1 transition-opacity ${isImageDragging ? 'opacity-40' : ''}`}
         style={{ touchAction: isMaskTarget ? 'auto' : 'none' }}
         draggable={!isMobile}
         onMouseLeave={hideImageHint}
@@ -1448,7 +1448,8 @@ export default function InputBar() {
             {idx + 1}
           </span>
           <button
-            className="absolute inset-0 w-full h-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer z-20 focus:outline-none border-none"
+            type="button"
+            className="absolute inset-0 w-full h-full bg-black/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity flex items-center justify-center cursor-pointer z-20 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white border-none"
             onClick={(e) => {
               e.stopPropagation()
               setLightboxImageId(img.id, inputImages.map((i) => i.id))
@@ -1463,8 +1464,17 @@ export default function InputBar() {
           </button>
         </div>
         {!isMaskTarget && (
-          <span
-            className="absolute right-0 top-0 flex h-5 w-5 translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-red-500 text-white opacity-0 shadow-md transition-opacity hover:bg-red-600 group-hover:opacity-100 z-30"
+          <button
+            type="button"
+            className="studio-quiet-action studio-icon-action studio-danger-action"
+            aria-label={studioText('移除参考图') + ` ${idx + 1}`}
+            title={studioText('移除参考图') + ` ${idx + 1}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onDragStart={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+            }}
             onClick={(e) => {
               e.stopPropagation()
               removeInputImage(idx)
@@ -1473,7 +1483,7 @@ export default function InputBar() {
             <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
             </svg>
-          </span>
+          </button>
         )}
       </div>
     )
@@ -1490,13 +1500,13 @@ export default function InputBar() {
           action: () => clearInputImages(),
         })
       }
-      className="w-[52px] h-[52px] rounded-xl border border-dashed border-gray-300 dark:border-white/[0.08] flex flex-col items-center justify-center gap-0.5 text-gray-400 dark:text-gray-500 hover:text-red-500 hover:border-red-300 hover:bg-red-50/50 dark:hover:bg-red-950/30 transition-all cursor-pointer flex-shrink-0"
+      className="studio-quiet-action studio-danger-action col-span-2 self-center"
       title={maskTargetImage ? '清空遮罩主图、参考图和遮罩' : '清空全部参考图'}
     >
       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
       </svg>
-      <span className="text-[8px] leading-none">{maskTargetImage ? studioText('清空全部') : studioText('清空')}</span>
+      <span>{maskTargetImage ? studioText('清空全部') : studioText('清空')}</span>
     </button>
   )
 
@@ -1652,7 +1662,7 @@ export default function InputBar() {
           {/* 输入框 */}
           <div className={`relative grid${promptExpanded ? ' min-h-0 flex-1' : ''}`}>
             {showAtImageMenu && (
-              <div style={{ left: `${menuLeft}px` }} className="absolute bottom-full z-50 mb-2 w-64 overflow-hidden rounded-2xl border border-gray-200/70 bg-white/95 p-1.5 shadow-xl ring-1 ring-black/5 backdrop-blur-xl dark:border-white/[0.08] dark:bg-gray-900/95 dark:ring-white/10">
+              <div style={{ left: `${menuLeft}px` }} className="studio-menu-surface absolute bottom-full z-50 mb-2 w-64 max-w-full overflow-hidden p-1.5">
                 <div className="px-2 pb-1 pt-0.5 text-[11px] text-gray-400 dark:text-gray-500">选择图片引用</div>
                 <div className="max-h-56 overflow-y-auto custom-scrollbar">
                   {atImageOptions.map((option, optionIndex) => (
@@ -1664,11 +1674,8 @@ export default function InputBar() {
                         selectAtImageOption(option)
                       }}
                       onMouseEnter={() => setAtImageMenuIndex(optionIndex)}
-                      className={`flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs transition-colors ${
-                        optionIndex === atImageMenuIndex
-                          ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300'
-                          : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/[0.06]'
-                        }`}
+                      className="studio-quiet-action studio-menu-action w-full"
+                      aria-pressed={optionIndex === atImageMenuIndex}
                     >
                       <AtImageOptionThumb option={option} />
                       <span className="min-w-0 flex-1 truncate font-medium">{option.label}</span>
@@ -1753,7 +1760,7 @@ export default function InputBar() {
                     setClearPromptHover(false)
                     handleClearPrompt()
                   }}
-                  className="flex items-center justify-center rounded-full p-1 text-gray-400 transition-all duration-200 hover:bg-gray-100 hover:text-gray-600 focus:outline-none dark:hover:bg-white/[0.08] dark:hover:text-gray-200"
+                  className="studio-quiet-action studio-icon-action"
                   aria-label={studioText("清空文本")}
                 >
                   <CloseIcon className="w-3.5 h-3.5" />
@@ -1774,7 +1781,7 @@ export default function InputBar() {
                     setPromptExpanded((expanded) => !expanded)
                     setMobileCollapsed(false)
                   }}
-                  className="flex items-center justify-center rounded-md p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 focus:outline-none dark:hover:bg-white/[0.08] dark:hover:text-gray-200"
+                  className="studio-quiet-action studio-icon-action"
                   aria-label={promptExpanded ? '恢复输入框' : '展开输入框'}
                   aria-pressed={promptExpanded}
                 >
@@ -1799,11 +1806,8 @@ export default function InputBar() {
                   <ButtonTooltip visible={attachHover} text={uploadImageTooltipText} />
                   <button
                     onClick={() => !atImageLimit && fileInputRef.current?.click()}
-                    className={`p-2.5 rounded-xl transition-all shadow-sm ${
-                      atImageLimit
-                        ? 'bg-gray-200 dark:bg-white/[0.04] text-gray-300 dark:text-gray-500 cursor-not-allowed'
-                        : 'bg-gray-200 dark:bg-white/[0.06] hover:bg-gray-300 dark:hover:bg-white/[0.1] text-gray-500 dark:text-gray-300 hover:shadow'
-                    }`}
+                    className="studio-quiet-action studio-icon-action"
+                    disabled={atImageLimit}
                     aria-label={uploadImageTooltipText}
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1820,13 +1824,7 @@ export default function InputBar() {
                   <button
                     onClick={() => activeAgentIsRunning ? stopActiveAgentResponse() : hasSubmitApiConfig ? submitCurrentMode() : setShowSettings(true)}
                     disabled={activeAgentIsRunning ? false : hasSubmitApiConfig ? !canSubmit : false}
-                    className={`p-2.5 rounded-xl transition-all shadow-sm hover:shadow ${
-                      activeAgentIsRunning
-                        ? 'bg-red-500 text-white hover:bg-red-600'
-                        : !hasSubmitApiConfig
-                        ? 'bg-gray-300 dark:bg-white/[0.06] text-white cursor-pointer'
-                        : 'bg-blue-500 text-white hover:bg-blue-600 disabled:bg-gray-300 dark:disabled:bg-white/[0.04] disabled:opacity-50 disabled:cursor-not-allowed'
-                    }`}
+                    className={`studio-quiet-action studio-icon-action ${activeAgentIsRunning ? 'studio-danger-action' : 'studio-primary-action'}`}
                     aria-label={submitButtonAriaLabel}
                     aria-busy={submitting}
                   >
@@ -1865,11 +1863,9 @@ export default function InputBar() {
                         setShowMobileUploadMenu(!showMobileUploadMenu)
                       }
                     }}
-                    className={`p-2.5 rounded-xl transition-all shadow-sm flex-shrink-0 ${
-                      atImageLimit
-                        ? 'bg-gray-200 dark:bg-white/[0.04] text-gray-300 dark:text-gray-500 cursor-not-allowed'
-                        : 'bg-gray-200 dark:bg-white/[0.06] hover:bg-gray-300 dark:hover:bg-white/[0.1] text-gray-500 dark:text-gray-300'
-                    }`}
+                    className="studio-quiet-action studio-icon-action"
+                    disabled={atImageLimit}
+                    aria-expanded={showMobileUploadMenu}
                     aria-label={uploadImageTooltipText}
                   >
                     <svg
@@ -1889,9 +1885,9 @@ export default function InputBar() {
                         className="fixed inset-0 z-40"
                         onClick={() => setShowMobileUploadMenu(false)}
                       />
-                      <div className="absolute bottom-full left-0 mb-2 w-32 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700 overflow-hidden z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
+                      <div className="studio-menu-surface absolute bottom-full left-0 mb-2 w-40 p-1 overflow-hidden z-50 animate-in fade-in duration-150">
                         <button
-                          className="w-full px-4 py-3 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2 transition-colors"
+                          className="studio-quiet-action studio-menu-action w-full"
                           onClick={() => {
                             setShowMobileUploadMenu(false)
                             cameraInputRef.current?.click()
@@ -1904,7 +1900,7 @@ export default function InputBar() {
                           拍照
                         </button>
                         <button
-                          className="w-full px-4 py-3 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2 transition-colors"
+                          className="studio-quiet-action studio-menu-action w-full"
                           onClick={() => {
                             setShowMobileUploadMenu(false)
                             fileInputRef.current?.click()
@@ -1928,13 +1924,7 @@ export default function InputBar() {
                     disabled={activeAgentIsRunning ? false : hasSubmitApiConfig ? !canSubmit : false}
                     aria-label={submitButtonAriaLabel}
                     aria-busy={submitting}
-                    className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium transition-all shadow-sm ${
-                      activeAgentIsRunning
-                        ? 'bg-red-500 text-white hover:bg-red-600'
-                        : !hasSubmitApiConfig
-                        ? 'bg-gray-300 dark:bg-white/[0.06] text-white cursor-pointer'
-                        : 'bg-blue-500 text-white hover:bg-blue-600 disabled:bg-gray-300 dark:disabled:bg-white/[0.04] disabled:opacity-50 disabled:cursor-not-allowed'
-                    }`}
+                    className={`studio-quiet-action w-full ${activeAgentIsRunning ? 'studio-danger-action' : 'studio-primary-action'}`}
                   >
                     {activeAgentIsRunning ? (
                       <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">

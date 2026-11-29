@@ -1,5 +1,6 @@
 export default {
   registrationProtection: {
+    sections: { quotas: '成功注册配额', failures: '失败重试与封禁', observation: '异常来源观察' },
     releaseSourceHint: '解除本条来源临时限制并清除对应失败计数。成功注册配额和其他有效限制保持不变，操作会记录在安全审计中。',
     title: '注册防护', description: '按注册来源控制批量建号，集中查看风险记录与账号限制。不会限制已有用户登录或更改余额。',
     tabs: { settings: '防护配置', sources: '来源记录', accounts: '风险账号' },

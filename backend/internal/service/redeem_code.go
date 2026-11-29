@@ -15,6 +15,7 @@ const (
 )
 
 type RedeemCode struct {
+	AutoCredit *AutoCreditBalanceHistory
 	ID        int64
 	Code      string
 	Type      string

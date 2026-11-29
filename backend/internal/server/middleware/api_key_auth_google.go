@@ -67,7 +67,16 @@ func apiKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			return
 		}
 
-		apiKey, err := apiKeyService.GetByKey(c.Request.Context(), apiKeyString)
+		apiKey, release, lookupPerformed, rejected, err := admitKeyCredential(c, apiKeyString, apiKeyService.RefreshQueuedKey, GoogleErrorWriter)
+		if rejected {
+			return
+		}
+		if release != nil {
+			defer release()
+		}
+		if !lookupPerformed {
+			apiKey, err = apiKeyService.GetByKey(c.Request.Context(), apiKeyString)
+		}
 		if err != nil {
 			if errors.Is(err, service.ErrAPIKeyNotFound) {
 				recordInvalidAuthFailure(c, apiKeyService)

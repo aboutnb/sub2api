@@ -51,7 +51,9 @@ export async function getById(id: number): Promise<ApiKey> {
  * @returns Created API key
  */
 export async function create(payload: CreateApiKeyRequest): Promise<ApiKey> {
-  const { data } = await apiClient.post<ApiKey>('/keys', payload)
+  const { data } = await apiClient.post<ApiKey>('/keys', payload, {
+    headers: { 'Idempotency-Key': crypto.randomUUID() }
+  })
   return data
 }
 
@@ -118,6 +120,12 @@ export async function toggleStatus(id: number, status: 'active' | 'inactive'): P
 }
 
 export const keysAPI = {
+  rotate: async (id: number, verification: { password?: string; totp_code?: string }): Promise<ApiKey> => {
+    const { data } = await apiClient.post<ApiKey>(`/keys/${id}/rotate`, verification, {
+      headers: { 'Idempotency-Key': crypto.randomUUID() }
+    })
+    return data
+  },
   list,
   getById,
   create,

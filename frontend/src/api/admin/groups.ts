@@ -21,6 +21,17 @@ export interface LiveCapability {
   reason?: string
 }
 
+export interface GroupAntiDistillationConfig {
+  enabled: boolean
+  pause_minutes: number
+  low_token_enabled: boolean
+  low_token_threshold: number
+  low_token_sample_count: number
+  low_token_min_samples: number
+  low_token_window_minutes: number
+  probe_api_key_id: number
+}
+
 /**
  * List all groups with pagination
  * @param page - Page number (default: 1)
@@ -59,9 +70,10 @@ export async function list(
  * @param platform - Optional platform filter
  * @returns List of all active groups
  */
-export async function getAll(platform?: GroupPlatform): Promise<AdminGroup[]> {
+export async function getAll(platform?: GroupPlatform, signal?: AbortSignal): Promise<AdminGroup[]> {
   const { data } = await apiClient.get<AdminGroup[]>('/admin/groups/all', {
-    params: platform ? { platform } : undefined
+    params: platform ? { platform } : undefined,
+    signal
   })
   return data
 }
@@ -117,6 +129,16 @@ export async function getModelAllowlistCandidates(
     }
   )
   return data.models || []
+}
+
+export async function getAntiDistillation(id: number): Promise<GroupAntiDistillationConfig> {
+  const { data } = await apiClient.get<GroupAntiDistillationConfig>(`/admin/groups/${id}/anti-distillation`)
+  return data
+}
+
+export async function saveAntiDistillation(id: number, config: GroupAntiDistillationConfig): Promise<GroupAntiDistillationConfig> {
+  const { data } = await apiClient.put<GroupAntiDistillationConfig>(`/admin/groups/${id}/anti-distillation`, config)
+  return data
 }
 
 /**
@@ -478,6 +500,8 @@ export const groupsAPI = {
   getLiveCapability,
   getById,
   getModelAllowlistCandidates,
+  getAntiDistillation,
+  saveAntiDistillation,
   create,
   duplicate,
   update,

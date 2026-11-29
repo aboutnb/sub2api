@@ -15,7 +15,7 @@
 
     <!-- Detail content -->
     <div v-else-if="detail" class="space-y-4 text-sm">
-      <div class="grid grid-cols-2 gap-x-6 gap-y-3">
+      <div class="grid grid-cols-1 gap-x-6 gap-y-3 break-words sm:grid-cols-2 [&>div]:min-w-0">
         <!-- Time -->
         <div>
           <span class="font-medium text-ink-muted dark:text-ink-muted">{{ t('usage.errors.time') }}</span>
@@ -64,7 +64,7 @@
       <!-- Error Body -->
       <div v-if="detail.error_body">
         <span class="font-medium text-ink-muted dark:text-ink-muted">{{ t('usage.errors.detail.responseBody') }}</span>
-        <pre class="mt-1 overflow-auto max-h-[40vh] whitespace-pre-wrap break-all rounded-lg bg-surface-muted dark:bg-canvas border border-line dark:border-line p-3 text-xs text-ink-strong dark:text-ink-strong">{{ detail.error_body }}</pre>
+        <pre tabindex="0" role="region" :aria-label="t('usage.errors.detail.responseBody')" class="mt-1 max-h-[40vh] overflow-auto whitespace-pre-wrap break-all border-y border-line bg-surface-muted p-3 text-xs text-ink-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:bg-canvas">{{ detail.error_body }}</pre>
       </div>
     </div>
   </BaseDialog>

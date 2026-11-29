@@ -495,6 +495,8 @@ export default {
     // Users
     users: {
       rechargeBonusEnabled: 'Participate in recharge promotions',
+      defaultModelPricing: 'Use default model prices (keep user multiplier)',
+      defaultModelPricingHint: 'Bypass group and channel model overrides when a default price exists. Otherwise retain configured pricing instead of billing at zero.',
       rechargeBonusHint: 'When disabled, new recharge orders receive no bonus or discount. Existing orders are unchanged.',
       bonusWriteoff: {
         previous: 'Previous page', next: 'Next page',
@@ -873,7 +875,7 @@ export default {
       duplicateFailed: 'Failed to duplicate group',
       sortOrder: 'Sort',
       columnSettings: 'Column Settings',
-      sortOrderHint: 'Drag groups to adjust display order, groups at the top will be displayed first',
+      sortOrderHint: 'Drag the left handle or use Move up and Move down. Save to apply the order.',
       sortOrderUpdated: 'Sort order updated',
       failedToUpdateSortOrder: 'Failed to update sort order',
       allPlatforms: 'All Platforms',
@@ -1105,6 +1107,16 @@ export default {
         notConfigured: 'Not configured'
       },
       videoPricing: {
+        h3Enable: 'Enable MiniMax-H3 video',
+        h3Mode: 'Billing mode',
+        h3PerSecond: 'Per second',
+        h3PerRequest: 'Per request',
+        h3Seconds: 'Video duration per request (1–15 seconds)',
+        h3SecondPrice: 'Price per second (USD/s)',
+        h3RequestPrice: 'Price per request (USD/request)',
+        h3Hint: 'Uniform USD pricing across resolutions. Final cost = base cost × current group multiplier. Successful jobs are settled when results are queried; failed jobs are not charged.',
+        h3DurationHint: 'Per-request billing only accepts the configured duration. Other durations are rejected before submission to the upstream.',
+        h3Preview: 'Current group multiplier {multiplier}, final price {price}',
         title: 'Video Generation Pricing',
         description:
           'Configure Grok video generation prices in USD per second of output video. Leave empty to use the default per-second rates (grok-imagine-video: $0.05/s 480p, $0.07/s 720p; video-1.5: $0.08/s 480p, $0.14/s 720p, $0.25/s 1080p).',
@@ -1144,6 +1156,19 @@ export default {
         pricePerCallHint:
           'Leave empty to use the default $0.01 per call (official pricing: $10 per 1,000 calls); 0 means free. The group rate multiplier is applied on top.',
         finalPricePreview: 'Per-call price after current multiplier: {price}'
+      },
+      antiDistillation: {
+        title: 'Low-cache and low-token probe protection',
+        description: 'Counts successful OpenAI text requests with confirmed usage across synchronous, streaming, and WebSocket turns. Reaching the low-flow threshold temporarily blocks new requests only for that user in this group; it never disables or changes API key status, and the pause expires automatically. A single probe does not trigger it. A dedicated probe key ID bypasses the pause and is excluded from risk samples.',
+        enabled: 'Enable protection',
+        pauseMinutes: 'Anomaly cooldown (minutes, default 120)',
+        lowTokenEnabled: 'Detect repeated low-flow requests',
+        lowTokenThreshold: 'Count as low-flow when input or output is below this token count',
+        probeAPIKeyID: 'Dedicated probe API key ID (0 disables exemption)',
+        lowTokenSampleCount: 'Recent request sample count',
+        lowTokenMinSamples: 'Low-flow requests required before blocking',
+        lowTokenWindowMinutes: 'Sampling window (minutes)',
+        saved: 'Protection settings saved'
       },
       peakRate: {
         enable: 'Enable peak rate multiplier',

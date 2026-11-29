@@ -391,19 +391,16 @@ function cancelDelete() {
 </script>
 
 <template>
-  <div class="rounded-2xl border-2 border-line bg-white p-6 shadow-card dark:border-line dark:bg-surface">
-    <div class="mb-4 flex flex-wrap items-start justify-between gap-3 sm:gap-4">
-      <div>
-        <h3 class="text-sm font-bold text-ink-strong dark:text-white">{{ t('admin.ops.alertRules.title') }}</h3>
-        <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.ops.alertRules.description') }}</p>
-      </div>
+  <div class="min-w-0">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+      <p class="text-xs text-ink-muted">{{ t('admin.ops.alertRules.description') }}</p>
 
       <div class="flex items-center gap-2">
         <button class="btn btn-sm btn-primary" :disabled="loading" @click="openCreate">
           {{ t('admin.ops.alertRules.create') }}
         </button>
         <button
-          class="flex items-center gap-1.5 rounded-lg bg-surface-muted px-3 py-1.5 text-xs font-bold text-ink transition-colors hover:bg-line disabled:cursor-not-allowed disabled:opacity-50 dark:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-600"
+          class="btn btn-sm btn-ghost"
           :disabled="loading"
           @click="load"
         >
@@ -419,12 +416,12 @@ function cancelDelete() {
       {{ t('admin.ops.alertRules.loading') }}
     </div>
 
-    <div v-else-if="sortedRules.length === 0" class="rounded-xl border border-dashed border-line p-8 text-center text-sm text-ink-muted dark:border-line dark:text-ink-muted">
+    <div v-else-if="sortedRules.length === 0" class="py-8 text-center text-sm text-ink-muted">
       {{ t('admin.ops.alertRules.empty') }}
     </div>
 
-    <div v-else class="max-h-[520px] overflow-hidden rounded-xl border border-line dark:border-line">
-      <div class="max-h-[520px] overflow-y-auto">
+    <div v-else class="max-h-[520px] overflow-hidden border-y border-line">
+      <div class="max-h-[520px] overflow-auto">
         <div v-if="!isDesktopViewport" class="divide-y divide-line dark:divide-line">
           <div v-for="row in sortedRules" :key="row.id" class="space-y-2 p-4">
             <div class="flex items-start justify-between gap-2">
@@ -446,8 +443,8 @@ function cancelDelete() {
                 {{ row.enabled ? t('common.enabled') : t('common.disabled') }}
               </span>
               <div class="flex items-center gap-2">
-                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{ t('common.edit') }}</button>
-                <button class="btn btn-sm btn-danger" @click="requestDelete(row)">{{ t('common.delete') }}</button>
+                <button class="btn btn-sm btn-ghost" @click="openEdit(row)">{{ t('common.edit') }}</button>
+                <button class="btn btn-ghost text-danger" @click="requestDelete(row)">{{ t('common.delete') }}</button>
               </div>
             </div>
             <div v-if="row.updated_at" class="text-[10px] text-ink-muted">
@@ -498,8 +495,8 @@ function cancelDelete() {
                 {{ row.enabled ? t('common.enabled') : t('common.disabled') }}
               </td>
               <td class="whitespace-nowrap px-4 py-3 text-right text-xs">
-                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{ t('common.edit') }}</button>
-                <button class="ml-2 btn btn-sm btn-danger" @click="requestDelete(row)">{{ t('common.delete') }}</button>
+                <button class="btn btn-sm btn-ghost" @click="openEdit(row)">{{ t('common.edit') }}</button>
+                <button class="ml-2 btn btn-ghost text-danger" @click="requestDelete(row)">{{ t('common.delete') }}</button>
               </td>
             </tr>
           </tbody>
@@ -596,15 +593,15 @@ function cancelDelete() {
             <input v-model.number="draft!.cooldown_minutes" class="input" type="number" min="0" max="1440" />
           </div>
 
-          <div class="flex items-center justify-between rounded-xl bg-surface-muted px-4 py-3 dark:bg-surface/50 md:col-span-2">
+          <label class="flex min-h-11 cursor-pointer items-center justify-between gap-3 border-t border-line py-3 md:col-span-2">
             <span class="text-xs font-bold text-ink dark:text-gray-200">{{ t('admin.ops.alertRules.form.enabled') }}</span>
             <input v-model="draft!.enabled" type="checkbox" class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500" />
-          </div>
+          </label>
 
-          <div class="flex items-center justify-between rounded-xl bg-surface-muted px-4 py-3 dark:bg-surface/50 md:col-span-2">
+          <label class="flex min-h-11 cursor-pointer items-center justify-between gap-3 border-t border-line py-3 md:col-span-2">
             <span class="text-xs font-bold text-ink dark:text-gray-200">{{ t('admin.ops.alertRules.form.notifyEmail') }}</span>
             <input v-model="draft!.notify_email" type="checkbox" class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500" />
-          </div>
+          </label>
         </div>
       </div>
 

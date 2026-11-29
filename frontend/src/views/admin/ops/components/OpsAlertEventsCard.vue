@@ -368,27 +368,39 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
 </script>
 
 <template>
-  <div class="rounded-2xl border-2 border-line bg-white p-6 shadow-card dark:border-line dark:bg-surface">
-    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+  <div class="min-w-0 border-t border-line py-5">
+    <div class="mb-4 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
       <div>
         <h3 class="text-sm font-bold text-ink-strong dark:text-white">{{ t('admin.ops.alertEvents.title') }}</h3>
         <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.ops.alertEvents.description') }}</p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <Select :model-value="timeRange" :options="timeRangeOptions" class="w-[120px]" @change="timeRange = String($event || '24h')" />
-        <Select :model-value="severity" :options="severityOptions" class="w-[88px]" @change="severity = String($event || '')" />
-        <Select :model-value="status" :options="statusOptions" class="w-[110px]" @change="status = String($event || '')" />
-        <Select :model-value="emailSent" :options="emailSentOptions" class="w-[110px]" @change="emailSent = String($event || '')" />
+      <div class="query-controls grid min-w-0 grid-cols-2 items-end gap-3 sm:grid-cols-[repeat(4,minmax(0,1fr))_auto] xl:w-[620px]">
+        <div class="min-w-0">
+          <p class="mb-1 text-xs text-ink-muted">{{ t('admin.ops.alertEvents.range') }}</p>
+          <Select :model-value="timeRange" :options="timeRangeOptions" :aria-label="t('admin.ops.alertEvents.range')" @change="timeRange = String($event || '24h')" />
+        </div>
+        <div class="min-w-0">
+          <p class="mb-1 text-xs text-ink-muted">{{ t('admin.ops.alertEvents.table.severity') }}</p>
+          <Select :model-value="severity" :options="severityOptions" :aria-label="t('admin.ops.alertEvents.table.severity')" @change="severity = String($event || '')" />
+        </div>
+        <div class="min-w-0">
+          <p class="mb-1 text-xs text-ink-muted">{{ t('admin.ops.alertEvents.table.status') }}</p>
+          <Select :model-value="status" :options="statusOptions" :aria-label="t('admin.ops.alertEvents.table.status')" @change="status = String($event || '')" />
+        </div>
+        <div class="min-w-0">
+          <p class="mb-1 text-xs text-ink-muted">{{ t('admin.ops.alertEvents.emailStatus') }}</p>
+          <Select :model-value="emailSent" :options="emailSentOptions" :aria-label="t('admin.ops.alertEvents.emailStatus')" @change="emailSent = String($event || '')" />
+        </div>
         <button
-          class="flex items-center gap-1.5 rounded-lg bg-surface-muted px-3 py-1.5 text-xs font-bold text-ink transition-colors hover:bg-line disabled:cursor-not-allowed disabled:opacity-50 dark:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-600"
+          type="button"
+          class="btn btn-ghost btn-icon justify-self-end"
+          :aria-label="t('common.refresh')"
+          :title="t('common.refresh')"
           :disabled="loading"
           @click="loadFirstPage"
         >
-          <svg class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          {{ t('common.refresh') }}
+          <Icon name="refresh" size="md" :class="{ 'animate-spin': loading }" />
         </button>
       </div>
     </div>
@@ -401,18 +413,23 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
       {{ t('admin.ops.alertEvents.loading') }}
     </div>
 
-    <div v-else-if="empty" class="rounded-xl border border-dashed border-line p-8 text-center text-sm text-ink-muted dark:border-line dark:text-ink-muted">
+    <div v-else-if="empty" class="py-8 text-center text-sm text-ink-muted">
       {{ t('admin.ops.alertEvents.empty') }}
     </div>
 
-    <div v-else class="overflow-hidden rounded-xl border border-line dark:border-line">
-      <div class="max-h-[600px] overflow-y-auto" @scroll="onScroll">
+    <div v-else class="overflow-hidden border-y border-line">
+      <div class="max-h-[600px] overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500" role="region" tabindex="0" :aria-label="t('admin.ops.alertEvents.title')" @scroll="onScroll">
         <div v-if="!isDesktopViewport" class="divide-y divide-line dark:divide-line">
           <div
             v-for="row in events"
             :key="row.id"
-            class="cursor-pointer space-y-2 p-4 hover:bg-surface-muted dark:hover:bg-dark-700/50"
+            role="button"
+            tabindex="0"
+            :aria-label="row.title || t('admin.ops.alertEvents.detail.title')"
+            class="block w-full space-y-2 px-2 py-3 text-left [overflow-wrap:anywhere] hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500"
             @click="openDetail(row)"
+            @keydown.enter.prevent="openDetail(row)"
+            @keydown.space.prevent="openDetail(row)"
           >
             <div class="flex flex-wrap items-center gap-2">
               <span class="rounded-full px-2 py-1 text-[10px] font-bold" :class="severityBadgeClass(String(row.severity || ''))">
@@ -479,7 +496,7 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-line bg-white dark:divide-line dark:bg-surface">
+          <tbody class="divide-y divide-line dark:divide-line">
             <tr
               v-for="row in events"
               :key="row.id"
@@ -507,7 +524,11 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
                 <span class="font-mono">#{{ row.rule_id }}</span>
               </td>
               <td class="min-w-[260px] px-4 py-3 text-xs text-ink dark:text-gray-200">
-                <div class="font-semibold truncate max-w-[360px]">{{ row.title || '-' }}</div>
+                <button
+                  type="button"
+                  class="btn btn-ghost max-w-[360px] text-left"
+                  @click.stop="openDetail(row)"
+                ><span class="min-w-0 truncate">{{ row.title || '-' }}</span></button>
                 <div v-if="row.description" class="mt-0.5 line-clamp-2 text-[11px] text-ink-muted dark:text-ink-muted">
                   {{ row.description }}
                 </div>
@@ -572,7 +593,7 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
       </div>
 
       <div v-else class="space-y-5">
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
+        <div class="border-b border-line pb-5 [overflow-wrap:anywhere]">
           <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <div class="flex flex-wrap items-center gap-2">
@@ -592,11 +613,13 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
             </div>
 
             <div class="flex flex-wrap gap-2">
-              <div class="flex items-center gap-2 rounded-lg bg-white px-2 py-1 ring-1 ring-line dark:bg-surface dark:ring-line">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[11px] font-bold text-ink dark:text-ink-muted">{{ t('admin.ops.alertEvents.detail.silence') }}</span>
                 <Select
                   :model-value="silenceDuration"
                   :options="silenceDurationOptions"
+                  :aria-label="t('admin.ops.alertEvents.detail.silence')"
+                  :disabled="detailActionLoading"
                   class="w-[110px]"
                   @change="silenceDuration = String($event || '1h')"
                 />
@@ -615,27 +638,27 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
         </div>
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
+            <div class="min-w-0 py-2">
               <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.alertEvents.detail.firedAt') }}</div>
               <div class="mt-1 text-sm font-medium text-ink-strong dark:text-white">{{ formatDateTime(selected.fired_at || selected.created_at) }}</div>
             </div>
-            <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
+            <div class="min-w-0 py-2">
               <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.alertEvents.detail.resolvedAt') }}</div>
               <div class="mt-1 text-sm font-medium text-ink-strong dark:text-white">{{ selected.resolved_at ? formatDateTime(selected.resolved_at) : '-' }}</div>
             </div>
-            <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
+            <div class="min-w-0 py-2">
               <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.alertEvents.detail.ruleId') }}</div>
               <div class="mt-1 flex flex-wrap items-center gap-2">
                 <div class="font-mono text-sm font-bold text-ink-strong dark:text-white">#{{ selected.rule_id }}</div>
                 <a
-                  class="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-[11px] font-bold text-ink ring-1 ring-line hover:bg-surface-muted dark:bg-surface dark:text-gray-200 dark:ring-line dark:hover:bg-dark-700"
+                  class="btn btn-ghost btn-sm"
                   :href="`/admin/ops?open_alert_rules=1&alert_rule_id=${selected.rule_id}`"
                 >
                   <Icon name="externalLink" size="xs" />
                   {{ t('admin.ops.alertEvents.detail.viewRule') }}
                 </a>
                 <a
-                  class="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-[11px] font-bold text-ink ring-1 ring-line hover:bg-surface-muted dark:bg-surface dark:text-gray-200 dark:ring-line dark:hover:bg-dark-700"
+                  class="btn btn-ghost btn-sm"
                   :href="`/admin/ops?platform=${encodeURIComponent(getDimensionString(selected,'platform')||'')}&group_id=${selected.dimensions?.group_id || ''}&error_type=request&open_error_details=1`"
                 >
                   <Icon name="externalLink" size="xs" />
@@ -643,7 +666,7 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
                 </a>
               </div>
             </div>
-            <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
+            <div class="min-w-0 py-2 [overflow-wrap:anywhere]">
               <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.alertEvents.detail.dimensions') }}</div>
               <div class="mt-1 text-sm text-ink-strong dark:text-white">
                 <div v-if="getDimensionString(selected, 'platform')">platform={{ getDimensionString(selected, 'platform') }}</div>
@@ -654,13 +677,13 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
           </div>
 
 
-        <div class="rounded-xl border border-line bg-white p-4 dark:border-line dark:bg-surface">
+        <div class="border-t border-line pt-5">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div class="text-sm font-bold text-ink-strong dark:text-white">{{ t('admin.ops.alertEvents.detail.historyTitle') }}</div>
               <div class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.ops.alertEvents.detail.historyHint') }}</div>
             </div>
-            <Select :model-value="historyRange" :options="historyRangeOptions" class="w-[140px]" @change="historyRange = String($event || '7d')" />
+            <Select :model-value="historyRange" :options="historyRangeOptions" :aria-label="t('admin.ops.alertEvents.detail.historyTitle') + ': ' + t('admin.ops.alertEvents.range')" class="w-[140px]" @change="historyRange = String($event || '7d')" />
           </div>
 
           <div v-if="historyLoading" class="py-6 text-center text-xs text-ink-muted dark:text-ink-muted">
@@ -669,7 +692,7 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
           <div v-else-if="history.length === 0" class="py-6 text-center text-xs text-ink-muted dark:text-ink-muted">
             {{ t('admin.ops.alertEvents.detail.historyEmpty') }}
           </div>
-          <div v-else class="overflow-hidden rounded-lg border border-line dark:border-line">
+          <div v-else class="overflow-x-auto border-y border-line">
             <table class="min-w-full divide-y divide-line dark:divide-line">
               <thead class="bg-surface-muted dark:bg-canvas">
                 <tr>

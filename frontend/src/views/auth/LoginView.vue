@@ -60,7 +60,9 @@
               type="button"
               @click="showPassword = !showPassword"
               :disabled="authActionDisabled"
-              class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-ink-muted transition-colors hover:text-ink dark:hover:text-ink"
+              :aria-label="t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')"
+              aria-controls="password"
+              class="input-reveal-button"
             >
               <Icon v-if="showPassword" name="eyeOff" size="md" />
               <Icon v-else name="eye" size="md" />

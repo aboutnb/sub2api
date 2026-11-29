@@ -7,14 +7,16 @@
         <div
           v-for="(row, i) in headerRows"
           :key="i"
-          class="flex items-center gap-2"
+          class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]"
         >
           <input
             v-model="row.name"
             type="text"
             spellcheck="false"
             :placeholder="t('admin.channelMonitor.advanced.headerNamePlaceholder')"
-            class="input w-52 flex-none font-mono text-xs"
+            :aria-label="`${t('admin.channelMonitor.advanced.headerNamePlaceholder')} ${i + 1}`"
+            :aria-invalid="!!headersError"
+            class="input col-start-1 min-w-0 font-mono text-xs"
             @blur="commitHeaders"
           />
           <input
@@ -22,13 +24,15 @@
             type="text"
             spellcheck="false"
             :placeholder="t('admin.channelMonitor.advanced.headerValuePlaceholder')"
-            class="input flex-1 font-mono text-xs"
+            :aria-label="`${t('admin.channelMonitor.advanced.headerValuePlaceholder')} ${i + 1}`"
+            class="input col-start-1 row-start-2 min-w-0 font-mono text-xs sm:col-start-2 sm:row-start-1"
             @blur="commitHeaders"
           />
           <button
             type="button"
-            class="flex-none rounded p-1 text-ink-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400"
+            class="btn btn-ghost btn-icon col-start-2 row-span-2 row-start-1 sm:col-start-3 sm:row-span-1 text-danger"
             :title="t('common.delete')"
+            :aria-label="`${t('common.delete')} ${t('admin.channelMonitor.advanced.headers')} ${i + 1}`"
             @click="removeRow(i)"
           >
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -38,7 +42,7 @@
         </div>
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded border border-dashed border-line-strong px-2 py-1 text-xs text-ink-muted hover:border-primary-400 hover:text-primary-600 dark:border-line-strong dark:text-ink-muted dark:hover:border-primary-500 dark:hover:text-primary-400"
+          class="btn btn-ghost btn-sm gap-1 text-ink-muted"
           @click="addRow"
         >
           <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -47,7 +51,7 @@
           {{ t('admin.channelMonitor.advanced.headerAddRow') }}
         </button>
       </div>
-      <p v-if="headersError" class="mt-1 text-xs text-red-500">{{ headersError }}</p>
+      <p v-if="headersError" role="alert" class="mt-1 text-xs text-red-500">{{ headersError }}</p>
       <p v-else class="mt-1 text-xs text-ink-muted">
         {{ t('admin.channelMonitor.advanced.headersHint') }}
       </p>
@@ -56,13 +60,13 @@
     <!-- Body mode radio -->
     <div>
       <label class="input-label">{{ t('admin.channelMonitor.advanced.bodyMode') }}</label>
-      <div class="grid grid-cols-3 gap-3">
+      <div class="flex flex-wrap gap-2">
         <button
           v-for="opt in bodyModeOptions"
           :key="opt.value"
           type="button"
-          class="rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors"
-          :class="bodyModeButtonClass(opt.value)"
+          :aria-pressed="bodyOverrideMode === opt.value"
+          class="btn btn-ghost"
           @click="updateBodyMode(opt.value)"
         >
           {{ opt.label }}
@@ -75,11 +79,11 @@
 
     <!-- Body JSON (仅当 mode != off) -->
     <div v-if="bodyOverrideMode !== 'off'">
-      <div class="mb-1 flex items-center justify-between">
+      <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
         <label class="input-label !mb-0">{{ t('admin.channelMonitor.advanced.bodyJson') }}</label>
         <button
           type="button"
-          class="text-xs text-primary-600 hover:underline disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline dark:text-primary-400"
+          class="btn btn-ghost btn-sm"
           :disabled="!bodyText.trim()"
           @click="formatBody"
         >
@@ -88,6 +92,8 @@
       </div>
       <textarea
         v-model="bodyText"
+        :aria-label="t('admin.channelMonitor.advanced.bodyJson')"
+        :aria-invalid="!!bodyError"
         rows="10"
         :placeholder="bodyPlaceholder"
         class="input font-mono text-xs"
@@ -95,7 +101,7 @@
         spellcheck="false"
         @blur="commitBody"
       />
-      <p v-if="bodyError" class="mt-1 text-xs text-red-500">{{ bodyError }}</p>
+      <p v-if="bodyError" role="alert" class="mt-1 text-xs text-red-500">{{ bodyError }}</p>
       <p v-else class="mt-1 text-xs text-ink-muted">
         {{ t('admin.channelMonitor.advanced.bodyJsonHint') }}
       </p>
@@ -280,14 +286,6 @@ const bodyModeOptions = computed<{ value: BodyOverrideMode; label: string }[]>((
   { value: 'merge', label: t('admin.channelMonitor.advanced.bodyModeMerge') },
   { value: 'replace', label: t('admin.channelMonitor.advanced.bodyModeReplace') },
 ])
-
-function bodyModeButtonClass(mode: BodyOverrideMode): string {
-  const active = props.bodyOverrideMode === mode
-  if (active) {
-    return 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300 dark:border-primary-400'
-  }
-  return 'border-line bg-white text-ink hover:border-primary-300 dark:border-line dark:bg-surface dark:text-ink-muted'
-}
 
 const bodyModeHint = computed(() => {
   switch (props.bodyOverrideMode) {

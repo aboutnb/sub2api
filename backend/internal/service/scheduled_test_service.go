@@ -12,8 +12,11 @@ var scheduledTestCronParser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom 
 
 // ScheduledTestService provides CRUD operations for scheduled test plans and results.
 type ScheduledTestService struct {
-	planRepo   ScheduledTestPlanRepository
-	resultRepo ScheduledTestResultRepository
+	templateRepo  QualityRuleTemplateRepository
+	accountTests  *AccountTestService
+	qualityModels func(context.Context, int64) ([]string, error)
+	planRepo      ScheduledTestPlanRepository
+	resultRepo    ScheduledTestResultRepository
 }
 
 // NewScheduledTestService creates a new ScheduledTestService.
@@ -29,11 +32,17 @@ func NewScheduledTestService(
 
 // CreatePlan validates the cron expression, computes next_run_at, and persists the plan.
 func (s *ScheduledTestService) CreatePlan(ctx context.Context, plan *ScheduledTestPlan) (*ScheduledTestPlan, error) {
-	nextRun, err := computeNextRun(plan.CronExpression, time.Now())
+	if plan != nil && plan.PelicanConfig != nil && plan.PelicanConfig.Quality != nil && plan.PelicanConfig.Quality.Action == QualityActionOpenAITwoFAAdmission {
+		return nil, fmt.Errorf("OpenAI 2FA admission plans are created only during account import")
+	}
+	nextRun, err := nextPlanRun(plan, time.Now())
 	if err != nil {
 		return nil, fmt.Errorf("invalid cron expression: %w", err)
 	}
 	plan.NextRunAt = &nextRun
+	if err := s.validateQualityAccountModels(ctx, plan); err != nil {
+		return nil, err
+	}
 
 	if plan.MaxResults <= 0 {
 		plan.MaxResults = 50
@@ -54,12 +63,20 @@ func (s *ScheduledTestService) ListPlansByAccount(ctx context.Context, accountID
 
 // UpdatePlan validates cron and updates the plan.
 func (s *ScheduledTestService) UpdatePlan(ctx context.Context, plan *ScheduledTestPlan) (*ScheduledTestPlan, error) {
-	nextRun, err := computeNextRun(plan.CronExpression, time.Now())
+	if plan != nil && plan.PelicanConfig != nil && plan.PelicanConfig.Quality != nil && plan.PelicanConfig.Quality.Action == QualityActionOpenAITwoFAAdmission {
+		return nil, fmt.Errorf("imported OpenAI 2FA admission rules keep their enrollment snapshot")
+	}
+	nextRun, err := nextPlanRun(plan, time.Now())
 	if err != nil {
 		return nil, fmt.Errorf("invalid cron expression: %w", err)
 	}
 	plan.NextRunAt = &nextRun
 
+	if plan.Enabled {
+		if err := s.validateQualityAccountModels(ctx, plan); err != nil {
+			return nil, err
+		}
+	}
 	return s.planRepo.Update(ctx, plan)
 }
 
@@ -77,6 +94,19 @@ func (s *ScheduledTestService) ListResults(ctx context.Context, planID int64, li
 }
 
 // SaveResult inserts a result and prunes old entries beyond maxResults.
+func (s *ScheduledTestService) GetResult(ctx context.Context, planID, resultID int64) (*ScheduledTestResult, error) {
+	if _, err := s.GetPlan(ctx, planID); err != nil {
+		return nil, err
+	}
+	reader, ok := s.resultRepo.(interface {
+		GetResult(context.Context, int64, int64) (*ScheduledTestResult, error)
+	})
+	if !ok {
+		return nil, fmt.Errorf("result lookup unavailable")
+	}
+	return reader.GetResult(ctx, planID, resultID)
+}
+
 func (s *ScheduledTestService) SaveResult(ctx context.Context, planID int64, maxResults int, result *ScheduledTestResult) error {
 	result.PlanID = planID
 	if _, err := s.resultRepo.Create(ctx, result); err != nil {

@@ -10,7 +10,7 @@
     @close="noop"
   >
     <div class="space-y-5">
-      <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+      <div class="border-l-2 border-amber-400 pl-4 text-sm text-amber-900 dark:text-amber-100">
         <div class="flex gap-3">
           <Icon name="exclamationTriangle" size="md" class="mt-0.5 flex-shrink-0" />
           <div class="space-y-2">
@@ -21,11 +21,11 @@
       </div>
 
       <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
-        <section class="min-h-[320px] max-h-[46vh] overflow-y-auto rounded-lg border border-line bg-white p-5 dark:border-line dark:bg-canvas">
+        <section class="compliance-document min-h-[240px] max-h-[46vh] min-w-0 overflow-y-auto pr-3" tabindex="0" :aria-label="t('adminCompliance.title')">
           <div class="legal-document-content" v-html="renderedDocument"></div>
         </section>
 
-        <aside class="space-y-3 rounded-lg border border-line bg-surface-muted p-4 text-sm dark:border-line dark:bg-canvas/60">
+        <aside class="min-w-0 space-y-3 border-t border-line pt-4 text-sm md:border-l md:border-t-0 md:pl-4 md:pt-0">
           <div>
             <p class="text-xs font-medium uppercase tracking-wide text-ink-muted dark:text-ink-muted">
               {{ t('adminCompliance.version') }}
@@ -53,7 +53,7 @@
         <label for="admin-compliance-phrase" class="block text-sm font-semibold text-ink-strong dark:text-white">
           {{ t('adminCompliance.inputLabel') }}
         </label>
-        <div class="rounded-lg bg-surface-muted px-3 py-2 font-mono text-sm text-ink-strong dark:bg-surface dark:text-ink-strong">
+        <div class="break-words border-l-2 border-brand pl-3 font-mono text-sm text-ink-strong">
           {{ expectedPhrase }}
         </div>
         <Input
@@ -205,6 +205,11 @@ async function logout(): Promise<void> {
 .legal-document-content :deep(ul),
 .legal-document-content :deep(ol) {
   @apply mb-4 pl-6 text-sm text-ink dark:text-ink-strong;
+}
+
+.compliance-document:focus-visible {
+  outline: 2px solid var(--av-color-action);
+  outline-offset: 3px;
 }
 
 .legal-document-content :deep(ul) {

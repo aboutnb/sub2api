@@ -1,13 +1,10 @@
 <template>
-  <section class="mx-auto w-full max-w-6xl space-y-5 px-1 py-2 sm:px-2">
+  <section class="monitor-settings w-full min-w-0 space-y-6 py-2">
     <header
-      class="page-header card mb-0 flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6"
+      class="mb-0 flex flex-wrap items-start justify-between gap-3"
     >
       <div class="min-w-0">
-        <h2 class="page-title flex items-center gap-2 text-xl font-black text-ink-strong dark:text-white">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-500 dark:bg-blue-900/30 dark:text-blue-400">
-            <Icon name="chart" size="sm" />
-          </span>
+        <h2 class="text-base font-semibold text-ink-strong">
           {{ t('channelMonitorV2.settings.title') }}
         </h2>
         <p class="page-description mt-1.5 text-xs text-ink-muted dark:text-ink-muted">
@@ -27,7 +24,7 @@
 
     <div
       v-if="!systemModeV2"
-      class="rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-100"
+      class="border-l-2 border-amber-400 pl-4 text-sm leading-6 text-ink"
       role="status"
     >
       {{
@@ -47,9 +44,9 @@
     </div>
 
     <template v-else-if="draft">
-      <div class="card divide-y divide-line dark:divide-line">
-        <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-          <div>
+      <div class="grid gap-4 border-b border-line pb-4 lg:grid-cols-2">
+        <div class="flex items-start justify-between gap-4">
+          <div class="min-w-0 flex-1">
             <strong class="text-sm font-semibold text-ink-strong dark:text-white">{{ t('channelMonitorV2.settings.enableTitle') }}</strong>
             <p class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">
               {{ t('channelMonitorV2.settings.enableHint') }}
@@ -60,24 +57,24 @@
             :aria-label="t('channelMonitorV2.settings.enableTitle')"
           />
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <strong class="text-sm font-semibold text-ink-strong dark:text-white">{{ t('channelMonitorV2.settings.refreshTitle') }}</strong>
             <p class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">{{ t('channelMonitorV2.settings.refreshHint') }}</p>
           </div>
-          <div class="tabs inline-flex w-auto" role="group" :aria-label="t('channelMonitorV2.settings.refreshAria')">
+          <div class="inline-flex flex-wrap gap-2" role="group" :aria-label="t('channelMonitorV2.settings.refreshAria')">
             <button
               type="button"
-              class="tab"
-              :class="draft.refresh_interval_seconds === 60 ? 'tab-active' : ''"
+              class="btn btn-ghost"
+              :aria-pressed="draft.refresh_interval_seconds === 60"
               @click="draft.refresh_interval_seconds = 60"
             >
               1 min
             </button>
             <button
               type="button"
-              class="tab"
-              :class="draft.refresh_interval_seconds === 300 ? 'tab-active' : ''"
+              class="btn btn-ghost"
+              :aria-pressed="draft.refresh_interval_seconds === 300"
               @click="draft.refresh_interval_seconds = 300"
             >
               5 min
@@ -86,13 +83,13 @@
         </div>
       </div>
 
-      <div class="card overflow-hidden">
+      <div class="monitor-settings-section">
         <div class="card-header !py-3">
           <h3 class="text-sm font-semibold text-ink-strong dark:text-white">{{ t('channelMonitorV2.settings.platformsTitle') }}</h3>
           <p class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">
             {{ t('channelMonitorV2.settings.platformsHint') }}
           </p>
-          <div v-if="availablePlatforms.length" class="mt-3 flex flex-wrap items-center gap-2">
+          <div v-if="availablePlatforms.length" class="query-controls mt-3 flex flex-wrap items-center gap-2">
             <Select
               v-model="selectedPlatform"
               class="min-w-48"
@@ -115,7 +112,7 @@
           <div
             v-for="platform in draft.platforms"
             :key="platform.platform"
-            class="grid grid-cols-1 items-center gap-3 px-5 py-3 sm:grid-cols-[auto_7rem_minmax(0,1fr)_auto]"
+            class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-4 sm:grid-cols-[auto_8rem_minmax(0,1fr)_auto]"
           >
             <Toggle
               v-model="platform.enabled"
@@ -123,15 +120,15 @@
             />
             <strong class="text-sm font-medium text-ink-strong dark:text-white">{{ platformLabel(platform.platform) }}</strong>
             <input
-              class="input"
+              class="input col-span-2 sm:col-span-1"
               :value="platform.models.join(', ')"
               type="text"
+              :aria-label="`${platformLabel(platform.platform)} ${t('channelMonitorV2.settings.platformsTitle')}`"
               :placeholder="t('channelMonitorV2.settings.modelsPlaceholder')"
               @change="setModels(platform, $event)"
             />
             <span
-              class="badge justify-self-start sm:justify-self-end"
-              :class="platform.models.length ? 'badge-gray' : 'badge badge-primary'"
+              class="col-span-2 text-xs text-ink-muted sm:col-span-1 sm:justify-self-end"
             >
               {{ platform.models.length ? t('channelMonitorV2.settings.badgeOther') : t('channelMonitorV2.settings.badgeAllModels') }}
             </span>
@@ -139,7 +136,7 @@
         </div>
       </div>
 
-      <div class="card overflow-hidden">
+      <div class="monitor-settings-section">
         <div class="card-header flex flex-wrap items-center justify-between gap-2 !py-3">
           <div>
             <h3 class="text-sm font-semibold text-ink-strong dark:text-white">{{ t('channelMonitorV2.settings.groupsTitle') }}</h3>
@@ -160,7 +157,7 @@
             {{ t('channelMonitorV2.settings.groupsAll') }}
           </button>
         </div>
-        <div class="max-h-[min(40vh,280px)] overflow-y-auto px-3 py-2 sm:px-4">
+        <div class="max-h-[min(40vh,280px)] overflow-y-auto px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 sm:px-4" role="region" :aria-label="t('channelMonitorV2.settings.groupsTitle')" tabindex="0">
           <div class="grid grid-cols-1 gap-1 sm:grid-cols-2">
             <label
               v-for="group in groups"
@@ -181,14 +178,14 @@
         </div>
       </div>
 
-      <div class="card overflow-hidden">
+      <div class="monitor-settings-section">
         <div class="card-header !py-3">
           <h3 class="text-sm font-semibold text-ink-strong dark:text-white">{{ t('channelMonitorV2.settings.errorsTitle') }}</h3>
           <p class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">
             {{ t('channelMonitorV2.settings.errorsHint') }}
           </p>
         </div>
-        <div class="max-h-[min(40vh,320px)] overflow-y-auto px-3 py-2 sm:px-4">
+        <div class="max-h-[min(40vh,320px)] overflow-y-auto px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 sm:px-4" role="region" :aria-label="t('channelMonitorV2.settings.errorsTitle')" tabindex="0">
           <div class="grid grid-cols-1 gap-1 sm:grid-cols-2">
             <label
               v-for="category in errorCategories"
@@ -201,10 +198,10 @@
                 :checked="isCategoryIgnored(category)"
                 @change="toggleIgnoredCategory(category)"
               />
-              <span class="min-w-0 flex-1 truncate font-medium text-ink-strong dark:text-gray-100">
-                {{ categoryLabel(category) }}
+              <span class="min-w-0 flex-1">
+                <span class="block break-words font-medium text-ink-strong">{{ categoryLabel(category) }}</span>
+                <small class="block break-all font-mono text-xs leading-5 text-ink-muted">{{ category }}</small>
               </span>
-              <small class="shrink-0 font-mono text-[10px] text-ink-muted">{{ category }}</small>
             </label>
           </div>
         </div>
@@ -218,7 +215,7 @@
         </div>
       </div>
 
-      <div class="card overflow-hidden">
+      <div class="monitor-settings-section">
         <div class="card-header !py-3">
           <h3 class="text-sm font-semibold text-ink-strong dark:text-white">{{ t('channelMonitorV2.settings.healthTitle') }}</h3>
           <p class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">
@@ -262,7 +259,7 @@
       </div>
 
       <div class="space-y-2">
-        <div class="rounded-2xl border border-primary-200 bg-primary-50/80 px-4 py-3 text-sm text-primary-900 dark:border-primary-800/50 dark:bg-primary-900/20 dark:text-primary-100">
+        <div class="border-l-2 border-primary-300 pl-4 text-sm leading-6 text-ink">
           <template v-if="namedModelCount === 0">
             {{ t('channelMonitorV2.settings.namedModelsEmpty') }}
           </template>
@@ -270,7 +267,7 @@
             {{ t('channelMonitorV2.settings.namedModelsCount', { count: namedModelCount }) }}
           </template>
         </div>
-        <div class="rounded-2xl border border-line bg-surface-muted/80 px-4 py-3 text-xs text-ink dark:border-line-strong dark:bg-surface/50 dark:text-ink-muted">
+        <div class="pt-3 text-xs leading-6 text-ink-muted">
           <p class="font-medium text-ink-strong dark:text-gray-100">{{ t('channelMonitorV2.settings.userContractTitle') }}</p>
           <ul class="mt-1.5 list-disc space-y-0.5 pl-4">
             <li>{{ t('channelMonitorV2.settings.userContract.health') }}</li>
@@ -465,3 +462,18 @@ async function save() {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.monitor-settings-section {
+  min-width: 0;
+}
+.monitor-settings .card-header {
+  @apply border-0 bg-transparent px-0;
+}
+.monitor-settings-section > div:not(.card-header) {
+  @apply px-0;
+}
+.monitor-settings input[type='checkbox'] {
+  @apply shrink-0 accent-primary-600 dark:accent-primary-400;
+}
+</style>

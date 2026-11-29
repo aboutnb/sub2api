@@ -27,6 +27,28 @@ function mountDialog() {
 }
 describe('monitor template list requests', () => {
   beforeEach(() => { vi.resetAllMocks() })
+  it('exposes provider and protocol selection with labelled template fields', async () => {
+    list.mockResolvedValue({ items: [] })
+    const wrapper = mountDialog()
+    await flushPromises()
+    for (const button of wrapper.findAll('button[aria-pressed]')) {
+      expect(button.classes()).toContain('btn')
+      expect(button.classes()).toContain('btn-ghost')
+    }
+    await wrapper.findAll('button').find(button => button.text().includes('template.createButton'))!.trigger('click')
+    expect(wrapper.find('label[for="monitor-template-name"]').exists()).toBe(true)
+    expect(wrapper.find('#monitor-template-name').exists()).toBe(true)
+    expect(wrapper.find('label[for="monitor-template-description"]').exists()).toBe(true)
+    const openai = wrapper.findAll('button[aria-pressed]').find(button => button.text() === 'monitorCommon.providers.openai')!
+    await openai.trigger('click')
+    expect(openai.attributes('aria-pressed')).toBe('true')
+    const responses = wrapper.findAll('button[aria-pressed]').find(button => button.text().includes('form.apiModeResponses'))!
+    expect(responses.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'flex-col', 'items-start']))
+    await responses.trigger('click')
+    expect(responses.attributes('aria-pressed')).toBe('true')
+    const chat = wrapper.findAll('button[aria-pressed]').find(button => button.text().includes('form.apiModeChatCompletions'))!
+    expect(chat.attributes('aria-pressed')).toBe('false')
+  })
   it.each(['resolve', 'reject'] as const)('ignores an old dialog request that %ss', async outcome => {
     const old = deferred<ReturnType<typeof response>>()
     list.mockReturnValueOnce(old.promise).mockResolvedValueOnce(response('current-template'))

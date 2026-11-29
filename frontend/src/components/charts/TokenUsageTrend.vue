@@ -1,5 +1,5 @@
 <template>
-  <div class="card p-4">
+  <div class="usage-analysis-panel">
     <h3 class="mb-4 text-sm font-semibold text-ink-strong dark:text-white">
       {{ t('admin.dashboard.tokenUsageTrend') }}
     </h3>
@@ -54,20 +54,21 @@ const { chartTheme } = useChartTheme()
 const props = defineProps<{
   trendData: TrendDataPoint[]
   loading?: boolean
+  refined?: boolean
 }>()
 
 const chartColors = computed(() => ({
   text: chartTheme.value.text,
   grid: chartTheme.value.grid,
-  input: chartTheme.value.series[0],
+  input: props.refined ? '#b46180' : chartTheme.value.series[0],
   inputSoft: chartTheme.value.seriesSoft[0],
-  output: chartTheme.value.series[1],
+  output: props.refined ? '#789c99' : chartTheme.value.series[1],
   outputSoft: chartTheme.value.seriesSoft[1],
-  cacheCreation: chartTheme.value.series[4],
+  cacheCreation: props.refined ? '#c6a06e' : chartTheme.value.series[4],
   cacheCreationSoft: chartTheme.value.seriesSoft[4],
-  cacheRead: chartTheme.value.series[10],
+  cacheRead: props.refined ? '#7a94b4' : chartTheme.value.series[10],
   cacheReadSoft: chartTheme.value.seriesSoft[10],
-  cacheHitRate: chartTheme.value.series[5],
+  cacheHitRate: props.refined ? '#9482a1' : chartTheme.value.series[5],
   cacheHitRateSoft: chartTheme.value.seriesSoft[5]
 }))
 
@@ -82,7 +83,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.input_tokens),
         borderColor: chartColors.value.input,
         backgroundColor: chartColors.value.inputSoft,
-        fill: true,
+        fill: !props.refined,
         tension: 0.3
       },
       {
@@ -90,7 +91,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.output_tokens),
         borderColor: chartColors.value.output,
         backgroundColor: chartColors.value.outputSoft,
-        fill: true,
+        fill: !props.refined,
         tension: 0.3
       },
       {
@@ -98,7 +99,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.cache_creation_tokens),
         borderColor: chartColors.value.cacheCreation,
         backgroundColor: chartColors.value.cacheCreationSoft,
-        fill: true,
+        fill: !props.refined,
         tension: 0.3
       },
       {
@@ -106,7 +107,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.cache_read_tokens),
         borderColor: chartColors.value.cacheRead,
         backgroundColor: chartColors.value.cacheReadSoft,
-        fill: true,
+        fill: !props.refined,
         tension: 0.3
       },
       {
@@ -129,17 +130,23 @@ const chartData = computed(() => {
 const lineOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
+  elements: {
+    line: { borderWidth: props.refined ? 2 : 3 },
+    point: { radius: props.refined ? 2 : 3, hoverRadius: 5 }
+  },
   interaction: {
     intersect: false,
     mode: 'index' as const
   },
   plugins: {
     legend: {
-      position: 'top' as const,
+      position: props.refined ? 'bottom' as const : 'top' as const,
       labels: {
         color: chartColors.value.text,
         usePointStyle: true,
         pointStyle: 'circle',
+        boxWidth: props.refined ? 6 : 12,
+        boxHeight: props.refined ? 6 : 12,
         padding: 15,
         font: {
           size: 11
@@ -173,6 +180,7 @@ const lineOptions = computed(() => ({
   scales: {
     x: {
       grid: {
+        display: !props.refined,
         color: chartColors.value.grid
       },
       ticks: {
@@ -183,10 +191,12 @@ const lineOptions = computed(() => ({
       }
     },
     y: {
+      beginAtZero: props.refined ? true : undefined,
       grid: {
         color: chartColors.value.grid
       },
       ticks: {
+        maxTicksLimit: props.refined ? 5 : 11,
         color: chartColors.value.text,
         font: {
           size: 10

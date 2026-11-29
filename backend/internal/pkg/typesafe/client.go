@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/Wei-Shaw/sub2api/internal/util/urlvalidator"
 )
 
 const (
@@ -20,8 +22,9 @@ const (
 )
 
 type Question struct {
-	Type         string `json:"type"`
-	Instructions string `json:"instructions"`
+	Type         string            `json:"type"`
+	Instructions string            `json:"instructions"`
+	Criteria     map[string]string `json:"criteria,omitempty"`
 }
 
 type Request struct {
@@ -47,8 +50,32 @@ type SystemOneResponse struct {
 	Usage Usage
 }
 
+func SystemOneURL(baseURL string) (string, error) {
+	baseURL = strings.TrimSpace(baseURL)
+	if baseURL == "" {
+		baseURL = DefaultBaseURL
+	}
+	normalized, err := urlvalidator.ValidateURLFormat(baseURL, true)
+	if err != nil {
+		return "", errors.New("typesafe invalid endpoint")
+	}
+	u, err := url.Parse(normalized)
+	if err != nil || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return "", errors.New("typesafe invalid endpoint")
+	}
+	base := strings.TrimRight(u.String(), "/")
+	path := strings.ToLower(strings.TrimRight(u.EscapedPath(), "/"))
+	switch {
+	case strings.HasSuffix(path, SystemOnePath):
+		base = base[:len(base)-len(SystemOnePath)]
+	case strings.HasSuffix(path, "/v1"):
+		base = base[:len(base)-len("/v1")]
+	}
+	return url.JoinPath(base, SystemOnePath)
+}
+
 func NewSystemOneRequest(ctx context.Context, baseURL, key string, body []byte) (*http.Request, error) {
-	endpoint, err := url.JoinPath(strings.TrimRight(baseURL, "/"), SystemOnePath)
+	endpoint, err := SystemOneURL(baseURL)
 	if err != nil {
 		return nil, errors.New("typesafe invalid endpoint")
 	}

@@ -43,8 +43,12 @@ func TestValidateChannelTimePricing(t *testing.T) {
 		{name: "whitespace timezone", config: &ChannelTimePricing{Timezone: "  ", Periods: onePeriod()}, wantErr: "timezone"},
 		{name: "timezone", config: &ChannelTimePricing{Timezone: "UTC+8", Periods: onePeriod()}, wantErr: "timezone"},
 		{name: "format", config: timeConfig(ChannelTimePricingPeriod{StartTime: "9:00", EndTime: "12:00", Multiplier: 2}), wantErr: "HH:mm"},
-		{name: "equal midnight", config: timeConfig(ChannelTimePricingPeriod{StartTime: "00:00", EndTime: "00:00", Multiplier: 2}), wantErr: "before"},
-		{name: "cross midnight", config: timeConfig(ChannelTimePricingPeriod{StartTime: "22:00", EndTime: "02:00", Multiplier: 2}), wantErr: "before"},
+		{name: "equal midnight", config: timeConfig(ChannelTimePricingPeriod{StartTime: "00:00", EndTime: "00:00", Multiplier: 2}), wantErr: "differ"},
+		{name: "equal midnight mixed formats", config: timeConfig(ChannelTimePricingPeriod{StartTime: "00:00:00", EndTime: "00:00", Multiplier: 2}), wantErr: "differ"},
+		{name: "cross midnight", config: timeConfig(ChannelTimePricingPeriod{StartTime: "22:00", EndTime: "02:00", Multiplier: 2})},
+		{name: "overnight overlap", config: timeConfig(
+			ChannelTimePricingPeriod{StartTime: "22:00", EndTime: "02:00", Multiplier: 2},
+			ChannelTimePricingPeriod{StartTime: "01:00", EndTime: "03:00", Multiplier: 0.8}), wantErr: "overlap"},
 		{name: "overlap", config: timeConfig(
 			ChannelTimePricingPeriod{StartTime: "09:00", EndTime: "12:00", Multiplier: 2},
 			ChannelTimePricingPeriod{StartTime: "11:59", EndTime: "14:00", Multiplier: 2}), wantErr: "overlap"},

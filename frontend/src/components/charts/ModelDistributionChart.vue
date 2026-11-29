@@ -1,5 +1,5 @@
 <template>
-  <div class="card p-4">
+  <div class="usage-analysis-panel">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-sm font-semibold text-ink-strong dark:text-white">
         {{ !enableRankingView || activeView === 'model_distribution'
@@ -83,13 +83,19 @@
     </div>
     <div
       v-else-if="activeView === 'model_distribution' && displayModelStats.length > 0 && chartData"
-      class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6"
+      class="model-distribution-body flex flex-col items-center gap-4"
     >
       <div class="h-48 w-48 shrink-0">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
+      <div
+        class="max-h-48 w-full min-w-0 flex-1 overflow-auto rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+        role="region"
+        tabindex="0"
+        :aria-label="t('admin.dashboard.modelDistribution')"
+      >
         <table class="w-full text-xs">
+          <caption class="sr-only">{{ t('admin.dashboard.modelDistribution') }}</caption>
           <thead>
             <tr class="text-ink-muted dark:text-ink-muted">
               <th class="pb-2 text-left">{{ t('admin.dashboard.model') }}</th>
@@ -108,15 +114,19 @@
                 @click="enableBreakdown && toggleBreakdown('model', model.model)"
               >
                 <td
-                  class="max-w-[100px] truncate py-1.5 font-medium"
-                  :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-ink-strong dark:text-white'"
+                  class="max-w-[100px] truncate py-1.5 font-medium text-ink-strong dark:text-white"
                   :title="model.model"
                 >
-                  <span class="inline-flex items-center gap-1">
+                  <button v-if="enableBreakdown" type="button"
+                    class="btn btn-ghost justify-start text-left"
+                    :aria-expanded="expandedKey === `model-${model.model}`"
+                    @click.stop="toggleBreakdown('model', model.model)"
+                  >
                     <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    {{ model.model }}
-                  </span>
+                    <span class="truncate">{{ model.model }}</span>
+                  </button>
+                  <span v-else>{{ model.model }}</span>
                 </td>
                 <td class="py-1.5 text-right text-ink dark:text-ink-muted">
                   {{ formatNumber(model.requests) }}
@@ -164,7 +174,7 @@
     >
       {{ t('admin.dashboard.failedToLoad') }}
     </div>
-    <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
+    <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="model-distribution-body flex flex-col items-center gap-4">
       <div class="h-48 w-48 shrink-0">
         <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" />
       </div>
@@ -286,8 +296,10 @@ const props = withDefaults(defineProps<{
 const expandedKey = ref<string | null>(null)
 const breakdownItems = ref<UserBreakdownItem[]>([])
 const breakdownLoading = ref(false)
+let breakdownRequest = 0
 
 const toggleBreakdown = async (type: string, id: string) => {
+  const request = ++breakdownRequest
   const key = `${type}-${id}`
   if (expandedKey.value === key) {
     expandedKey.value = null
@@ -304,11 +316,11 @@ const toggleBreakdown = async (type: string, id: string) => {
       model: id,
       model_source: props.source,
     })
-    breakdownItems.value = res.users || []
+    if (request === breakdownRequest) breakdownItems.value = res.users || []
   } catch {
-    breakdownItems.value = []
+    if (request === breakdownRequest) breakdownItems.value = []
   } finally {
-    breakdownLoading.value = false
+    if (request === breakdownRequest) breakdownLoading.value = false
   }
 }
 

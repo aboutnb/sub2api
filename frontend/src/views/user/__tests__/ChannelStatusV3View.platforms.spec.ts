@@ -34,6 +34,15 @@ describe('channel status platform cards', () => {
     } } })
     await flushPromises()
     expect(wrapper.findAll('[data-platform]')).toHaveLength(2)
+    const ranges = wrapper.findAll('button[aria-pressed]')
+    expect(ranges[0].attributes('aria-pressed')).toBe('true')
+    await ranges[1].trigger('click')
+    await flushPromises()
+    expect(getMatrix).toHaveBeenLastCalledWith(
+      expect.objectContaining({ range: '24h' }), 'platform_group', false, expect.any(AbortSignal),
+    )
+    expect(ranges[0].attributes('aria-pressed')).toBe('false')
+    expect(ranges[1].attributes('aria-pressed')).toBe('true')
     getMatrix.mockResolvedValue({ items: [{ platform: 'deepseek', group_id: 7 }] })
     await wrapper.get('button[title="common.refresh"]').trigger('click')
     await flushPromises()

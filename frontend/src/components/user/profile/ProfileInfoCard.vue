@@ -1,13 +1,13 @@
 <template>
-  <div class="space-y-6">
+  <div class="profile-identity">
     <section
       data-testid="profile-overview-hero"
-      class="card overflow-hidden border-primary-300 bg-primary-50/70 dark:border-primary-800 dark:bg-primary-950/20"
+      class="min-w-0 border-b border-line"
     >
-      <div class="px-6 py-6 md:px-8">
-        <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
+      <div class="profile-summary pb-5">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
           <div
-            class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-primary-800 bg-primary-600 text-2xl font-bold text-white shadow-pixel dark:border-primary-300"
+            class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-50 text-xl font-semibold text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
           >
             <img
               v-if="avatarUrl"
@@ -58,10 +58,10 @@
               </div>
             </div>
 
-            <div class="grid gap-3 sm:grid-cols-3">
+            <div class="grid grid-cols-2 gap-x-5 gap-y-4 border-t border-line pt-4 md:grid-cols-3">
               <div
                 data-testid="profile-overview-metric-balance"
-                class="rounded-xl border-2 border-line bg-white/85 px-4 py-3 shadow-sm dark:border-line dark:bg-canvas/60"
+                class="min-w-0"
               >
                 <p class="text-xs font-medium uppercase tracking-[0.16em] text-ink-muted dark:text-ink-muted">
                   {{ t('profile.accountBalance') }}
@@ -72,7 +72,7 @@
               </div>
               <div
                 data-testid="profile-overview-metric-concurrency"
-                class="rounded-xl border-2 border-line bg-white/85 px-4 py-3 shadow-sm dark:border-line dark:bg-canvas/60"
+                class="min-w-0"
               >
                 <p class="text-xs font-medium uppercase tracking-[0.16em] text-ink-muted dark:text-ink-muted">
                   {{ t('profile.concurrencyLimit') }}
@@ -83,7 +83,7 @@
               </div>
               <div
                 data-testid="profile-overview-metric-member-since"
-                class="rounded-xl border-2 border-line bg-white/85 px-4 py-3 shadow-sm dark:border-line dark:bg-canvas/60"
+                class="col-span-2 min-w-0 md:col-span-1"
               >
                 <p class="text-xs font-medium uppercase tracking-[0.16em] text-ink-muted dark:text-ink-muted">
                   {{ t('profile.memberSince') }}
@@ -98,11 +98,11 @@
       </div>
     </section>
 
-    <div class="space-y-6">
-      <div data-testid="profile-main-column" class="space-y-6">
+    <div class="profile-details">
+      <div data-testid="profile-main-column" class="profile-details-grid">
         <section
           data-testid="profile-basics-panel"
-          class="card border border-line bg-white/90 p-6 dark:border-line dark:bg-canvas/50"
+          class="profile-basics py-4"
         >
           <div class="mb-5 flex items-start justify-between gap-4">
             <div>
@@ -115,15 +115,15 @@
             </div>
           </div>
 
-          <div class="grid gap-6 sm:grid-cols-1 md:grid-cols-2">
-            <div class="rounded-2xl border-2 border-line bg-surface-muted/80 p-5 dark:border-line dark:bg-canvas/30">
+          <div class="profile-basics-fields grid gap-6">
+            <div class="min-w-0">
               <ProfileAvatarCard
                 :user="user"
                 embedded
               />
             </div>
 
-            <div class="rounded-2xl border-2 border-line bg-surface-muted/80 p-5 dark:border-line dark:bg-canvas/30">
+            <div class="min-w-0">
               <ProfileEditForm
                 :initial-username="user?.username || ''"
                 embedded
@@ -133,8 +133,9 @@
         </section>
 
         <section
+          v-if="showBindings"
           data-testid="profile-auth-bindings-panel"
-          class="card border border-line bg-white/90 p-6 dark:border-line dark:bg-canvas/50"
+          class="profile-bindings py-4"
         >
           <ProfileIdentityBindingsSection
             :user="user"
@@ -154,7 +155,7 @@
       <div data-testid="profile-side-column" class="space-y-6">
         <section
           v-if="sourceHints.length"
-          class="card border border-line bg-white/90 p-6 dark:border-line dark:bg-canvas/50"
+          class="border-t border-line pt-5"
         >
           <h3 class="text-lg font-semibold text-ink-strong dark:text-white">
             {{ t('profile.linkedProfileSources') }}
@@ -163,14 +164,14 @@
             {{ t('profile.linkedProfileSourcesDescription') }}
           </p>
 
-          <div class="mt-5 grid gap-3">
+          <div class="mt-3 divide-y divide-line">
             <div
               v-for="hint in sourceHints"
               :key="hint.key"
-              class="flex items-start gap-3 rounded-2xl border border-line bg-surface-muted/80 px-4 py-3 text-sm text-ink dark:border-line dark:bg-canvas/30 dark:text-ink-muted"
+              class="flex min-w-0 items-start gap-3 py-3 text-sm text-ink dark:text-ink-muted"
             >
               <Icon name="link" size="sm" class="mt-0.5 text-ink-muted dark:text-ink-muted" />
-              <span>{{ hint.text }}</span>
+              <span class="min-w-0 break-words">{{ hint.text }}</span>
             </div>
           </div>
         </section>
@@ -190,6 +191,7 @@ import type { User, UserAuthBindingStatus, UserAuthProvider, UserProfileSourceCo
 
 const props = withDefaults(defineProps<{
   user: User | null
+  showBindings?: boolean
   linuxdoEnabled?: boolean
   dingtalkEnabled?: boolean
   oidcEnabled?: boolean
@@ -198,6 +200,7 @@ const props = withDefaults(defineProps<{
   wechatOpenEnabled?: boolean
   wechatMpEnabled?: boolean
 }>(), {
+  showBindings: true,
   linuxdoEnabled: false,
   dingtalkEnabled: false,
   oidcEnabled: false,

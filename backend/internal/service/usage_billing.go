@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/shopspring/decimal"
 )
@@ -17,10 +18,13 @@ var ErrUsageBillingRequestConflict = errors.New("usage billing request fingerpri
 
 // UsageBillingCommand describes one billable request that must be applied at most once.
 type UsageBillingCommand struct {
-	RequestID          string
-	APIKeyID           int64
-	RequestFingerprint string
-	RequestPayloadHash string
+	PlatformUsageAt       time.Time
+	PlatformQuotaCost     float64
+	PlatformQuotaPlatform string
+	RequestID             string
+	APIKeyID              int64
+	RequestFingerprint    string
+	RequestPayloadHash    string
 
 	UserID              int64
 	AccountID           int64
@@ -42,6 +46,9 @@ type UsageBillingCommand struct {
 	APIKeyQuotaCost     float64
 	APIKeyRateLimitCost float64
 	AccountQuotaCost    float64
+
+	// QuotedActualCost preserves the original quote independently of monetary rounding.
+	QuotedActualCost *float64
 
 	// AccountQuotaHasDailyLimit / AccountQuotaHasWeeklyLimit 记录构造命令时账号是否设置了日/周上限，
 	// 只用于选择账号配额累加语句，不参与幂等指纹；实际累加哪些维度以数据库中的账号配置为准。
@@ -168,6 +175,7 @@ type AccountQuotaState struct {
 }
 
 type UsageBillingApplyResult struct {
+	AutoCreditIssued     bool
 	BonusWrittenOff      float64
 	Applied              bool
 	APIKeyQuotaExhausted bool

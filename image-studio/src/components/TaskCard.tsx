@@ -661,7 +661,7 @@ export default function TaskCard({
                 <TaskActionButton
                   tooltip={studioText(task.promptOptimizing ? '停止优化，不再提交生图' : '停止等待，不取消已提交的上游任务')}
                   onClick={() => stopTask(task.id)}
-                  className="p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-white/10 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition"
+                  className="studio-quiet-action studio-icon-action"
                 >
                   <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
                 </TaskActionButton>
@@ -670,7 +670,7 @@ export default function TaskCard({
                 <TaskActionButton
                   tooltip={studioText("重试任务")}
                   onClick={() => retryTask(task)}
-                  className="p-1.5 rounded-md hover:bg-blue-50 dark:hover:bg-blue-950/30 text-gray-400 hover:text-blue-500 transition"
+                  className="studio-quiet-action studio-icon-action"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -680,11 +680,7 @@ export default function TaskCard({
               <TaskActionButton
                 tooltip={task.isFavorite ? studioText('编辑收藏夹') : studioText('收藏任务')}
                 onClick={() => openFavoritePicker([task.id])}
-                className={`p-1.5 rounded-md transition ${
-                  task.isFavorite
-                    ? 'text-yellow-400 hover:bg-yellow-50 dark:hover:bg-yellow-500/10'
-                    : 'text-gray-400 hover:text-yellow-400 hover:bg-yellow-50 dark:hover:bg-yellow-500/10'
-                }`}
+                className="studio-quiet-action studio-icon-action"
               >
                 <svg
                   className="w-4 h-4"
@@ -703,7 +699,7 @@ export default function TaskCard({
               <TaskActionButton
                 tooltip={studioText("复用配置")}
                 onClick={onReuse}
-                className="p-1.5 rounded-md hover:bg-blue-50 dark:hover:bg-blue-950/30 text-gray-400 hover:text-blue-500 transition"
+                className="studio-quiet-action studio-icon-action"
               >
                 <svg
                   className="w-4 h-4"
@@ -722,7 +718,7 @@ export default function TaskCard({
               <TaskActionButton
                 tooltip={studioText("编辑输出")}
                 onClick={onEditOutputs}
-                className="p-1.5 rounded-md hover:bg-green-50 dark:hover:bg-green-950/30 text-gray-400 hover:text-green-500 transition disabled:opacity-30"
+                className="studio-quiet-action studio-icon-action"
                 disabled={!task.outputImages?.length}
               >
                 <svg
@@ -742,7 +738,7 @@ export default function TaskCard({
               <TaskActionButton
                 tooltip={studioText("删除任务")}
                 onClick={onDelete}
-                className="p-1.5 rounded-md hover:bg-red-50 dark:hover:bg-red-950/30 text-gray-400 hover:text-red-500 transition"
+                className="studio-quiet-action studio-icon-action studio-danger-action"
               >
                 <svg
                   className="w-4 h-4"

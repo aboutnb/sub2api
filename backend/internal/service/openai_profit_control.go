@@ -280,6 +280,9 @@ func attachSelectionProfitGate(ctx context.Context, sel *AccountSelectionResult)
 	if gate, ok := ctx.Value(openAIProfitControlGateCtxKey{}).(*openAIProfitControlGate); ok && gate != nil {
 		sel.profitGate = gate
 	}
+	if snapshot, ok := ctx.Value(openAIStickyBindingSnapshotContextKey{}).(*openAIStickyBindingSnapshot); ok {
+		sel.stickyBindingSnapshot = snapshot
+	}
 	return sel
 }
 
@@ -288,6 +291,10 @@ func attachSelectionProfitGate(ctx context.Context, sel *AccountSelectionResult)
 // （ProfitControlVetoLatest / GatewayProfitControlVetoLatest）与准入后粘性
 // 绑定，否则这两步会因为看不到调度栈内安装的门而退化为空操作。
 func ContextWithSelectionProfitGate(ctx context.Context, sel *AccountSelectionResult) context.Context {
+	ctx = ContextWithSelectionPriorityRequest(ctx, sel)
+	if sel != nil && sel.stickyBindingSnapshot != nil {
+		ctx = context.WithValue(ctx, openAIStickyBindingSnapshotContextKey{}, sel.stickyBindingSnapshot)
+	}
 	if sel == nil || sel.profitGate == nil {
 		return ctx
 	}

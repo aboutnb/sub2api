@@ -4,14 +4,14 @@
 
     <!-- Success -->
     <template v-if="outcome === 'success'">
-      <div class="card p-6">
+      <div class="py-5">
         <div class="flex flex-col items-center space-y-4 py-4">
           <div class="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
             <Icon name="check" size="lg" class="text-green-500" />
           </div>
           <p class="text-lg font-bold text-ink-strong dark:text-white">{{ props.orderType === 'subscription' ? t('payment.result.subscriptionSuccess') : t('payment.result.success') }}</p>
-          <div v-if="paidOrder" class="w-full rounded-xl bg-surface-muted p-4 dark:bg-surface">
-            <div class="space-y-2 text-sm">
+          <div v-if="paidOrder" class="payment-receipt w-full border-y border-line py-3">
+            <div class="space-y-3 text-sm">
               <div class="flex justify-between">
                 <span class="text-ink-muted dark:text-ink-muted">{{ t('payment.orders.orderId') }}</span>
                 <span class="font-medium text-ink-strong dark:text-white">#{{ paidOrder.id }}</span>
@@ -42,7 +42,7 @@
 
     <!-- Cancelled -->
     <template v-else-if="outcome === 'cancelled'">
-      <div class="card p-6">
+      <div class="py-5">
         <div class="flex flex-col items-center space-y-4 py-4">
           <div class="flex h-16 w-16 items-center justify-center rounded-full bg-surface-muted dark:bg-surface-muted">
             <svg class="h-8 w-8 text-ink-muted dark:text-ink-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -58,7 +58,7 @@
 
     <!-- Expired / Failed -->
     <template v-else-if="outcome === 'expired'">
-      <div class="card p-6">
+      <div class="py-5">
         <div class="flex flex-col items-center space-y-4 py-4">
           <div class="flex h-16 w-16 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/30">
             <svg class="h-8 w-8 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -77,7 +77,7 @@
     <!-- Mobile Alipay app handoff. The QR fallback stays hidden until launch timeout. -->
     <template v-else-if="isMobileAlipayDeepLink">
       <template v-if="!deepLinkFallbackVisible">
-        <div class="card p-6">
+        <div class="py-5">
           <div class="flex flex-col items-center space-y-4 py-4 text-center">
             <div
               v-if="deepLinkState === 'launching'"
@@ -96,7 +96,7 @@
             <button
               v-if="deepLinkState === 'backgrounded'"
               data-test="reopen-alipay"
-              class="btn btn-alipay inline-flex items-center gap-2 text-sm"
+              class="btn btn-primary"
               @click="reopenAlipay"
             >
               <Icon name="externalLink" size="sm" />
@@ -104,14 +104,14 @@
             </button>
           </div>
         </div>
-        <div class="card p-4 text-center">
+        <div class="border-t border-line py-4 text-center">
           <p class="text-sm text-ink-muted dark:text-ink-muted">{{ t('payment.qr.expiresIn') }}</p>
           <p class="mt-1 text-2xl font-bold tabular-nums text-ink-strong dark:text-white">{{ countdownDisplay }}</p>
           <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('payment.qr.waitingPayment') }}</p>
         </div>
       </template>
       <template v-else>
-        <div data-test="alipay-qr-fallback" class="card p-6">
+        <div data-test="alipay-qr-fallback" class="py-5">
           <div class="flex flex-col items-center space-y-4">
             <div class="text-center">
               <p class="text-lg font-semibold text-ink-strong dark:text-white">{{ t('payment.qr.alipayFallbackTitle') }}</p>
@@ -147,7 +147,7 @@
             <div class="grid w-full gap-2 sm:grid-cols-2">
               <button
                 data-test="reopen-alipay"
-                class="btn btn-alipay inline-flex items-center justify-center gap-2"
+                class="btn btn-primary"
                 @click="reopenAlipay"
               >
                 <Icon name="externalLink" size="sm" />
@@ -172,7 +172,7 @@
 
     <!-- QR Code Mode -->
     <template v-else-if="showQRCode">
-      <div class="card p-6">
+      <div class="py-5">
         <div class="flex flex-col items-center space-y-4">
           <p class="text-lg font-semibold text-ink-strong dark:text-white">{{ scanTitle }}</p>
           <div :class="['relative rounded-lg border-2 p-4', qrBorderClass]">
@@ -190,7 +190,7 @@
           </button>
         </div>
       </div>
-      <div class="card p-4 text-center">
+      <div class="border-t border-line py-4 text-center">
         <p class="text-sm text-ink-muted dark:text-ink-muted">{{ t('payment.qr.expiresIn') }}</p>
         <p class="mt-1 text-2xl font-bold tabular-nums text-ink-strong dark:text-white">{{ countdownDisplay }}</p>
         <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('payment.qr.waitingPayment') }}</p>
@@ -202,7 +202,7 @@
 
     <!-- Waiting for Popup/Redirect Mode -->
     <template v-else>
-      <div class="card p-6">
+      <div class="py-5">
         <div class="flex flex-col items-center space-y-4 py-4">
           <div class="h-10 w-10 animate-spin rounded-full border-4 border-primary-500 border-t-transparent"></div>
           <p class="text-sm text-ink-muted dark:text-ink-muted">{{ t('payment.qr.payInNewWindowHint') }}</p>
@@ -211,7 +211,7 @@
           </button>
         </div>
       </div>
-      <div class="card p-4 text-center">
+      <div class="border-t border-line py-4 text-center">
         <p class="mt-1 text-2xl font-bold tabular-nums text-ink-strong dark:text-white">{{ countdownDisplay }}</p>
         <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('payment.qr.waitingPayment') }}</p>
       </div>
@@ -523,3 +523,20 @@ onMounted(() => {
 })
 onUnmounted(() => cleanup())
 </script>
+
+<style scoped>
+.payment-receipt .flex {
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.payment-receipt .flex > :first-child {
+  flex-shrink: 0;
+}
+
+.payment-receipt .flex > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+</style>

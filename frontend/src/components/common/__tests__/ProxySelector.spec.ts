@@ -54,6 +54,7 @@ describe('ProxySelector focus behavior', () => {
     })
 
     const trigger = wrapper.get('button')
+    expect(trigger.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
     await trigger.trigger('click')
     await flushPromises()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
@@ -78,7 +79,7 @@ describe('ProxySelector focus behavior', () => {
     await wrapper.get('button').trigger('click')
     expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
     expect(wrapper.get('[role="dialog"]').findAll('button')).toHaveLength(4)
-    expect(wrapper.find('button[aria-pressed="true"]').exists()).toBe(true)
+    expect(wrapper.get('button[aria-pressed="true"]').classes()).toContain('workspace-option')
     wrapper.unmount()
   })
 })

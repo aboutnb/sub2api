@@ -43,7 +43,7 @@ export default function ZipDownloadRouteModal({
             <button
               type="button"
               onClick={onClose}
-              className="shrink-0 rounded-full p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/[0.06] dark:hover:text-gray-200"
+              className="studio-quiet-action studio-icon-action"
               aria-label="关闭"
             >
               <CloseIcon className="h-5 w-5" />
@@ -91,7 +91,7 @@ export default function ZipDownloadRouteModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-xl bg-blue-500 py-2 text-sm font-medium text-white transition hover:bg-blue-600"
+            className="studio-quiet-action studio-primary-action flex-1"
           >
             完成
           </button>

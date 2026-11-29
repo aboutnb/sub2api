@@ -14,8 +14,6 @@ export default function ViewportTooltip({ visible, children, className = '' }: V
   const [position, setPosition] = useState<{
     left: number
     top: number
-    arrowLeft: number
-    placement: 'top' | 'bottom'
   } | null>(null)
 
   // Global dismiss: when any modal opens, suppress the tooltip even if
@@ -55,9 +53,14 @@ export default function ViewportTooltip({ visible, children, className = '' }: V
 
     document.addEventListener('pointerdown', hideIfOutside, true)
     document.addEventListener('touchstart', hideIfOutside, true)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSuppressed(true)
+    }
+    document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('pointerdown', hideIfOutside, true)
       document.removeEventListener('touchstart', hideIfOutside, true)
+      document.removeEventListener('keydown', onKeyDown)
     }
   }, [effectiveVisible])
 
@@ -89,14 +92,12 @@ export default function ViewportTooltip({ visible, children, className = '' }: V
       const maxLeft = Math.max(margin, window.innerWidth - tooltipRect.width - margin)
       const left = Math.min(Math.max(anchorCenter - tooltipRect.width / 2, margin), maxLeft)
       const aboveTop = anchorRect.top - tooltipRect.height - gap
-      const placement = aboveTop >= margin ? 'top' : 'bottom'
-      const top = placement === 'top' ? aboveTop : anchorRect.bottom + gap
+      const desiredTop = aboveTop >= margin ? aboveTop : anchorRect.bottom + gap
+      const top = Math.max(margin, Math.min(desiredTop, window.innerHeight - tooltipRect.height - margin))
 
       setPosition({
         left,
         top,
-        arrowLeft: anchorCenter - left,
-        placement,
       })
     }
 
@@ -115,7 +116,8 @@ export default function ViewportTooltip({ visible, children, className = '' }: V
       {effectiveVisible && createPortal(
         <div
           ref={tooltipRef}
-          className={`fixed pointer-events-none rounded-lg bg-gray-800 px-3 py-2 text-xs font-normal text-white shadow-lg ${className}`}
+          role="tooltip"
+          className={`studio-tooltip-surface fixed px-3 py-2 text-xs font-normal ${className}`}
           style={{
             left: position?.left ?? 0,
             top: position?.top ?? 0,
@@ -124,13 +126,6 @@ export default function ViewportTooltip({ visible, children, className = '' }: V
           }}
         >
           {children}
-          <div
-            className={`absolute left-0 border-4 border-transparent ${position?.placement === 'bottom' ? 'bottom-full border-b-gray-800' : 'top-full border-t-gray-800'}`}
-            style={{
-              left: position?.arrowLeft ?? 0,
-              transform: 'translateX(-50%)',
-            }}
-          />
         </div>,
         document.body,
       )}

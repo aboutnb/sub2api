@@ -5,11 +5,13 @@ import (
 	"log/slog"
 	"maps"
 	"strings"
+	"time"
 )
 
 // PricingSource 定价来源标识
 const (
 	PricingSourceGroup    = "group"
+	PricingSourceGlobal   = "global"
 	PricingSourceChannel  = "channel"
 	PricingSourceLiteLLM  = "litellm"
 	PricingSourceFallback = "fallback"
@@ -61,15 +63,38 @@ func NewModelPricingResolver(channelService *ChannelService, billingService *Bil
 
 // PricingInput 定价解析输入
 type PricingInput struct {
-	Model   string
-	GroupID *int64 // nil 表示不检查渠道
-	Group   *Group
+	CatalogOnly bool
+	User        *User
+	Model       string
+	GroupID     *int64 // nil 表示不检查渠道
+	Group       *Group
+}
+
+// Missing catalog entries retain configured pricing instead of becoming free.
+func (r *ModelPricingResolver) hasDefaultPricing(model string) bool {
+	if r == nil || r.billingService == nil {
+		return false
+	}
+	if r.billingService.globalModelPrice(model) != nil {
+		return true
+	}
+	pricing, err := r.billingService.GetModelPricing(model)
+	return err == nil && pricing != nil
 }
 
 // Resolve 解析模型定价。
 // 1. 获取基础定价（LiteLLM → Fallback）
 // 2. 如果指定了 GroupID，查找渠道定价并覆盖
 func (r *ModelPricingResolver) Resolve(ctx context.Context, input PricingInput) *ResolvedPricing {
+	if input.CatalogOnly {
+		base, _ := r.billingService.getCatalogModelPricingAt(input.Model, time.Time{})
+		return &ResolvedPricing{Mode: BillingModeToken, Source: PricingSourceLiteLLM, BasePricing: base,
+			SupportsCacheBreakdown: base != nil && base.SupportsCacheBreakdown, longContextPricingEnabled: true}
+	}
+	if input.User != nil && input.User.DefaultModelPricing && r.hasDefaultPricing(input.Model) {
+		input.GroupID = nil
+		input.Group = nil
+	}
 	longContextPricingEnabled := input.Group == nil || input.Group.LongContextPricingEnabled
 	if groupPricing := matchGroupModelPricing(input.Group, input.Model); groupPricing != nil {
 		// Group token cards only override the first-tier / flat rates.
@@ -102,6 +127,14 @@ func (r *ModelPricingResolver) Resolve(ctx context.Context, input PricingInput) 
 				r.applyRequestTierOverrides(chPricing, resolved)
 				return resolved
 			}
+		}
+	}
+
+	if chPricing == nil && r.billingService != nil {
+		if global := r.billingService.globalModelPrice(input.Model); global != nil {
+			resolved := r.resolveConfiguredPricing(global, input.Model, PricingSourceGlobal)
+			resolved.longContextPricingEnabled = longContextPricingEnabled
+			return resolved
 		}
 	}
 
@@ -145,6 +178,17 @@ func (r *ModelPricingResolver) resolveConfiguredPricing(config *ChannelModelPric
 }
 
 func matchGroupModelPricing(group *Group, model string) *ChannelModelPricing {
+	if pricing := matchGroupModelPricingLiteral(group, model); pricing != nil {
+		return pricing
+	}
+	normalized := normalizeKnownOpenAICodexModel(model)
+	if normalized == "" || strings.EqualFold(normalized, strings.TrimSpace(model)) {
+		return nil
+	}
+	return matchGroupModelPricingLiteral(group, normalized)
+}
+
+func matchGroupModelPricingLiteral(group *Group, model string) *ChannelModelPricing {
 	if group == nil {
 		return nil
 	}
@@ -226,7 +270,12 @@ func (r *ModelPricingResolver) applyChannelOverrides(ctx context.Context, groupI
 
 // applyTokenOverrides 应用 token 模式的渠道覆盖
 func (r *ModelPricingResolver) applyTokenOverrides(chPricing *ChannelModelPricing, resolved *ResolvedPricing) {
-	if resolved.BasePricing == nil {
+	if chPricing.BillingCurrency == "CNY" {
+		// A CNY card is self-contained. Do not inherit USD catalog prices or
+		// monetary long-context thresholds; explicit channel tiers still apply.
+		resolved.BasePricing = &ModelPricing{}
+		resolved.SupportsCacheBreakdown = false
+	} else if resolved.BasePricing == nil {
 		resolved.BasePricing = &ModelPricing{}
 	} else {
 		// 防止修改 fallbackPrices 中的共享指针

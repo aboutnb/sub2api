@@ -117,6 +117,25 @@ func TestGatewayRoutesGroupModelAllowlistMountedOnEveryGatewayRoute(t *testing.T
 		"root alias routes must use rootRoute so the allowlist cannot be forgotten")
 }
 
+func TestGatewayAdmissionQueueMountedBeforeEveryAuthChain(t *testing.T) {
+	routeSource, err := os.ReadFile("gateway.go")
+	require.NoError(t, err)
+	source := string(routeSource)
+
+	for _, expected := range []string{
+		`rejectMalformedAnthropicKey := queue.BeforeAuth(middleware.RejectMalformedGatewayAPIKey(cfg, middleware.AnthropicErrorWriter))`,
+		`rejectMalformedGoogleKey := queue.BeforeAuth(middleware.RejectMalformedGatewayAPIKey(cfg, middleware.GoogleErrorWriter))`,
+		`gateway.Use(rejectMalformedAnthropicKey)`,
+		`gemini.Use(rejectMalformedGoogleKey)`,
+		`r.Handle(method, path, limit, clientRequestID, opsErrorLogger, endpointNorm, rejectMalformedAnthropicKey, gin.HandlerFunc(apiKeyAuth)`,
+		`codexDirect.Use(groupBodyLimit, clientRequestID, opsErrorLogger, endpointNorm, rejectMalformedAnthropicKey, gin.HandlerFunc(apiKeyAuth)`,
+		`antigravityV1.Use(rejectMalformedAnthropicKey)`,
+		`antigravityV1Beta.Use(rejectMalformedGoogleKey)`,
+	} {
+		require.Contains(t, source, expected)
+	}
+}
+
 // TestGatewayRoutesGroupModelAllowlistBlocksCompositeModelBeforeRewrite asserts
 // admission is decided on the client-written public model before the composite
 // route middleware can rewrite it to an upstream model.

@@ -110,8 +110,11 @@ func (r *apiKeyRepository) GetKeyAndOwnerID(ctx context.Context, id int64) (stri
 }
 
 func (r *apiKeyRepository) GetByKey(ctx context.Context, key string) (*service.APIKey, error) {
+	if strings.HasPrefix(key, service.StoredAPIKeyPrefix) {
+		return nil, service.ErrAPIKeyNotFound
+	}
 	m, err := r.activeQuery().
-		Where(apikey.KeyEQ(key)).
+		Where(apikey.Or(apikey.KeyEQ(key), apikey.KeyEQ(service.APIKeyStorageValue(key)))).
 		WithUser(func(q *dbent.UserQuery) {
 			q.WithAllowedGroups(func(gq *dbent.GroupQuery) {
 				gq.Select(group.FieldID)
@@ -129,8 +132,11 @@ func (r *apiKeyRepository) GetByKey(ctx context.Context, key string) (*service.A
 }
 
 func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*service.APIKey, error) {
+	if strings.HasPrefix(key, service.StoredAPIKeyPrefix) {
+		return nil, service.ErrAPIKeyNotFound
+	}
 	m, err := r.activeQuery().
-		Where(apikey.KeyEQ(key)).
+		Where(apikey.Or(apikey.KeyEQ(key), apikey.KeyEQ(service.APIKeyStorageValue(key)))).
 		Select(
 			apikey.FieldID,
 			apikey.FieldUserID,
@@ -155,6 +161,7 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 				user.FieldStatus,
 				user.FieldRole,
 				user.FieldBalance,
+				user.FieldDefaultModelPricing,
 				user.FieldConcurrency,
 				user.FieldBalanceNotifyEnabled,
 				user.FieldRestrictPublicGroups,
@@ -264,6 +271,9 @@ func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fiel
 	builder := client.APIKey.Update().
 		Where(apikey.IDEQ(key.ID), apikey.DeletedAtIsNil()).
 		SetUpdatedAt(now)
+	if fields.Credential {
+		builder.Where(apikey.KeyEQ(fields.PreviousKey)).SetKey(key.Key)
+	}
 	if fields.Name {
 		builder.SetName(key.Name)
 	}
@@ -624,7 +634,7 @@ func (r *apiKeyRepository) CountByUserID(ctx context.Context, userID int64) (int
 }
 
 func (r *apiKeyRepository) ExistsByKey(ctx context.Context, key string) (bool, error) {
-	count, err := r.activeQuery().Where(apikey.KeyEQ(key)).Count(ctx)
+	count, err := r.activeQuery().Where(apikey.Or(apikey.KeyEQ(key), apikey.KeyEQ(service.APIKeyStorageValue(key)))).Count(ctx)
 	return count > 0, err
 }
 
@@ -945,6 +955,7 @@ func userEntityToService(u *dbent.User) *service.User {
 		Username:                   u.Username,
 		Notes:                      u.Notes,
 		RechargeBonusDisabled:      u.RechargeBonusDisabled,
+		DefaultModelPricing:        u.DefaultModelPricing,
 		PasswordHash:               u.PasswordHash,
 		Role:                       u.Role,
 		Balance:                    u.Balance,

@@ -18,11 +18,9 @@
           tabindex="-1"
           @click.stop
         >
-          <div class="relative overflow-hidden border-b-2 border-line bg-primary-50 px-6 py-5 dark:border-line dark:bg-primary-900/15 sm:px-7 sm:py-6">
-            <div class="pointer-events-none absolute left-6 top-0 h-1 w-16 bg-accent-500"></div>
-
-            <div class="relative flex items-start gap-4">
-              <div class="mt-0.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border-2 border-primary-700 bg-primary-100 text-primary-700 shadow-pixel-sm dark:border-primary-400 dark:bg-primary-900/30 dark:text-primary-300">
+          <div class="px-5 pb-4 pt-6 sm:px-7">
+            <div class="flex items-start gap-3">
+              <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-primary-700 dark:text-primary-300">
                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M7 8h10M7 12h6m-9 8l3.5-3.5H18a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z" />
                 </svg>
@@ -30,21 +28,21 @@
 
               <div class="min-w-0 flex-1">
                 <div class="mb-2 flex flex-wrap items-center gap-2">
-                  <span class="badge badge-gray uppercase tracking-[0.16em]">
+                  <span class="text-xs font-medium text-ink-muted">
                     {{ t('announcements.title') }}
                   </span>
-                  <span class="badge badge-primary gap-1.5">
+                  <span class="inline-flex items-center gap-1.5 text-xs text-primary-700 dark:text-primary-300">
                     <span class="h-1.5 w-1.5 rounded-full bg-primary-600"></span>
-                    {{ t('announcements.unread') }}
+                    {{ preview ? t('admin.announcements.preview') : t('announcements.unread') }}
                   </span>
                 </div>
 
-                <h2 :id="popupTitleId" class="text-2xl font-semibold leading-tight tracking-tight text-slate-950 dark:text-white">
+                <h2 :id="popupTitleId" class="break-words text-xl font-semibold leading-snug text-ink-strong dark:text-white [overflow-wrap:anywhere]">
                   {{ displayedAnnouncement.title }}
                 </h2>
 
-                <div class="mt-3 flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
-                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <div class="mt-2 flex items-center gap-1.5 text-xs text-ink-muted">
+                  <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   <time>{{ formatRelativeWithDateTime(displayedAnnouncement.created_at) }}</time>
@@ -54,22 +52,18 @@
           </div>
 
           <!-- Body -->
-          <div class="announcement-scroll max-h-[52vh] overflow-y-auto bg-surface-muted px-6 py-6 dark:bg-surface sm:px-7 sm:py-7">
-            <div class="card p-5 sm:p-6">
-              <div class="relative border-l-2 border-accent-500 pl-5">
+          <div class="announcement-scroll max-h-[52vh] overflow-y-auto px-5 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 sm:px-7" role="region" tabindex="0" :aria-labelledby="popupTitleId">
                 <div
                   class="markdown-body prose prose-sm max-w-none dark:prose-invert"
                   v-html="renderedContent"
                 ></div>
-              </div>
-            </div>
           </div>
 
           <!-- Footer -->
-          <div class="border-t-2 border-line bg-white px-6 py-4 dark:border-line dark:bg-surface sm:px-7">
+          <div class="mx-5 border-t border-line py-4 sm:mx-7">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p :id="popupDescriptionId" class="text-xs text-slate-500 dark:text-slate-400">
-                {{ t('announcements.markReadHint') }}
+              <p :id="popupDescriptionId" class="text-xs text-ink-muted">
+                {{ preview ? t('admin.announcements.preview') : t('announcements.markReadHint') }}
               </p>
               <button
                 ref="dismissButtonRef"

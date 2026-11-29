@@ -19,7 +19,6 @@ const responsiveTableSurfaces = [
 const denseDataTableSurfaces = [
   'components/admin/usage/UsageTable.vue',
   'components/user/UserErrorRequestsTable.vue',
-  'views/admin/AuditLogView.vue',
   'views/admin/ops/components/OpsErrorLogTable.vue'
 ]
 
@@ -61,8 +60,19 @@ describe('Aivoza responsive table contract', () => {
     }
   })
 
+  it('keeps audit actions readable as mobile records instead of fixed-column scrolling', () => {
+    const audit = source('views/admin/AuditLogView.vue')
+    expect(audit).toContain('responsive-mode="cards"')
+    expect(audit).not.toContain('responsive-mode="scroll"')
+    expect(audit).toContain('break-all font-mono')
+    expect(audit).toContain('lg:truncate')
+  })
+
   it('keeps compact table actions at least 36px high', () => {
     expect(source('style.css')).toMatch(/\.btn-sm\s*\{[^}]*min-h-9/s)
+    const sharedButtons = source('styles/flat-theme.css')
+    expect(sharedButtons).toContain('--av-button-height: 36px')
+    expect(sharedButtons).toMatch(/\.btn\.btn(?:\s*,[^{}]+)?\s*\{[^}]*min-height:\s*var\(--av-button-height\)/s)
 
     const compactActionSurfaces = [
       'components/admin/usage/UsageTable.vue',
@@ -72,7 +82,7 @@ describe('Aivoza responsive table contract', () => {
     ]
     for (const relativePath of compactActionSurfaces) {
       const componentSource = source(relativePath)
-      expect(componentSource, relativePath).toMatch(/(?:min-h-9|h-9 w-9|btn-sm)/)
+      expect(componentSource, relativePath).toMatch(/(?:min-h-9|h-9 w-9|btn-sm|btn btn-ghost btn-icon)/)
     }
   })
 })

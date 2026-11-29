@@ -1,5 +1,5 @@
 <template>
-  <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+  <div class="usage-summary-strip grid grid-cols-2 gap-4 lg:grid-cols-4">
     <div class="card p-4 flex items-center gap-3">
       <div class="rounded-lg bg-blue-100 p-2 dark:bg-blue-900/30 text-blue-600">
         <Icon name="document" size="md" />
@@ -15,12 +15,13 @@
       <div>
         <p class="text-xs font-medium text-ink-muted">{{ t('usage.totalTokens') }}</p>
         <p class="text-xl font-bold">{{ formatTokens(stats?.total_tokens || 0) }}</p>
-        <p class="flex flex-wrap items-center gap-x-1 text-xs text-ink-muted">
+        <div class="flex flex-wrap items-center gap-x-1 text-xs text-ink-muted">
           <span>{{ t('usage.in') }}: {{ formatTokens(stats?.total_input_tokens || 0) }}</span>
           <span>/</span>
           <span>{{ t('usage.out') }}: {{ formatTokens(stats?.total_output_tokens || 0) }}</span>
           <span>/</span>
-          <span class="group relative inline-flex cursor-help items-center gap-0.5" tabindex="0">
+          <HelpTooltip trigger="click" width-class="w-64" :content="cacheDetailLabel()">
+            <template #trigger>
             <span>{{ cacheLabel() }}: {{ formatTokens(stats?.total_cache_tokens || 0) }}</span>
             <svg
               class="h-3.5 w-3.5 text-ink-muted"
@@ -35,9 +36,8 @@
                 d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
               />
             </svg>
-            <span
-              class="pointer-events-none absolute left-1/2 top-full z-30 mt-2 hidden w-56 -translate-x-1/2 rounded-lg border border-line bg-white p-3 text-left text-xs text-ink shadow-lg group-hover:block group-focus:block dark:border-line-strong dark:bg-surface dark:text-ink-strong"
-            >
+            </template>
+            <span>
               <span class="mb-2 block font-medium text-ink-strong dark:text-white">
                 {{ cacheDetailLabel() }}
               </span>
@@ -54,8 +54,8 @@
                 </span>
               </span>
             </span>
-          </span>
-        </p>
+          </HelpTooltip>
+        </div>
       </div>
     </div>
     <div class="card p-4 flex items-center gap-3">
@@ -94,6 +94,7 @@ import { useI18n } from 'vue-i18n'
 import type { AdminUsageStatsResponse } from '@/api/admin/usage'
 import type { UsageStatsResponse } from '@/types'
 import Icon from '@/components/icons/Icon.vue'
+import HelpTooltip from '@/components/common/HelpTooltip.vue'
 
 const props = withDefaults(defineProps<{
   stats: (AdminUsageStatsResponse | UsageStatsResponse) | null

@@ -37,7 +37,7 @@ const sharedOverlays = [...vueFiles(componentsRoot), ...featureSurfaces].filter(
 
 describe('Aivoza visual coverage', () => {
   it('keeps all current view-owned surfaces in the release ledger', () => {
-    expect(views).toHaveLength(100)
+    expect(views).toHaveLength(132)
 
     const undocumented = views
       .map((path) => `frontend/src/views/${relative(viewsRoot, path)}`)
@@ -66,7 +66,7 @@ describe('Aivoza visual coverage', () => {
       .map((path) => `frontend/src/${relative(resolve(frontendRoot, 'src'), path)}`)
       .filter((path) => !ledger.includes(`\`${path}\``))
 
-    expect(sharedOverlays).toHaveLength(79)
+    expect(sharedOverlays).toHaveLength(90)
     expect(undocumented).toEqual([])
   })
 
@@ -80,8 +80,15 @@ describe('Aivoza visual coverage', () => {
       'user/DashboardView.vue',
       'user/ImageStudioView.vue',
       'user/HelpCenterView.vue',
+      'user/EmbeddedUSDTView.vue', // Delegates entirely to PaymentView.
+      'user/ProfileView.vue', // AppLayout/cards own surfaces; scoped styles use --av-color theme tokens.
       'admin/HelpDocumentsView.vue',
+      'admin/ProfitOperationsView.vue', // ProfitAnalytics owns themed surfaces.
+      'admin/UpstreamChannelOperationsView.vue', // UpstreamAnalytics owns themed surfaces.
+      'admin/UpstreamChannelsView.vue', // AppLayout and UpstreamChannelManager own themed surfaces.
       'admin/TicketsView.vue',
+      'admin/QQBotActivitiesView.vue', // AppLayout, shared buttons and semantic text own theme colors.
+      'admin/QQBotBindingsView.vue', // Shared navigation, bindings and semantic text own theme colors.
       'user/TicketsView.vue',
       'admin/ops/components/LogRetentionSelect.vue',
     ])
@@ -91,7 +98,10 @@ describe('Aivoza visual coverage', () => {
       const name = relative(viewsRoot, path)
       const isHomeTemplateHost = name === 'HomeView.vue'
       const usesPublicShell = source.includes('public-shell')
-      return source.includes('dark:') || usesPublicShell || themeAwareDelegators.has(name) || isHomeTemplateHost
+      // Chart canvases and their surface use shared light/dark tokens, not dark: utilities.
+      const usesChartTokens = source.includes("from '@/composables/useChartTheme'")
+        && source.includes('useChartTheme()') && source.includes('bg-surface')
+      return source.includes('dark:') || source.includes(':global(.dark)') || usesPublicShell || usesChartTokens || themeAwareDelegators.has(name) || isHomeTemplateHost
         ? []
         : [name]
     })

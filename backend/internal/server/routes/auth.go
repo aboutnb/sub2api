@@ -29,6 +29,16 @@ func RegisterAuthRoutes(
 ) {
 	// 创建速率限制器
 	rateLimiter := middleware.NewRateLimiter(redisClient)
+	if h.QQBot != nil {
+		binding := v1.Group("/qqbot/email-binding")
+		binding.Use(rateLimiter.LimitWithOptions("qqbot-email-binding", 20, time.Minute, middleware.RateLimitOptions{FailureMode: middleware.RateLimitFailClose}))
+		binding.POST("/preview", h.QQBot.PreviewEmailBinding)
+		binding.POST("/confirm", h.QQBot.ConfirmEmailBinding)
+		transfer := v1.Group("/qqbot/transfer")
+		transfer.Use(rateLimiter.LimitWithOptions("qqbot-transfer", 10, time.Minute, middleware.RateLimitOptions{FailureMode: middleware.RateLimitFailClose}))
+		transfer.POST("/preview", h.QQBot.PreviewTransfer)
+		transfer.POST("/confirm", h.QQBot.ConfirmTransfer)
+	}
 	if h != nil && h.Auth != nil {
 		h.Auth.SetRegistrationRiskRedis(redisClient)
 	}

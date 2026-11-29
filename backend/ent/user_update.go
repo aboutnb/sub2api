@@ -80,6 +80,20 @@ func (_u *UserUpdate) SetNillableRechargeBonusDisabled(v *bool) *UserUpdate {
 	return _u
 }
 
+// SetDefaultModelPricing sets the "default_model_pricing" field.
+func (_u *UserUpdate) SetDefaultModelPricing(v bool) *UserUpdate {
+	_u.mutation.SetDefaultModelPricing(v)
+	return _u
+}
+
+// SetNillableDefaultModelPricing sets the "default_model_pricing" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableDefaultModelPricing(v *bool) *UserUpdate {
+	if v != nil {
+		_u.SetDefaultModelPricing(*v)
+	}
+	return _u
+}
+
 // SetEmail sets the "email" field.
 func (_u *UserUpdate) SetEmail(v string) *UserUpdate {
 	_u.mutation.SetEmail(v)
@@ -1034,6 +1048,9 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.RechargeBonusDisabled(); ok {
 		_spec.SetField(user.FieldRechargeBonusDisabled, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.DefaultModelPricing(); ok {
+		_spec.SetField(user.FieldDefaultModelPricing, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.Email(); ok {
 		_spec.SetField(user.FieldEmail, field.TypeString, value)
 	}
@@ -1786,6 +1803,20 @@ func (_u *UserUpdateOne) SetRechargeBonusDisabled(v bool) *UserUpdateOne {
 func (_u *UserUpdateOne) SetNillableRechargeBonusDisabled(v *bool) *UserUpdateOne {
 	if v != nil {
 		_u.SetRechargeBonusDisabled(*v)
+	}
+	return _u
+}
+
+// SetDefaultModelPricing sets the "default_model_pricing" field.
+func (_u *UserUpdateOne) SetDefaultModelPricing(v bool) *UserUpdateOne {
+	_u.mutation.SetDefaultModelPricing(v)
+	return _u
+}
+
+// SetNillableDefaultModelPricing sets the "default_model_pricing" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableDefaultModelPricing(v *bool) *UserUpdateOne {
+	if v != nil {
+		_u.SetDefaultModelPricing(*v)
 	}
 	return _u
 }
@@ -2773,6 +2804,9 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.RechargeBonusDisabled(); ok {
 		_spec.SetField(user.FieldRechargeBonusDisabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DefaultModelPricing(); ok {
+		_spec.SetField(user.FieldDefaultModelPricing, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Email(); ok {
 		_spec.SetField(user.FieldEmail, field.TypeString, value)

@@ -12,8 +12,8 @@
       </p>
     </div>
 
-    <div :class="props.embedded ? 'space-y-4' : 'divide-y divide-line dark:divide-line'">
-      <div v-if="props.embedded">
+    <div class="grid min-w-0 grid-cols-1 gap-x-8 md:grid-cols-2" :class="props.embedded ? '' : 'px-6'">
+      <div v-if="props.embedded" class="pb-4 md:col-span-2">
         <p class="text-sm font-semibold text-ink-strong dark:text-white">
           {{ t('profile.authBindings.title') }}
         </p>
@@ -25,13 +25,14 @@
       <div
         v-for="item in providerItems"
         :key="item.provider"
-        :class="rowClass"
+        class="min-w-0 border-t border-line py-4 [overflow-wrap:anywhere]"
+        :class="item.provider === 'email' ? 'md:col-span-2' : ''"
       >
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div class="flex min-w-0 flex-1 items-start gap-4">
             <div
               :class="providerIconClass(item.provider)"
-              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-semibold"
+              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
             >
               <Icon
                 v-if="item.provider === 'email'"
@@ -97,6 +98,7 @@
                   data-testid="profile-binding-email-input"
                   type="email"
                   class="input"
+                  :aria-label="t('profile.authBindings.emailPlaceholder')"
                   :placeholder="t('profile.authBindings.emailPlaceholder')"
                   :disabled="isSendingEmailCode || isBindingEmail"
                   @input="isEmailBindingFormDirty = true"
@@ -104,7 +106,7 @@
                 <button
                   data-testid="profile-binding-email-send-code"
                   type="button"
-                  class="btn btn-secondary btn-sm"
+                  class="btn btn-ghost btn-sm"
                   :disabled="isSendingEmailCode || isBindingEmail"
                   @click="sendEmailCode"
                 >
@@ -121,6 +123,7 @@
                   inputmode="numeric"
                   maxlength="6"
                   class="input"
+                  :aria-label="t('profile.authBindings.codePlaceholder')"
                   :placeholder="t('profile.authBindings.codePlaceholder')"
                   :disabled="isBindingEmail"
                   @input="isEmailBindingFormDirty = true"
@@ -130,6 +133,7 @@
                   data-testid="profile-binding-email-password-input"
                   type="password"
                   class="input"
+                  :aria-label="emailPasswordPlaceholder"
                   :placeholder="emailPasswordPlaceholder"
                   :disabled="isBindingEmail"
                   @input="isEmailBindingFormDirty = true"
@@ -156,7 +160,7 @@
               v-if="item.provider === 'email' && compact"
               data-testid="profile-binding-email-toggle"
               type="button"
-              class="btn btn-secondary btn-sm"
+              class="btn btn-ghost btn-sm"
               @click="toggleEmailForm"
             >
               {{
@@ -178,7 +182,7 @@
               v-if="item.canUnbind"
               :data-testid="`profile-binding-${item.provider}-unbind`"
               type="button"
-              class="btn btn-secondary btn-sm"
+              class="btn btn-ghost btn-sm"
               :disabled="unbindingProvider === item.provider"
               @click="handleUnbindForItem(item.provider, item.label)"
             >
@@ -291,13 +295,6 @@ watch(
 
 const currentUser = computed(() => localUser.value ?? props.user)
 const compact = computed(() => props.compact)
-const rowClass = computed(() =>
-  props.embedded
-    ? compact.value
-      ? 'rounded-2xl border border-line bg-white p-4 shadow-sm dark:border-line dark:bg-canvas/40'
-      : 'rounded-2xl border border-line bg-surface-muted/70 p-4 dark:border-line dark:bg-canvas/30'
-    : 'px-6 py-5'
-)
 const emailBound = computed(() => getBindingStatus('email'))
 const showEmailForm = computed(() => !compact.value || isEmailFormExpanded.value)
 const emailPasswordPlaceholder = computed(() =>

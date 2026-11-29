@@ -38,6 +38,8 @@ export default {
     adminEmptyDescription: 'No tickets match the current filters.',
     reply: 'Send Reply',
     replyLabel: 'Reply',
+    replyToUser: 'To the user',
+    replyToSupport: 'To support',
     replyPlaceholder: 'Enter your reply',
     closeTicket: 'Close Ticket',
     closedHint: 'This ticket is closed. Create a new ticket if you need more help.',

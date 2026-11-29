@@ -141,12 +141,12 @@ export default function AgentSettingsTab({
               setAgentMaxToolRoundsInput(String(agentMaxToolRounds))
               commitSettings({ ...draft, agentMaxToolRounds, agentWebSearch: !draft.agentWebSearch })
             }}
-            className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${draft.agentWebSearch ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+            className={`studio-switch${draft.agentWebSearch ? ' is-on' : ''}`}
             role="switch"
             aria-checked={draft.agentWebSearch}
             aria-label="网络搜索"
           >
-            <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${draft.agentWebSearch ? 'translate-x-[14px]' : 'translate-x-[2px]'}`} />
+            <span className="studio-switch-track"><span className="studio-switch-thumb" /></span>
           </button>
         </div>
         <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">

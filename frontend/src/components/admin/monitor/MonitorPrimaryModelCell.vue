@@ -13,7 +13,7 @@
         </span>
       </template>
       <div class="space-y-2">
-        <div class="text-xs font-semibold text-gray-100">
+        <div class="text-xs font-semibold text-ink-strong">
           {{ formatMonitorModel(row.primary_model) }}
           <span
             class="ml-1 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium"
@@ -39,7 +39,7 @@
             </thead>
             <tbody>
               <tr v-for="m in (row.extra_models_status || [])" :key="m.model">
-                <td class="py-0.5 pr-2 text-gray-100">{{ m.model }}</td>
+                <td class="py-0.5 pr-2 text-ink-strong">{{ m.model }}</td>
                 <td class="py-0.5 pr-2">
                   <span
                     class="inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px]"
@@ -48,7 +48,7 @@
                     {{ statusLabel(m.status) }}
                   </span>
                 </td>
-                <td class="py-0.5 text-gray-100">{{ formatLatency(m.latency_ms) }}</td>
+                <td class="py-0.5 text-ink-strong">{{ formatLatency(m.latency_ms) }}</td>
               </tr>
             </tbody>
           </table>

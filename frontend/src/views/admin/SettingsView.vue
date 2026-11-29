@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="mx-auto max-w-6xl space-y-6">
+    <div class="settings-workspace mx-auto max-w-6xl space-y-6">
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-12">
         <div
@@ -9,10 +9,11 @@
       </div>
 
       <!-- Settings Form -->
-      <form v-else @submit.prevent="saveSettings" class="space-y-6" novalidate>
+      <form v-else @submit.prevent="saveSettings" class="query-controls space-y-6" novalidate>
         <!-- Tab Navigation -->
         <div class="settings-tabs-shell">
           <nav
+            ref="settingsTabsScroll"
             class="settings-tabs-scroll"
             role="tablist"
             :aria-label="t('admin.settings.title')"
@@ -26,10 +27,7 @@
                 role="tab"
                 :aria-selected="activeTab === tab.key"
                 :tabindex="activeTab === tab.key ? 0 : -1"
-                :class="[
-                  'settings-tab',
-                  activeTab === tab.key && 'settings-tab-active',
-                ]"
+                class="settings-tab btn btn-ghost"
                 @click="selectSettingsTab(tab.key)"
                 @keydown="handleSettingsTabKeydown($event, tab.key)"
               >
@@ -42,6 +40,11 @@
               </button>
             </div>
           </nav>
+          <div v-show="activeTab !== 'backup'" class="settings-save-dock">
+            <button type="submit" :disabled="saving || loadFailed" :aria-busy="saving" class="btn btn-primary whitespace-nowrap">
+              {{ saving ? t('admin.settings.saving') : t('admin.settings.saveSettings') }}
+            </button>
+          </div>
         </div>
 
         <!-- Tab: Security — Admin API Key -->
@@ -120,7 +123,7 @@
                       type="button"
                       @click="deleteAdminApiKey"
                       :disabled="adminApiKeyOperating"
-                      class="btn btn-secondary btn-sm text-red-600 hover:text-red-700 dark:text-red-400"
+                      class="btn btn-secondary text-danger"
                     >
                       {{ t("admin.settings.adminApiKey.delete") }}
                     </button>
@@ -164,9 +167,9 @@
         <!-- Tab: Gateway -->
         <div v-show="activeTab === 'gateway'" class="space-y-6">
           <!-- Overload Cooldown (529) Settings -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="overload-cooldown-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.overloadCooldown.title") }}
@@ -175,7 +178,7 @@
                 {{ t("admin.settings.overloadCooldown.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <div
                 v-if="overloadCooldownLoading"
                 class="flex items-center gap-2 text-ink-muted"
@@ -214,6 +217,7 @@
                     </label>
                     <input
                       v-model.number="overloadCooldownForm.cooldown_minutes"
+                      :aria-label="t('admin.settings.overloadCooldown.cooldownMinutes')"
                       type="number"
                       min="1"
                       max="120"
@@ -268,9 +272,9 @@
           </div>
 
           <!-- Rate Limit Cooldown (429) Settings -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="rate-cooldown-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.rateLimit429Cooldown.title") }}
@@ -279,7 +283,7 @@
                 {{ t("admin.settings.rateLimit429Cooldown.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <div
                 v-if="rateLimit429CooldownLoading"
                 class="flex items-center gap-2 text-ink-muted"
@@ -322,6 +326,7 @@
                     </label>
                     <input
                       v-model.number="rateLimit429CooldownForm.cooldown_seconds"
+                      :aria-label="t('admin.settings.rateLimit429Cooldown.cooldownSeconds')"
                       type="number"
                       min="1"
                       max="7200"
@@ -378,9 +383,9 @@
           </div>
 
           <!-- Stream Timeout Settings -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="stream-timeout-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.streamTimeout.title") }}
@@ -389,7 +394,7 @@
                 {{ t("admin.settings.streamTimeout.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <!-- Loading State -->
               <div
                 v-if="streamTimeoutLoading"
@@ -421,7 +426,7 @@
                 <!-- Settings - Only show when enabled -->
                 <div
                   v-if="streamTimeoutForm.enabled"
-                  class="space-y-4 border-t border-line pt-4 dark:border-line"
+                  class="grid grid-cols-1 gap-5 border-t border-line pt-4 md:grid-cols-2"
                 >
                   <!-- Action -->
                   <div>
@@ -430,22 +435,16 @@
                     >
                       {{ t("admin.settings.streamTimeout.action") }}
                     </label>
-                    <select
+                    <Select
                       v-model="streamTimeoutForm.action"
-                      class="input w-64"
-                    >
-                      <option value="temp_unsched">
-                        {{
-                          t("admin.settings.streamTimeout.actionTempUnsched")
-                        }}
-                      </option>
-                      <option value="error">
-                        {{ t("admin.settings.streamTimeout.actionError") }}
-                      </option>
-                      <option value="none">
-                        {{ t("admin.settings.streamTimeout.actionNone") }}
-                      </option>
-                    </select>
+                      :aria-label="t('admin.settings.streamTimeout.action')"
+                      :disabled="streamTimeoutSaving"
+                      :options="[
+                        { value: 'temp_unsched', label: t('admin.settings.streamTimeout.actionTempUnsched') },
+                        { value: 'error', label: t('admin.settings.streamTimeout.actionError') },
+                        { value: 'none', label: t('admin.settings.streamTimeout.actionNone') },
+                      ]"
+                    />
                     <p class="mt-1.5 text-xs text-ink-muted dark:text-ink-muted">
                       {{ t("admin.settings.streamTimeout.actionHint") }}
                     </p>
@@ -460,6 +459,7 @@
                     </label>
                     <input
                       v-model.number="streamTimeoutForm.temp_unsched_minutes"
+                      :aria-label="t('admin.settings.streamTimeout.tempUnschedMinutes')"
                       type="number"
                       min="1"
                       max="60"
@@ -481,6 +481,7 @@
                     </label>
                     <input
                       v-model.number="streamTimeoutForm.threshold_count"
+                      :aria-label="t('admin.settings.streamTimeout.thresholdCount')"
                       type="number"
                       min="1"
                       max="10"
@@ -504,6 +505,7 @@
                       v-model.number="
                         streamTimeoutForm.threshold_window_minutes
                       "
+                      :aria-label="t('admin.settings.streamTimeout.thresholdWindowMinutes')"
                       type="number"
                       min="1"
                       max="60"
@@ -561,9 +563,9 @@
           </div>
 
           <!-- Request Rectifier Settings -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="rectifier-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.rectifier.title") }}
@@ -572,7 +574,7 @@
                 {{ t("admin.settings.rectifier.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <!-- Loading State -->
               <div
                 v-if="rectifierLoading"
@@ -586,7 +588,7 @@
 
               <template v-else>
                 <!-- Master Toggle -->
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-4">
                   <div>
                     <label class="font-medium text-ink-strong dark:text-white">{{
                       t("admin.settings.rectifier.enabled")
@@ -604,10 +606,10 @@
                 <!-- Sub-toggles (only show when master is enabled) -->
                 <div
                   v-if="rectifierForm.enabled"
-                  class="space-y-4 border-t border-line pt-4 dark:border-line"
+                  class="space-y-5"
                 >
                   <!-- Thinking Signature Rectifier -->
-                  <div class="flex items-center justify-between">
+                  <div class="flex items-center justify-between gap-4">
                     <div>
                       <label
                         class="text-sm font-medium text-ink dark:text-ink-muted"
@@ -628,7 +630,7 @@
                   </div>
 
                   <!-- Thinking Budget Rectifier -->
-                  <div class="flex items-center justify-between">
+                  <div class="flex items-center justify-between gap-4">
                     <div>
                       <label
                         class="text-sm font-medium text-ink dark:text-ink-muted"
@@ -647,7 +649,7 @@
                   </div>
 
                   <!-- API Key Signature Rectifier -->
-                  <div class="flex items-center justify-between">
+                  <div class="flex items-center justify-between gap-4">
                     <div>
                       <label
                         class="text-sm font-medium text-ink dark:text-ink-muted"
@@ -668,7 +670,7 @@
                   <!-- Custom Patterns (only when apikey_signature_enabled) -->
                   <div
                     v-if="rectifierForm.apikey_signature_enabled"
-                    class="ml-4 space-y-3 border-l-2 border-line pl-4 dark:border-line-strong"
+                    class="min-w-0 space-y-3 border-l-2 border-line pl-4 dark:border-line-strong"
                   >
                     <div>
                       <label
@@ -691,7 +693,8 @@
                       <input
                         v-model="rectifierForm.apikey_signature_patterns[index]"
                         type="text"
-                        class="input input-sm flex-1"
+                        class="input min-w-0 flex-1"
+                        :aria-label="`${t('admin.settings.rectifier.apikeyPatterns')} ${index + 1}`"
                         :placeholder="
                           t('admin.settings.rectifier.apikeyPatternPlaceholder')
                         "
@@ -704,7 +707,8 @@
                             1,
                           )
                         "
-                        class="btn btn-ghost btn-xs text-red-500 hover:text-red-700"
+                        class="btn btn-ghost btn-icon text-danger"
+                        :aria-label="`${t('common.delete')} ${t('admin.settings.rectifier.apikeyPatterns')} ${index + 1}`"
                       >
                         <svg
                           class="h-4 w-4"
@@ -724,7 +728,7 @@
                     <button
                       type="button"
                       @click="rectifierForm.apikey_signature_patterns.push('')"
-                      class="btn btn-ghost btn-xs text-primary-600 dark:text-primary-400"
+                      class="btn btn-ghost"
                     >
                       + {{ t("admin.settings.rectifier.addPattern") }}
                     </button>
@@ -770,9 +774,9 @@
             </div>
           </div>
           <!-- Beta Policy Settings -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="beta-policy-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.betaPolicy.title") }}
@@ -781,7 +785,7 @@
                 {{ t("admin.settings.betaPolicy.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <!-- Loading State -->
               <div
                 v-if="betaPolicyLoading"
@@ -798,9 +802,9 @@
                 <div
                   v-for="rule in betaPolicyForm.rules"
                   :key="rule.beta_token"
-                  class="rounded-lg border border-line p-4 dark:border-line-strong"
+                  class="min-w-0 border-b border-line pb-5"
                 >
-                  <div class="mb-3 flex items-center gap-2">
+                  <div class="mb-3 flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
                     <span
                       class="text-sm font-medium text-ink-strong dark:text-white"
                     >
@@ -875,7 +879,7 @@
                         v-for="preset in betaPresets[rule.beta_token]"
                         :key="preset.label"
                         type="button"
-                        class="inline-flex items-center gap-1 rounded-md border border-primary-200 bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700 transition-colors hover:bg-primary-100 dark:border-primary-800 dark:bg-primary-900/30 dark:text-primary-300 dark:hover:bg-primary-900/50"
+                        class="btn btn-ghost"
                         @click="applyBetaPreset(rule, preset)"
                         :title="preset.description"
                       >
@@ -902,8 +906,9 @@
                     >
                       <input
                         v-model="rule.model_whitelist![index]"
+                        :aria-label="`${t('admin.settings.betaPolicy.modelWhitelist')} ${index + 1}`"
                         type="text"
-                        class="input input-sm flex-1"
+                        class="input input-sm min-w-0 flex-1"
                         :placeholder="
                           t('admin.settings.betaPolicy.modelPatternPlaceholder')
                         "
@@ -911,7 +916,8 @@
                       <button
                         type="button"
                         @click="rule.model_whitelist!.splice(index, 1)"
-                        class="shrink-0 rounded p-1 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+                        :aria-label="`${t('common.delete')} ${rule.model_whitelist![index] || index + 1}`"
+                        class="btn btn-ghost btn-icon text-danger"
                       >
                         <svg
                           class="h-4 w-4"
@@ -935,7 +941,7 @@
                         if (!rule.model_whitelist) rule.model_whitelist = [];
                         rule.model_whitelist.push('');
                       "
-                      class="mb-2 inline-flex items-center gap-1 text-xs text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+                      class="btn btn-ghost mb-2"
                     >
                       <svg
                         class="h-3.5 w-3.5"
@@ -963,7 +969,7 @@
                         v-for="pattern in commonModelPatterns"
                         :key="pattern"
                         type="button"
-                        class="rounded border border-line px-2 py-0.5 text-xs text-ink transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 dark:border-line-strong dark:text-ink-muted dark:hover:border-primary-700 dark:hover:bg-primary-900/30 dark:hover:text-primary-300"
+                        class="btn btn-ghost"
                         @click="addQuickPattern(rule, pattern)"
                       >
                         {{ pattern }}
@@ -1049,9 +1055,9 @@
             </div>
           </div>
           <!-- OpenAI Fast/Flex Policy Settings -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="fast-policy-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.openaiFastPolicy.title") }}
@@ -1060,11 +1066,11 @@
                 {{ t("admin.settings.openaiFastPolicy.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <!-- Empty state -->
               <div
                 v-if="openaiFastPolicyForm.rules.length === 0"
-                class="rounded-lg border border-dashed border-line p-6 text-center text-sm text-ink-muted dark:border-line-strong dark:text-ink-muted"
+                class="py-6 text-center text-sm text-ink-muted"
               >
                 {{ t("admin.settings.openaiFastPolicy.empty") }}
               </div>
@@ -1073,7 +1079,7 @@
               <div
                 v-for="(rule, ruleIndex) in openaiFastPolicyForm.rules"
                 :key="ruleIndex"
-                class="rounded-lg border border-line p-4 dark:border-line-strong"
+                class="min-w-0 border-b border-line pb-5"
               >
                 <div class="mb-3 flex items-center justify-between">
                   <span
@@ -1088,7 +1094,8 @@
                   <button
                     type="button"
                     @click="removeOpenAIFastPolicyRule(ruleIndex)"
-                    class="rounded p-1 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+                    class="btn btn-ghost btn-icon text-danger"
+                    :aria-label="`${t('admin.settings.openaiFastPolicy.removeRule')} ${ruleIndex + 1}`"
                     :title="t('admin.settings.openaiFastPolicy.removeRule')"
                   >
                     <svg
@@ -1276,8 +1283,9 @@
                   >
                     <input
                       v-model="rule.model_whitelist![patternIdx]"
+                      :aria-label="`${t('admin.settings.openaiFastPolicy.modelWhitelist')} ${patternIdx + 1}`"
                       type="text"
-                      class="input input-sm flex-1"
+                      class="input input-sm min-w-0 flex-1"
                       :placeholder="
                         t(
                           'admin.settings.openaiFastPolicy.modelPatternPlaceholder',
@@ -1289,7 +1297,8 @@
                       @click="
                         removeOpenAIFastPolicyModelPattern(rule, patternIdx)
                       "
-                      class="shrink-0 rounded p-1 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+                      :aria-label="`${t('common.delete')} ${rule.model_whitelist![patternIdx] || patternIdx + 1}`"
+                      class="btn btn-ghost btn-icon text-danger"
                     >
                       <svg
                         class="h-4 w-4"
@@ -1309,7 +1318,7 @@
                   <button
                     type="button"
                     @click="addOpenAIFastPolicyModelPattern(rule)"
-                    class="mb-2 inline-flex items-center gap-1 text-xs text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+                    class="btn btn-ghost mb-2"
                   >
                     <svg
                       class="h-3.5 w-3.5"
@@ -1403,9 +1412,9 @@
         <!-- Tab: Security — Registration, Turnstile, LinuxDo -->
         <div v-show="activeTab === 'security'" class="space-y-6">
           <!-- Registration Settings -->
-          <div class="card">
+          <div class="registration-settings min-w-0 border-t border-line pt-5" data-testid="registration-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.registration.title") }}
@@ -1414,7 +1423,7 @@
                 {{ t("admin.settings.registration.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <!-- Enable Registration -->
               <div class="flex items-center justify-between">
                 <div>
@@ -1453,7 +1462,7 @@
 
               <!-- Email Suffix Whitelist -->
               <div class="border-t border-line pt-4 dark:border-line">
-                <label class="font-medium text-ink-strong dark:text-white">{{
+                <label for="registration-email-suffix" class="font-medium text-ink-strong dark:text-white">{{
                   t("admin.settings.registration.emailSuffixWhitelist")
                 }}</label>
                 <p class="mt-1 text-sm text-ink-muted dark:text-ink-muted">
@@ -1462,18 +1471,19 @@
                   }}
                 </p>
                 <div
-                  class="mt-3 rounded-lg border border-line-strong bg-white p-2 dark:border-line-strong dark:bg-surface-muted"
+                  class="mt-3 border-b border-line-control pb-2 focus-within:border-primary-500"
                 >
                   <div class="flex flex-wrap items-center gap-2">
                     <span
                       v-for="suffix in registrationEmailSuffixWhitelistTags"
                       :key="suffix"
-                      class="inline-flex items-center gap-1 rounded bg-surface-muted px-2 py-1 text-xs font-mono text-ink dark:bg-line-strong dark:text-gray-200"
+                      class="inline-flex max-w-full items-center gap-1 rounded bg-surface-muted pl-2 text-xs font-mono text-ink"
                     >
-                      <span>{{ suffix }}</span>
+                      <span class="min-w-0 [overflow-wrap:anywhere]">{{ suffix }}</span>
                       <button
                         type="button"
-                        class="rounded-full text-ink-muted hover:bg-line hover:text-ink dark:text-ink-muted dark:hover:bg-dark-500 dark:hover:text-white"
+                        class="btn btn-ghost btn-icon text-danger"
+                        :aria-label="`${t('common.delete')} ${suffix}`"
                         @click="
                           removeRegistrationEmailSuffixWhitelistTag(suffix)
                         "
@@ -1488,12 +1498,13 @@
                     </span>
 
                     <div
-                      class="flex min-w-[220px] flex-1 items-center gap-1 rounded border border-transparent px-2 py-1 focus-within:border-primary-300 dark:focus-within:border-primary-700"
+                      class="flex min-h-11 min-w-0 basis-56 flex-1 items-center gap-1"
                     >
                       <input
                         v-model="registrationEmailSuffixWhitelistDraft"
+                        id="registration-email-suffix"
                         type="text"
-                        class="w-full bg-transparent text-sm font-mono text-ink-strong outline-none placeholder:text-ink-muted dark:text-white dark:placeholder:text-ink-muted"
+                        class="min-w-0 w-full bg-transparent text-sm font-mono text-ink-strong outline-none placeholder:text-ink-muted"
                         :placeholder="
                           t(
                             'admin.settings.registration.emailSuffixWhitelistPlaceholder',
@@ -1665,11 +1676,11 @@
                 />
                 </div>
                 <div
-                  class="mt-3 rounded-lg border px-3 py-2 text-sm"
+                  class="mt-3 border-l-2 pl-3 text-sm"
                   :class="
                     form.passkey_configured
-                      ? 'border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300'
-                      : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300'
+                      ? 'border-green-500 text-green-800 dark:text-green-300'
+                      : 'border-amber-400 text-amber-800 dark:text-amber-300'
                   "
                   data-testid="passkey-config-status"
                 >
@@ -1753,18 +1764,19 @@
                 </div>
                 <input
                   v-model.number="form.audit_log_retention_days"
+                  :aria-label="t('admin.settings.security.auditRetention')"
                   type="number"
                   min="0"
-                  class="input w-28 text-right"
+                  class="input w-28 shrink-0 text-right"
                 />
               </div>
             </div>
           </div>
 
           <!-- API Key IP ACL Settings -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="api-key-acl-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.apiKeyAcl.title") }}
@@ -1773,7 +1785,7 @@
                 {{ t("admin.settings.apiKeyAcl.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <div class="flex items-center justify-between gap-4">
                 <div>
                   <label class="font-medium text-ink-strong dark:text-white">
@@ -1803,19 +1815,19 @@
                   {{ t("admin.settings.apiKeyAcl.forwardedClientIpHeadersHint") }}
                 </p>
                 <div
-                  class="mt-3 rounded-lg border border-line-strong bg-white p-2 dark:border-line-strong dark:bg-surface-muted"
+                  class="mt-3 border-b border-line-control pb-2 focus-within:border-primary-500"
                 >
                   <div class="flex flex-wrap items-center gap-2">
                     <span
                       v-for="header in form.forwarded_client_ip_headers"
                       :key="header"
                       data-testid="forwarded-client-ip-header-tag"
-                      class="inline-flex items-center gap-1 rounded bg-surface-muted px-2 py-1 text-xs font-mono text-ink dark:bg-line-strong dark:text-gray-200"
+                      class="inline-flex max-w-full items-center gap-1 rounded bg-surface-muted pl-2 text-xs font-mono text-ink"
                     >
-                      <span>{{ header }}</span>
+                      <span class="min-w-0 [overflow-wrap:anywhere]">{{ header }}</span>
                       <button
                         type="button"
-                        class="rounded-full text-ink-muted hover:bg-line hover:text-ink dark:text-ink-muted dark:hover:bg-dark-500 dark:hover:text-white"
+                        class="btn btn-ghost btn-icon text-danger"
                         :aria-label="t('admin.settings.apiKeyAcl.removeForwardedClientIpHeader', { header })"
                         @click="removeForwardedClientIpHeader(header)"
                       >
@@ -1828,14 +1840,14 @@
                       </button>
                     </span>
                     <div
-                      class="flex min-w-[220px] flex-1 items-center gap-1 rounded border border-transparent px-2 py-1 focus-within:border-primary-300 dark:focus-within:border-primary-700"
+                      class="flex min-h-11 min-w-0 basis-56 flex-1 items-center gap-1"
                     >
                       <input
                         id="forwarded-client-ip-headers"
                         v-model="forwardedClientIpHeaderDraft"
                         data-testid="forwarded-client-ip-headers-input"
                         type="text"
-                        class="w-full bg-transparent text-sm font-mono text-ink-strong outline-none placeholder:text-ink-muted dark:text-white dark:placeholder:text-ink-muted"
+                        class="min-w-0 w-full bg-transparent text-sm font-mono text-ink-strong outline-none placeholder:text-ink-muted"
                         :placeholder="t('admin.settings.apiKeyAcl.forwardedClientIpHeadersPlaceholder')"
                         @keydown="handleForwardedClientIpHeaderKeydown"
                         @blur="commitForwardedClientIpHeaderDraft"
@@ -1852,9 +1864,9 @@
           </div>
 
           <!-- Panel API Rate Limit Settings -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="panel-rate-limit-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <div class="flex items-center gap-2">
                 <Icon
@@ -1870,7 +1882,7 @@
                 {{ t("admin.settings.panelRateLimit.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <div
                 v-if="panelRateLimitLoading"
                 class="flex items-center gap-2 text-ink-muted"
@@ -1884,21 +1896,21 @@
               <template v-else>
                 <!-- 计数维度说明：按账号计数，反代部署无误伤 -->
                 <div
-                  class="rounded-lg border border-sky-200 bg-sky-50 p-4 dark:border-sky-800 dark:bg-sky-900/20"
+                  class="border-l-2 border-line pl-3"
                 >
                   <div class="flex items-start">
                     <Icon
                       name="infoCircle"
                       size="md"
-                      class="mt-0.5 flex-shrink-0 text-sky-500"
+                      class="mt-0.5 flex-shrink-0 text-primary-500"
                     />
-                    <p class="ml-3 text-sm text-sky-700 dark:text-sky-300">
+                    <p class="ml-3 text-sm text-ink-muted">
                       {{ t("admin.settings.panelRateLimit.proxySafeNote") }}
                     </p>
                   </div>
                 </div>
 
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-4">
                   <div>
                     <label class="font-medium text-ink-strong dark:text-white">{{
                       t("admin.settings.panelRateLimit.enabled")
@@ -1917,7 +1929,7 @@
                   v-if="panelRateLimitForm.enabled"
                   class="space-y-5 border-t border-line pt-4 dark:border-line"
                 >
-                  <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                  <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
                     <div>
                       <label
                         class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted"
@@ -1927,6 +1939,7 @@
                       <div class="flex items-center gap-2">
                         <input
                           v-model.number="panelRateLimitForm.user_rpm"
+                          :aria-label="t('admin.settings.panelRateLimit.userRpm')"
                           data-testid="panel-rate-limit-user-rpm"
                           type="number"
                           min="0"
@@ -1951,6 +1964,7 @@
                       <div class="flex items-center gap-2">
                         <input
                           v-model.number="panelRateLimitForm.heavy_rpm"
+                          :aria-label="t('admin.settings.panelRateLimit.heavyRpm')"
                           type="number"
                           min="0"
                           max="100000"
@@ -1974,6 +1988,7 @@
                       <div class="flex items-center gap-2">
                         <input
                           v-model.number="panelRateLimitForm.public_ip_rpm"
+                          :aria-label="t('admin.settings.panelRateLimit.publicIpRpm')"
                           type="number"
                           min="0"
                           max="100000"
@@ -1990,7 +2005,7 @@
                   </div>
 
                   <div
-                    class="flex items-center justify-between border-t border-line pt-4 dark:border-line"
+                    class="flex items-center justify-between gap-4 border-t border-line pt-4"
                   >
                     <div>
                       <label class="font-medium text-ink-strong dark:text-white">{{
@@ -2049,9 +2064,9 @@
           </div>
 
           <!-- 人机验证 Settings -->
-          <div class="card">
+          <div class="captcha-settings min-w-0 border-t border-line pt-5" data-testid="captcha-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.captcha.title") }}
@@ -2060,9 +2075,9 @@
                 {{ t("admin.settings.captcha.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <!-- Enable Captcha -->
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-4">
                 <div>
                   <label class="font-medium text-ink-strong dark:text-white">{{
                     t("admin.settings.captcha.enable")
@@ -2091,17 +2106,13 @@
                     {{ t("admin.settings.captcha.provider") }}
                   </label>
                   <div
-                    class="grid grid-cols-3 gap-2 rounded-lg bg-surface-muted p-1 dark:bg-surface-muted"
+                    class="captcha-choices flex flex-wrap gap-2"
                   >
                     <button
                       type="button"
                       data-testid="captcha-provider-turnstile"
-                      class="inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition"
-                      :class="
-                        captchaProviderSelection === 'turnstile'
-                          ? 'bg-white text-primary-700 shadow-sm dark:bg-surface dark:text-primary-300'
-                          : 'text-ink hover:text-ink-strong dark:text-ink dark:hover:text-white'
-                      "
+                      :aria-pressed="captchaProviderSelection === 'turnstile'"
+                      class="btn btn-ghost"
                       @click="selectCaptchaProvider('turnstile')"
                     >
                       {{ t("admin.settings.captcha.providerTurnstile") }}
@@ -2109,12 +2120,8 @@
                     <button
                       type="button"
                       data-testid="captcha-provider-tencent"
-                      class="inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition"
-                      :class="
-                        captchaProviderSelection === 'tencent'
-                          ? 'bg-white text-primary-700 shadow-sm dark:bg-surface dark:text-primary-300'
-                          : 'text-ink hover:text-ink-strong dark:text-ink dark:hover:text-white'
-                      "
+                      :aria-pressed="captchaProviderSelection === 'tencent'"
+                      class="btn btn-ghost"
                       @click="selectCaptchaProvider('tencent')"
                     >
                       {{ t("admin.settings.captcha.providerTencent") }}
@@ -2122,12 +2129,8 @@
                     <button
                       type="button"
                       data-testid="captcha-provider-aliyun"
-                      class="inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition"
-                      :class="
-                        captchaProviderSelection === 'aliyun'
-                          ? 'bg-white text-primary-700 shadow-sm dark:bg-surface dark:text-primary-300'
-                          : 'text-ink hover:text-ink-strong dark:text-ink dark:hover:text-white'
-                      "
+                      :aria-pressed="captchaProviderSelection === 'aliyun'"
+                      class="btn btn-ghost"
                       @click="selectCaptchaProvider('aliyun')"
                     >
                       {{ t("admin.settings.captcha.providerAliyun") }}
@@ -2138,7 +2141,7 @@
                 <!-- Cloudflare Turnstile fields -->
                 <div
                   v-if="captchaProviderSelection === 'turnstile'"
-                  class="grid grid-cols-1 gap-6"
+                  class="grid grid-cols-1 gap-6 md:grid-cols-2"
                 >
                   <div>
                     <label
@@ -2148,6 +2151,7 @@
                     </label>
                     <input
                       v-model="form.turnstile_site_key"
+                      :aria-label="t('admin.settings.turnstile.siteKey')"
                       type="text"
                       class="input font-mono text-sm"
                       placeholder="0x4AAAAAAA..."
@@ -2172,6 +2176,7 @@
                     </label>
                     <input
                       v-model="form.turnstile_secret_key"
+                      :aria-label="t('admin.settings.turnstile.secretKey')"
                       type="password"
                       class="input font-mono text-sm"
                       placeholder="0x4AAAAAAA..."
@@ -2194,16 +2199,12 @@
                     <label class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">
                       {{ t("admin.settings.tencentCaptcha.region") }}
                     </label>
-                    <div class="grid grid-cols-2 gap-2 rounded-lg bg-surface-muted p-1 dark:bg-surface-muted">
+                    <div class="captcha-choices flex flex-wrap gap-2">
                       <button
                         type="button"
                         data-testid="tencent-captcha-region-cn"
-                        class="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition"
-                        :class="
-                          form.tencent_captcha_region !== 'intl'
-                            ? 'bg-white text-primary-700 shadow-sm dark:bg-surface dark:text-primary-300'
-                            : 'text-ink hover:text-ink-strong dark:text-ink dark:hover:text-white'
-                        "
+                        :aria-pressed="form.tencent_captcha_region !== 'intl'"
+                        class="btn btn-ghost"
                         @click="form.tencent_captcha_region = 'cn'"
                       >
                         {{ t("admin.settings.tencentCaptcha.regionCn") }}
@@ -2211,12 +2212,8 @@
                       <button
                         type="button"
                         data-testid="tencent-captcha-region-intl"
-                        class="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition"
-                        :class="
-                          form.tencent_captcha_region === 'intl'
-                            ? 'bg-white text-primary-700 shadow-sm dark:bg-surface dark:text-primary-300'
-                            : 'text-ink hover:text-ink-strong dark:text-ink dark:hover:text-white'
-                        "
+                        :aria-pressed="form.tencent_captcha_region === 'intl'"
+                        class="btn btn-ghost"
                         @click="form.tencent_captcha_region = 'intl'"
                       >
                         {{ t("admin.settings.tencentCaptcha.regionIntl") }}
@@ -2241,6 +2238,7 @@
                       </label>
                       <input
                         v-model="form.tencent_captcha_app_id"
+                        :aria-label="t('admin.settings.tencentCaptcha.appId')"
                         type="text"
                         inputmode="numeric"
                         class="input font-mono text-sm"
@@ -2253,6 +2251,7 @@
                       </label>
                       <input
                         v-model="form.tencent_captcha_app_secret_key"
+                        :aria-label="t('admin.settings.tencentCaptcha.appSecretKey')"
                         type="password"
                         autocomplete="new-password"
                         class="input font-mono text-sm"
@@ -2276,6 +2275,7 @@
                       </label>
                       <input
                         v-model="form.tencent_captcha_cloud_secret_id"
+                        :aria-label="t('admin.settings.tencentCaptcha.cloudSecretId')"
                         type="password"
                         autocomplete="new-password"
                         class="input font-mono text-sm"
@@ -2291,6 +2291,7 @@
                       </label>
                       <input
                         v-model="form.tencent_captcha_cloud_secret_key"
+                        :aria-label="t('admin.settings.tencentCaptcha.cloudSecretKey')"
                         type="password"
                         autocomplete="new-password"
                         class="input font-mono text-sm"
@@ -2345,29 +2346,21 @@
                         {{ t("admin.settings.aliyunCaptcha.region") }}
                       </label>
                       <div
-                        class="grid grid-cols-2 gap-2 rounded-lg bg-surface-muted p-1 dark:bg-surface-muted"
+                        class="captcha-choices flex flex-wrap gap-2"
                       >
                         <button
                           type="button"
-                          class="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition"
-                          :class="
-                            form.aliyun_captcha_region !== 'sgp'
-                              ? 'bg-white text-primary-700 shadow-sm dark:bg-surface dark:text-primary-300'
-                              : 'text-ink hover:text-ink-strong dark:text-ink dark:hover:text-white'
-                          "
+                          class="btn btn-ghost"
                           @click="form.aliyun_captcha_region = 'cn'"
+                          :aria-pressed="form.aliyun_captcha_region !== 'sgp'"
                         >
                           {{ t("admin.settings.aliyunCaptcha.regionCn") }}
                         </button>
                         <button
                           type="button"
-                          class="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition"
-                          :class="
-                            form.aliyun_captcha_region === 'sgp'
-                              ? 'bg-white text-primary-700 shadow-sm dark:bg-surface dark:text-primary-300'
-                              : 'text-ink hover:text-ink-strong dark:text-ink dark:hover:text-white'
-                          "
+                          class="btn btn-ghost"
                           @click="form.aliyun_captcha_region = 'sgp'"
+                          :aria-pressed="form.aliyun_captcha_region === 'sgp'"
                         >
                           {{ t("admin.settings.aliyunCaptcha.regionSgp") }}
                         </button>
@@ -2384,6 +2377,7 @@
                       </label>
                       <input
                         v-model="form.aliyun_captcha_prefix"
+                        :aria-label="t('admin.settings.aliyunCaptcha.prefix')"
                         type="text"
                         class="input font-mono text-sm"
                         placeholder="14xxxxx"
@@ -2401,6 +2395,7 @@
                     </label>
                     <input
                       v-model="form.aliyun_captcha_scene_id"
+                      :aria-label="t('admin.settings.aliyunCaptcha.sceneId')"
                       type="text"
                       class="input font-mono text-sm"
                       placeholder="1cxxxxxx"
@@ -2417,6 +2412,7 @@
                     </label>
                     <input
                       v-model="form.aliyun_captcha_access_key_id"
+                      :aria-label="t('admin.settings.aliyunCaptcha.accessKeyId')"
                       type="text"
                       class="input font-mono text-sm"
                       placeholder="LTAI..."
@@ -2433,6 +2429,7 @@
                     </label>
                     <input
                       v-model="form.aliyun_captcha_access_key_secret"
+                      :aria-label="t('admin.settings.aliyunCaptcha.accessKeySecret')"
                       type="password"
                       autocomplete="new-password"
                       class="input font-mono text-sm"
@@ -2454,9 +2451,9 @@
           </div>
 
           <!-- LinuxDo Connect OAuth 登录 -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="linuxdo-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.linuxdo.title") }}
@@ -2465,8 +2462,8 @@
                 {{ t("admin.settings.linuxdo.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
-              <div class="flex items-center justify-between">
+            <div class="space-y-5">
+              <div class="flex items-center justify-between gap-4">
                 <div>
                   <label class="font-medium text-ink-strong dark:text-white">{{
                     t("admin.settings.linuxdo.enable")
@@ -2485,7 +2482,7 @@
                 v-if="form.linuxdo_connect_enabled"
                 class="border-t border-line pt-4 dark:border-line"
               >
-                <div class="grid grid-cols-1 gap-6">
+                <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                   <div>
                     <label
                       class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted"
@@ -2494,6 +2491,7 @@
                     </label>
                     <input
                       v-model="form.linuxdo_connect_client_id"
+                      :aria-label="t('admin.settings.linuxdo.clientId')"
                       type="text"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -2513,6 +2511,7 @@
                     </label>
                     <input
                       v-model="form.linuxdo_connect_client_secret"
+                      :aria-label="t('admin.settings.linuxdo.clientSecret')"
                       type="password"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -2534,7 +2533,7 @@
                     </p>
                   </div>
 
-                  <div>
+                  <div class="min-w-0 md:col-span-2">
                     <label
                       class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted"
                     >
@@ -2542,6 +2541,7 @@
                     </label>
                     <input
                       v-model="form.linuxdo_connect_redirect_url"
+                      :aria-label="t('admin.settings.linuxdo.redirectUrl')"
                       type="url"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -2553,7 +2553,7 @@
                     >
                       <button
                         type="button"
-                        class="btn btn-secondary btn-sm w-fit"
+                        class="btn btn-ghost btn-sm w-fit shrink-0 whitespace-nowrap"
                         @click="setAndCopyLinuxdoRedirectUrl"
                       >
                         {{ t("admin.settings.linuxdo.quickSetCopy") }}
@@ -2575,9 +2575,9 @@
           </div>
 
           <!-- GitHub / Google 邮箱快捷登录 -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="email-oauth-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ localText("邮箱快捷登录", "Email OAuth Sign-in") }}
@@ -2591,9 +2591,9 @@
                 }}
               </p>
             </div>
-            <div class="space-y-6 p-6">
-              <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                <div class="rounded-lg border border-line p-4 dark:border-line">
+            <div class="space-y-6">
+              <div class="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:gap-8">
+                <div class="min-w-0">
                   <div class="flex items-start justify-between gap-4">
                     <div>
                       <h3 class="font-medium text-ink-strong dark:text-white">
@@ -2615,7 +2615,7 @@
                   </div>
 
                   <div v-if="form.github_oauth_enabled" class="mt-4 space-y-4">
-                    <div class="rounded-lg bg-surface-muted px-3 py-2 text-xs text-ink dark:bg-surface dark:text-ink-muted">
+                    <div class="border-l-2 border-line pl-3 text-xs leading-relaxed text-ink-muted">
                       <template v-if="isZhLocale">
                         开通引导：GitHub Settings → Developer settings →
                         <a
@@ -2642,8 +2642,9 @@
 
                     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                       <div>
-                        <label class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">Client ID</label>
+                        <label for="github-oauth-client-id" class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">Client ID</label>
                         <input
+                          id="github-oauth-client-id"
                           v-model="form.github_oauth_client_id"
                           type="text"
                           class="input font-mono text-sm"
@@ -2651,8 +2652,9 @@
                         />
                       </div>
                       <div>
-                        <label class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">Client Secret</label>
+                        <label for="github-oauth-client-secret" class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">Client Secret</label>
                         <input
+                          id="github-oauth-client-secret"
                           v-model="form.github_oauth_client_secret"
                           type="password"
                           class="input font-mono text-sm"
@@ -2666,10 +2668,11 @@
                     </div>
 
                     <div>
-                      <label class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">
+                      <label for="github-oauth-redirect" class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">
                         {{ localText("后端回调地址", "Backend Callback URL") }}
                       </label>
                       <input
+                        id="github-oauth-redirect"
                         v-model="form.github_oauth_redirect_url"
                         type="url"
                         class="input font-mono text-sm"
@@ -2678,7 +2681,7 @@
                       <div class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                         <button
                           type="button"
-                          class="btn btn-secondary btn-sm w-fit"
+                          class="btn btn-ghost btn-sm w-fit shrink-0 whitespace-nowrap"
                           @click="setAndCopyEmailOAuthRedirectUrl('github')"
                         >
                           {{ localText("生成并复制", "Generate and copy") }}
@@ -2693,10 +2696,11 @@
                     </div>
 
                     <div>
-                      <label class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">
+                      <label for="github-oauth-frontend-redirect" class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">
                         {{ localText("前端回跳地址", "Frontend Callback URL") }}
                       </label>
                       <input
+                        id="github-oauth-frontend-redirect"
                         v-model="form.github_oauth_frontend_redirect_url"
                         type="text"
                         class="input font-mono text-sm"
@@ -2706,7 +2710,7 @@
                   </div>
                 </div>
 
-                <div class="rounded-lg border border-line p-4 dark:border-line">
+                <div class="min-w-0 border-t border-line pt-6 xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
                   <div class="flex items-start justify-between gap-4">
                     <div>
                       <h3 class="font-medium text-ink-strong dark:text-white">
@@ -2728,7 +2732,7 @@
                   </div>
 
                   <div v-if="form.google_oauth_enabled" class="mt-4 space-y-4">
-                    <div class="rounded-lg bg-surface-muted px-3 py-2 text-xs text-ink dark:bg-surface dark:text-ink-muted">
+                    <div class="border-l-2 border-line pl-3 text-xs leading-relaxed text-ink-muted">
                       {{
                         localText(
                           "开通引导：Google Cloud Console → APIs & Services → OAuth consent screen 完成同意屏幕；Credentials → Create Credentials → OAuth client ID，类型选择 Web application，并把下面地址加入 Authorized redirect URIs。",
@@ -2739,8 +2743,9 @@
 
                     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                       <div>
-                        <label class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">Client ID</label>
+                        <label for="google-oauth-client-id" class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">Client ID</label>
                         <input
+                          id="google-oauth-client-id"
                           v-model="form.google_oauth_client_id"
                           type="text"
                           class="input font-mono text-sm"
@@ -2748,8 +2753,9 @@
                         />
                       </div>
                       <div>
-                        <label class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">Client Secret</label>
+                        <label for="google-oauth-client-secret" class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">Client Secret</label>
                         <input
+                          id="google-oauth-client-secret"
                           v-model="form.google_oauth_client_secret"
                           type="password"
                           class="input font-mono text-sm"
@@ -2763,10 +2769,11 @@
                     </div>
 
                     <div>
-                      <label class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">
+                      <label for="google-oauth-redirect" class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">
                         {{ localText("后端回调地址", "Backend Callback URL") }}
                       </label>
                       <input
+                        id="google-oauth-redirect"
                         v-model="form.google_oauth_redirect_url"
                         type="url"
                         class="input font-mono text-sm"
@@ -2775,7 +2782,7 @@
                       <div class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                         <button
                           type="button"
-                          class="btn btn-secondary btn-sm w-fit"
+                          class="btn btn-ghost btn-sm w-fit shrink-0 whitespace-nowrap"
                           @click="setAndCopyEmailOAuthRedirectUrl('google')"
                         >
                           {{ localText("生成并复制", "Generate and copy") }}
@@ -2790,10 +2797,11 @@
                     </div>
 
                     <div>
-                      <label class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">
+                      <label for="google-oauth-frontend-redirect" class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">
                         {{ localText("前端回跳地址", "Frontend Callback URL") }}
                       </label>
                       <input
+                        id="google-oauth-frontend-redirect"
                         v-model="form.google_oauth_frontend_redirect_url"
                         type="text"
                         class="input font-mono text-sm"
@@ -2807,9 +2815,9 @@
           </div>
 
           <!-- WeChat Connect OAuth 登录 -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="wechat-connect-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.wechatConnect.title") }}
@@ -2818,8 +2826,8 @@
                 {{ t("admin.settings.wechatConnect.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
-              <div class="flex items-center justify-between">
+            <div class="space-y-5">
+              <div class="flex items-center justify-between gap-4">
                 <div>
                   <label class="font-medium text-ink-strong dark:text-white">{{
                     t("admin.settings.wechatConnect.enabledLabel")
@@ -2839,9 +2847,9 @@
                 v-if="form.wechat_connect_enabled"
                 class="space-y-6 border-t border-line pt-4 dark:border-line"
               >
-                <div class="space-y-4">
+                <div class="divide-y divide-line">
                   <div
-                    class="rounded-lg border border-line p-4 dark:border-line"
+                    class="min-w-0 pb-5"
                   >
                     <div class="flex items-start justify-between gap-4">
                       <div>
@@ -2876,6 +2884,7 @@
                         </label>
                         <input
                           v-model="form.wechat_connect_open_app_id"
+                          :aria-label="localText('PC AppID', 'PC App ID')"
                           data-testid="wechat-connect-open-app-id"
                           type="text"
                           class="input font-mono text-sm"
@@ -2895,6 +2904,7 @@
                         </label>
                         <input
                           v-model="form.wechat_connect_open_app_secret"
+                          :aria-label="localText('PC AppSecret', 'PC App Secret')"
                           data-testid="wechat-connect-open-app-secret"
                           type="password"
                           class="input font-mono text-sm"
@@ -2915,7 +2925,7 @@
                   </div>
 
                   <div
-                    class="rounded-lg border border-line p-4 dark:border-line"
+                    class="min-w-0 py-5"
                   >
                     <div class="flex items-start justify-between gap-4">
                       <div>
@@ -2950,6 +2960,7 @@
                         </label>
                         <input
                           v-model="form.wechat_connect_mp_app_id"
+                          :aria-label="localText('公众号 AppID', 'Official Account App ID')"
                           data-testid="wechat-connect-mp-app-id"
                           type="text"
                           class="input font-mono text-sm"
@@ -2974,6 +2985,7 @@
                         </label>
                         <input
                           v-model="form.wechat_connect_mp_app_secret"
+                          :aria-label="localText('公众号 AppSecret', 'Official Account App Secret')"
                           data-testid="wechat-connect-mp-app-secret"
                           type="password"
                           class="input font-mono text-sm"
@@ -2994,7 +3006,7 @@
                   </div>
 
                   <div
-                    class="rounded-lg border border-line p-4 dark:border-line"
+                    class="min-w-0 pt-5"
                   >
                     <div class="flex items-start justify-between gap-4">
                       <div>
@@ -3029,6 +3041,7 @@
                         </label>
                         <input
                           v-model="form.wechat_connect_mobile_app_id"
+                          :aria-label="localText('移动应用 AppID', 'Mobile App ID')"
                           data-testid="wechat-connect-mobile-app-id"
                           type="text"
                           class="input font-mono text-sm"
@@ -3048,6 +3061,7 @@
                         </label>
                         <input
                           v-model="form.wechat_connect_mobile_app_secret"
+                          :aria-label="localText('移动应用 AppSecret', 'Mobile App Secret')"
                           data-testid="wechat-connect-mobile-app-secret"
                           type="password"
                           class="input font-mono text-sm"
@@ -3074,7 +3088,7 @@
                     (form.wechat_connect_mp_enabled ||
                       form.wechat_connect_mobile_enabled)
                   "
-                  class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-900/40 dark:bg-amber-900/10 dark:text-amber-300"
+                  class="border-l-2 border-amber-400 pl-3 text-sm text-amber-700 dark:text-amber-300"
                 >
                   {{
                     localText(
@@ -3153,9 +3167,9 @@
           </div>
 
           <!-- DingTalk Connect OAuth 登录 -->
-          <div class="card">
+          <div class="dingtalk-settings min-w-0 border-t border-line pt-5" data-testid="dingtalk-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.dingtalk.title") }}
@@ -3164,8 +3178,8 @@
                 {{ t("admin.settings.dingtalk.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
-              <div class="flex items-center justify-between">
+            <div class="space-y-5">
+              <div class="flex items-center justify-between gap-4">
                 <div>
                   <label class="font-medium text-ink-strong dark:text-white">{{
                     t("admin.settings.dingtalk.enable")
@@ -3184,7 +3198,7 @@
                 v-if="form.dingtalk_connect_enabled"
                 class="border-t border-line pt-4 dark:border-line"
               >
-                <div class="grid grid-cols-1 gap-6">
+                <div class="dingtalk-fields grid grid-cols-1 gap-6 lg:grid-cols-2">
                   <div>
                     <label
                       class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted"
@@ -3193,6 +3207,7 @@
                     </label>
                     <input
                       v-model="form.dingtalk_connect_client_id"
+                      :aria-label="t('admin.settings.dingtalk.clientId')"
                       type="text"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3212,6 +3227,7 @@
                     </label>
                     <input
                       v-model="form.dingtalk_connect_client_secret"
+                      :aria-label="t('admin.settings.dingtalk.clientSecret')"
                       type="password"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3241,6 +3257,7 @@
                     </label>
                     <input
                       v-model="form.dingtalk_connect_redirect_url"
+                      :aria-label="t('admin.settings.dingtalk.redirectUrl')"
                       type="url"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3331,6 +3348,7 @@
                         </label>
                         <input
                           v-model="form.dingtalk_connect_sync_display_name_attr_key"
+                          :aria-label="t('admin.settings.dingtalk.syncDisplayNameTarget')"
                           type="text"
                           placeholder="dingtalk_name"
                           class="input text-sm flex-1 max-w-xs"
@@ -3342,6 +3360,7 @@
                         </label>
                         <input
                           v-model="form.dingtalk_connect_sync_display_name_attr_name"
+                          :aria-label="`${t('admin.settings.dingtalk.syncDisplayName')} ${t('admin.settings.dingtalk.syncAttrDisplayName')}`"
                           type="text"
                           :placeholder="localText('钉钉姓名', 'DingTalk Name')"
                           class="input text-sm flex-1 max-w-xs"
@@ -3380,6 +3399,7 @@
                         </label>
                         <input
                           v-model="form.dingtalk_connect_sync_corp_email_attr_key"
+                          :aria-label="t('admin.settings.dingtalk.syncCorpEmailTarget')"
                           type="text"
                           placeholder="dingtalk_email"
                           class="input text-sm flex-1 max-w-xs"
@@ -3391,6 +3411,7 @@
                         </label>
                         <input
                           v-model="form.dingtalk_connect_sync_corp_email_attr_name"
+                          :aria-label="`${t('admin.settings.dingtalk.syncCorpEmail')} ${t('admin.settings.dingtalk.syncAttrDisplayName')}`"
                           type="text"
                           :placeholder="localText('钉钉企业邮箱', 'DingTalk Corporate Email')"
                           class="input text-sm flex-1 max-w-xs"
@@ -3429,6 +3450,7 @@
                         </label>
                         <input
                           v-model="form.dingtalk_connect_sync_dept_attr_key"
+                          :aria-label="t('admin.settings.dingtalk.syncDeptTarget')"
                           type="text"
                           placeholder="dingtalk_department"
                           class="input text-sm flex-1 max-w-xs"
@@ -3440,6 +3462,7 @@
                         </label>
                         <input
                           v-model="form.dingtalk_connect_sync_dept_attr_name"
+                          :aria-label="`${t('admin.settings.dingtalk.syncDept')} ${t('admin.settings.dingtalk.syncAttrDisplayName')}`"
                           type="text"
                           :placeholder="localText('钉钉部门', 'DingTalk Department')"
                           class="input text-sm flex-1 max-w-xs"
@@ -3456,9 +3479,9 @@
           </div>
 
           <!-- Generic OIDC OAuth 登录 -->
-          <div class="card">
+          <div class="oidc-settings min-w-0 border-t border-line pt-5" data-testid="oidc-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.oidc.title") }}
@@ -3467,8 +3490,8 @@
                 {{ t("admin.settings.oidc.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
-              <div class="flex items-center justify-between">
+            <div class="space-y-5">
+              <div class="flex items-center justify-between gap-4">
                 <div>
                   <label class="font-medium text-ink-strong dark:text-white">{{
                     t("admin.settings.oidc.enable")
@@ -3485,7 +3508,7 @@
 
               <div
                 v-if="form.oidc_connect_enabled"
-                class="space-y-6 border-t border-line pt-4 dark:border-line"
+                class="oidc-fields space-y-6 border-t border-line pt-4"
               >
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
                   <div>
@@ -3496,6 +3519,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_provider_name"
+                      :aria-label="t('admin.settings.oidc.providerName')"
                       type="text"
                       class="input"
                       :placeholder="
@@ -3512,6 +3536,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_client_id"
+                      :aria-label="t('admin.settings.oidc.clientId')"
                       type="text"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3528,6 +3553,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_client_secret"
+                      :aria-label="t('admin.settings.oidc.clientSecret')"
                       type="password"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3557,6 +3583,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_issuer_url"
+                      :aria-label="t('admin.settings.oidc.issuerUrl')"
                       type="url"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3573,6 +3600,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_discovery_url"
+                      :aria-label="t('admin.settings.oidc.discoveryUrl')"
                       type="url"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3589,6 +3617,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_authorize_url"
+                      :aria-label="t('admin.settings.oidc.authorizeUrl')"
                       type="url"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3605,6 +3634,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_token_url"
+                      :aria-label="t('admin.settings.oidc.tokenUrl')"
                       type="url"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3621,6 +3651,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_userinfo_url"
+                      :aria-label="t('admin.settings.oidc.userinfoUrl')"
                       type="url"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3637,6 +3668,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_jwks_url"
+                      :aria-label="t('admin.settings.oidc.jwksUrl')"
                       type="url"
                       class="input font-mono text-sm"
                       :placeholder="t('admin.settings.oidc.jwksUrlPlaceholder')"
@@ -3653,6 +3685,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_scopes"
+                      :aria-label="t('admin.settings.oidc.scopes')"
                       type="text"
                       class="input font-mono text-sm"
                       :placeholder="t('admin.settings.oidc.scopesPlaceholder')"
@@ -3670,6 +3703,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_redirect_url"
+                      :aria-label="t('admin.settings.oidc.redirectUrl')"
                       type="url"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3681,7 +3715,7 @@
                     >
                       <button
                         type="button"
-                        class="btn btn-secondary btn-sm w-fit"
+                        class="btn btn-ghost btn-sm w-fit shrink-0 whitespace-nowrap"
                         @click="setAndCopyOIDCRedirectUrl"
                       >
                         {{ t("admin.settings.oidc.quickSetCopy") }}
@@ -3706,6 +3740,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_frontend_redirect_url"
+                      :aria-label="t('admin.settings.oidc.frontendRedirectUrl')"
                       type="text"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3725,18 +3760,12 @@
                     >
                       {{ t("admin.settings.oidc.tokenAuthMethod") }}
                     </label>
-                    <select
+                    <Select
                       v-model="form.oidc_connect_token_auth_method"
-                      class="input font-mono text-sm"
-                    >
-                      <option value="client_secret_post">
-                        client_secret_post
-                      </option>
-                      <option value="client_secret_basic">
-                        client_secret_basic
-                      </option>
-                      <option value="none">none</option>
-                    </select>
+                      :aria-label="t('admin.settings.oidc.tokenAuthMethod')"
+                      :disabled="saving"
+                      :options="['client_secret_post', 'client_secret_basic', 'none'].map(value => ({ value, label: value }))"
+                    />
                   </div>
 
                   <div>
@@ -3747,6 +3776,7 @@
                     </label>
                     <input
                       v-model.number="form.oidc_connect_clock_skew_seconds"
+                      :aria-label="t('admin.settings.oidc.clockSkewSeconds')"
                       type="number"
                       min="0"
                       max="600"
@@ -3762,6 +3792,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_allowed_signing_algs"
+                      :aria-label="t('admin.settings.oidc.allowedSigningAlgs')"
                       type="text"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3826,6 +3857,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_userinfo_email_path"
+                      :aria-label="t('admin.settings.oidc.userinfoEmailPath')"
                       type="text"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3842,6 +3874,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_userinfo_id_path"
+                      :aria-label="t('admin.settings.oidc.userinfoIdPath')"
                       type="text"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3858,6 +3891,7 @@
                     </label>
                     <input
                       v-model="form.oidc_connect_userinfo_username_path"
+                      :aria-label="t('admin.settings.oidc.userinfoUsernamePath')"
                       type="text"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -3875,9 +3909,9 @@
         <!-- Tab: Users -->
         <div v-show="activeTab === 'users'" class="space-y-6">
           <!-- Default Settings -->
-          <div class="card">
+          <div class="min-w-0">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-4"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.defaults.title") }}
@@ -3886,7 +3920,7 @@
                 {{ t("admin.settings.defaults.description") }}
               </p>
             </div>
-            <div class="space-y-6 p-6">
+            <div class="space-y-6">
               <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div>
                   <label
@@ -3944,7 +3978,7 @@
               </div>
 
               <div class="border-t border-line pt-4 dark:border-line">
-                <div class="mb-3 flex items-center justify-between">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <label class="font-medium text-ink-strong dark:text-white">
                       {{ t("admin.settings.defaults.defaultSubscriptions") }}
@@ -3967,7 +4001,7 @@
 
                 <div
                   v-if="form.default_subscriptions.length === 0"
-                  class="rounded border border-dashed border-line-strong px-4 py-3 text-sm text-ink-muted dark:border-line-strong dark:text-ink-muted"
+                  class="py-3 text-sm text-ink-muted"
                 >
                   {{ t("admin.settings.defaults.defaultSubscriptionsEmpty") }}
                 </div>
@@ -3976,7 +4010,7 @@
                   <div
                     v-for="(item, index) in form.default_subscriptions"
                     :key="`default-sub-${index}`"
-                    class="grid grid-cols-1 gap-3 rounded border border-line p-3 md:grid-cols-[1fr_160px_auto] dark:border-line-strong"
+                    class="grid min-w-0 grid-cols-1 gap-3 border-b border-line py-3 md:grid-cols-[minmax(0,1fr)_160px_auto]"
                   >
                     <div>
                       <label
@@ -4071,7 +4105,7 @@
                     <div class="flex items-end">
                       <button
                         type="button"
-                        class="btn btn-secondary default-sub-delete-btn w-full text-red-600 hover:text-red-700 dark:text-red-400"
+                        class="btn btn-secondary w-full text-danger"
                         @click="removeDefaultSubscription(index)"
                       >
                         {{ t("common.delete") }}
@@ -4095,7 +4129,7 @@
                   </p>
                 </div>
                 <div class="overflow-x-auto">
-                  <table class="min-w-full text-sm">
+                  <table class="platform-quota-table min-w-full text-sm">
                     <thead>
                       <tr class="text-left text-xs text-ink-muted dark:text-ink-muted">
                         <th class="pb-2 pr-4 font-medium">{{ t("admin.settings.platformQuota.platform") }}</th>
@@ -4109,9 +4143,10 @@
                         <td class="pr-4 py-1">
                           <span class="font-mono text-xs text-ink dark:text-ink-muted">{{ p }}</span>
                         </td>
-                        <td class="pr-4 py-1">
+                        <td class="pr-4 py-1" :data-label="t('admin.settings.platformQuota.daily')">
                           <input
                             v-model.number="form.default_platform_quotas[p]!.daily"
+                            :aria-label="`${p} ${t('admin.settings.platformQuota.daily')}`"
                             type="number"
                             step="0.01"
                             min="0"
@@ -4119,9 +4154,10 @@
                             :placeholder="t('admin.settings.platformQuota.placeholder')"
                           />
                         </td>
-                        <td class="pr-4 py-1">
+                        <td class="pr-4 py-1" :data-label="t('admin.settings.platformQuota.weekly')">
                           <input
                             v-model.number="form.default_platform_quotas[p]!.weekly"
+                            :aria-label="`${p} ${t('admin.settings.platformQuota.weekly')}`"
                             type="number"
                             step="0.01"
                             min="0"
@@ -4129,9 +4165,10 @@
                             :placeholder="t('admin.settings.platformQuota.placeholder')"
                           />
                         </td>
-                        <td class="py-1">
+                        <td class="py-1" :data-label="t('admin.settings.platformQuota.monthly')">
                           <input
                             v-model.number="form.default_platform_quotas[p]!.monthly"
+                            :aria-label="`${p} ${t('admin.settings.platformQuota.monthly')}`"
                             type="number"
                             step="0.01"
                             min="0"
@@ -4148,9 +4185,9 @@
             </div>
           </div>
 
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-4">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-4"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.authSourceDefaults.title") }}
@@ -4159,9 +4196,9 @@
                 {{ t("admin.settings.authSourceDefaults.description") }}
               </p>
             </div>
-            <div class="space-y-6 p-6">
+            <div class="space-y-6">
               <div
-                class="flex items-center justify-between rounded border border-line px-4 py-3 dark:border-line"
+                class="flex items-center justify-between gap-4 border-b border-line pb-4"
               >
                 <div>
                   <label class="font-medium text-ink-strong dark:text-white">
@@ -4177,11 +4214,11 @@
                 />
               </div>
 
-              <div class="space-y-4">
+              <div class="divide-y divide-line">
                 <div
                   v-for="authSource in authSourceDefaultsMeta"
                   :key="authSource.source"
-                  class="rounded-xl border border-line p-4 dark:border-line"
+                  class="min-w-0 py-5 first:pt-0"
                 >
                   <div class="flex items-center justify-between gap-4">
                     <div>
@@ -4204,7 +4241,7 @@
                   <div
                     v-if="authSourceDefaults[authSource.source].grant_on_signup"
                     :data-testid="`auth-source-${authSource.source}-panel`"
-                    class="mt-4 space-y-4 border-t border-line pt-4 dark:border-line"
+                    class="mt-4 space-y-4 border-l-2 border-line pl-4"
                   >
                     <p class="text-sm text-ink-muted dark:text-ink-muted">
                       {{ t("admin.settings.authSourceDefaults.enabledHint") }}
@@ -4247,7 +4284,7 @@
                     </div>
 
                     <div
-                      class="flex items-center justify-between rounded border border-line px-4 py-3 dark:border-line"
+                      class="flex items-center justify-between gap-4 border-t border-line pt-4"
                     >
                       <div>
                         <label
@@ -4270,7 +4307,7 @@
                       />
                     </div>
 
-                    <div class="mb-3 flex items-center justify-between">
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <label
                           class="font-medium text-ink-strong dark:text-white"
@@ -4300,7 +4337,7 @@
                         authSourceDefaults[authSource.source].subscriptions
                           .length === 0
                       "
-                      class="rounded border border-dashed border-line-strong px-4 py-3 text-sm text-ink-muted dark:border-line-strong dark:text-ink-muted"
+                      class="py-3 text-sm text-ink-muted"
                     >
                       {{ t("admin.settings.authSourceDefaults.noSourceSubscriptions") }}
                     </div>
@@ -4311,7 +4348,7 @@
                           authSource.source
                         ].subscriptions"
                         :key="`${authSource.source}-sub-${index}`"
-                        class="grid grid-cols-1 gap-3 rounded border border-line p-3 md:grid-cols-[1fr_160px_auto] dark:border-line-strong"
+                        class="grid min-w-0 grid-cols-1 gap-3 border-b border-line py-3 md:grid-cols-[minmax(0,1fr)_160px_auto]"
                       >
                         <div>
                           <label
@@ -4410,7 +4447,7 @@
                         <div class="flex items-end">
                           <button
                             type="button"
-                            class="btn btn-secondary w-full text-red-600 hover:text-red-700 dark:text-red-400"
+                            class="btn btn-secondary w-full text-danger"
                             @click="
                               removeAuthSourceDefaultSubscription(
                                 authSource.source,
@@ -4435,7 +4472,7 @@
                         </p>
                       </div>
                       <div class="overflow-x-auto">
-                        <table class="min-w-full text-sm">
+                        <table class="platform-quota-table min-w-full text-sm">
                           <thead>
                             <tr class="text-left text-xs text-ink-muted dark:text-ink-muted">
                               <th class="pb-2 pr-4 font-medium">{{ t("admin.settings.platformQuota.platform") }}</th>
@@ -4449,9 +4486,10 @@
                               <td class="pr-4 py-1">
                                 <span class="font-mono text-xs text-ink dark:text-ink-muted">{{ p }}</span>
                               </td>
-                              <td class="pr-4 py-1">
+                              <td class="pr-4 py-1" :data-label="t('admin.settings.platformQuota.daily')">
                                 <input
                                   v-model.number="authSourceDefaults[authSource.source].platform_quotas[p]!.daily"
+                                  :aria-label="`${authSource.title} ${p} ${t('admin.settings.platformQuota.daily')}`"
                                   type="number"
                                   step="0.01"
                                   min="0"
@@ -4459,9 +4497,10 @@
                                   :placeholder="t('admin.settings.platformQuota.placeholder')"
                                 />
                               </td>
-                              <td class="pr-4 py-1">
+                              <td class="pr-4 py-1" :data-label="t('admin.settings.platformQuota.weekly')">
                                 <input
                                   v-model.number="authSourceDefaults[authSource.source].platform_quotas[p]!.weekly"
+                                  :aria-label="`${authSource.title} ${p} ${t('admin.settings.platformQuota.weekly')}`"
                                   type="number"
                                   step="0.01"
                                   min="0"
@@ -4469,9 +4508,10 @@
                                   :placeholder="t('admin.settings.platformQuota.placeholder')"
                                 />
                               </td>
-                              <td class="py-1">
+                              <td class="py-1" :data-label="t('admin.settings.platformQuota.monthly')">
                                 <input
                                   v-model.number="authSourceDefaults[authSource.source].platform_quotas[p]!.monthly"
+                                  :aria-label="`${authSource.title} ${p} ${t('admin.settings.platformQuota.monthly')}`"
                                   type="number"
                                   step="0.01"
                                   min="0"
@@ -4496,9 +4536,9 @@
         <!-- Tab: Gateway — Claude Code, Scheduling -->
         <div v-show="activeTab === 'gateway'" class="space-y-6">
           <!-- Claude Code Settings -->
-          <div class="card">
+          <div class="min-w-0" data-testid="claude-version-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.claudeCode.title") }}
@@ -4507,7 +4547,7 @@
                 {{ t("admin.settings.claudeCode.description") }}
               </p>
             </div>
-            <div class="p-6">
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
                 <label
                   class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted"
@@ -4516,6 +4556,7 @@
                 </label>
                 <input
                   v-model="form.min_claude_code_version"
+                  :aria-label="t('admin.settings.claudeCode.minVersion')"
                   type="text"
                   class="input max-w-xs font-mono text-sm"
                   :placeholder="
@@ -4526,7 +4567,7 @@
                   {{ t("admin.settings.claudeCode.minVersionHint") }}
                 </p>
               </div>
-              <div class="mt-4">
+              <div>
                 <label
                   class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted"
                 >
@@ -4534,6 +4575,7 @@
                 </label>
                 <input
                   v-model="form.max_claude_code_version"
+                  :aria-label="t('admin.settings.claudeCode.maxVersion')"
                   type="text"
                   class="input max-w-xs font-mono text-sm"
                   :placeholder="
@@ -4548,15 +4590,15 @@
           </div>
 
           <!-- Codex Settings -->
-          <div class="card">
+          <div class="codex-client-settings min-w-0 border-t border-line pt-5" data-testid="codex-client-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.gatewayForwarding.codexHardeningTitle") }}
               </h2>
             </div>
-            <div class="p-6 space-y-4">
+            <div class="space-y-5">
                 <div>
                   <h3 class="text-base font-semibold text-ink-strong dark:text-white">
                     {{ t("admin.settings.gatewayForwarding.codexClientRestrictionTitle") }}
@@ -4574,6 +4616,7 @@
                     </label>
                     <input
                       v-model="form.min_codex_version"
+                      :aria-label="t('admin.settings.gatewayForwarding.minCodexVersion')"
                       type="text"
                       class="input w-full font-mono text-sm"
                       :placeholder="
@@ -4591,6 +4634,7 @@
                     </label>
                     <input
                       v-model="form.max_codex_version"
+                      :aria-label="t('admin.settings.gatewayForwarding.maxCodexVersion')"
                       type="text"
                       class="input w-full font-mono text-sm"
                       :placeholder="
@@ -4615,15 +4659,17 @@
                   <div
                     v-for="(row, i) in codexFingerprintRows"
                     :key="`codex-fp-${i}`"
-                    class="mb-2 flex items-center gap-2"
+                    class="codex-rule-row mb-3 flex flex-wrap items-center gap-2"
+                    data-testid="codex-fingerprint-row"
                   >
-                    <select v-model="row.type" class="input w-32 text-sm">
-                      <option value="header_exact">{{ t("admin.settings.gatewayForwarding.codexFpTypeHeaderExact") }}</option>
-                      <option value="header_prefix">{{ t("admin.settings.gatewayForwarding.codexFpTypeHeaderPrefix") }}</option>
-                      <option value="body_path">{{ t("admin.settings.gatewayForwarding.codexFpTypeBodyPath") }}</option>
-                    </select>
+                    <Select v-model="row.type" class="w-full sm:w-40" :disabled="saving" :aria-label="`${t('admin.settings.gatewayForwarding.codexFingerprintSignals')} ${i + 1}`" :options="[
+                      { value: 'header_exact', label: t('admin.settings.gatewayForwarding.codexFpTypeHeaderExact') },
+                      { value: 'header_prefix', label: t('admin.settings.gatewayForwarding.codexFpTypeHeaderPrefix') },
+                      { value: 'body_path', label: t('admin.settings.gatewayForwarding.codexFpTypeBodyPath') },
+                    ]" />
                     <input
                       v-model="row.match"
+                      :aria-label="t('admin.settings.gatewayForwarding.codexFpMatchPlaceholder')"
                       type="text"
                       class="input flex-1 font-mono text-sm"
                       :placeholder="t('admin.settings.gatewayForwarding.codexFpMatchPlaceholder')"
@@ -4634,7 +4680,7 @@
                     </label>
                     <button
                       type="button"
-                      class="btn btn-secondary btn-sm shrink-0 text-red-600 hover:text-red-700 dark:text-red-400"
+                      class="btn btn-secondary shrink-0 text-danger"
                       @click="removeCodexFingerprintRow(i)"
                     >
                       {{ t("admin.settings.gatewayForwarding.codexRemoveRow") }}
@@ -4686,7 +4732,8 @@
                   <div
                     v-for="(row, i) in codexBlacklistRows"
                     :key="`codex-bl-${i}`"
-                    class="mb-2 flex gap-2"
+                    class="codex-rule-row mb-3 flex flex-wrap items-center gap-2"
+                    data-testid="codex-blacklist-row"
                   >
                     <input
                       v-model="row.originator"
@@ -4710,7 +4757,7 @@
                     />
                     <button
                       type="button"
-                      class="btn btn-secondary btn-sm shrink-0 text-red-600 hover:text-red-700 dark:text-red-400"
+                      class="btn btn-secondary shrink-0 text-danger"
                       @click="removeCodexBlacklistRow(i)"
                     >
                       {{ t("admin.settings.gatewayForwarding.codexRemoveRow") }}
@@ -4737,7 +4784,8 @@
                   <div
                     v-for="(row, i) in codexWhitelistRows"
                     :key="`codex-wl-${i}`"
-                    class="mb-2 flex gap-2"
+                    class="codex-rule-row mb-3 flex flex-wrap items-center gap-2"
+                    data-testid="codex-whitelist-row"
                   >
                     <input
                       v-model="row.originator"
@@ -4779,7 +4827,7 @@
                     </label>
                     <button
                       type="button"
-                      class="btn btn-secondary btn-sm shrink-0 text-red-600 hover:text-red-700 dark:text-red-400"
+                      class="btn btn-secondary shrink-0 text-danger"
                       @click="removeCodexWhitelistRow(i)"
                     >
                       {{ t("admin.settings.gatewayForwarding.codexRemoveRow") }}
@@ -4797,9 +4845,9 @@
           </div>
 
           <!-- Upstream Billing Probe Settings -->
-          <div class="card" data-testid="upstream-billing-probe-settings">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="upstream-billing-probe-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.upstreamBillingProbe.title") }}
@@ -4808,7 +4856,7 @@
                 {{ t("admin.settings.upstreamBillingProbe.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <div
                 v-if="upstreamBillingProbeLoading"
                 class="flex items-center gap-2 text-ink-muted"
@@ -4838,7 +4886,7 @@
 
                 <div
                   v-if="upstreamBillingProbeForm.enabled"
-                  class="border-t border-line pt-4 dark:border-line"
+                  class="min-w-0"
                 >
                   <label
                     class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted"
@@ -4883,8 +4931,8 @@
           </div>
 
           <!-- Ollama Cloud Usage Settings -->
-          <div class="card" data-testid="ollama-cloud-usage-global-settings">
-            <div class="border-b border-line px-6 py-4 dark:border-line">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="ollama-cloud-usage-global-settings">
+            <div class="pb-5">
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.ollamaCloudUsage.title") }}
               </h2>
@@ -4892,7 +4940,7 @@
                 {{ t("admin.settings.ollamaCloudUsage.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <div v-if="ollamaCloudUsageLoading" class="flex items-center gap-2 text-ink-muted">
                 <div class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                 {{ t("common.loading") }}
@@ -4913,7 +4961,7 @@
                     data-testid="ollama-cloud-usage-global-enabled"
                   />
                 </div>
-                <div v-if="ollamaCloudUsageForm.enabled" class="space-y-4 border-t border-line pt-4 dark:border-line">
+                <div v-if="ollamaCloudUsageForm.enabled" class="grid grid-cols-1 gap-5 md:grid-cols-2">
                   <div>
                     <label class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted" for="ollama-cloud-usage-debounce">
                       {{ t("admin.settings.ollamaCloudUsage.debounceMinutes") }}
@@ -4967,27 +5015,27 @@
           </div>
 
           <!-- OpenCode Go Usage Settings -->
-          <div class="card" data-testid="opencode-go-usage-global-settings">
-            <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="opencode-go-usage-global-settings">
+            <div class="pb-5">
+              <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.opencodeGoUsage.title") }}
               </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              <p class="mt-1 text-sm text-ink-muted">
                 {{ t("admin.settings.opencodeGoUsage.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
-              <div v-if="opencodeGoUsageLoading" class="flex items-center gap-2 text-gray-500">
+            <div class="space-y-5">
+              <div v-if="opencodeGoUsageLoading" class="flex items-center gap-2 text-ink-muted">
                 <div class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                 {{ t("common.loading") }}
               </div>
               <template v-else>
                 <div class="flex items-center justify-between gap-4">
                   <div>
-                    <label class="font-medium text-gray-900 dark:text-white">
+                    <label class="font-medium text-ink-strong dark:text-white">
                       {{ t("admin.settings.opencodeGoUsage.enabled") }}
                     </label>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-ink-muted">
                       {{ t("admin.settings.opencodeGoUsage.enabledHint") }}
                     </p>
                   </div>
@@ -4997,9 +5045,9 @@
                     data-testid="opencode-go-usage-global-enabled"
                   />
                 </div>
-                <div v-if="opencodeGoUsageForm.enabled" class="space-y-4 border-t border-gray-100 pt-4 dark:border-dark-700">
+                <div v-if="opencodeGoUsageForm.enabled" class="grid grid-cols-1 gap-5 md:grid-cols-2">
                   <div>
-                    <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300" for="opencode-go-usage-debounce">
+                    <label class="mb-2 block text-sm font-medium text-ink" for="opencode-go-usage-debounce">
                       {{ t("admin.settings.opencodeGoUsage.debounceMinutes") }}
                     </label>
                     <input
@@ -5012,12 +5060,12 @@
                       data-testid="opencode-go-usage-global-debounce"
                       @keydown.enter.prevent="saveOpenCodeGoUsageSettings"
                     />
-                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    <p class="mt-1.5 text-xs text-ink-muted">
                       {{ t("admin.settings.opencodeGoUsage.debounceHint") }}
                     </p>
                   </div>
                   <div>
-                    <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300" for="opencode-go-usage-interval">
+                    <label class="mb-2 block text-sm font-medium text-ink" for="opencode-go-usage-interval">
                       {{ t("admin.settings.opencodeGoUsage.intervalMinutes") }}
                     </label>
                     <input
@@ -5030,12 +5078,12 @@
                       data-testid="opencode-go-usage-global-interval"
                       @keydown.enter.prevent="saveOpenCodeGoUsageSettings"
                     />
-                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    <p class="mt-1.5 text-xs text-ink-muted">
                       {{ t("admin.settings.opencodeGoUsage.intervalHint") }}
                     </p>
                   </div>
                 </div>
-                <div class="flex justify-end border-t border-gray-100 pt-4 dark:border-dark-700">
+                <div class="flex justify-end border-t border-line pt-4">
                   <button
                     type="button"
                     class="btn btn-primary btn-sm"
@@ -5051,9 +5099,9 @@
           </div>
 
           <!-- Gateway Scheduling Settings -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="gateway-scheduling-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.scheduling.title") }}
@@ -5062,8 +5110,8 @@
                 {{ t("admin.settings.scheduling.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
-              <div class="flex items-center justify-between">
+            <div class="space-y-5">
+              <div class="flex items-center justify-between gap-4">
                 <div>
                   <label
                     class="text-sm font-medium text-ink dark:text-ink-muted"
@@ -5103,6 +5151,9 @@
                       )
                     }}
                   </p>
+                  <p class="mt-0.5 text-xs text-ink-muted">
+                    {{ t("admin.settings.scheduling.accountSchedulingThresholdsRangeHint") }}
+                  </p>
                   <p class="mt-0.5 text-xs text-amber-600 dark:text-amber-400">
                     {{
                       t(
@@ -5115,30 +5166,25 @@
                   <div
                     v-for="platform in schedulingThresholdPlatforms"
                     :key="platform"
-                    class="rounded-lg border border-line p-4 dark:border-line"
+                    class="min-w-0"
                   >
                     <div class="flex items-start justify-between gap-3">
                       <div>
                         <label
                           class="font-mono text-sm font-medium text-ink-strong dark:text-white"
+                          :for="`account-scheduling-threshold-${platform}`"
                         >
                           {{ platform }}
                         </label>
-                        <p class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">
-                          {{
-                            t(
-                              "admin.settings.scheduling.accountSchedulingThresholdsRangeHint",
-                            )
-                          }}
-                        </p>
                       </div>
                       <span
-                        class="rounded bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-ink dark:bg-surface-muted dark:text-ink-muted"
+                        class="text-xs font-medium text-ink-muted"
                       >
                         %
                       </span>
                     </div>
                     <input
+                      :id="`account-scheduling-threshold-${platform}`"
                       v-model.number="form.account_scheduling_thresholds[platform]"
                       type="number"
                       min="1"
@@ -5154,7 +5200,7 @@
 
               <div
                 v-if="!form.openai_advanced_scheduler_enabled"
-                class="flex items-center justify-between border-t border-line pt-5 dark:border-line"
+                class="flex items-center justify-between gap-4 border-t border-line pt-5"
               >
                 <div>
                   <label
@@ -5177,7 +5223,7 @@
 
               <div
                 v-if="!form.openai_advanced_scheduler_enabled && form.openai_low_upstream_rate_priority_enabled"
-                class="flex flex-col items-stretch gap-3 border-t border-line pt-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6 dark:border-line"
+                class="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
               >
                 <div class="min-w-0">
                   <label
@@ -5206,7 +5252,7 @@
                 </div>
               </div>
 
-              <div class="flex items-center justify-between border-t border-line pt-5 dark:border-line">
+              <div class="flex items-center justify-between gap-4 border-t border-line pt-5">
                 <div>
                   <label
                     class="text-sm font-medium text-ink dark:text-ink-muted"
@@ -5228,7 +5274,7 @@
 
               <div
                 v-if="form.openai_advanced_scheduler_enabled"
-                class="flex items-center justify-between border-t border-line pt-5 dark:border-line"
+                class="flex items-center justify-between gap-4"
               >
                 <div>
                   <label
@@ -5250,7 +5296,7 @@
 
               <div
                 v-if="form.openai_advanced_scheduler_enabled"
-                class="flex items-center justify-between border-t border-line pt-5 dark:border-line"
+                class="flex items-center justify-between gap-4"
               >
                 <div>
                   <label
@@ -5272,7 +5318,7 @@
 
               <div
                 v-if="form.openai_advanced_scheduler_enabled"
-                class="flex flex-col items-stretch gap-3 border-t border-line pt-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6 dark:border-line"
+                class="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
               >
                 <div class="min-w-0">
                   <label
@@ -5303,7 +5349,7 @@
 
               <div
                 v-if="form.openai_advanced_scheduler_enabled"
-                class="border-t border-line pt-5 dark:border-line"
+                class="min-w-0"
               >
                 <div>
                   <label
@@ -5322,9 +5368,9 @@
                   <label
                     v-for="field in openAIAdvancedSchedulerWeightFields"
                     :key="field.key"
-                    class="block"
+                    class="flex min-w-0 flex-col"
                   >
-                    <span class="text-xs font-medium text-ink dark:text-ink-muted">
+                    <span class="flex-1 text-xs font-medium text-ink dark:text-ink-muted">
                       {{ field.label }}
                     </span>
                     <input
@@ -5341,9 +5387,9 @@
           </div>
 
           <!-- Gateway Forwarding Behavior -->
-          <div class="card">
+          <div class="gateway-forwarding-settings min-w-0 border-t border-line pt-5" data-testid="gateway-forwarding-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.gatewayForwarding.title") }}
@@ -5352,8 +5398,8 @@
                 {{ t("admin.settings.gatewayForwarding.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
-              <div class="grid gap-5 border-b border-line pb-5 dark:border-line md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+            <div class="space-y-5">
+              <div class="grid gap-5 md:grid-cols-2 md:items-end">
                 <div>
                   <label
                     for="grok-default-text-model"
@@ -5395,54 +5441,58 @@
                   />
                 </div>
                 </div>
-                <div class="md:col-span-2">
+              <div class="grid gap-5 border-b border-line pb-5 md:grid-cols-2">
+                <div class="min-w-0">
                   <label
                     for="grok-default-base-url-mode"
                     class="text-sm font-medium text-ink dark:text-ink-muted"
                   >
                     {{ t("admin.settings.gatewayForwarding.grokDefaultBaseURLMode") }}
                   </label>
-                  <select
+                  <Select
                     id="grok-default-base-url-mode"
                     v-model="form.grok_default_base_url_mode"
-                    class="input mt-2 w-full"
+                    class="mt-2"
                     data-testid="grok-default-base-url-mode"
-                  >
-                    <option value="cli">{{ t("admin.settings.gatewayForwarding.grokBaseURLModeCLI") }}</option>
-                    <option value="api">{{ t("admin.settings.gatewayForwarding.grokBaseURLModeAPI") }}</option>
-                    <option value="us-east-1">{{ t("admin.settings.gatewayForwarding.grokBaseURLModeUSEast1") }}</option>
-                    <option value="us-west-2">{{ t("admin.settings.gatewayForwarding.grokBaseURLModeUSWest2") }}</option>
-                    <option value="eu-west-1">{{ t("admin.settings.gatewayForwarding.grokBaseURLModeEUWest1") }}</option>
-                  </select>
+                    :aria-label="t('admin.settings.gatewayForwarding.grokDefaultBaseURLMode')"
+                    :disabled="saving"
+                    :options="[
+                      { value: 'cli', label: t('admin.settings.gatewayForwarding.grokBaseURLModeCLI') },
+                      { value: 'api', label: t('admin.settings.gatewayForwarding.grokBaseURLModeAPI') },
+                      { value: 'us-east-1', label: t('admin.settings.gatewayForwarding.grokBaseURLModeUSEast1') },
+                      { value: 'us-west-2', label: t('admin.settings.gatewayForwarding.grokBaseURLModeUSWest2') },
+                      { value: 'eu-west-1', label: t('admin.settings.gatewayForwarding.grokBaseURLModeEUWest1') },
+                    ]"
+                  />
                   <p class="mt-1.5 text-xs text-ink-muted dark:text-ink-muted">
                     {{ t("admin.settings.gatewayForwarding.grokDefaultBaseURLModeHint") }}
                   </p>
                 </div>
 
               <!-- OpenAI Responses 首 token 统计 -->
-              <div class="border-b border-line pb-5 dark:border-line md:col-span-2">
+              <div class="min-w-0">
                 <label
                   for="openai-ttft-mode"
                   class="text-sm font-medium text-ink dark:text-ink-muted"
                 >
                   {{ t("admin.settings.gatewayForwarding.openaiTTFTMode") }}
                 </label>
-                <select
+                <Select
                   id="openai-ttft-mode"
                   v-model="form.openai_ttft_mode"
-                  class="input mt-2 w-full"
+                  class="mt-2"
                   data-testid="openai-ttft-mode"
-                >
-                  <option value="semantic">
-                    {{ t("admin.settings.gatewayForwarding.openaiTTFTModeSemantic") }}
-                  </option>
-                  <option value="visible">
-                    {{ t("admin.settings.gatewayForwarding.openaiTTFTModeVisible") }}
-                  </option>
-                </select>
+                  :aria-label="t('admin.settings.gatewayForwarding.openaiTTFTMode')"
+                  :disabled="saving"
+                  :options="[
+                    { value: 'semantic', label: t('admin.settings.gatewayForwarding.openaiTTFTModeSemantic') },
+                    { value: 'visible', label: t('admin.settings.gatewayForwarding.openaiTTFTModeVisible') },
+                  ]"
+                />
                 <p class="mt-1.5 text-xs text-ink-muted dark:text-ink-muted">
                   {{ t("admin.settings.gatewayForwarding.openaiTTFTModeHint") }}
                 </p>
+              </div>
               </div>
 
               <!-- Fingerprint Unification -->
@@ -5553,7 +5603,8 @@
                   <div
                     v-for="(block, index) in claudeOAuthSystemPromptBlocks"
                     :key="block.id"
-                    class="rounded-lg border border-line bg-surface-muted p-4 dark:border-line dark:bg-surface/60"
+                    class="min-w-0 border-t border-line py-4"
+                    data-testid="system-prompt-block"
                   >
                     <div
                       :class="[
@@ -5578,10 +5629,11 @@
                           {{ getClaudeOAuthPresetLabel(block.preset) }}
                         </div>
                       </div>
-                      <div class="flex items-center gap-2">
+                      <div class="flex flex-wrap items-center gap-1">
                         <button
                           type="button"
-                          class="btn btn-secondary btn-sm px-2"
+                          class="btn btn-ghost btn-icon"
+                          :aria-expanded="block.expanded"
                           :title="
                             block.expanded
                               ? t(
@@ -5609,7 +5661,8 @@
                         </button>
                         <button
                           type="button"
-                          class="btn btn-secondary btn-sm px-2"
+                          class="btn btn-ghost btn-icon"
+                          :aria-label="t('common.support.moveUp')"
                           :disabled="index === 0"
                           @click="moveClaudeOAuthSystemPromptBlock(index, -1)"
                         >
@@ -5617,7 +5670,8 @@
                         </button>
                         <button
                           type="button"
-                          class="btn btn-secondary btn-sm px-2"
+                          class="btn btn-ghost btn-icon"
+                          :aria-label="t('common.support.moveDown')"
                           :disabled="
                             index === claudeOAuthSystemPromptBlocks.length - 1
                           "
@@ -5631,7 +5685,8 @@
                         />
                         <button
                           type="button"
-                          class="btn btn-secondary btn-sm px-2 text-red-600 hover:text-red-700 dark:text-red-400"
+                          class="btn btn-ghost btn-icon text-danger"
+                          :aria-label="t('common.delete')"
                           @click="removeClaudeOAuthSystemPromptBlock(index)"
                         >
                           <Icon name="trash" size="xs" />
@@ -5653,6 +5708,7 @@
                           </label>
                           <Select
                             v-model="block.preset"
+                            :aria-label="t('admin.settings.gatewayForwarding.systemBlockPreset')"
                             :options="claudeOAuthSystemPromptPresetOptions"
                             @change="
                               (value) =>
@@ -5672,6 +5728,7 @@
                           </label>
                           <Select
                             v-model="block.type"
+                            :aria-label="t('admin.settings.gatewayForwarding.systemBlockType')"
                             :options="claudeOAuthSystemPromptBlockTypeOptions"
                           />
                         </div>
@@ -5685,6 +5742,7 @@
                         </label>
                         <textarea
                           v-model="block.text"
+                          :aria-label="t('admin.settings.gatewayForwarding.systemBlockText')"
                           rows="6"
                           class="input w-full resize-y font-mono text-xs leading-5"
                           @input="markClaudeOAuthSystemPromptBlockCustom(block)"
@@ -5714,6 +5772,7 @@
                         <div v-if="block.cacheControlEnabled">
                           <Select
                             v-model="block.cacheControlTTL"
+                            :aria-label="t('admin.settings.gatewayForwarding.systemBlockCacheControl')"
                             :options="claudeOAuthSystemPromptCacheTTLOptions"
                           />
                         </div>
@@ -5842,6 +5901,7 @@
                 </label>
                 <input
                   v-model="form.antigravity_user_agent_version"
+                    :aria-label="t('admin.settings.gatewayForwarding.antigravityUserAgentVersion')"
                   type="text"
                   class="input max-w-xs font-mono text-sm"
                   :placeholder="
@@ -5872,6 +5932,7 @@
                 </label>
                 <input
                   v-model="form.openai_codex_user_agent"
+                  :aria-label="t('admin.settings.gatewayForwarding.openaiCodexUserAgent')"
                   type="text"
                   class="input w-full font-mono text-sm"
                   :placeholder="
@@ -5902,6 +5963,7 @@
                 </label>
                 <input
                   v-model="form.openai_codex_client_version"
+                  :aria-label="t('admin.settings.gatewayForwarding.openaiCodexClientVersion')"
                   type="text"
                   class="input w-full font-mono text-sm"
                   :placeholder="
@@ -5954,7 +6016,7 @@
               <!-- Claude Code 客户端版本号 -->
               <div>
                 <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  class="mb-2 block text-sm font-medium text-ink"
                 >
                   {{
                     t(
@@ -5964,11 +6026,12 @@
                 </label>
                 <input
                   v-model="form.claude_code_client_version"
+                  :aria-label="t('admin.settings.gatewayForwarding.claudeCodeClientVersion')"
                   type="text"
                   class="input w-full font-mono text-sm"
                   placeholder="2.1.280"
                 />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                <p class="mt-1.5 text-xs text-ink-muted">
                   {{
                     t(
                       "admin.settings.gatewayForwarding.claudeCodeClientVersionHint",
@@ -5981,7 +6044,7 @@
               <div class="flex items-center justify-between">
                 <div>
                   <label
-                    class="text-sm font-medium text-gray-700 dark:text-gray-300"
+                    class="text-sm font-medium text-ink"
                   >
                     {{
                       t(
@@ -5989,7 +6052,7 @@
                       )
                     }}
                   </label>
-                  <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  <p class="mt-0.5 text-xs text-ink-muted">
                     {{
                       t(
                         "admin.settings.gatewayForwarding.claudeCodeVersionAutoSyncHint",
@@ -5998,7 +6061,7 @@
                   </p>
                   <p
                     v-if="claudeSyncedVersionLabel"
-                    class="mt-0.5 text-xs text-gray-500 dark:text-gray-400"
+                    class="mt-0.5 text-xs text-ink-muted"
                   >
                     {{ claudeSyncedVersionLabel }}
                   </p>
@@ -6010,9 +6073,9 @@
           </div>
 
           <!-- Web Search Emulation -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="web-search-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.webSearchEmulation.title") }}
@@ -6021,9 +6084,9 @@
                 {{ t("admin.settings.webSearchEmulation.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="space-y-5">
               <!-- Global Toggle -->
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-4">
                 <div>
                   <label
                     class="text-sm font-medium text-ink dark:text-ink-muted"
@@ -6042,7 +6105,7 @@
 
               <!-- Providers -->
               <div v-if="webSearchConfig.enabled" class="space-y-4">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-3">
                   <label
                     class="text-sm font-medium text-ink dark:text-ink-muted"
                   >
@@ -6059,7 +6122,7 @@
 
                 <div
                   v-if="webSearchConfig.providers.length === 0"
-                  class="rounded-lg border border-dashed border-line-strong p-4 text-center text-sm text-ink-muted dark:border-line-strong"
+                  class="py-6 text-sm text-ink-muted"
                 >
                   {{ t("admin.settings.webSearchEmulation.noProviders") }}
                 </div>
@@ -6067,14 +6130,21 @@
                 <div
                   v-for="(provider, pIdx) in webSearchConfig.providers"
                   :key="pIdx"
-                  class="rounded-lg border border-line dark:border-line-strong"
+                  class="min-w-0 border-t border-line py-4"
+                  data-testid="web-search-provider"
                 >
                   <!-- Collapsible header -->
                   <div
-                    class="flex cursor-pointer items-center justify-between px-4 py-3"
-                    @click="toggleProviderExpand(pIdx)"
+                    class="flex flex-wrap items-center justify-between gap-2"
                   >
-                    <div class="flex items-center gap-3">
+                    <div class="flex min-w-0 flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon"
+                        :aria-label="`${expandedProviders[pIdx] ? t('common.collapse') : t('common.expand')} ${provider.type} ${pIdx + 1}`"
+                        :aria-expanded="!!expandedProviders[pIdx]"
+                        @click="toggleProviderExpand(pIdx)"
+                      >
                       <svg
                         class="h-4 w-4 text-ink-muted transition-transform"
                         :class="{ 'rotate-90': expandedProviders[pIdx] }"
@@ -6089,8 +6159,10 @@
                           d="M9 5l7 7-7 7"
                         />
                       </svg>
+                      </button>
                       <Select
                         v-model="provider.type"
+                        :aria-label="t('admin.settings.webSearchEmulation.providers')"
                         :options="[
                           { value: 'brave', label: 'Brave Search' },
                           { value: 'tavily', label: 'Tavily' },
@@ -6125,7 +6197,7 @@
                     </div>
                     <button
                       type="button"
-                      class="text-red-500 hover:text-red-700 text-xs"
+                      class="btn btn-ghost shrink-0 text-danger"
                       @click.stop="removeWebSearchProvider(pIdx)"
                     >
                       {{
@@ -6137,7 +6209,7 @@
                   <!-- Expanded content -->
                   <div
                     v-if="expandedProviders[pIdx]"
-                    class="space-y-3 border-t border-line px-4 pb-4 pt-3 dark:border-line"
+                    class="min-w-0 space-y-4 pt-4"
                   >
                     <!-- API Key with inline show/copy -->
                     <div>
@@ -6147,11 +6219,12 @@
                       <div class="relative">
                         <input
                           v-model="provider.api_key"
+                          :aria-label="t('admin.settings.webSearchEmulation.apiKey')"
                           :type="apiKeyVisible[pIdx] ? 'text' : 'password'"
                           class="input w-full text-sm"
                           :class="
                             provider.api_key || provider.api_key_configured
-                              ? 'pr-16'
+                              ? 'pr-24'
                               : ''
                           "
                           :placeholder="
@@ -6168,7 +6241,7 @@
                         >
                           <button
                             type="button"
-                            class="rounded p-1 text-ink-muted hover:text-ink dark:hover:text-ink-muted"
+                            class="btn btn-ghost btn-icon"
                             :title="
                               apiKeyVisible[pIdx]
                                 ? t(
@@ -6217,7 +6290,7 @@
                           </button>
                           <button
                             type="button"
-                            class="rounded p-1 text-ink-muted hover:text-ink dark:hover:text-ink-muted"
+                            class="btn btn-ghost btn-icon"
                             :class="{
                               'opacity-30 cursor-not-allowed':
                                 !provider.api_key,
@@ -6247,13 +6320,14 @@
                     </div>
 
                     <!-- Quota + Subscription in compact row -->
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
                         <label class="text-xs text-ink-muted">{{
                           t("admin.settings.webSearchEmulation.quotaLimit")
                         }}</label>
                         <input
                           v-model="provider.quota_limit"
+                          :aria-label="t('admin.settings.webSearchEmulation.quotaLimit')"
                           type="number"
                           min="1"
                           class="input text-sm"
@@ -6273,8 +6347,9 @@
                         }}</label>
                         <input
                           :value="formatSubscribedAt(provider.subscribed_at)"
+                          :aria-label="t('admin.settings.webSearchEmulation.subscribedAt')"
                           type="date"
-                          class="input text-sm"
+                          class="input min-w-0 max-w-full text-sm"
                           @input="
                             provider.subscribed_at = parseSubscribedAt(
                               ($event.target as HTMLInputElement).value,
@@ -6292,7 +6367,7 @@
                     </div>
 
                     <!-- Usage display -->
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                       <span class="text-xs text-ink-muted"
                         >{{
                           t("admin.settings.webSearchEmulation.quotaUsage")
@@ -6334,7 +6409,7 @@
                       <button
                         v-if="(provider.quota_used ?? 0) > 0"
                         type="button"
-                        class="text-xs text-primary-600 hover:text-primary-700"
+                        class="btn btn-ghost"
                         @click="resetWebSearchUsage(pIdx)"
                       >
                         {{ t("admin.settings.webSearchEmulation.resetUsage") }}
@@ -6343,7 +6418,7 @@
 
                     <!-- Proxy + Test on same row -->
                     <div class="flex items-end gap-3">
-                      <div class="flex-1">
+                      <div class="min-w-0 flex-1">
                         <label class="text-xs text-ink-muted">{{
                           t("admin.settings.webSearchEmulation.proxy")
                         }}</label>
@@ -6354,7 +6429,7 @@
                       </div>
                       <button
                         type="button"
-                        class="btn btn-secondary btn-sm whitespace-nowrap"
+                        class="btn btn-secondary btn-sm shrink-0 whitespace-nowrap"
                         @click="openTestDialog()"
                       >
                         {{ t("admin.settings.webSearchEmulation.test") }}
@@ -6367,24 +6442,13 @@
           </div>
 
           <!-- Web Search Test Dialog -->
-          <div
-            v-if="wsTestDialogOpen"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-            @click.self="wsTestDialogOpen = false"
-          >
-            <div
-              class="mx-4 w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-surface"
-            >
-              <h3
-                class="mb-4 text-lg font-semibold text-ink-strong dark:text-white"
-              >
-                {{ t("admin.settings.webSearchEmulation.testResultTitle") }}
-              </h3>
+          <BaseDialog :show="wsTestDialogOpen" :title="t('admin.settings.webSearchEmulation.testResultTitle')" close-on-click-outside @close="wsTestDialogOpen = false">
               <div class="flex items-center gap-2">
                 <input
                   v-model="wsTestQuery"
+                  :aria-label="t('admin.settings.webSearchEmulation.testDefaultQuery')"
                   type="text"
-                  class="input flex-1 text-sm"
+                  class="input min-w-0 flex-1 text-sm"
                   :placeholder="
                     t('admin.settings.webSearchEmulation.testDefaultQuery')
                   "
@@ -6406,7 +6470,7 @@
               <!-- Test results -->
               <div
                 v-if="wsTestResult"
-                class="mt-4 max-h-80 overflow-y-auto rounded-lg bg-surface-muted p-4 dark:bg-surface-muted"
+                class="mt-4 max-h-80 overflow-y-auto break-words py-2"
               >
                 <p
                   class="mb-2 text-sm font-medium text-ink dark:text-ink-muted"
@@ -6437,7 +6501,7 @@
                   </p>
                 </div>
               </div>
-              <div class="mt-4 flex justify-end">
+              <template #footer>
                 <button
                   type="button"
                   class="btn btn-secondary btn-sm"
@@ -6445,13 +6509,12 @@
                 >
                   {{ t("common.close") }}
                 </button>
-              </div>
-            </div>
-          </div>
+              </template>
+          </BaseDialog>
 
         <!-- Usage Records Settings -->
-        <div class="card">
-          <div class="border-b border-line px-6 py-4 dark:border-line">
+        <div class="min-w-0 border-t border-line pt-5" data-testid="usage-records-settings">
+          <div class="pb-5">
             <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
               {{ t('admin.settings.usageRecords.title') }}
             </h2>
@@ -6459,9 +6522,9 @@
               {{ t('admin.settings.usageRecords.description') }}
             </p>
           </div>
-          <div class="space-y-4 p-6">
+          <div class="space-y-4">
             <!-- User error requests visibility -->
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-4">
               <div>
                 <label class="text-sm font-medium text-ink dark:text-ink-muted">
                   {{ t('admin.settings.user_error_view.label') }}
@@ -6470,10 +6533,10 @@
                   {{ t('admin.settings.user_error_view.description') }}
                 </p>
               </div>
-              <label class="toggle">
-                <input v-model="form.allow_user_view_error_requests" type="checkbox" />
-                <span class="toggle-slider"></span>
-              </label>
+              <Toggle
+                v-model="form.allow_user_view_error_requests"
+                :aria-label="t('admin.settings.user_error_view.label')"
+              />
             </div>
           </div>
         </div>
@@ -6483,9 +6546,9 @@
         <!-- Tab: General -->
         <div v-show="activeTab === 'general'" class="space-y-6">
           <!-- Site Settings -->
-          <div class="card">
+          <div class="site-settings min-w-0" data-testid="site-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.site.title") }}
@@ -6494,10 +6557,10 @@
                 {{ t("admin.settings.site.description") }}
               </p>
             </div>
-            <div class="space-y-6 p-6">
+            <div class="space-y-6">
               <!-- Backend Mode -->
               <div
-                class="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20"
+                class="flex items-center justify-between gap-4 border-l-2 border-amber-400 pl-4"
               >
                 <div>
                   <h3 class="text-sm font-medium text-ink-strong dark:text-white">
@@ -6522,6 +6585,7 @@
                   </label>
                   <input
                     v-model="form.site_name"
+                    :aria-label="t('admin.settings.site.siteName')"
                     type="text"
                     class="input"
                     :placeholder="t('admin.settings.site.siteNamePlaceholder')"
@@ -6538,6 +6602,7 @@
                   </label>
                   <input
                     v-model="form.site_subtitle"
+                    :aria-label="t('admin.settings.site.siteSubtitle')"
                     type="text"
                     class="input"
                     :placeholder="
@@ -6559,6 +6624,7 @@
                 </label>
                 <input
                   v-model="form.api_base_url"
+                  :aria-label="t('admin.settings.site.apiBaseUrl')"
                   type="text"
                   class="input font-mono text-sm"
                   :placeholder="t('admin.settings.site.apiBaseUrlPlaceholder')"
@@ -6585,6 +6651,7 @@
                     </label>
                     <input
                       v-model.number="form.table_default_page_size"
+                      :aria-label="t('admin.settings.site.tableDefaultPageSize')"
                       type="number"
                       min="5"
                       max="1000"
@@ -6603,6 +6670,7 @@
                     </label>
                     <input
                       v-model="tablePageSizeOptionsInput"
+                      :aria-label="t('admin.settings.site.tablePageSizeOptions')"
                       type="text"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -6631,7 +6699,8 @@
                   <div
                     v-for="(ep, index) in form.custom_endpoints"
                     :key="index"
-                    class="rounded-lg border border-line p-4 dark:border-line-strong"
+                    class="min-w-0 border-t border-line py-4"
+                    data-testid="custom-endpoint-row"
                   >
                     <div class="mb-3 flex items-center justify-between">
                       <span
@@ -6645,7 +6714,8 @@
                       </span>
                       <button
                         type="button"
-                        class="rounded p-1 text-red-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+                        class="btn btn-ghost btn-icon text-danger"
+                        :aria-label="`${t('common.delete')} ${t('admin.settings.site.customEndpoints.itemLabel', { n: index + 1 })}`"
                         @click="removeEndpoint(index)"
                       >
                         <svg
@@ -6672,6 +6742,7 @@
                         </label>
                         <input
                           v-model="ep.name"
+                          :aria-label="t('admin.settings.site.customEndpoints.name')"
                           type="text"
                           class="input text-sm"
                           :placeholder="
@@ -6691,6 +6762,7 @@
                         </label>
                         <input
                           v-model="ep.endpoint"
+                          :aria-label="t('admin.settings.site.customEndpoints.endpointUrl')"
                           type="url"
                           class="input font-mono text-sm"
                           :placeholder="
@@ -6712,6 +6784,7 @@
                         </label>
                         <input
                           v-model="ep.description"
+                          :aria-label="t('admin.settings.site.customEndpoints.descriptionLabel')"
                           type="text"
                           class="input text-sm"
                           :placeholder="
@@ -6727,7 +6800,7 @@
 
                 <button
                   type="button"
-                  class="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-line-strong px-4 py-2.5 text-sm text-ink-muted transition-colors hover:border-primary-400 hover:text-primary-600 dark:border-line-strong dark:text-ink-muted dark:hover:border-primary-500 dark:hover:text-primary-400"
+                  class="btn btn-secondary mt-3"
                   @click="addEndpoint"
                 >
                   <svg
@@ -6758,6 +6831,7 @@
                 </label>
                 <input
                   v-model="form.doc_url"
+                  :aria-label="t('admin.settings.site.docUrl')"
                   type="url"
                   class="input font-mono text-sm"
                   :placeholder="t('admin.settings.site.docUrlPlaceholder')"
@@ -6805,9 +6879,9 @@
           </div>
 
           <!-- Custom Menu Items -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="custom-menu-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.customMenu.title") }}
@@ -6816,14 +6890,15 @@
                 {{ t("admin.settings.customMenu.description") }}
               </p>
             </div>
-            <div class="space-y-4 p-6">
+            <div class="space-y-4">
               <!-- Existing menu items -->
               <div
                 v-for="(item, index) in form.custom_menu_items"
                 :key="item.id || index"
-                class="rounded-lg border border-line p-4 dark:border-line-strong"
+                class="min-w-0 border-t border-line py-4"
+                data-testid="custom-menu-row"
               >
-                <div class="mb-3 flex items-center justify-between">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                   <span
                     class="text-sm font-medium text-ink dark:text-ink-muted"
                   >
@@ -6831,12 +6906,13 @@
                       t("admin.settings.customMenu.itemLabel", { n: index + 1 })
                     }}
                   </span>
-                  <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-1">
                     <!-- Move up -->
                     <button
                       v-if="index > 0"
                       type="button"
-                      class="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink dark:hover:bg-dark-700"
+                      class="btn btn-ghost btn-icon"
+                      :aria-label="t('admin.settings.customMenu.moveUp')"
                       :title="t('admin.settings.customMenu.moveUp')"
                       @click="moveMenuItem(index, -1)"
                     >
@@ -6858,7 +6934,8 @@
                     <button
                       v-if="index < form.custom_menu_items.length - 1"
                       type="button"
-                      class="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink dark:hover:bg-dark-700"
+                      class="btn btn-ghost btn-icon"
+                      :aria-label="t('admin.settings.customMenu.moveDown')"
                       :title="t('admin.settings.customMenu.moveDown')"
                       @click="moveMenuItem(index, 1)"
                     >
@@ -6879,7 +6956,8 @@
                     <!-- Delete -->
                     <button
                       type="button"
-                      class="rounded p-1 text-red-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+                      class="btn btn-ghost btn-icon text-danger"
+                      :aria-label="t('admin.settings.customMenu.remove')"
                       :title="t('admin.settings.customMenu.remove')"
                       @click="removeMenuItem(index)"
                     >
@@ -6910,6 +6988,7 @@
                     </label>
                     <input
                       v-model="item.label"
+                      :aria-label="t('admin.settings.customMenu.name')"
                       type="text"
                       class="input text-sm"
                       :placeholder="
@@ -6925,14 +7004,10 @@
                     >
                       {{ t("admin.settings.customMenu.visibility") }}
                     </label>
-                    <select v-model="item.visibility" class="input text-sm">
-                      <option value="user">
-                        {{ t("admin.settings.customMenu.visibilityUser") }}
-                      </option>
-                      <option value="admin">
-                        {{ t("admin.settings.customMenu.visibilityAdmin") }}
-                      </option>
-                    </select>
+                    <Select v-model="item.visibility" :disabled="saving" :aria-label="t('admin.settings.customMenu.visibility')" :options="[
+                      { value: 'user', label: t('admin.settings.customMenu.visibilityUser') },
+                      { value: 'admin', label: t('admin.settings.customMenu.visibilityAdmin') },
+                    ]" />
                   </div>
 
                   <!-- URL (full width) -->
@@ -6944,6 +7019,7 @@
                     </label>
                     <input
                       v-model="item.url"
+                      :aria-label="t('admin.settings.customMenu.url')"
                       type="url"
                       class="input font-mono text-sm"
                       :placeholder="
@@ -6952,13 +7028,14 @@
                     />
                   </div>
 
-                  <label class="flex items-center gap-2 sm:col-span-2">
+                  <label class="flex min-h-11 items-center gap-3 sm:col-span-2">
                     <input
                       v-model="item.hide_open_button"
                       type="checkbox"
+                      class="h-4 w-4 shrink-0 accent-primary-600"
                       data-testid="custom-menu-hide-open-button"
                     />
-                    <span class="text-sm text-gray-700 dark:text-gray-300">
+                    <span class="min-w-0 text-sm text-ink">
                       {{ t("admin.settings.customMenu.hideOpenButton") }}
                     </span>
                   </label>
@@ -6985,7 +7062,7 @@
               <!-- Add button -->
               <button
                 type="button"
-                class="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-line-strong py-3 text-sm text-ink-muted transition-colors hover:border-primary-400 hover:text-primary-600 dark:border-line-strong dark:text-ink-muted dark:hover:border-primary-500 dark:hover:text-primary-400"
+                class="btn btn-secondary"
                 @click="addMenuItem"
               >
                 <svg
@@ -7010,8 +7087,8 @@
 
 	        <!-- Tab: Login Agreement -->
 	        <div v-show="activeTab === 'agreement'" class="space-y-6">
-	          <div class="card">
-	            <div class="border-b border-line px-6 py-4 dark:border-line">
+	          <div class="min-w-0" data-testid="login-agreement-settings">
+	            <div class="pb-5">
 	              <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
 	                <div>
 	                  <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
@@ -7038,21 +7115,17 @@
 	              </div>
 	            </div>
 
-	            <div class="space-y-6 p-6">
+	            <div class="space-y-6">
 	              <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_220px]">
 	                <div>
 	                  <label class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted">
 	                    {{ localText("展示形式", "Display mode") }}
 	                  </label>
-	                  <div class="grid grid-cols-2 gap-2 rounded-lg bg-surface-muted p-1 dark:bg-surface-muted">
+	                  <div class="flex flex-wrap gap-3">
                     <button
                       type="button"
-                      class="inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition"
-                      :class="
-                        form.login_agreement_mode === 'modal'
-                          ? 'bg-white text-primary-700 shadow-sm dark:bg-surface dark:text-primary-300'
-                          : 'text-ink hover:text-ink-strong dark:text-ink dark:hover:text-white'
-                      "
+                      class="btn btn-ghost"
+                      :aria-pressed="form.login_agreement_mode === 'modal'"
                       @click="form.login_agreement_mode = 'modal'"
                     >
                       <Icon name="shield" size="sm" />
@@ -7060,12 +7133,8 @@
                     </button>
                     <button
                       type="button"
-                      class="inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition"
-                      :class="
-                        form.login_agreement_mode === 'checkbox'
-                          ? 'bg-white text-primary-700 shadow-sm dark:bg-surface dark:text-primary-300'
-                          : 'text-ink hover:text-ink-strong dark:text-ink dark:hover:text-white'
-                      "
+                      class="btn btn-ghost"
+                      :aria-pressed="form.login_agreement_mode === 'checkbox'"
                       @click="form.login_agreement_mode = 'checkbox'"
                     >
                       <Icon name="checkCircle" size="sm" />
@@ -7087,6 +7156,7 @@
                   </label>
                   <input
                     v-model="form.login_agreement_updated_at"
+                    :aria-label="localText('条款更新日期', 'Updated date')"
                     type="date"
                     class="input"
                   />
@@ -7125,7 +7195,8 @@
                   <div
                     v-for="(doc, index) in form.login_agreement_documents"
                     :key="doc.id || index"
-                    class="rounded-lg border border-line bg-white p-4 dark:border-line dark:bg-surface/60"
+                    class="min-w-0 border-t border-line py-4"
+                    data-testid="agreement-document-row"
                   >
                     <div class="mb-3 flex items-center justify-between gap-3">
                       <div class="flex min-w-0 items-center gap-3">
@@ -7154,7 +7225,8 @@
                       </div>
                       <button
                         type="button"
-                        class="rounded-md p-2 text-red-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-red-900/20"
+                        class="btn btn-ghost btn-icon text-danger"
+                        :aria-label="`${t('common.delete')} ${doc.title || localText('未命名文档', 'Untitled document')}`"
                         :disabled="
                           form.login_agreement_enabled &&
                           form.login_agreement_documents.length <= 1
@@ -7172,6 +7244,7 @@
                         </label>
                         <input
                           v-model="doc.title"
+                          :aria-label="localText('文档名称', 'Document title')"
                           type="text"
                           class="input text-sm"
                           :placeholder="localText('例如：服务条款', 'Example: Terms of Service')"
@@ -7187,6 +7260,7 @@
                           </span>
                           <input
                             v-model="doc.id"
+                            :aria-label="localText('路由标识', 'Route slug')"
                             type="text"
                             class="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-sm text-ink-strong outline-none placeholder:text-ink-muted focus:ring-0 dark:text-white dark:placeholder:text-ink-muted"
                             placeholder="usage-policy"
@@ -7200,6 +7274,7 @@
                       </label>
                         <textarea
                           v-model="doc.content_md"
+                          :aria-label="localText('Markdown 内容', 'Markdown content')"
                           rows="8"
                           class="input font-mono text-sm"
                           :placeholder="localText('在这里填写正式 Markdown 内容。', 'Write the final Markdown content here.')"
@@ -7214,10 +7289,10 @@
         <!-- /Tab: Login Agreement -->
 
 	        <!-- Tab: Features (功能开关) -->
-        <div v-show="activeTab === 'features'" class="space-y-6">
+        <div v-show="activeTab === 'features'" class="feature-settings space-y-6" data-testid="feature-settings">
 
-        <div class="card">
-          <div class="border-b border-line px-6 py-4 dark:border-line">
+        <div class="min-w-0" data-testid="channel-monitor-settings">
+          <div class="pb-5">
             <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
               {{ t('admin.settings.features.channelMonitor.title') }}
             </h2>
@@ -7234,7 +7309,7 @@
               </router-link>
             </p>
           </div>
-          <div class="space-y-5 p-6">
+          <div class="space-y-5">
             <div class="flex items-center justify-between">
               <div>
                 <label class="text-sm font-medium text-ink dark:text-ink-muted">
@@ -7255,27 +7330,19 @@
                 <label class="input-label">
                   {{ t('admin.settings.features.channelMonitor.mode') }}
                 </label>
-                <div class="mt-1.5 inline-flex w-full max-w-md rounded-lg border border-line bg-surface-muted p-1 dark:border-line-strong dark:bg-canvas/40">
+                <div class="mt-1.5 flex flex-wrap gap-3">
                   <button
                     type="button"
-                    class="inline-flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition"
-                    :class="
-                      form.channel_monitor_mode === 'v2'
-                        ? 'bg-white text-primary-700 shadow-sm dark:bg-surface dark:text-primary-300'
-                        : 'text-ink hover:text-ink-strong dark:text-ink dark:hover:text-white'
-                    "
+                    class="btn btn-ghost"
+                    :aria-pressed="form.channel_monitor_mode === 'v2'"
                     @click="form.channel_monitor_mode = 'v2'"
                   >
                     {{ t('admin.settings.features.channelMonitor.modeV2') }}
                   </button>
                   <button
                     type="button"
-                    class="inline-flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition"
-                    :class="
-                      form.channel_monitor_mode === 'v1'
-                        ? 'bg-white text-primary-700 shadow-sm dark:bg-surface dark:text-primary-300'
-                        : 'text-ink hover:text-ink-strong dark:text-ink dark:hover:text-white'
-                    "
+                    class="btn btn-ghost"
+                    :aria-pressed="form.channel_monitor_mode === 'v1'"
                     @click="form.channel_monitor_mode = 'v1'"
                   >
                     {{ t('admin.settings.features.channelMonitor.modeV1') }}
@@ -7300,6 +7367,7 @@
                 </label>
                 <input
                   v-model.number="form.channel_monitor_default_interval_seconds"
+                  :aria-label="t('admin.settings.features.channelMonitor.defaultInterval')"
                   type="number"
                   min="15"
                   max="3600"
@@ -7353,8 +7421,8 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="border-b border-line px-6 py-4 dark:border-line">
+        <div class="min-w-0 border-t border-line pt-5" data-testid="smart-routing-settings">
+          <div class="pb-5">
             <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
               {{ t('admin.settings.features.smartRouting.title') }}
             </h2>
@@ -7362,7 +7430,7 @@
               {{ t('admin.settings.features.smartRouting.description') }}
             </p>
           </div>
-          <div class="p-6">
+          <div>
             <div class="flex items-center justify-between gap-4">
               <div>
                 <label class="text-sm font-medium text-ink dark:text-ink-muted">
@@ -7382,8 +7450,8 @@
 
         <ImageStudioSettings />
 
-        <div class="card">
-          <div class="border-b border-line px-6 py-4 dark:border-line">
+        <div class="min-w-0 border-t border-line pt-5" data-testid="available-channels-settings">
+          <div class="pb-5">
             <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
               {{ t('admin.settings.features.availableChannels.title') }}
             </h2>
@@ -7400,7 +7468,7 @@
               </router-link>
             </p>
           </div>
-          <div class="space-y-5 p-6">
+          <div class="space-y-5">
             <div class="flex items-center justify-between">
               <div>
                 <label class="text-sm font-medium text-ink dark:text-ink-muted">
@@ -7418,8 +7486,8 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="border-b border-line px-6 py-4 dark:border-line">
+        <div class="min-w-0 border-t border-line pt-5" data-testid="subscription-expiration-settings">
+          <div class="pb-5">
             <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
               {{ t('admin.settings.features.subscriptionExpiration.title') }}
             </h2>
@@ -7436,7 +7504,7 @@
               </router-link>
             </p>
           </div>
-          <div class="p-6">
+          <div>
             <div class="flex items-center justify-between gap-4">
               <div>
                 <label class="text-sm font-medium text-ink dark:text-ink-muted">
@@ -7454,8 +7522,8 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="border-b border-line px-6 py-4 dark:border-line">
+        <div class="min-w-0 border-t border-line pt-5" data-testid="model-plaza-settings">
+          <div class="pb-5">
             <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
               {{ t('admin.settings.features.modelPlaza.title') }}
             </h2>
@@ -7463,7 +7531,7 @@
               {{ t('admin.settings.features.modelPlaza.description') }}
             </p>
           </div>
-          <div class="space-y-5 p-6">
+          <div class="space-y-5">
             <div class="flex items-center justify-between">
               <div>
                 <label class="text-sm font-medium text-ink dark:text-ink-muted">
@@ -7503,6 +7571,7 @@
               </p>
               <textarea
                 v-model="form.model_plaza_description"
+                :aria-label="t('admin.settings.features.modelPlaza.priceDescription')"
                 rows="6"
                 class="input font-mono text-sm"
               ></textarea>
@@ -7510,8 +7579,8 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="border-b border-line px-6 py-4 dark:border-line">
+        <div class="min-w-0 border-t border-line pt-5" data-testid="site-billing-mode-settings">
+          <div class="pb-5">
             <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
               {{ t('admin.settings.features.siteBillingMode.title') }}
             </h2>
@@ -7519,7 +7588,7 @@
               {{ t('admin.settings.features.siteBillingMode.description') }}
             </p>
           </div>
-          <div class="space-y-5 p-6">
+          <div class="space-y-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div class="min-w-0">
                 <label class="text-sm font-medium text-ink">
@@ -7530,6 +7599,7 @@
               <div class="w-full shrink-0 sm:w-56">
                 <Select
                   :modelValue="siteBillingMode"
+                  :aria-label="t('admin.settings.features.siteBillingMode.label')"
                   :options="siteBillingModeOptions"
                   @update:modelValue="siteBillingMode = $event as SiteBillingMode"
                 />
@@ -7538,8 +7608,8 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="border-b border-line px-6 py-4 dark:border-line">
+        <div class="feature-plugin-section min-w-0 border-t border-line pt-5">
+          <div class="pb-4">
             <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
               {{ t('admin.settings.features.pluginManagement.title') }}
             </h2>
@@ -7547,7 +7617,7 @@
               {{ t('admin.settings.features.pluginManagement.description') }}
             </p>
           </div>
-          <div class="space-y-5 p-6">
+          <div class="space-y-5">
             <div class="flex items-center justify-between gap-4">
               <div>
                 <label class="text-sm font-medium text-ink dark:text-ink-muted">
@@ -7565,8 +7635,8 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="border-b border-line px-6 py-4 dark:border-line">
+        <div class="feature-risk-section min-w-0 border-t border-line pt-5">
+          <div class="pb-4">
             <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
               {{ t('admin.settings.features.riskControl.title') }}
             </h2>
@@ -7583,9 +7653,9 @@
               </router-link>
             </p>
           </div>
-          <div class="space-y-5 p-6">
-            <div class="flex items-center justify-between">
-              <div>
+          <div class="space-y-5">
+            <div class="flex items-center justify-between gap-4">
+              <div class="min-w-0">
                 <label class="text-sm font-medium text-ink dark:text-ink-muted">
                   {{ t('admin.settings.features.riskControl.enabled') }}
                 </label>
@@ -7606,13 +7676,13 @@
               <OpenAIFastPolicyUserSelector
                 v-model="riskControlAllowlistedUserIds"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p class="mt-1 text-xs text-ink-muted">
                 {{ t('admin.settings.features.riskControl.riskControlUserAllowlistHint') }}
               </p>
             </div>
 
-            <div class="flex items-center justify-between">
-              <div>
+            <div class="flex items-center justify-between gap-4">
+              <div class="min-w-0">
                 <label class="text-sm font-medium text-ink dark:text-ink-muted">
                   {{ t('admin.settings.features.riskControl.cyberSessionBlock') }}
                 </label>
@@ -7633,6 +7703,7 @@
               </label>
               <input
                 v-model.number="form.cyber_session_block_ttl_seconds"
+                :aria-label="t('admin.settings.features.riskControl.cyberSessionBlockTTL')"
                 type="number"
                 min="1"
                 class="input"
@@ -7642,8 +7713,8 @@
         </div>
 
         <!-- Affiliate (邀请返利) feature card -->
-        <div class="card">
-          <div class="border-b border-line px-6 py-4 dark:border-line">
+        <div class="feature-affiliate-section min-w-0 border-t border-line pt-5">
+          <div class="pb-4">
             <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
               {{ t('admin.settings.features.affiliate.title') }}
             </h2>
@@ -7651,9 +7722,9 @@
               {{ t('admin.settings.features.affiliate.description') }}
             </p>
           </div>
-          <div class="space-y-5 p-6">
-            <div class="flex items-center justify-between">
-              <div>
+          <div class="space-y-5">
+            <div class="flex items-center justify-between gap-4">
+              <div class="min-w-0">
                 <label class="text-sm font-medium text-ink dark:text-ink-muted">
                   {{ t('admin.settings.features.affiliate.enabled') }}
                 </label>
@@ -7756,7 +7827,7 @@
 
               <!-- 专属用户管理 -->
               <div class="border-t border-line pt-6 dark:border-line">
-                <div class="mb-3 flex items-center justify-between">
+                <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 class="text-sm font-semibold text-ink-strong dark:text-white">
                       {{ t('admin.settings.features.affiliate.customUsers.title') }}
@@ -7774,11 +7845,12 @@
                   </button>
                 </div>
 
-                <div class="mb-3 flex items-center gap-2">
+                <div class="mb-3 flex flex-wrap items-center gap-2">
                   <input
                     v-model="affiliateState.search"
                     type="text"
-                    class="input flex-1"
+                    class="input min-w-0 flex-1 basis-48"
+                    :aria-label="t('admin.settings.features.affiliate.customUsers.searchPlaceholder')"
                     :placeholder="t('admin.settings.features.affiliate.customUsers.searchPlaceholder')"
                     @input="onAffiliateSearchInput"
                   />
@@ -7792,13 +7864,14 @@
                   </button>
                 </div>
 
-                <div class="overflow-x-auto rounded-lg border border-line dark:border-line">
+                <div class="overflow-x-auto">
                   <table class="min-w-full divide-y divide-line dark:divide-line">
                     <thead class="bg-surface-muted dark:bg-surface">
                       <tr>
                         <th class="px-3 py-2 text-left">
                           <input
                             type="checkbox"
+                            :aria-label="t('common.selectAll')"
                             :checked="affiliateState.entries.length > 0 && affiliateState.selected.length === affiliateState.entries.length"
                             @change="toggleAffiliateSelectAll"
                           />
@@ -7821,21 +7894,22 @@
                           {{ t('admin.settings.features.affiliate.customUsers.empty') }}
                         </td>
                       </tr>
-                      <tr v-for="entry in affiliateState.entries" :key="entry.user_id">
+                      <tr v-for="entry in affiliateState.entries" :key="entry.user_id" class="transition-colors hover:bg-surface-muted">
                         <td class="px-3 py-2">
                           <input
                             type="checkbox"
+                            :aria-label="entry.email"
                             :checked="affiliateState.selected.includes(entry.user_id)"
                             @change="toggleAffiliateSelect(entry.user_id)"
                           />
                         </td>
-                        <td class="px-3 py-2 text-sm text-ink-strong dark:text-white">{{ entry.email }}</td>
-                        <td class="px-3 py-2 text-sm text-ink dark:text-ink-muted">{{ entry.username }}</td>
+                        <td class="max-w-xs break-all px-3 py-2 text-sm text-ink-strong">{{ entry.email }}</td>
+                        <td class="max-w-48 break-words px-3 py-2 text-sm text-ink">{{ entry.username }}</td>
                         <td class="px-3 py-2 text-sm font-mono">
                           {{ entry.aff_code }}
                           <span
                             v-if="entry.aff_code_custom"
-                            class="ml-1 inline-block rounded bg-primary-100 px-1.5 py-0.5 text-[10px] font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
+                            class="ml-1 inline-block rounded bg-primary-100 px-1.5 py-0.5 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
                           >{{ t('admin.settings.features.affiliate.customUsers.customBadge') }}</span>
                         </td>
                         <td class="px-3 py-2 text-sm">
@@ -7843,13 +7917,13 @@
                           <span v-else class="text-ink-muted">{{ t('admin.settings.features.affiliate.customUsers.useGlobal') }}</span>
                         </td>
                         <td class="px-3 py-2 text-sm">
-                          <div class="flex items-center gap-2">
-                            <button type="button" class="text-primary-600 hover:underline" @click="openAffiliateModal(entry)">
+                          <div class="flex items-center gap-1">
+                            <button type="button" class="btn btn-ghost btn-sm text-primary-600 dark:text-primary-400" @click="openAffiliateModal(entry)">
                               {{ t('common.edit') }}
                             </button>
                             <button
                               type="button"
-                              class="text-red-600 hover:underline"
+                              class="btn btn-ghost text-danger"
                               @click="askResetAffiliateUser(entry)"
                             >
                               {{ t('common.delete') }}
@@ -7861,7 +7935,7 @@
                   </table>
                 </div>
 
-                <div v-if="affiliateState.total > affiliateState.pageSize" class="mt-3 flex items-center justify-between text-sm">
+                <div v-if="affiliateState.total > affiliateState.pageSize" class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
                   <span class="text-ink-muted">
                     {{ t('admin.settings.features.affiliate.customUsers.totalLabel', { total: affiliateState.total }) }}
                   </span>
@@ -7874,7 +7948,7 @@
                     >
                       {{ t('pagination.previous') }}
                     </button>
-                    <span class="text-ink-muted">{{ affiliateState.page }} / {{ Math.max(1, Math.ceil(affiliateState.total / affiliateState.pageSize)) }}</span>
+                    <span class="whitespace-nowrap tabular-nums text-ink-muted">{{ affiliateState.page }} / {{ Math.max(1, Math.ceil(affiliateState.total / affiliateState.pageSize)) }}</span>
                     <button
                       type="button"
                       class="btn btn-secondary btn-sm"
@@ -7891,34 +7965,27 @@
         </div>
 
         <!-- Affiliate add/edit modal -->
-        <div
-          v-if="affiliateModal.open"
-          class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          @click.self="closeAffiliateModal"
-        >
-          <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-xl dark:bg-canvas">
-            <h3 class="mb-4 text-lg font-semibold">
-              {{ affiliateModal.mode === 'add' ? t('admin.settings.features.affiliate.modal.addTitle') : t('admin.settings.features.affiliate.modal.editTitle') }}
-            </h3>
+        <BaseDialog :show="affiliateModal.open" :title="affiliateModal.mode === 'add' ? t('admin.settings.features.affiliate.modal.addTitle') : t('admin.settings.features.affiliate.modal.editTitle')" :pending="affiliateModal.saving" close-on-click-outside @close="closeAffiliateModal">
             <div class="space-y-4">
               <div v-if="affiliateModal.mode === 'add'">
                 <label class="input-label">{{ t('admin.settings.features.affiliate.modal.userLabel') }}</label>
                 <!-- Chip showing the picked user; clicking it re-opens the search -->
                 <div
                   v-if="affiliateModal.selectedUser"
-                  class="flex items-center justify-between rounded-md border border-primary-200 bg-primary-50 px-3 py-2 dark:border-primary-700/50 dark:bg-primary-900/20"
+                  class="flex items-center justify-between gap-3 border-l-2 border-primary-300 py-2 pl-3"
                 >
-                  <div class="text-sm">
+                  <div class="min-w-0 break-all text-sm">
                     <span class="font-medium text-ink-strong dark:text-white">{{ affiliateModal.selectedUser.email }}</span>
                     <span class="ml-1 text-xs text-ink-muted">({{ affiliateModal.selectedUser.username }})</span>
                   </div>
                   <button
                     type="button"
-                    class="text-lg leading-none text-ink-muted hover:text-red-600"
+                    class="btn btn-ghost btn-icon"
+                    :aria-label="t('admin.settings.features.affiliate.modal.changeUser')"
                     :title="t('admin.settings.features.affiliate.modal.changeUser')"
                     @click="clearSelectedAffiliateUser"
                   >
-                    ×
+                    <Icon name="x" size="sm" />
                   </button>
                 </div>
                 <!-- Search input + result dropdown — hidden once a selection is made -->
@@ -7932,13 +7999,13 @@
                   />
                   <div
                     v-if="affiliateModal.userResults.length > 0"
-                    class="mt-1 max-h-40 overflow-y-auto rounded border border-line dark:border-line"
+                    class="mt-2 max-h-48 overflow-y-auto rounded-lg bg-surface-muted"
                   >
                     <button
                       v-for="u in affiliateModal.userResults"
                       :key="u.id"
                       type="button"
-                      class="w-full px-3 py-1.5 text-left text-sm hover:bg-surface-muted dark:hover:bg-dark-800"
+                      class="workspace-option w-full break-all text-left"
                       @click="selectAffiliateUser(u)"
                     >
                       {{ u.email }} <span class="text-xs text-ink-muted">({{ u.username }})</span>
@@ -7990,7 +8057,7 @@
               </div>
             </div>
 
-            <div class="mt-6 flex items-center justify-between gap-3">
+            <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p
                 v-if="!affiliateModalCanSubmit"
                 class="text-xs text-ink-muted dark:text-ink-muted"
@@ -7998,8 +8065,8 @@
                 {{ t('admin.settings.features.affiliate.modal.errorEmpty') }}
               </p>
               <span v-else></span>
-              <div class="flex gap-2">
-                <button type="button" class="btn btn-secondary" @click="closeAffiliateModal">
+              <div class="flex shrink-0 justify-end gap-2 whitespace-nowrap">
+                <button type="button" class="btn btn-secondary" :disabled="affiliateModal.saving" @click="closeAffiliateModal">
                   {{ t('common.cancel') }}
                 </button>
                 <button
@@ -8012,19 +8079,10 @@
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </BaseDialog>
 
         <!-- Affiliate batch rate modal -->
-        <div
-          v-if="affiliateBatchModal.open"
-          class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          @click.self="affiliateBatchModal.open = false"
-        >
-          <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-xl dark:bg-canvas">
-            <h3 class="mb-4 text-lg font-semibold">
-              {{ t('admin.settings.features.affiliate.batchModal.title', { count: affiliateState.selected.length }) }}
-            </h3>
+        <BaseDialog :show="affiliateBatchModal.open" :title="t('admin.settings.features.affiliate.batchModal.title', { count: affiliateState.selected.length })" :pending="affiliateBatchModal.saving" close-on-click-outside @close="affiliateBatchModal.open = false">
             <p class="mb-4 text-sm text-ink-muted">
               {{ t('admin.settings.features.affiliate.batchModal.hint') }}
             </p>
@@ -8044,7 +8102,7 @@
               {{ t('admin.settings.features.affiliate.batchModal.clearHint') }}
             </p>
             <div class="mt-6 flex justify-end gap-2">
-              <button type="button" class="btn btn-secondary" @click="affiliateBatchModal.open = false">
+              <button type="button" class="btn btn-secondary" :disabled="affiliateBatchModal.saving" @click="affiliateBatchModal.open = false">
                 {{ t('common.cancel') }}
               </button>
               <button
@@ -8056,18 +8114,16 @@
                 {{ affiliateBatchModal.saving ? t('common.saving') : t('common.save') }}
               </button>
             </div>
-          </div>
-        </div>
+        </BaseDialog>
 
         </div><!-- /Tab: Features -->
 
-        <!-- Tab: Email -->
         <!-- Tab: Payment -->
         <div v-show="activeTab === 'payment'" class="space-y-6">
           <!-- Payment System Settings -->
-          <div class="card">
+          <div class="payment-settings min-w-0" data-testid="payment-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.payment.title") }}
@@ -8097,9 +8153,9 @@
                 </a>
               </p>
             </div>
-            <div class="space-y-4 p-6">
+            <div class="space-y-5">
               <!-- Enable toggle -->
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-4">
                 <div>
                   <label class="font-medium text-ink-strong dark:text-white">{{
                     t("admin.settings.payment.enabled")
@@ -8126,6 +8182,7 @@
                     }}</label
                     ><input
                       v-model="form.payment_product_name_prefix"
+                      :aria-label="t('admin.settings.payment.productNamePrefix')"
                       type="text"
                       class="input"
                       placeholder="Sub2API"
@@ -8137,6 +8194,7 @@
                     }}</label
                     ><input
                       v-model="form.payment_product_name_suffix"
+                      :aria-label="t('admin.settings.payment.productNameSuffix')"
                       type="text"
                       class="input"
                       placeholder="CNY"
@@ -8147,7 +8205,7 @@
                       t("admin.settings.payment.preview")
                     }}</label>
                     <div
-                      class="rounded-lg border border-line bg-surface-muted px-3 py-2 text-sm text-ink dark:border-line-strong dark:bg-surface dark:text-ink-muted"
+                      class="min-h-11 py-2 text-sm text-ink [overflow-wrap:anywhere]"
                     >
                       {{
                         (form.payment_product_name_prefix || "Sub2API") +
@@ -8158,13 +8216,14 @@
                   </div>
                 </div>
                 <!-- Row 2: Balance toggle + amounts -->
-                <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                   <div>
                     <label class="input-label">{{
                       t("admin.settings.payment.minAmount")
                     }}</label
                     ><input
                       :value="form.payment_min_amount || ''"
+                      :aria-label="t('admin.settings.payment.minAmount')"
                       @input="
                         form.payment_min_amount =
                           parseFloat(
@@ -8184,6 +8243,7 @@
                     }}</label
                     ><input
                       :value="form.payment_usdt_min_amount ?? ''"
+                      :aria-label="t('admin.settings.payment.usdtMinAmount')"
                       @input="
                         form.payment_usdt_min_amount =
                           parseFloat(
@@ -8203,6 +8263,7 @@
                     }}</label
                     ><input
                       :value="form.payment_max_amount || ''"
+                      :aria-label="t('admin.settings.payment.maxAmount')"
                       @input="
                         form.payment_max_amount =
                           parseFloat(
@@ -8222,6 +8283,7 @@
                     }}</label
                     ><input
                       :value="form.payment_daily_limit || ''"
+                      :aria-label="t('admin.settings.payment.dailyLimit')"
                       @input="
                         form.payment_daily_limit =
                           parseFloat(
@@ -8241,6 +8303,7 @@
                     }}</label>
                     <input
                       :value="form.payment_balance_recharge_multiplier || ''"
+                      :aria-label="t('admin.settings.payment.balanceRechargeMultiplier')"
                       @input="
                         form.payment_balance_recharge_multiplier =
                           parseFloat(
@@ -8278,6 +8341,7 @@
                     }}</label>
                     <input
                       :value="form.payment_subscription_usd_to_cny_rate || ''"
+                      :aria-label="t('admin.settings.payment.subscriptionUsdToCnyRate')"
                       @input="
                         form.payment_subscription_usd_to_cny_rate =
                           parseFloat(
@@ -8307,6 +8371,7 @@
                     <div class="relative">
                       <input
                         :value="form.payment_recharge_fee_rate ?? ''"
+                        :aria-label="t('admin.settings.payment.rechargeFeeRate')"
                         @input="
                           form.payment_recharge_fee_rate = Math.min(
                             100,
@@ -8382,6 +8447,7 @@
                       <span class="text-red-500">*</span></label
                     ><input
                       v-model.number="form.payment_order_timeout_minutes"
+                      :aria-label="t('admin.settings.payment.orderTimeout')"
                       type="number"
                       min="1"
                       class="input"
@@ -8404,6 +8470,7 @@
                     }}</label
                     ><input
                       v-model.number="form.payment_max_pending_orders"
+                      :aria-label="t('admin.settings.payment.maxPendingOrders')"
                       type="number"
                       min="1"
                       class="input"
@@ -8415,6 +8482,7 @@
                     }}</label>
                     <Select
                       v-model="form.payment_load_balance_strategy"
+                      :aria-label="t('admin.settings.payment.loadBalanceStrategy')"
                       :options="loadBalanceOptions"
                       class="w-40"
                     />
@@ -8423,29 +8491,11 @@
                     <label class="input-label">{{
                       t("admin.settings.payment.cancelRateLimit")
                     }}</label>
-                    <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        :class="[
-                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'bg-primary-500'
-                            : 'bg-line-strong dark:bg-line-strong',
-                        ]"
-                        @click="
-                          form.payment_cancel_rate_limit_enabled =
-                            !form.payment_cancel_rate_limit_enabled
-                        "
-                      >
-                        <span
-                          :class="[
-                            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                            form.payment_cancel_rate_limit_enabled
-                              ? 'translate-x-5'
-                              : 'translate-x-0',
-                          ]"
-                        />
-                      </button>
+                    <div class="flex flex-wrap items-center gap-2" data-testid="payment-cancel-limit">
+                      <Toggle
+                        v-model="form.payment_cancel_rate_limit_enabled"
+                        :aria-label="t('admin.settings.payment.cancelRateLimit')"
+                      />
                       <Select
                         v-model="form.payment_cancel_rate_limit_window_mode"
                         :options="cancelRateLimitModeOptions"
@@ -8513,29 +8563,12 @@
                     <label class="input-label">{{
                       t("admin.settings.payment.alipayForceQRCode")
                     }}</label>
-                    <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        :class="[
-                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                          form.payment_alipay_force_qrcode
-                            ? 'bg-primary-500'
-                            : 'bg-line-strong dark:bg-line-strong',
-                        ]"
-                        @click="
-                          form.payment_alipay_force_qrcode =
-                            !form.payment_alipay_force_qrcode
-                        "
-                      >
-                        <span
-                          :class="[
-                            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                            form.payment_alipay_force_qrcode
-                              ? 'translate-x-5'
-                              : 'translate-x-0',
-                          ]"
-                        />
-                      </button>
+                    <div class="flex items-center gap-4">
+                      <Toggle
+                        :model-value="!!form.payment_alipay_force_qrcode"
+                        @update:model-value="form.payment_alipay_force_qrcode = $event"
+                        :aria-label="t('admin.settings.payment.alipayForceQRCode')"
+                      />
                       <span class="text-sm text-ink-muted dark:text-ink-muted">{{
                         t("admin.settings.payment.alipayForceQRCodeHint")
                       }}</span>
@@ -8545,29 +8578,12 @@
                     <label class="input-label">{{
                       t("admin.settings.payment.alipayMobilePrecreateDeepLink")
                     }}</label>
-                    <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        :class="[
-                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                          form.payment_alipay_mobile_precreate_deep_link
-                            ? 'bg-primary-500'
-                            : 'bg-line-strong dark:bg-line-strong',
-                        ]"
-                        @click="
-                          form.payment_alipay_mobile_precreate_deep_link =
-                            !form.payment_alipay_mobile_precreate_deep_link
-                        "
-                      >
-                        <span
-                          :class="[
-                            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                            form.payment_alipay_mobile_precreate_deep_link
-                              ? 'translate-x-5'
-                              : 'translate-x-0',
-                          ]"
-                        />
-                      </button>
+                    <div class="flex items-center gap-4">
+                      <Toggle
+                        :model-value="!!form.payment_alipay_mobile_precreate_deep_link"
+                        @update:model-value="form.payment_alipay_mobile_precreate_deep_link = $event"
+                        :aria-label="t('admin.settings.payment.alipayMobilePrecreateDeepLink')"
+                      />
                       <span class="text-sm text-ink-muted dark:text-ink-muted">{{
                         t("admin.settings.payment.alipayMobilePrecreateDeepLinkHint")
                       }}</span>
@@ -8583,19 +8599,16 @@
                   <label class="input-label">{{
                     t("admin.settings.payment.enabledPaymentTypes")
                   }}</label>
-                  <div class="mt-1.5 flex flex-wrap gap-2">
+                  <div class="mt-1.5 flex flex-wrap gap-2" data-testid="payment-provider-options">
                     <button
                       v-for="pt in allPaymentTypes"
                       :key="pt.value"
                       type="button"
                       @click="togglePaymentType(pt.value)"
-                      :class="[
-                        'rounded-lg border px-3 py-1.5 text-sm font-medium transition-all',
-                        isPaymentTypeEnabled(pt.value)
-                          ? 'border-primary-500 bg-primary-500 text-white shadow-sm'
-                          : 'border-line-strong bg-white text-ink hover:border-line-strong hover:bg-surface-muted dark:border-line-strong dark:bg-surface dark:text-ink-muted dark:hover:border-line-strong',
-                      ]"
+                      :aria-pressed="isPaymentTypeEnabled(pt.value)"
+                      class="btn btn-ghost"
                     >
+                      <Icon v-if="isPaymentTypeEnabled(pt.value)" name="checkCircle" size="sm" aria-hidden="true" />
                       {{ pt.label }}
                     </button>
                   </div>
@@ -8645,6 +8658,7 @@
                     }}</label>
                     <textarea
                       v-model="form.payment_help_text"
+                      :aria-label="t('admin.settings.payment.helpText')"
                       rows="3"
                       class="input"
                       :placeholder="
@@ -8658,14 +8672,14 @@
             </div>
           </div>
 
-          <div class="card overflow-hidden">
+          <div class="min-w-0 border-t border-line pt-5">
             <section
               data-testid="invoice-settings"
-              class="p-6"
+              class="min-w-0"
             >
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div class="flex min-w-0 items-start gap-3">
-                    <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center text-primary-600 dark:text-primary-300">
                       <Icon name="document" size="sm" :stroke-width="1.8" />
                     </div>
                     <div class="min-w-0">
@@ -8720,24 +8734,23 @@
                     <div
                       data-testid="invoice-fee-payer"
                       role="radiogroup"
-                      class="mt-1 grid grid-cols-1 rounded-md bg-surface-muted p-1 sm:inline-grid sm:grid-cols-3 dark:bg-surface-muted"
+                      :aria-label="t('admin.settings.payment.invoice.feePayer')"
+                      class="mt-1 flex flex-wrap gap-x-6 gap-y-2"
                     >
-                      <button
+                      <label
                         v-for="option in invoiceFeePayerOptions"
                         :key="option.value"
-                        type="button"
-                        role="radio"
-                        :aria-checked="form.invoice_fee_payer === option.value"
-                        :class="[
-                          'rounded px-3 py-2 text-sm font-medium transition-colors',
-                          form.invoice_fee_payer === option.value
-                            ? 'bg-white text-gray-950 shadow-sm dark:bg-surface dark:text-white'
-                            : 'text-ink hover:text-gray-950 dark:text-ink-muted dark:hover:text-white',
-                        ]"
-                        @click="form.invoice_fee_payer = option.value"
+                        class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-ink"
                       >
+                        <input
+                          v-model="form.invoice_fee_payer"
+                          type="radio"
+                          name="invoice-fee-payer"
+                          :value="option.value"
+                          class="h-4 w-4 shrink-0 accent-primary-600"
+                        />
                         {{ option.label }}
-                      </button>
+                      </label>
                     </div>
                     <p class="mt-2 text-xs text-ink-muted dark:text-ink-muted">
                       {{ invoiceFeePayerHint }}
@@ -8749,6 +8762,7 @@
                     </label>
                     <input
                       v-model.trim="form.invoice_base_url"
+                      :aria-label="t('admin.settings.payment.invoice.baseUrl')"
                       type="url"
                       class="input"
                       placeholder="https://oauth.xzncraft.cn"
@@ -8761,6 +8775,7 @@
                     </label>
                     <input
                       v-model.trim="form.invoice_client_id"
+                      :aria-label="t('admin.settings.payment.invoice.clientId')"
                       type="text"
                       class="input"
                       autocomplete="off"
@@ -8773,6 +8788,7 @@
                     <div class="relative">
                       <input
                         v-model.number="form.invoice_timeout_seconds"
+                        :aria-label="t('admin.settings.payment.invoice.timeout')"
                         type="number"
                         min="1"
                         max="120"
@@ -8790,6 +8806,7 @@
                     </label>
                     <input
                       v-model="form.invoice_client_secret"
+                      :aria-label="t('admin.settings.payment.invoice.clientSecret')"
                       type="password"
                       class="input"
                       autocomplete="new-password"
@@ -8816,8 +8833,8 @@
                     </p>
                   </div>
                   <div class="sm:col-span-2 lg:col-span-3 lg:self-end">
-                    <div class="flex items-start gap-2 border-l-2 border-emerald-500 pl-3 text-xs text-ink-muted dark:text-ink-muted">
-                      <Icon name="infoCircle" size="xs" class="mt-0.5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <div class="flex items-start gap-2 border-l-2 border-line-strong pl-3 text-xs text-ink-muted">
+                      <Icon name="infoCircle" size="xs" class="mt-0.5 flex-shrink-0 text-primary-600 dark:text-primary-300" />
                       <p>{{ t("admin.settings.payment.invoice.requirement") }}</p>
                     </div>
                   </div>
@@ -8831,6 +8848,8 @@
             v-model:mode="form.payment_recharge_bonus_mode"
             v-model:notice="form.payment_recharge_bonus_notice"
           />
+
+          <PaymentCouponsPanel />
 
           <!-- Provider Management -->
           <PaymentProviderList
@@ -8851,10 +8870,15 @@
           />
         </div>
 
+        <!-- Tab: USDT collection, independent from the legacy payment provider settings. -->
+        <div v-show="activeTab === 'usdt'" class="space-y-6">
+          <BEpusdtManager />
+        </div>
+
         <div v-show="activeTab === 'email'" class="space-y-6">
           <!-- Email disabled hint - show when email_verify_enabled is off -->
-          <div v-if="!form.email_verify_enabled" class="card">
-            <div class="p-6">
+          <div v-if="!form.email_verify_enabled" class="min-w-0 border-l-2 border-line-strong pl-4">
+            <div class="py-2">
               <div class="flex items-start gap-3">
                 <Icon
                   name="mail"
@@ -8874,9 +8898,9 @@
           </div>
 
           <!-- SMTP Settings - Only show when email verification is enabled -->
-          <div v-if="form.email_verify_enabled" class="card">
+          <div v-if="form.email_verify_enabled" class="min-w-0" data-testid="smtp-settings">
             <div
-              class="flex items-center justify-between border-b border-line px-6 py-4 dark:border-line"
+              class="flex flex-wrap items-start justify-between gap-4 pb-5"
             >
               <div>
                 <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
@@ -8919,7 +8943,7 @@
                 }}
               </button>
             </div>
-            <div class="space-y-6 p-6">
+            <div class="space-y-6">
               <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div>
                   <label
@@ -8929,6 +8953,7 @@
                   </label>
                   <input
                     v-model="form.smtp_host"
+                    :aria-label="t('admin.settings.smtp.host')"
                     type="text"
                     class="input"
                     :placeholder="t('admin.settings.smtp.hostPlaceholder')"
@@ -8942,6 +8967,7 @@
                   </label>
                   <input
                     v-model.number="form.smtp_port"
+                    :aria-label="t('admin.settings.smtp.port')"
                     type="number"
                     min="1"
                     max="65535"
@@ -8957,6 +8983,7 @@
                   </label>
                   <input
                     v-model="form.smtp_username"
+                    :aria-label="t('admin.settings.smtp.username')"
                     type="text"
                     class="input"
                     :placeholder="t('admin.settings.smtp.usernamePlaceholder')"
@@ -8970,6 +8997,7 @@
                   </label>
                   <input
                     v-model="form.smtp_password"
+                    :aria-label="t('admin.settings.smtp.password')"
                     type="password"
                     class="input"
                     autocomplete="new-password"
@@ -8999,6 +9027,7 @@
                   </label>
                   <input
                     v-model="form.smtp_from_email"
+                    :aria-label="t('admin.settings.smtp.fromEmail')"
                     type="email"
                     class="input"
                     :placeholder="t('admin.settings.smtp.fromEmailPlaceholder')"
@@ -9012,6 +9041,7 @@
                   </label>
                   <input
                     v-model="form.smtp_from_name"
+                    :aria-label="t('admin.settings.smtp.fromName')"
                     type="text"
                     class="input"
                     :placeholder="t('admin.settings.smtp.fromNamePlaceholder')"
@@ -9021,7 +9051,7 @@
 
               <!-- Use TLS Toggle -->
               <div
-                class="flex items-center justify-between border-t border-line pt-4 dark:border-line"
+                class="flex items-center justify-between gap-4 border-t border-line pt-4"
               >
                 <div>
                   <label class="font-medium text-ink-strong dark:text-white">{{
@@ -9040,9 +9070,9 @@
           </div>
 
           <!-- Send Test Email - Only show when email verification is enabled -->
-          <div v-if="form.email_verify_enabled" class="card">
+          <div v-if="form.email_verify_enabled" class="min-w-0 border-t border-line pt-5" data-testid="test-email-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
                 {{ t("admin.settings.testEmail.title") }}
@@ -9051,9 +9081,9 @@
                 {{ t("admin.settings.testEmail.description") }}
               </p>
             </div>
-            <div class="p-6">
-              <div class="flex items-end gap-4">
-                <div class="flex-1">
+            <div>
+              <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
+                <div class="min-w-0 flex-1">
                   <label
                     class="mb-2 block text-sm font-medium text-ink dark:text-ink-muted"
                   >
@@ -9061,6 +9091,7 @@
                   </label>
                   <input
                     v-model="testEmailAddress"
+                    :aria-label="t('admin.settings.testEmail.recipientEmail')"
                     type="email"
                     class="input"
                     :placeholder="
@@ -9107,9 +9138,9 @@
           </div>
 
           <!-- 订阅到期提醒 -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="subscription-notify-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h3 class="text-base font-medium text-ink-strong dark:text-white">
                 {{ t("admin.settings.subscriptionExpiryNotify.title") }}
@@ -9118,7 +9149,7 @@
                 {{ t("admin.settings.subscriptionExpiryNotify.description") }}
               </p>
             </div>
-            <div class="px-6 py-6">
+            <div>
               <div class="flex items-center justify-between gap-4">
                 <div>
                   <label
@@ -9141,9 +9172,9 @@
           <EmailTemplateEditor />
 
           <!-- Balance Low Notification -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="balance-notify-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h3 class="text-base font-medium text-ink-strong dark:text-white">
                 {{ t("admin.settings.balanceNotify.title") }}
@@ -9152,8 +9183,8 @@
                 {{ t("admin.settings.balanceNotify.description") }}
               </p>
             </div>
-            <div class="px-6 py-6 space-y-4">
-              <div class="flex items-center justify-between">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between gap-4">
                 <label
                   class="mb-0 block text-sm font-medium text-ink dark:text-ink-muted"
                   >{{ t("admin.settings.balanceNotify.enabled") }}</label
@@ -9175,6 +9206,7 @@
                   >
                   <input
                     v-model.number="form.balance_low_notify_threshold"
+                    :aria-label="t('admin.settings.balanceNotify.threshold')"
                     type="number"
                     min="0"
                     step="0.01"
@@ -9192,6 +9224,7 @@
                 >
                 <input
                   v-model="form.balance_low_notify_recharge_url"
+                  :aria-label="t('admin.settings.balanceNotify.rechargeUrl')"
                   type="url"
                   class="input"
                   :placeholder="currentOrigin"
@@ -9204,9 +9237,9 @@
           </div>
 
           <!-- Account Quota Notification -->
-          <div class="card">
+          <div class="min-w-0 border-t border-line pt-5" data-testid="quota-notify-settings">
             <div
-              class="border-b border-line px-6 py-4 dark:border-line"
+              class="pb-5"
             >
               <h3 class="text-base font-medium text-ink-strong dark:text-white">
                 {{ t("admin.settings.quotaNotify.title") }}
@@ -9215,8 +9248,8 @@
                 {{ t("admin.settings.quotaNotify.description") }}
               </p>
             </div>
-            <div class="px-6 py-6 space-y-4">
-              <div class="flex items-center justify-between">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between gap-4">
                 <label
                   class="mb-0 block text-sm font-medium text-ink dark:text-ink-muted"
                   >{{ t("admin.settings.quotaNotify.enabled") }}</label
@@ -9238,30 +9271,24 @@
                     :key="index"
                     class="flex items-center gap-2"
                   >
-                    <label
-                      class="relative inline-flex items-center cursor-pointer shrink-0"
-                    >
-                      <input
-                        type="checkbox"
-                        :checked="!entry.disabled"
-                        @change="entry.disabled = !entry.disabled"
-                        class="sr-only peer"
-                      />
-                      <div
-                        class="w-9 h-5 bg-line peer-focus:outline-none rounded-full peer dark:bg-line-strong peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line-strong after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:after:border-line-strong peer-checked:bg-primary-600"
-                      ></div>
-                    </label>
+                    <Toggle
+                      :model-value="!entry.disabled"
+                      @update:model-value="entry.disabled = !$event"
+                      :aria-label="`${t('common.enabled')} ${t('admin.settings.quotaNotify.emails')} ${index + 1}`"
+                    />
                     <input
                       v-model="entry.email"
+                      :aria-label="`${t('admin.settings.quotaNotify.emails')} ${index + 1}`"
                       type="email"
-                      class="input flex-1"
+                      class="input min-w-0 flex-1"
                       :placeholder="
                         t('admin.settings.quotaNotify.emailPlaceholder')
                       "
                     />
                     <button
                       @click="form.account_quota_notify_emails.splice(index, 1)"
-                      class="btn btn-secondary px-2"
+                      class="btn btn-ghost btn-icon text-danger"
+                      :aria-label="`${t('common.delete')} ${t('admin.settings.quotaNotify.emails')} ${index + 1}`"
                       type="button"
                     >
                       <Icon name="x" size="xs" class="h-4 w-4" />
@@ -9289,40 +9316,6 @@
           <BackupSettings />
         </div>
 
-        <!-- Save dock — sticky so long tabs never require scrolling to the end -->
-        <div v-show="activeTab !== 'backup'" class="settings-save-dock">
-          <button
-            type="submit"
-            :disabled="saving || loadFailed"
-            class="btn btn-primary"
-          >
-            <svg
-              v-if="saving"
-              class="h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
-            {{
-              saving
-                ? t("admin.settings.saving")
-                : t("admin.settings.saveSettings")
-            }}
-          </button>
-        </div>
       </form>
 
       <!-- Provider dialogs placed outside the settings form to prevent form submission bubbling -->
@@ -9414,7 +9407,9 @@ import {
   type SiteBillingMode,
 } from "@/utils/siteBillingMode";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
+import BaseDialog from "@/components/common/BaseDialog.vue";
 import PaymentProviderList from "@/components/payment/PaymentProviderList.vue";
+import BEpusdtManager from "@/components/payment/BEpusdtManager.vue";
 import PaymentProviderDialog from "@/components/payment/PaymentProviderDialog.vue";
 import GroupBadge from "@/components/common/GroupBadge.vue";
 import GroupOptionItem from "@/components/common/GroupOptionItem.vue";
@@ -9425,6 +9420,7 @@ import ImageUpload from "@/components/common/ImageUpload.vue";
 import BackupSettings from "@/views/admin/BackupView.vue";
 import EmailTemplateEditor from "@/views/admin/settings/EmailTemplateEditor.vue";
 import RechargeBonusTierEditor from "@/components/admin/settings/RechargeBonusTierEditor.vue";
+import PaymentCouponsPanel from "@/components/admin/PaymentCouponsPanel.vue";
 import {
   normalizeRechargeBonusMode,
   normalizeRechargeBonusTiers,
@@ -9494,6 +9490,7 @@ type SettingsTab =
   | "users"
   | "gateway"
   | "payment"
+  | "usdt"
   | "email"
   | "backup";
 const settingsTabs = [
@@ -9504,6 +9501,7 @@ const settingsTabs = [
   { key: "users" as SettingsTab, icon: "user" as const },
   { key: "gateway" as SettingsTab, icon: "server" as const },
   { key: "payment" as SettingsTab, icon: "creditCard" as const },
+  { key: "usdt" as SettingsTab, icon: "creditCard" as const },
   { key: "email" as SettingsTab, icon: "mail" as const },
   { key: "backup" as SettingsTab, icon: "database" as const },
 ];
@@ -9513,6 +9511,33 @@ const activeTab = ref<SettingsTab>(
     ? requestedSettingsTab
     : "general",
 );
+const settingsTabsScroll = ref<HTMLElement | null>(null);
+
+function revealSettingsTab(): void {
+  const viewport = settingsTabsScroll.value;
+  const tab = viewport?.querySelector<HTMLElement>('[aria-selected="true"]');
+  if (!viewport || !tab) return;
+  const bounds = viewport.getBoundingClientRect();
+  const item = tab.getBoundingClientRect();
+  if (item.left < bounds.left) viewport.scrollLeft += item.left - bounds.left;
+  else if (item.right > bounds.right) viewport.scrollLeft += item.right - bounds.right;
+}
+
+watch([activeTab, settingsTabsScroll], revealSettingsTab, { flush: "post" });
+
+watch(settingsTabsScroll, (viewport, _, onCleanup) => {
+  if (!viewport || typeof ResizeObserver === "undefined") return;
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(revealSettingsTab);
+  });
+  observer.observe(viewport);
+  onCleanup(() => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+  });
+}, { flush: "post" });
 
 const settingsTabKeyboardActions = {
   ArrowLeft: -1,
@@ -9529,7 +9554,8 @@ function selectSettingsTab(tab: SettingsTab): void {
 
 function focusSettingsTab(tab: SettingsTab): void {
   window.requestAnimationFrame(() => {
-    document.getElementById(`settings-tab-${tab}`)?.focus();
+    document.getElementById(`settings-tab-${tab}`)?.focus({ preventScroll: true });
+    revealSettingsTab();
   });
 }
 
@@ -13056,6 +13082,7 @@ async function saveBetaPolicySettings() {
 // ==================== Provider Management ====================
 
 const allPaymentTypes = computed(() => [
+  { value: "bepusdt", label: t("admin.settings.payment.providerBEpusdt") },
   { value: "easypay", label: t("payment.methods.easypay") },
   { value: "alipay", label: t("payment.methods.alipay") },
   { value: "wxpay", label: t("payment.methods.wxpay") },
@@ -13118,6 +13145,7 @@ const providerKeyOptions = computed(() => [
   { value: "wxpay", label: t("admin.settings.payment.providerWxpay") },
   { value: "stripe", label: t("admin.settings.payment.providerStripe") },
   { value: "airwallex", label: t("admin.settings.payment.providerAirwallex") },
+  { value: "bepusdt", label: t("admin.settings.payment.providerBEpusdt") },
 ]);
 
 const enabledProviderKeyOptions = computed(() => {
@@ -13803,21 +13831,15 @@ watch(
   @apply h-[42px];
 }
 
-.default-sub-delete-btn {
-  @apply h-[42px];
-}
-
 /* ============ 系统设置 Tab 导航 ============ */
 .settings-tabs-shell {
-  @apply sticky z-20 -mx-1 rounded-2xl border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl;
+  @apply sticky z-20 -mx-1 flex items-center gap-2 rounded-xl bg-surface p-1.5;
   top: 4.75rem;
-  box-shadow:
-    0 12px 28px rgb(15 23 42 / 0.07),
-    0 1px 0 rgb(255 255 255 / 0.9) inset;
+  box-shadow: none;
 }
 
 .settings-tabs-scroll {
-  @apply overflow-x-auto;
+  @apply min-w-0 flex-1 overflow-x-auto;
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
@@ -13831,7 +13853,7 @@ watch(
 }
 
 .settings-tab {
-  @apply relative isolate flex h-10 min-w-[6.75rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent px-3 text-sm font-medium text-ink outline-none transition-colors duration-200 ease-out dark:text-ink-muted;
+  @apply shrink-0;
 }
 
 @media (min-width: 768px) {
@@ -13839,63 +13861,10 @@ watch(
     @apply min-w-full;
   }
 
-  .settings-tab {
-    @apply min-w-0 flex-1 basis-0 overflow-hidden px-2 text-[13px];
-  }
-
-  .settings-tab-icon {
-    @apply h-6 w-6;
-  }
-}
-
-.settings-tab::before {
-  @apply absolute inset-0 -z-10 rounded-xl opacity-0 transition-opacity duration-200;
-  content: "";
-  background: linear-gradient(135deg, rgb(248 250 252 / 0.95), rgb(241 245 249 / 0.8));
-}
-
-.settings-tab:hover::before,
-.settings-tab:focus-visible::before {
-  opacity: 1;
-}
-
-.settings-tab:focus-visible {
-  @apply ring-2 ring-primary-500/40 ring-offset-2 ring-offset-white dark:ring-offset-dark-900;
-}
-
-.settings-tab-active {
-  @apply border-primary-200/80 bg-white text-primary-700 shadow-sm dark:border-primary-400/30 dark:bg-surface-muted/95 dark:text-primary-200;
-  box-shadow:
-    0 8px 18px rgb(15 23 42 / 0.08),
-    0 1px 0 rgb(255 255 255 / 0.92) inset;
-}
-
-.settings-tab-active::before {
-  opacity: 0;
-}
-
-.settings-tab-active::after {
-  position: absolute;
-  right: 0.75rem;
-  bottom: 0.25rem;
-  left: 0.75rem;
-  height: 2px;
-  border-radius: 9999px;
-  content: "";
-  background: linear-gradient(90deg, #14b8a6, #0ea5e9);
 }
 
 .settings-tab-icon {
-  @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors duration-200 dark:text-ink-muted;
-}
-
-.settings-tab:hover .settings-tab-icon,
-.settings-tab:focus-visible .settings-tab-icon {
-  @apply text-ink dark:text-gray-200;
-}
-
-.settings-tab-active .settings-tab-icon {
-  @apply bg-primary-50 text-primary-600 dark:bg-primary-400/10 dark:text-primary-300;
+  @apply flex h-[18px] w-[18px] shrink-0 items-center justify-center;
 }
 
 .settings-tab-label {
@@ -13904,40 +13873,119 @@ watch(
 
 /* ============ 系统设置 保存浮标 ============ */
 .settings-save-dock {
-  @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center rounded-full border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl;
-  box-shadow:
-    0 10px 26px rgb(15 23 42 / 0.12),
-    0 1px 0 rgb(255 255 255 / 0.9) inset;
+  @apply flex shrink-0 items-center bg-surface;
+  box-shadow: none;
 }
 </style>
-
-<style>
-/* Dark-mode overrides for the settings tabs shell. Kept in an UNSCOPED block
-   because Vue's scoped-CSS compiler was dropping the `:global(.dark) ...`
-   rules in the production build, leaving inactive tabs unreadable on dark. */
-.dark .settings-tabs-shell {
-  border-color: rgb(51 65 85 / 0.65);
-  background: rgb(15 23 42 / 0.86);
-  box-shadow:
-    0 16px 36px rgb(0 0 0 / 0.28),
-    0 1px 0 rgb(255 255 255 / 0.06) inset;
+<style scoped>
+.codex-rule-row > input {
+  min-width: 0;
+  flex: 1 1 180px;
 }
-
-.dark .settings-tab::before {
-  background: linear-gradient(135deg, rgb(30 41 59 / 0.9), rgb(51 65 85 / 0.62));
+.codex-rule-row > label {
+  min-height: 44px;
 }
-
-.dark .settings-tab-active {
-  box-shadow:
-    0 12px 26px rgb(0 0 0 / 0.22),
-    0 1px 0 rgb(255 255 255 / 0.08) inset;
+.codex-rule-row input[type='checkbox'] {
+  @apply accent-primary-600;
+  width: 16px;
+  height: 16px;
 }
-
-.dark .settings-save-dock {
-  border-color: rgb(51 65 85 / 0.65);
-  background: rgb(15 23 42 / 0.86);
-  box-shadow:
-    0 14px 32px rgb(0 0 0 / 0.34),
-    0 1px 0 rgb(255 255 255 / 0.06) inset;
+.codex-rule-row > button {
+  min-height: 44px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.registration-settings .flex.items-center.justify-between,
+.feature-settings .flex.items-center.justify-between,
+.site-settings .flex.items-center.justify-between,
+.gateway-forwarding-settings .flex.items-center.justify-between {
+  gap: 16px;
+}
+.oidc-fields > .grid + .grid {
+  border-top: 1px solid var(--av-color-border-default);
+  padding-top: 24px;
+}
+.oidc-fields .grid > div {
+  min-width: 0;
+}
+.oidc-fields .grid > .flex.items-center.justify-between {
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.dingtalk-fields > div {
+  min-width: 0;
+}
+.dingtalk-fields > div:nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+.dingtalk-settings .flex.items-center.justify-between {
+  gap: 16px;
+}
+.dingtalk-fields label:has(input[type='radio']) {
+  min-height: 44px;
+}
+.dingtalk-fields .space-y-2 > .flex.items-center.gap-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+  gap: 8px 16px;
+}
+.dingtalk-fields .space-y-2 > .flex.items-center.gap-2 label {
+  min-width: 0;
+  white-space: normal;
+}
+.dingtalk-fields .space-y-2 > .flex.items-center.gap-2 input {
+  min-width: 0;
+  max-width: none;
+}
+@media (max-width: 639px) {
+  .dingtalk-fields .space-y-2 > .flex.items-center.gap-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .platform-quota-table,
+  .platform-quota-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .platform-quota-table thead {
+    display: none;
+  }
+  .platform-quota-table tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--av-color-border-default);
+  }
+  .platform-quota-table td {
+    min-width: 0;
+    padding: 0;
+  }
+  .platform-quota-table td:first-child {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+  }
+  .platform-quota-table td[data-label] {
+    display: flex;
+    flex-direction: column;
+  }
+  .platform-quota-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    flex: 1;
+    margin-bottom: 6px;
+    font-size: 11px;
+    color: var(--av-color-text-muted);
+  }
+  .platform-quota-table input {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 8px;
+  }
 }
 </style>

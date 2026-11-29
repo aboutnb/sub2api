@@ -65,6 +65,7 @@ vi.mock('@/api', () => ({
     update: updateKey,
     delete: vi.fn(),
     toggleStatus: vi.fn(),
+    rotate: vi.fn(),
   },
   authAPI: {
     getPublicSettings,
@@ -173,6 +174,7 @@ const DataTableStub = {
           <slot name="cell-id" :value="row.id" :row="row" />
         </div>
         <slot name="cell-name" :value="row.name" :row="row" />
+        <slot name="cell-rate_limit" :row="row" />
         <slot name="cell-actions" :row="row" />
         <div data-test="current-concurrency">
           <slot name="cell-current_concurrency" :value="row.current_concurrency" :row="row" />
@@ -236,7 +238,7 @@ const mountView = async () => {
           emits: ['close'],
           template: '<div v-if="show" role="dialog"><button data-test="close-dialog" @click="$emit(\'close\')">Close</button><slot /><slot name="footer" /></div>',
         },
-        ConfirmDialog: true,
+        ConfirmDialog: { name: 'ConfirmDialog', props: ['show', 'title'], emits: ['confirm', 'cancel'], template: '<div v-if="show"><slot /></div>' },
         EmptyState: true,
         Select: SelectStub,
         SearchInput: SearchInputStub,
@@ -276,6 +278,7 @@ describe('user KeysView column settings', () => {
     listKeys.mockReset()
     updateKey.mockReset()
     vi.mocked(keysAPI.create).mockReset()
+    vi.mocked(keysAPI.rotate).mockReset()
     getPublicSettings.mockReset()
     getDashboardApiKeysUsage.mockReset()
     getAvailableGroups.mockReset()
@@ -298,6 +301,39 @@ describe('user KeysView column settings', () => {
     getAvailableGroups.mockResolvedValue([])
     getUserGroupRates.mockResolvedValue({})
     isCurrentStep.mockReturnValue(false)
+  })
+
+  it('uses a shared reset button and requires confirmation before changing usage', async () => {
+    listKeys.mockResolvedValue({ items: [{ ...createApiKey(), rate_limit_5h: 100, usage_5h: 20 }], total: 1, page: 1, page_size: 20, pages: 1 })
+    const wrapper = await mountView()
+    const reset = getButtonByText(wrapper, 'keys.resetUsage')
+    expect(reset.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    expect(reset.attributes('type')).toBe('button')
+    await reset.trigger('click')
+    expect(wrapper.findAllComponents({ name: 'ConfirmDialog' }).some(dialog => dialog.props('show'))).toBe(true)
+    expect(updateKey).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('requires confirmation before replacing a key and cannot reveal it again after closing', async () => {
+    const wrapper = await mountView()
+    const secret = 'sk-rotated-01234567890123456789'
+    vi.mocked(keysAPI.rotate).mockResolvedValue({ ...createApiKey(), key: secret })
+    await getButtonByText(wrapper, 'keys.rotateKey').trigger('click')
+    expect(keysAPI.rotate).not.toHaveBeenCalled()
+    const dialog = wrapper.findAllComponents({ name: 'ConfirmDialog' }).find(item => item.props('title') === 'keys.rotateKey')!
+    expect(dialog.props('show')).toBe(true)
+    await wrapper.get('#rotation-proof').setValue('login-password')
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(keysAPI.rotate).toHaveBeenCalledWith(1, { password: 'login-password', totp_code: undefined })
+    expect(wrapper.get('[data-testid="one-time-key"]').text()).toBe(secret)
+    await getButtonByText(wrapper, 'keys.savedKey').trigger('click')
+    expect(wrapper.html()).not.toContain(secret)
+    await getButtonByText(wrapper, 'keys.rotateKey').trigger('click')
+    expect(wrapper.find('[data-testid="one-time-key"]').exists()).toBe(false)
+    expect(keysAPI.rotate).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 
   it.each([
@@ -625,6 +661,25 @@ describe('user KeysView column settings', () => {
       expect(wrapper.get<HTMLInputElement>('input[value="domestic"]').element.checked).toBe(true)
       expect(wrapper.get<HTMLInputElement>('input[value="anthropic"]').element.disabled).toBe(true)
       expect(optionIds(wrapper)).toEqual([6])
+    })
+
+    it.each(['close', 'pagehide'])('clears the one-time secret on %s without persisting it', async (action) => {
+      const wrapper = await openCreate()
+      const secret = 'sk-once-only-01234567890123456789'
+      await wrapper.get('[data-tour="key-form-name"]').setValue('One-time key')
+      await groupSelect(wrapper).vm.$emit('update:modelValue', 1)
+      vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), key: secret })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="one-time-key"]').text()).toBe(secret)
+      expect(JSON.stringify(localStorage)).not.toContain(secret)
+      expect(JSON.stringify(sessionStorage)).not.toContain(secret)
+      if (action === 'close') await getButtonByText(wrapper, 'keys.savedKey').trigger('click')
+      else window.dispatchEvent(new Event('pagehide'))
+      await nextTick()
+      expect(wrapper.find('[data-testid="one-time-key"]').exists()).toBe(false)
+      expect(wrapper.html()).not.toContain(secret)
+      wrapper.unmount()
     })
 
     it('shows the empty state when no groups are available', async () => {

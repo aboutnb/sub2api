@@ -1,11 +1,60 @@
 # Aivoza FlowAI UI system
 
-This file is the implementation source of truth for Aivoza on `main`. Changes enter through feature/fix branches and PRs. The visual reference is `aivoza-home-pixel.html`; product usability and existing business behavior take precedence over decorative styling.
+## Active goal override - 2026-11-29
+
+Source-of-truth clarification: reference 1 is the existing group-management
+query toolbar, not a palette to reconstruct from pixels. Reuse
+`frontend/src/views/admin/GroupsView.vue` filter markup, common `Select.vue`,
+and `workspaces.css` filter-grid/query-controls rules directly. Do not recolor
+or restyle these reference controls to match an inferred screenshot color.
+
+The user's latest two screenshots are the visual authority for this task.
+This section supersedes earlier exploratory redesign directions and conflicting
+rules below. Do not invent another layout, palette, control shape, or animation.
+
+Goal: unify existing user and admin pages, lists, toolbars and dialogs to the
+supplied group-management reference and switch reference, preserving behavior.
+
+- Reference 1: `codex-clipboard-8ffc900e-0aaa-47e5-8e49-01f580d2092f.png`.
+  Use the pale rose page, plum text, open toolbar and single bottom borders for
+  search/filter controls. Dropdowns have a white surface, thin pale border,
+  restrained corners, rose selected row and a trailing check. Tables use a pale
+  rose header and fine separators, without nested heavy enclosing cards.
+- Reference 2: `codex-clipboard-6bb9e575-5b4b-431e-b68a-9696bdc6b0b2.png`.
+  Switches use a pale rose track with a muted plum outline and a white rounded
+  square thumb with its own thin outline. Match the reference proportions at
+  normal UI scale; preserve accessible hit targets, checked and disabled states.
+- All equivalent action buttons share the existing group-management standard:
+  14px text, consistent icon sizing, spacing and height, flat secondary actions,
+  no decorative double borders or shadows. Retain primary/destructive semantics.
+- Apply the same controls in user pages, admin pages and teleported dialogs.
+  Keep current navigation, data, permissions and business behavior. Change layout
+  only when necessary to match the reference or prevent responsive overflow.
+- Do not create mockups, add ornamental effects, or redesign already matching
+  components. Fix shared components first, then remove conflicting local rules.
+- Verify affected controls in the real local app at desktop and mobile sizes,
+  with light/dark, selected, disabled, hover and keyboard-focus states as relevant.
+  Run appropriate regression checks. Record concrete mismatches and their fixes;
+  do not treat repeated checks of already verified controls as implementation.
+- Completion means the scoped active pages and dialogs use the reference rules,
+  exceptions are resolved, and representative rendered/interaction checks pass.
+  Source scans and passing unit tests alone do not prove visual completion.
+
+The persistent goal tool currently cannot edit an active objective. This file
+records the user-authorized replacement specification without falsely marking
+the previous objective complete.
+
+This file describes the current rose UI direction confirmed by the user. The
+application reference is the approved rose layout; the separately maintained
+homepage template is not the styling authority for application pages. Follow
+the repository AGENTS.md for branch and release workflow.
 
 ## Direction
 
-- Warm, friendly SaaS product interface with restrained pixel accents.
-- Pixel character comes from restrained 1px control borders, 2px focus outlines, square details, a subtle 32px grid, and 2–5px offset shadows.
+- Pale rose surfaces, muted plum text, restrained rose accents, and flat layouts.
+- Use whitespace and typography to group content. Remove nested card borders,
+  decorative offset shadows, and unnecessary surrounding boxes. Retain input
+  boundaries, status indicators, and visible keyboard focus.
 - Do not use oversized poster typography, arcade fonts, noisy tiled backgrounds, or heavy animation.
 - Keep dense admin and account workflows readable. Styling must not reduce information capacity or alter behavior.
 - Always use the configured site logo through `resolveBrandLogo`; never replace it with a decorative fake logo.
@@ -14,19 +63,14 @@ This file is the implementation source of truth for Aivoza on `main`. Changes en
 
 | Role | Light | Dark | Notes |
 | --- | --- | --- | --- |
-| Page | `#fffaf4` | `#0d1422` | Warm paper / blue-black |
-| Surface | `#ffffff` | `#172033` | Cards, menus, dialogs |
-| Ink | `#172033` | `#f7f5f2` | Main copy and outlines |
-| Muted ink | `#566074` | `#a6a8ad` | Supporting text |
-| Line | `#eadfd4` | `#344056` | Default borders |
-| Control line | `#8b8d91` | `#758194` | Input boundaries, at least 3:1 against surfaces |
-| Focus | `#087c74` | `#4acbbb` | Solid 2px keyboard outline, at least 3:1 |
-| Teal | `#2fb9aa` | `#4acbbb` | Decorative accent |
-| Teal solid | `#087c74` | `#2fb9aa` | White-text controls and links |
-| Teal soft | `#dff8f1` | teal at 16% | Selected and information states |
-| Coral | `#ff8a5c` | `#ff9c72` | Primary CTA, paired with ink text |
-| Coral soft | `#fff0e8` | coral at 14% | Warm highlights |
-| Yellow | `#f7c95c` | `#f7c95c` | Sparse status detail |
+| Page | `#fff9fb` | `#1e181d` | Pale rose / warm dark |
+| Surface | `#fffdfe` | `#261e24` | Cards, menus, dialogs |
+| Ink | `#4d3740` | `#f8ebf1` | Main copy |
+| Muted ink | `#7a606d` | `#bea4b1` | Supporting text |
+| Line | `#eddee5` | `#47343f` | Fine separators |
+| Control line | `#977786` | `#a78495` | Visible input boundaries |
+| Accent / focus | `#a34f6a` | `#e5a3be` | Primary actions and focus |
+| Accent soft | `#f9e8ee` | `#422835` | Selected states |
 
 The matching CSS variables live in `frontend/src/style.css`. They are split into
 primitive values, mode-aware semantic roles, and component contracts. Product UI
@@ -53,30 +97,31 @@ selected states.
 
 ### Buttons
 
-- Default minimum height: 44px; compact table actions and segmented controls use 36px on fine pointers and 44px on touch screens.
-- 1px semantic border, 10–14px radius, soft shadow. Reserve pixel shadows for primary actions and brand marks.
-- Primary CTA: coral fill with ink text.
-- Navigation/selected controls: teal solid with white text, or teal soft with dark teal text.
-- Hover movement is at most 1px; active state compresses the offset shadow.
+- Standard action buttons use 36px minimum height on fine pointers and 44px on touch screens, including toolbar and dialog actions.
+- Shared typography is 14px / 20px, weight 500, with 18px icons and 8px icon spacing. Legacy size classes must not override this contract.
+- Use shared button tokens, restrained 8px corners, and no decorative shadows.
+- Primary actions use the semantic action color and its contrasting foreground.
+- Navigation uses rose text and an underline or a soft selected surface.
+- Hover changes color or surface without moving the control.
 
 ### Cards and dialogs
 
-- 2px line or ink-adjacent border, 14–18px radius.
-- Default card and overlay shadows use soft elevation without a pixel offset.
-- Do not make every card interactive. Only actionable cards receive lift on hover.
+- Cards have no outer border by default; prefer an open section when practical.
+- Use a soft surface and 12px corners for distinct information groups.
+- Do not make static cards interactive or apply hover lift.
 - Dialogs and dropdowns use stronger soft elevation and visible focus containment.
 
 ### Inputs
 
 - Minimum 44px height, 1px neutral control border, 10–14px radius.
 - Control boundaries and the solid focus outline retain at least 3:1 contrast against their surface.
-- Keyboard focus uses one 2px teal outline without stacked rings. Search within a dropdown uses a 2px inset indicator on the search row. Never depend on color alone for errors.
+- Keyboard focus uses one 2px semantic focus outline without stacked rings. Never depend on color alone for errors.
 - Labels remain visible. Placeholders do not replace labels.
 
 ### Tables
 
 - Preserve density and sticky-column behavior.
-- Header uses a very light teal/paper tint, bold 12px labels, and a clear bottom rule.
+- Header uses a muted rose surface, medium 12px labels, and a fine bottom rule.
 - Sort controls must be keyboard reachable and retain `aria-sort` semantics.
 - Mobile card rendering must not remove horizontal access to desktop tables where still used.
 
@@ -84,7 +129,7 @@ selected states.
 
 - Filter fields use an adaptive equal-width grid with 12px gaps and a separate wrapping action row. Never give each condition unrelated fixed widths.
 - Date-range popovers render in the body, track scrolling, flip vertically and clamp to the visible viewport.
-- Module selections use a soft teal fill, a fine teal border and a clear pressed/selected state.
+- Module navigation uses underlines and a clear pressed/selected state.
 - Contact support remains visible in the header's primary actions at every breakpoint.
 - Support contacts use the same dialog from the header, profile and redeem pages.
   Settings provide ordered contact cards with a required name, a built-in icon,
@@ -95,7 +140,10 @@ selected states.
   readable until edited. Empty lists serialize to an empty string.
 - Supported checks: 375px, 768px, 1024px, 1440px.
 - App header remains 64px; desktop sidebar remains 256px / 72px collapsed.
-- Main content width is capped at 1680px and remains fluid below it.
+- Shared rose content width is capped at 1440px and remains fluid below it.
+- User and admin mobile navigation uses the same off-canvas drawer. It must not
+  render an expanded menu below page content. Opening it isolates background
+  focus; closing it restores the trigger.
 - Background decoration must be pointer-free and never reduce text contrast.
 
 ## Motion and accessibility

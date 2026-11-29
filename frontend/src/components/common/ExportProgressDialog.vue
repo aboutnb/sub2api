@@ -4,7 +4,7 @@
       <div class="text-sm text-ink dark:text-ink-muted">
         {{ t('usage.exportingProgress') }}
       </div>
-      <div class="flex items-center justify-between text-sm text-ink dark:text-ink-muted">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-sm tabular-nums text-ink dark:text-ink-muted">
         <span>{{ t('usage.exportedCount', { current, total }) }}</span>
         <span class="font-medium text-ink-strong dark:text-white">{{ normalizedProgress }}%</span>
       </div>
@@ -28,7 +28,7 @@
       <button
         @click="handleCancel"
         type="button"
-        class="btn btn-secondary"
+        class="btn btn-ghost"
       >
         {{ t('usage.cancelExport') }}
       </button>

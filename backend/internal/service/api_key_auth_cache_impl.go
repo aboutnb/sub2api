@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 28 // v28: group force_openai_ultrafast (OpenAI gateway reads it from ctx)
+const apiKeyAuthSnapshotVersion = 29 // v29: user default model pricing policy
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -356,6 +356,7 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			Status:                     apiKey.User.Status,
 			Role:                       apiKey.User.Role,
 			Balance:                    apiKey.User.Balance,
+			DefaultModelPricing:        apiKey.User.DefaultModelPricing,
 			Concurrency:                apiKey.User.Concurrency,
 			AllowedGroups:              apiKey.User.AllowedGroups,
 			Email:                      apiKey.User.Email,
@@ -470,6 +471,7 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			Status:                      snapshot.User.Status,
 			Role:                        snapshot.User.Role,
 			Balance:                     snapshot.User.Balance,
+			DefaultModelPricing:         snapshot.User.DefaultModelPricing,
 			Concurrency:                 snapshot.User.Concurrency,
 			AllowedGroups:               snapshot.User.AllowedGroups,
 			Email:                       snapshot.User.Email,

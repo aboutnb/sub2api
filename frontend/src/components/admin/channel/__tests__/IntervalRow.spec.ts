@@ -13,6 +13,30 @@ const interval: IntervalFormEntry = {
 }
 
 describe('pricing interval token bounds', () => {
+  it('uses the selected currency for every token tier price', () => {
+    const wrapper = mount(IntervalRow, { props: { interval, mode: 'token', currency: 'CNY' } })
+    expect(wrapper.text()).toContain('¥ / 1M token')
+    expect(wrapper.text()).not.toContain('$/M')
+    expect(wrapper.text()).not.toContain('$ / 1M token')
+  })
+  it.each(['token', 'per_request', 'image', 'video'])(
+    'associates every %s field with a unique label across tiers',
+    (mode) => {
+      const wrapper = mount({
+        components: { IntervalRow },
+        setup: () => ({ interval, mode }),
+        template: '<div><IntervalRow v-for="i in 2" :key="i" :interval="interval" :mode="mode" platform="openai" enable-multipliers /></div>',
+      })
+      const inputs = wrapper.findAll('input')
+      const ids = inputs.map(input => input.attributes('id'))
+      expect(new Set(ids).size).toBe(inputs.length)
+      for (const id of ids) {
+        expect(id).toBeTruthy()
+        expect(wrapper.get(`label[for="${id}"]`).text()).not.toBe('')
+      }
+    },
+  )
+
   it.each([
     ['1e6', 1000000, 1000000],
     ['2.72e5', 272000, 272000],

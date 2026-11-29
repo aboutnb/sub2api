@@ -1,19 +1,19 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.users.userApiKeys')" width="wide" @close="handleClose">
     <div v-if="user" class="space-y-4">
-      <div class="flex items-center gap-3 rounded-xl bg-surface-muted p-4 dark:bg-surface-muted">
-        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
+      <div class="flex items-center gap-3 border-b border-line pb-4">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
           <span class="text-lg font-medium text-primary-700 dark:text-primary-300">{{ user.email.charAt(0).toUpperCase() }}</span>
         </div>
-        <div><p class="font-medium text-ink-strong dark:text-white">{{ user.email }}</p><p class="text-sm text-ink-muted dark:text-ink-muted">{{ user.username }}</p></div>
+        <div class="min-w-0 break-all"><p class="font-medium text-ink-strong dark:text-white">{{ user.email }}</p><p class="text-sm text-ink-muted dark:text-ink-muted">{{ user.username }}</p></div>
       </div>
       <div v-if="loading" class="flex justify-center py-8"><svg class="h-8 w-8 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg></div>
       <div v-else-if="apiKeys.length === 0" class="py-8 text-center"><p class="text-sm text-ink-muted">{{ t('admin.users.noApiKeys') }}</p></div>
-      <div v-else ref="scrollContainerRef" class="max-h-96 space-y-3 overflow-y-auto" @scroll="closeGroupSelector">
-        <div v-for="key in apiKeys" :key="key.id" class="rounded-xl border border-line bg-white p-4 dark:border-line-strong dark:bg-surface">
+      <div v-else ref="scrollContainerRef" class="max-h-96 divide-y divide-line overflow-y-auto" @scroll="closeGroupSelector">
+        <div v-for="key in apiKeys" :key="key.id" class="min-w-0 py-4">
           <div class="flex items-start justify-between">
             <div class="min-w-0 flex-1">
-              <div class="mb-1 flex items-center gap-2"><span class="font-medium text-ink-strong dark:text-white">{{ key.name }}</span><span :class="['badge text-xs', key.status === 'active' ? 'badge-success' : 'badge-danger']">{{ key.status }}</span></div>
+              <div class="mb-1 flex flex-wrap items-center gap-2"><span class="min-w-0 break-all font-medium text-ink-strong dark:text-white">{{ key.name }}</span><span :class="['badge text-xs', key.status === 'active' ? 'badge-success' : 'badge-danger']">{{ key.status }}</span></div>
               <p class="truncate font-mono text-sm text-ink-muted">{{ key.key.substring(0, 20) }}...{{ key.key.substring(key.key.length - 8) }}</p>
             </div>
           </div>
@@ -23,7 +23,10 @@
               <button
                 :ref="(el) => setGroupButtonRef(key.id, el)"
                 @click="openGroupSelector(key)"
-                class="-mx-1 -my-0.5 flex cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 transition-colors hover:bg-surface-muted dark:hover:bg-dark-700"
+                type="button"
+                class="btn btn-ghost"
+                :aria-label="`${key.name} ${t('admin.users.group')}`"
+                :aria-expanded="groupSelectorKeyId === key.id"
                 :disabled="updatingKeyIds.has(key.id)"
               >
                 <GroupBadge
@@ -54,19 +57,16 @@
     <div
       v-if="groupSelectorKeyId !== null && dropdownPosition"
       ref="dropdownRef"
-      class="animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-64 overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 dark:bg-surface dark:ring-white/10"
-      :style="{ top: dropdownPosition.top + 'px', left: dropdownPosition.left + 'px' }"
+      class="key-group-dropdown workspace-options fixed z-[100000020] w-64 overflow-y-auto overscroll-contain"
+      :style="{ top: dropdownPosition.top + 'px', left: dropdownPosition.left + 'px', maxWidth: Math.max(0, viewportWidth - 16) + 'px', maxHeight: Math.max(0, Math.min(272, viewportHeight - 16)) + 'px' }"
+      @keydown="handleOptionsKeydown"
     >
-      <div class="max-h-64 overflow-y-auto p-1.5">
+      <div>
         <!-- Unbind option -->
         <button
           @click="changeGroup(selectedKeyForGroup!, null)"
-          :class="[
-            'flex w-full items-center rounded-lg px-3 py-2 text-sm transition-colors',
-            !selectedKeyForGroup?.group_id
-              ? 'bg-primary-50 dark:bg-primary-900/20'
-              : 'hover:bg-surface-muted dark:hover:bg-dark-700'
-          ]"
+          :aria-pressed="!selectedKeyForGroup?.group_id"
+          class="workspace-option flex w-full items-center text-left"
         >
           <span class="text-ink-muted italic">{{ t('admin.users.none') }}</span>
           <svg
@@ -80,12 +80,8 @@
           v-for="group in allGroups"
           :key="group.id"
           @click="changeGroup(selectedKeyForGroup!, group.id)"
-          :class="[
-            'flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors',
-            selectedKeyForGroup?.group_id === group.id
-              ? 'bg-primary-50 dark:bg-primary-900/20'
-              : 'hover:bg-surface-muted dark:hover:bg-dark-700'
-          ]"
+          :aria-pressed="selectedKeyForGroup?.group_id === group.id"
+          class="workspace-option flex w-full items-center justify-between text-left"
         >
           <GroupOptionItem
             :name="group.name"
@@ -106,7 +102,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
+import { useResizeObserver, useWindowSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -129,6 +126,7 @@ const updatingKeyIds = ref(new Set<number>())
 const groupSelectorKeyId = ref<number | null>(null)
 const dropdownPosition = ref<{ top: number; left: number } | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
+const { width: viewportWidth, height: viewportHeight } = useWindowSize()
 const scrollContainerRef = ref<HTMLElement | null>(null)
 const groupButtonRefs = ref<Map<number, HTMLElement>>(new Map())
 
@@ -183,6 +181,22 @@ const loadGroups = async () => {
 const DROPDOWN_HEIGHT = 272 // max-h-64 = 16rem = 256px + padding
 const DROPDOWN_GAP = 4
 
+const updateDropdownPosition = () => {
+  if (groupSelectorKeyId.value === null) return
+  const trigger = groupButtonRefs.value.get(groupSelectorKeyId.value)
+  if (!trigger || !dropdownRef.value) return
+  const anchor = trigger.getBoundingClientRect()
+  const size = dropdownRef.value.getBoundingClientRect()
+  const maxTop = Math.max(8, viewportHeight.value - size.height - 8)
+  const below = anchor.bottom + DROPDOWN_GAP
+  dropdownPosition.value = {
+    top: Math.max(8, Math.min(below <= maxTop ? below : anchor.top - size.height - DROPDOWN_GAP, maxTop)),
+    left: Math.max(8, Math.min(anchor.left, viewportWidth.value - size.width - 8))
+  }
+}
+watch([dropdownRef, viewportWidth, viewportHeight], updateDropdownPosition, { flush: 'post' })
+useResizeObserver(dropdownRef, updateDropdownPosition)
+
 const openGroupSelector = (key: ApiKey) => {
   if (groupSelectorKeyId.value === key.id) {
     closeGroupSelector()
@@ -198,6 +212,10 @@ const openGroupSelector = (key: ApiKey) => {
       }
     }
     groupSelectorKeyId.value = key.id
+    nextTick(() => {
+      updateDropdownPosition()
+      dropdownRef.value?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+    })
   }
 }
 
@@ -232,9 +250,29 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
 
 const handleKeyDown = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && groupSelectorKeyId.value !== null) {
+    event.preventDefault()
     event.stopPropagation()
+    const trigger = groupButtonRefs.value.get(groupSelectorKeyId.value)
     closeGroupSelector()
+    trigger?.focus({ preventScroll: true })
   }
+}
+
+const handleOptionsKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Tab') {
+    const trigger = groupButtonRefs.value.get(groupSelectorKeyId.value!)
+    closeGroupSelector()
+    trigger?.focus({ preventScroll: true })
+    return
+  }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+  const options = Array.from(dropdownRef.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') || [])
+  if (!options.length) return
+  event.preventDefault()
+  const index = options.indexOf(document.activeElement as HTMLButtonElement)
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+    : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length
+  options[next]?.focus()
 }
 
 const handleClickOutside = (event: MouseEvent) => {

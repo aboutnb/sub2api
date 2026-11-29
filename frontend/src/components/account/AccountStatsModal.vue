@@ -9,16 +9,16 @@
       <!-- Account Info Header -->
       <div
         v-if="account"
-        class="flex items-center justify-between rounded-xl border-2 border-primary-300 bg-primary-50 p-3 shadow-card dark:border-primary-700 dark:bg-primary-900/20"
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4"
       >
-        <div class="flex items-center gap-3">
+        <div class="flex min-w-0 items-center gap-3">
           <div
-            class="flex h-10 w-10 items-center justify-center rounded-lg border-2 border-primary-800 bg-primary-600 shadow-pixel-sm dark:border-primary-300"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300"
           >
-            <Icon name="chartBar" size="md" class="text-white" :stroke-width="2" />
+            <Icon name="chartBar" size="md" />
           </div>
-          <div>
-            <div class="font-semibold text-ink-strong dark:text-gray-100">{{ account.name }}</div>
+          <div class="min-w-0">
+            <div class="break-words font-semibold text-ink-strong dark:text-gray-100">{{ account.name }}</div>
             <div class="text-xs text-ink-muted dark:text-ink-muted">
               {{ t('admin.accounts.last30DaysUsage') }}
             </div>
@@ -474,7 +474,7 @@
       <div class="flex justify-end">
         <button
           @click="handleClose"
-          class="rounded-lg bg-surface-muted px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500"
+          class="btn btn-secondary"
         >
           {{ t('common.close') }}
         </button>

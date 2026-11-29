@@ -161,6 +161,30 @@ const fullAccount = {
 }
 
 describe('admin AccountsView lite account list', () => {
+  it('dismisses toolbar menus with Escape and returns focus without changing refresh settings', async () => {
+    const wrapper = mountView()
+    try {
+      await flushPromises()
+      for (const key of ['moreActions', 'autoRefresh']) {
+        const trigger = wrapper.get(`button[title="admin.accounts.${key}"]`)
+        await trigger.trigger('click')
+        expect(trigger.attributes('aria-expanded')).toBe('true')
+        expect(trigger.attributes('aria-label')).toBe(`admin.accounts.${key}`)
+        const panel = document.getElementById(trigger.attributes('aria-controls'))!
+        expect(panel).not.toBeNull()
+        expect(panel.classList.contains('workspace-options')).toBe(true)
+        expect(panel.classList.contains('shadow-lg')).toBe(false)
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+        await flushPromises()
+        expect(trigger.attributes('aria-expanded')).toBe('false')
+        expect(document.activeElement).toBe(trigger.element)
+      }
+      expect(wrapper.find('[aria-pressed="true"]').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   beforeEach(() => {
     localStorage.clear()
     listAccounts.mockReset().mockResolvedValue({ items: [listRow], total: 1, page: 1, page_size: 20, pages: 1 })
@@ -220,6 +244,27 @@ describe('admin AccountsView lite account list', () => {
     wrapper.unmount()
   })
 
+  it('ignores queued scroll events but closes the row menu when its trigger moves', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const trigger = wrapper.findAll('button').find(button => button.text() === 'common.more')!
+    let top = 300
+    vi.spyOn(trigger.element, 'getBoundingClientRect').mockImplementation(() => new DOMRect(100, top, 44, 44))
+    await trigger.trigger('click')
+    const menu = wrapper.findComponent(AccountActionMenu)
+    expect(menu.props('show')).toBe(true)
+
+    document.dispatchEvent(new Event('scroll'))
+    await flushPromises()
+    expect(menu.props('show')).toBe(true)
+
+    top = 250
+    document.dispatchEvent(new Event('scroll'))
+    await flushPromises()
+    expect(menu.props('show')).toBe(false)
+    wrapper.unmount()
+  })
+
   it('keeps lite=1 on the initial list request', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -275,6 +320,7 @@ describe('admin AccountsView lite account list', () => {
     await flushPromises()
 
     const trigger = wrapper.findAll('button').find(button => button.text() === 'common.more')!
+    const triggerRect = vi.spyOn(trigger.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 300, 44, 44))
     await trigger.trigger('click')
     const menu = new DOMWrapper(document.body.querySelector('.action-menu-content')!)
     menu.element.dispatchEvent(new Event('scroll'))
@@ -285,6 +331,7 @@ describe('admin AccountsView lite account list', () => {
     await flushPromises()
     expect(wrapper.findComponent(AccountActionMenu).props('show')).toBe(true)
 
+    triggerRect.mockReturnValue(new DOMRect(50, 300, 44, 44))
     wrapper.getComponent(DataTableStub).element.dispatchEvent(new Event('scroll'))
     await flushPromises()
     expect(wrapper.findComponent(AccountActionMenu).props('show')).toBe(false)

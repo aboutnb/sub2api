@@ -623,6 +623,7 @@ describe('AccountUsageCell', () => {
     expect(wrapper.find('.usage-bar').text()).toContain('|100|')
 
     const button = wrapper.find('[data-testid="antigravity-active-query"]')
+    expect(button.classes()).toEqual(['btn', 'btn-ghost'])
     expect(button.exists()).toBe(true)
     expect(button.text()).toContain('admin.accounts.usageWindow.activeQuery')
     await button.trigger('click')
@@ -2218,9 +2219,16 @@ describe('AccountUsageCell', () => {
 
     const text = wrapper.text()
     expect(text).toContain('ai studio paid')
-    expect(text).toContain('admin.accounts.gemini.quotaPolicy.title')
+    const help = wrapper.get('[role="button"][aria-label="admin.accounts.gemini.quotaPolicy.title"]')
+    await help.trigger('click')
+    expect(help.attributes('aria-expanded')).toBe('true')
+    const tooltip = document.getElementById(help.attributes('aria-describedby'))!
+    expect(tooltip.textContent).toContain('admin.accounts.gemini.quotaPolicy.title')
+    expect(tooltip.querySelector('a')?.getAttribute('target')).toBe('_blank')
+    expect(tooltip.classList.contains('bg-surface')).toBe(true)
     expect(text).toContain('admin.accounts.gemini.quotaPolicy.simulatedNote')
     expect(getUsage).toHaveBeenCalledWith(4003)
+    wrapper.unmount()
   })
 
   it('Anthropic OAuth 会渲染 7d F (Fable) 进度条，且 7d S 逻辑保留', async () => {

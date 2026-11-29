@@ -1,0 +1,22 @@
+export default {
+  qqCommunity: {
+    groupOpenIDHint: 'Use group_openid from QQ bot event callbacks, not the numeric QQ group number. Enter one per line after configuring a public webhook and obtaining the group identifier.',
+    botConsole: 'QQ Bot Console',
+    notify: 'Send group notification', notified: 'Notification delivered', notifyFailed: 'Delivery unconfirmed. Check group messages and bot permissions before retrying.',
+    ranking: 'Group activity leaderboard', period: 'Day (UTC)', previewRanking: 'Preview winners', totalReward: 'Total rewards', settle: 'Award these members', settled: 'Settled',
+    history: 'Recent callbacks and rewards', emptyHistory: 'No group activity recorded yet.',
+    requestCode: 'Get binding code', confirmBinding: 'Confirm group identity', bindInstruction: 'Send this command in an allowed group, then return to confirm.', bound: 'Group identity linked', bindingFailed: 'Could not link identity. Check the group message and code expiry.',
+    groupCommand: 'Send /transfer RECIPIENT_USER_ID AMOUNT in your group, then review the transfer here.', reviewPending: 'Review pending transfer', noPending: 'No pending transfer',
+    activityMessages: 'Daily message target (0 disables rewards)', activityAmount: 'Daily activity reward', rewardAmountHint: 'Range: 0-1000, up to 8 decimal places; must be greater than 0 when rewards are enabled.',
+    title: 'QQ Community', subtitle: 'Manage verified QQ group access and daily check-in rewards.', refresh: 'Refresh',
+    application: 'Bot application', appId: 'App ID', appSecret: 'App secret', secretReplace: 'Configured; leave blank to keep it or enter a new secret to replace it',
+    allowedGroups: 'Allowed groups', groupPlaceholder: 'One group ID per line, or separate with commas', enabled: 'Enable QQ event ingress',
+    saveApplication: 'Save application', checkin: 'Group check-in rewards', checkinHint: 'Rewards go only to active linked accounts, once per member per group per day.',
+    group: 'Target group', selectGroup: 'Select an allowed group', checkinEnabled: 'Enable check-in rewards', reward: 'Daily reward amount', saveGroup: 'Save group settings',
+    saved: 'Settings saved', loadFailed: 'Could not load QQ community settings', saveFailed: 'Save failed. Check the group allowlist, secret, and reward amount.',
+    transferTitle: 'QQ Group Member Transfer', transferHint: 'Only accounts linked to an allowed QQ group identity can initiate transfers. No balance is deducted before confirmation; requests expire after 10 minutes.',
+    recipient: 'Recipient email', amount: 'Transfer amount', createTransfer: 'Review transfer', confirmTransfer: 'Review recipient and amount', fee: 'Fee', netAmount: 'Recipient receives', expiresAt: 'Confirm by:',
+    confirmAndSend: 'Confirm and transfer', cancelTransfer: 'Cancel', transferComplete: 'Transfer completed', newTransfer: 'Start another transfer',
+    transferCreateFailed: 'Could not start transfer. Check your QQ binding, recipient, and amount.', transferExpired: 'Transfer request expired. Start again.', transferConfirmFailed: 'Confirmation failed. The balance may be insufficient, the request expired, or an account changed status.',
+  },
+}

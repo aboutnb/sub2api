@@ -1,12 +1,12 @@
 <template>
-  <div ref="containerRef" class="relative">
+  <div ref="containerRef" class="relative min-w-0">
     <div v-if="selectedUserIds.length > 0" class="mb-2 flex flex-wrap gap-2">
       <span
         v-for="userId in selectedUserIds"
         :key="userId"
-        class="inline-flex max-w-full items-center gap-1.5 rounded-md bg-surface-muted px-2.5 py-1.5 text-xs text-ink dark:bg-line-strong dark:text-gray-200"
+        class="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-action-soft pl-3 text-xs text-ink"
       >
-        <span class="max-w-64 truncate font-medium" :title="selectedUserLabel(userId)">
+        <span class="min-w-0 max-w-64 truncate font-medium" :title="selectedUserLabel(userId)">
           {{ selectedUserLabel(userId) }}
         </span>
         <span class="shrink-0 text-ink-muted">#{{ userId }}</span>
@@ -18,7 +18,7 @@
         </span>
         <button
           type="button"
-          class="shrink-0 rounded text-ink-muted hover:text-red-600 dark:hover:text-red-400"
+          class="btn btn-ghost btn-icon text-danger"
           :aria-label="t('admin.settings.openaiFastPolicy.removeUser')"
           :title="t('admin.settings.openaiFastPolicy.removeUser')"
           @click="removeUser(userId)"
@@ -38,7 +38,8 @@
         v-model="searchQuery"
         type="text"
         autocomplete="off"
-        class="input input-sm w-full pl-9"
+        class="input min-h-11 w-full pl-9"
+        :aria-label="t('admin.settings.openaiFastPolicy.userSearchPlaceholder')"
         :placeholder="t('admin.settings.openaiFastPolicy.userSearchPlaceholder')"
         @input="debounceSearch"
         @focus="showDropdown = true"
@@ -47,7 +48,7 @@
 
     <div
       v-if="showDropdown && searchQuery.trim()"
-      class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-line bg-white shadow-lg dark:border-line-strong dark:bg-surface-muted"
+      class="absolute z-50 mt-1 max-h-60 w-full overflow-auto overscroll-contain rounded-lg border border-line bg-white shadow-sm dark:bg-surface-muted"
     >
       <div v-if="searchLoading" class="px-4 py-3 text-sm text-ink-muted dark:text-ink-muted">
         {{ t("common.loading") }}
@@ -63,7 +64,7 @@
           v-for="user in availableResults"
           :key="user.id"
           type="button"
-          class="flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm hover:bg-surface-muted dark:hover:bg-dark-600"
+          class="workspace-option flex w-full items-center justify-between text-left"
           @click="selectUser(user)"
         >
           <span class="min-w-0 truncate font-medium text-ink-strong dark:text-white">

@@ -1,13 +1,13 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
+    <div class="usage-workspace space-y-6">
       <UsageStatsCards :stats="usageStats" />
       <!-- Charts Section -->
       <div class="space-y-4">
-        <div class="card p-4">
+        <div class="usage-chart-toolbar">
           <div class="flex flex-wrap items-center gap-4">
             <div class="flex items-center gap-2">
-              <span class="text-sm font-medium text-ink dark:text-ink-muted">{{ t('admin.dashboard.timeRange') }}:</span>
+              <span class="text-sm font-medium text-ink dark:text-ink-muted max-sm:sr-only">{{ t('admin.dashboard.timeRange') }}:</span>
               <DateRangePicker
                 v-model:start-date="startDate"
                 v-model:end-date="endDate"
@@ -15,9 +15,9 @@
               />
             </div>
             <div class="ml-auto flex items-center gap-2">
-              <span class="text-sm font-medium text-ink dark:text-ink-muted">{{ t('admin.dashboard.granularity') }}:</span>
-              <div class="w-28">
-                <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+              <span class="text-sm font-medium text-ink dark:text-ink-muted max-sm:sr-only">{{ t('admin.dashboard.granularity') }}:</span>
+              <div class="query-controls w-28">
+                <Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" />
               </div>
             </div>
           </div>
@@ -61,12 +61,11 @@
             :end-date="endDate"
             :filters="breakdownFilters"
           />
-          <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
+          <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" refined />
         </div>
       </div>
-      <!-- 明细区：tab 栏 + 筛选 + 内容收进同一张卡片，消除割裂感 -->
-      <div class="card">
-        <div class="flex flex-wrap items-center gap-1 border-b border-line p-2 sm:px-4">
+      <div class="usage-detail-section">
+        <div class="flex flex-wrap items-center gap-1 border-b border-line py-2">
           <button
             v-for="tab in detailTabs"
             :key="tab.key"
@@ -86,8 +85,12 @@
             <div v-if="activeTab !== 'ranking'" class="relative" ref="columnDropdownRef">
               <button
                 data-testid="usage-column-settings"
+                type="button"
+                :aria-expanded="showColumnDropdown"
+                aria-controls="usage-column-options"
+                :aria-label="t('admin.users.columnSettings')"
                 @click="showColumnDropdown = !showColumnDropdown"
-                class="btn btn-secondary px-2 md:px-3"
+                class="btn btn-ghost px-2 md:px-3"
                 :title="t('admin.users.columnSettings')"
               >
                 <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
@@ -97,14 +100,17 @@
               </button>
               <div
                 v-if="showColumnDropdown"
-                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-line bg-white py-1 shadow-lg dark:border-line-strong dark:bg-surface"
+                id="usage-column-options"
+                class="workspace-options absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto"
               >
                 <button
                   v-for="col in currentToggleableColumns"
                   :key="col.key"
                   :data-testid="`usage-column-toggle-${col.key}`"
+                  type="button"
+                  :aria-pressed="isCurrentColumnVisible(col.key)"
                   @click="toggleCurrentColumn(col.key)"
-                  class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-ink hover:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-700"
+                  class="workspace-option flex w-full items-center justify-between text-left text-sm text-ink"
                 >
                   <span>{{ col.label }}</span>
                   <Icon

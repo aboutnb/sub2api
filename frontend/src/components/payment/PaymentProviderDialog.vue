@@ -5,15 +5,15 @@
     width="wide"
     @close="emit('close')"
   >
-    <form id="provider-form" @submit.prevent="handleSave" class="space-y-4">
+    <form id="provider-form" @submit.prevent="handleSave" class="query-controls space-y-4">
       <!-- Name + Key -->
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label class="input-label">
+          <label for="payment-provider-name" class="input-label">
             {{ t('admin.settings.payment.providerName') }}
             <span class="text-red-500">*</span>
           </label>
-          <input v-model="form.name" type="text" class="input" required />
+          <input id="payment-provider-name" v-model="form.name" type="text" class="input" required />
         </div>
         <div>
           <label class="input-label">
@@ -22,6 +22,7 @@
           </label>
           <Select
             v-model="form.provider_key"
+            :aria-label="t('admin.settings.payment.providerKey')"
             :options="(!!editing ? allKeyOptions : enabledKeyOptions) as SelectOption[]"
             :disabled="!!editing"
             @change="onKeyChange"
@@ -36,42 +37,34 @@
         <ToggleSwitch v-if="form.refund_enabled" :label="t('admin.settings.payment.allowUserRefund')" :checked="form.allow_user_refund" @toggle="form.allow_user_refund = !form.allow_user_refund" />
         <div v-if="supportsPaymentMode" class="flex items-center gap-2">
           <span class="text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('admin.settings.payment.paymentMode') }}</span>
-          <div class="flex gap-1.5">
+          <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('admin.settings.payment.paymentMode')">
             <button
               v-for="mode in paymentModeOptions"
               :key="mode.value"
               type="button"
               @click="form.payment_mode = mode.value"
-              :class="[
-                'rounded-lg border px-2.5 py-1 text-xs font-medium transition-all',
-                form.payment_mode === mode.value
-                  ? 'border-primary-500 bg-primary-500 text-white shadow-sm'
-                  : 'border-line-strong bg-white text-ink hover:border-line-strong hover:bg-surface-muted dark:border-line-strong dark:bg-surface dark:text-ink-muted dark:hover:border-line-strong',
-              ]"
+              :aria-pressed="form.payment_mode === mode.value"
+              class="btn btn-ghost"
             >{{ mode.label }}</button>
           </div>
         </div>
         <div v-if="availableTypes.length > 1" class="flex items-center gap-2">
           <span class="text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('admin.settings.payment.supportedTypes') }}</span>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('admin.settings.payment.supportedTypes')">
             <button
               v-for="pt in availableTypes"
               :key="pt.value"
               type="button"
               @click="toggleType(pt.value)"
-              :class="[
-                'rounded-lg border px-2.5 py-1 text-xs font-medium transition-all',
-                isTypeSelected(pt.value)
-                  ? 'border-primary-500 bg-primary-500 text-white shadow-sm'
-                  : 'border-line-strong bg-white text-ink hover:border-line-strong hover:bg-surface-muted dark:border-line-strong dark:bg-surface dark:text-ink-muted dark:hover:border-line-strong',
-              ]"
+              :aria-pressed="isTypeSelected(pt.value)"
+              class="btn btn-ghost"
             >{{ pt.label }}</button>
           </div>
         </div>
       </div>
 
-      <div v-if="form.provider_key === 'easypay'" class="space-y-3 rounded-lg border border-line p-3 dark:border-line">
-        <div class="flex items-center justify-between gap-3">
+      <div v-if="form.provider_key === 'easypay'" class="space-y-3 border-t border-line pt-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h5 class="text-sm font-medium text-ink-strong dark:text-white">
               {{ t('admin.settings.payment.easypayCustomMethods') }}
@@ -80,32 +73,33 @@
               {{ t('admin.settings.payment.easypayCustomMethodsHint') }}
             </p>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" @click="addEasyPayCustomMethod">
+          <button type="button" class="btn btn-ghost btn-sm" @click="addEasyPayCustomMethod">
             {{ t('admin.settings.payment.addCustomMethod') }}
           </button>
         </div>
-        <div v-if="easyPayCustomMethods.length" class="space-y-2">
+        <div v-if="easyPayCustomMethods.length" class="divide-y divide-line">
           <div
             v-for="(method, index) in easyPayCustomMethods"
             :key="index"
-            class="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2"
+            class="grid grid-cols-1 items-end gap-2 py-3 sm:grid-cols-[1fr_1fr_1fr_auto] [&>div]:min-w-0"
           >
             <div>
               <label class="text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.settings.payment.customMethodType') }}</label>
-              <input v-model="method.type" type="text" class="input mt-0.5" placeholder="credit_card" />
+              <input v-model="method.type" type="text" class="input mt-0.5" placeholder="credit_card" :aria-label="`${t('admin.settings.payment.customMethodType')} ${index + 1}`" />
             </div>
             <div>
               <label class="text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.settings.payment.customMethodUpstreamType') }}</label>
-              <input v-model="method.upstreamType" type="text" class="input mt-0.5" placeholder="credit_card" />
+              <input v-model="method.upstreamType" type="text" class="input mt-0.5" placeholder="credit_card" :aria-label="`${t('admin.settings.payment.customMethodUpstreamType')} ${index + 1}`" />
             </div>
             <div>
               <label class="text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.settings.payment.customMethodDisplayName') }}</label>
-              <input v-model="method.displayName" type="text" class="input mt-0.5" :placeholder="t('admin.settings.payment.customMethodDisplayNamePlaceholder')" />
+              <input v-model="method.displayName" type="text" class="input mt-0.5" :placeholder="t('admin.settings.payment.customMethodDisplayNamePlaceholder')" :aria-label="`${t('admin.settings.payment.customMethodDisplayName')} ${index + 1}`" />
             </div>
             <button
               type="button"
-              class="rounded-lg border border-red-200 px-2.5 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 dark:border-red-800/60 dark:text-red-300 dark:hover:bg-red-900/20"
+              class="btn btn-ghost btn-sm justify-self-end text-red-600 dark:text-red-400"
               @click="removeEasyPayCustomMethod(index)"
+              :aria-label="`${t('common.delete')} ${method.displayName || method.type || index + 1}`"
             >
               {{ t('common.delete') }}
             </button>
@@ -124,26 +118,26 @@
             <template #trigger>
               <button
                 type="button"
-                class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-line-strong text-[11px] font-semibold text-ink-muted transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-line-strong dark:text-ink-muted dark:hover:border-primary-400 dark:hover:text-primary-400"
+                class="btn btn-ghost btn-icon"
                 :aria-label="t('admin.settings.payment.paymentGuideTrigger')"
                 :title="t('admin.settings.payment.paymentGuideTrigger')"
               >
-                ?
+                <Icon name="questionCircle" size="sm" />
               </button>
             </template>
             <div class="space-y-3">
-              <p class="font-medium text-white">{{ paymentGuide.summary }}</p>
+              <p class="font-medium text-ink-strong">{{ paymentGuide.summary }}</p>
               <div
                 v-for="item in paymentGuide.items"
                 :key="item.title"
-                class="space-y-1.5 border-t border-white/10 pt-2 first:border-t-0 first:pt-0"
+                class="space-y-1.5 border-t border-line pt-2 first:border-t-0 first:pt-0"
               >
-                <p class="font-medium text-white">{{ item.title }}</p>
+                <p class="font-medium text-ink-strong">{{ item.title }}</p>
                 <p><span class="text-ink-muted">{{ t('admin.settings.payment.guideOpenLabel') }}</span>{{ item.open }}</p>
                 <p><span class="text-ink-muted">{{ t('admin.settings.payment.guideCallLabel') }}</span>{{ item.call }}</p>
                 <p><span class="text-ink-muted">{{ t('admin.settings.payment.guideFallbackLabel') }}</span>{{ item.fallback }}</p>
               </div>
-              <p v-if="paymentGuide.note" class="border-t border-white/10 pt-2 text-[11px] text-ink-muted">
+              <p v-if="paymentGuide.note" class="border-t border-line pt-2 text-[11px] text-ink-muted">
                 {{ paymentGuide.note }}
               </p>
             </div>
@@ -154,7 +148,7 @@
         </p>
         <div class="space-y-3">
           <div v-for="field in resolvedFields" :key="field.key">
-            <label class="input-label">
+            <label :for="`payment-config-${field.key}`" class="input-label">
               {{ field.label }}
               <span v-if="field.optional" class="text-xs text-ink-muted">({{ t('common.optional') }})</span>
               <span v-else class="text-red-500"> *</span>
@@ -162,6 +156,7 @@
             <textarea
               v-if="field.sensitive && field.key.toLowerCase().includes('key') && field.key !== 'pkey'"
               v-model="config[field.key]"
+              :id="`payment-config-${field.key}`"
               rows="3"
               class="input font-mono text-xs"
               autocomplete="new-password"
@@ -175,7 +170,8 @@
               <input
                 :type="visibleFields[field.key] ? 'text' : 'password'"
                 v-model="config[field.key]"
-                class="input pr-10"
+                :id="`payment-config-${field.key}`"
+                class="input pr-14"
                 autocomplete="new-password"
                 data-1p-ignore
                 data-lpignore="true"
@@ -183,19 +179,23 @@
                 spellcheck="false"
                 :placeholder="editing ? t('admin.accounts.leaveEmptyToKeep') : (field.defaultValue || '')"
               />
+              <span class="absolute inset-y-0 right-0 flex items-center pr-1">
               <button
                 type="button"
                 @click="visibleFields[field.key] = !visibleFields[field.key]"
-                class="absolute inset-y-0 right-0 flex items-center pr-3 text-ink-muted hover:text-ink dark:hover:text-ink-muted"
+                :aria-label="`${t(visibleFields[field.key] ? 'auth.hidePassword' : 'auth.showPassword')} ${field.label}`"
+                :aria-pressed="!!visibleFields[field.key]"
+                class="btn btn-ghost btn-icon"
               >
-                <svg v-if="visibleFields[field.key]" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L3 3m6.878 6.878L21 21" /></svg>
-                <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                <Icon :name="visibleFields[field.key] ? 'eyeOff' : 'eye'" size="sm" />
               </button>
+              </span>
             </div>
             <Select
               v-else-if="field.options?.length"
               v-model="config[field.key]"
               :options="field.options"
+              :aria-label="field.label"
               :searchable="field.options.length > 5"
             />
             <input
@@ -203,6 +203,7 @@
               type="text"
               v-model="config[field.key]"
               class="input"
+              :id="`payment-config-${field.key}`"
               :placeholder="field.defaultValue || ''"
             />
             <p v-if="field.hintKey" class="mt-1 text-xs leading-relaxed text-ink-muted dark:text-ink-muted">
@@ -215,29 +216,29 @@
         <div v-if="callbackPaths" class="mt-4 space-y-3">
           <div v-if="callbackPaths.notifyUrl">
             <label class="input-label">{{ t('admin.settings.payment.field_notifyUrl') }} <span class="text-red-500">*</span></label>
-            <div class="flex">
-              <input v-model="notifyBaseUrl" type="text" class="input min-w-0 flex-1 !rounded-r-none !border-r-0" :placeholder="defaultBaseUrl" />
-              <span class="inline-flex items-center whitespace-nowrap rounded-r-lg border border-line-strong bg-surface-muted px-3 text-xs text-ink-muted dark:border-line-strong dark:bg-surface-muted dark:text-ink-muted">{{ callbackPaths.notifyUrl }}</span>
+            <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+              <input v-model="notifyBaseUrl" type="text" class="input min-w-0 flex-1" :aria-label="t('admin.settings.payment.field_notifyUrl')" :placeholder="defaultBaseUrl" />
+              <span class="break-all text-xs text-ink-muted">{{ callbackPaths.notifyUrl }}</span>
             </div>
           </div>
           <div v-if="callbackPaths.returnUrl">
             <label class="input-label">{{ t('admin.settings.payment.field_returnUrl') }} <span class="text-red-500">*</span></label>
-            <div class="flex">
-              <input v-model="returnBaseUrl" type="text" class="input min-w-0 flex-1 !rounded-r-none !border-r-0" :placeholder="defaultBaseUrl" />
-              <span class="inline-flex items-center whitespace-nowrap rounded-r-lg border border-line-strong bg-surface-muted px-3 text-xs text-ink-muted dark:border-line-strong dark:bg-surface-muted dark:text-ink-muted">{{ callbackPaths.returnUrl }}</span>
+            <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+              <input v-model="returnBaseUrl" type="text" class="input min-w-0 flex-1" :aria-label="t('admin.settings.payment.field_returnUrl')" :placeholder="defaultBaseUrl" />
+              <span class="break-all text-xs text-ink-muted">{{ callbackPaths.returnUrl }}</span>
             </div>
           </div>
         </div>
 
         <!-- 服务商 Webhook 提示 -->
-        <div v-if="providerWebhookUrl" class="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800/50 dark:bg-blue-900/20">
-          <p class="text-xs text-blue-700 dark:text-blue-300">
+        <div v-if="providerWebhookUrl" class="mt-3 border-l-2 border-primary-300 py-1 pl-3">
+          <p class="text-xs text-ink-muted">
             {{ t(providerWebhookHint) }}
           </p>
-          <code class="mt-1 block break-all rounded bg-blue-100 px-2 py-1 text-xs text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">
+          <code class="mt-1 block break-all text-xs text-ink">
             {{ providerWebhookUrl }}
           </code>
-          <p v-if="form.provider_key === 'stripe'" class="mt-2 text-xs leading-relaxed text-blue-700 dark:text-blue-300">
+          <p v-if="form.provider_key === 'stripe'" class="mt-2 text-xs leading-relaxed text-ink-muted">
             {{ t('admin.settings.payment.stripeWebhookApiVersionHint', { version: STRIPE_SDK_API_VERSION }) }}
           </p>
         </div>
@@ -245,25 +246,26 @@
 
       <!-- Per-type limits (collapsible) -->
       <div v-if="limitableTypes.length" class="border-t border-line pt-4 dark:border-line">
-        <button type="button" @click="limitsExpanded = !limitsExpanded" class="flex w-full items-center justify-between">
-          <h4 class="text-sm font-semibold text-ink-strong dark:text-white">
+        <button type="button" @click="limitsExpanded = !limitsExpanded" :aria-expanded="limitsExpanded" class="btn btn-ghost w-full justify-between text-left">
+          <span>
             {{ t('admin.settings.payment.limitsTitle') }}
-          </h4>
+          </span>
           <svg :class="['h-4 w-4 text-ink-muted transition-transform', limitsExpanded && 'rotate-180']" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
         </button>
         <div v-show="limitsExpanded" class="mt-3 space-y-3">
           <div
             v-for="lt in limitableTypes"
             :key="lt.value"
-            class="rounded-lg border border-line p-3 dark:border-line"
+            class="border-b border-line pb-3 last:border-b-0"
           >
             <p class="mb-2 text-xs font-medium text-ink dark:text-ink-muted">{{ lt.label }}</p>
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label class="text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.settings.payment.limitSingleMin') }}</label>
                 <input
                   type="number"
                   :value="getLimitVal(lt.value, 'singleMin')"
+                  :aria-label="`${lt.label} ${t('admin.settings.payment.limitSingleMin')}`"
                   @input="setLimitVal(lt.value, 'singleMin', ($event.target as HTMLInputElement).value)"
                   class="input mt-0.5" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                 />
@@ -273,6 +275,7 @@
                 <input
                   type="number"
                   :value="getLimitVal(lt.value, 'singleMax')"
+                  :aria-label="`${lt.label} ${t('admin.settings.payment.limitSingleMax')}`"
                   @input="setLimitVal(lt.value, 'singleMax', ($event.target as HTMLInputElement).value)"
                   class="input mt-0.5" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                 />
@@ -282,6 +285,7 @@
                 <input
                   type="number"
                   :value="getLimitVal(lt.value, 'dailyLimit')"
+                  :aria-label="`${lt.label} ${t('admin.settings.payment.limitDaily')}`"
                   @input="setLimitVal(lt.value, 'dailyLimit', ($event.target as HTMLInputElement).value)"
                   class="input mt-0.5" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                 />
@@ -309,6 +313,7 @@ import { reactive, computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import Icon from '@/components/icons/Icon.vue'
 import Select from '@/components/common/Select.vue'
 import type { SelectOption } from '@/components/common/Select.vue'
 import ToggleSwitch from './ToggleSwitch.vue'

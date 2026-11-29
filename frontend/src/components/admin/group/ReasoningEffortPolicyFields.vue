@@ -34,18 +34,18 @@
     </div>
 
     <div class="border-t border-line pt-4 dark:border-line-strong">
-      <div class="mb-3 flex items-center justify-between gap-3">
-        <div>
-          <label class="input-label mb-0">
+      <div class="mb-3 flex flex-col items-start justify-between gap-3 sm:flex-row">
+        <div class="min-w-0 flex-1">
+          <h4 class="input-label mb-0">
             {{ t("admin.groups.form.reasoningEffortMappings") }}
-          </label>
+          </h4>
           <p class="input-hint mb-0">
             {{ t("admin.groups.form.reasoningEffortMappingsHint") }}
           </p>
         </div>
         <button
           type="button"
-          class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-50 hover:text-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500/30 dark:text-primary-400 dark:hover:bg-primary-900/20 dark:hover:text-primary-300"
+          class="btn btn-ghost btn-sm shrink-0"
           @click="addGroup"
         >
           <Icon name="plus" size="sm" />
@@ -53,16 +53,16 @@
         </button>
       </div>
 
-      <div v-if="mappings.length > 0" class="space-y-2">
+      <div v-if="mappings.length > 0" class="divide-y divide-line">
         <div
           v-for="group in mappings"
           :key="group.id"
-          class="space-y-3 rounded-lg border border-line bg-surface-muted/40 p-3 dark:border-line-strong dark:bg-surface/40"
+          class="min-w-0 space-y-3 py-4 first:pt-0 last:pb-0"
         >
           <div
-            class="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_2.75rem]"
+            class="grid grid-cols-[minmax(0,1fr)_2.75rem] items-start gap-3 md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_2.75rem]"
           >
-            <div>
+            <div class="col-span-2 min-w-0 md:col-span-1">
               <label :for="`${idPrefix}-${group.id}-match-type`" class="input-label">
                 {{ t("admin.groups.form.reasoningEffortMatchType") }}
               </label>
@@ -107,7 +107,7 @@
 
             <button
               type="button"
-              class="flex h-11 w-11 items-center justify-center self-end rounded-lg text-ink-muted transition-colors hover:bg-red-50 hover:text-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/30 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+              class="btn btn-ghost btn-icon self-end text-danger"
               :title="t('admin.groups.form.removeReasoningEffortMapping')"
               :aria-label="t('admin.groups.form.removeReasoningEffortMapping')"
               @click="removeGroup(group.id)"
@@ -127,9 +127,9 @@
           <div
             v-for="pair in group.pairs"
             :key="pair.id"
-            class="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_2.75rem]"
+            class="grid grid-cols-[minmax(0,1fr)_2.75rem] items-start gap-3 md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_2.75rem]"
           >
-            <div>
+            <div class="col-span-2 min-w-0 md:col-span-1">
               <label :for="`${idPrefix}-${pair.id}-from`" class="input-label">
                 {{ t("admin.groups.form.reasoningEffortFrom") }}
               </label>
@@ -183,7 +183,7 @@
 
             <button
               type="button"
-              class="flex h-11 w-11 items-center justify-center self-end rounded-lg text-ink-muted transition-colors hover:bg-red-50 hover:text-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/30 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+              class="btn btn-ghost btn-icon self-end text-danger"
               :title="t('admin.groups.form.removeReasoningEffortPair')"
               :aria-label="t('admin.groups.form.removeReasoningEffortPair')"
               @click="removePair(group.id, pair.id)"
@@ -194,7 +194,7 @@
 
           <button
             type="button"
-            class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary-600 transition-colors hover:text-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500/30 dark:text-primary-400 dark:hover:text-primary-300"
+            class="btn btn-ghost btn-sm"
             @click="addPair(group.id)"
           >
             <Icon name="plus" size="sm" />

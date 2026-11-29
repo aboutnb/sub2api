@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { computed } from 'vue'
+import Select from '@/components/common/Select.vue'
 import QuotaNotifyToggle from './QuotaNotifyToggle.vue'
 import type { QuotaThresholdType, QuotaResetMode } from '@/constants/account'
 
@@ -44,8 +46,16 @@ const onLimitInput = (e: Event) => {
   emit('update:limit', Number.isNaN(raw) ? null : raw)
 }
 
-const onModeChange = (e: Event) => {
-  const val = (e.target as HTMLSelectElement).value as QuotaResetMode
+const resetModeOptions = computed(() => [
+  { value: 'rolling', label: t('admin.accounts.quotaResetModeRolling') },
+  { value: 'fixed', label: t('admin.accounts.quotaResetModeFixed') },
+])
+const resetDayOptions = computed(() => props.dayOptions.map(day => ({ value: day.value, label: t('admin.accounts.dayOfWeek.' + day.key) })))
+const resetHourOptions = computed(() => props.hourOptions.map(hour => ({ value: hour, label: `${String(hour).padStart(2, '0')}:00` })))
+const resetTimezoneOptions = computed(() => (props.timezoneOptions || []).map(zone => ({ value: zone, label: `${zone} (${getTimezoneOffsetLabel(zone)})` })))
+
+const onModeChange = (val: string | number | boolean | null) => {
+  if (val !== 'fixed' && val !== 'rolling') return
   emit('update:resetMode', val)
   if (val === 'fixed') {
     if (props.resetHour == null) emit('update:resetHour', 0)
@@ -84,37 +94,34 @@ function getTimezoneOffsetLabel(tz: string): string {
       <QuotaNotifyToggle
         v-if="quotaNotifyGlobalEnabled && limit && limit > 0"
         class="flex-1 min-w-0"
+        :label="`${label} ${t('admin.accounts.quotaNotify.alert')}`"
         :enabled="notifyEnabled" :threshold="notifyThreshold" :threshold-type="notifyThresholdType"
         @update:enabled="emit('update:notifyEnabled', $event)" @update:threshold="emit('update:notifyThreshold', $event)" @update:threshold-type="emit('update:notifyThresholdType', $event)"
       />
     </div>
 
     <!-- Reset mode row (daily/weekly only) -->
-    <div v-if="hasResetMode" class="mt-1 flex items-center gap-2 flex-wrap">
-      <label class="text-xs text-ink-muted dark:text-ink-muted whitespace-nowrap">{{ t('admin.accounts.quotaResetMode') }}</label>
-      <select :value="resetMode || 'rolling'" @change="onModeChange" class="input py-1 text-xs w-auto">
-        <option value="rolling">{{ t('admin.accounts.quotaResetModeRolling') }}</option>
-        <option value="fixed">{{ t('admin.accounts.quotaResetModeFixed') }}</option>
-      </select>
+    <div v-if="hasResetMode" class="query-controls mt-3 grid grid-cols-2 items-end gap-x-3 gap-y-2 sm:grid-cols-4">
+      <div class="min-w-0">
+        <div class="mb-1 text-xs text-ink-muted">{{ t('admin.accounts.quotaResetMode') }}</div>
+        <Select :model-value="resetMode || 'rolling'" :options="resetModeOptions" :aria-label="`${label} ${t('admin.accounts.quotaResetMode')}`" @update:model-value="onModeChange" />
+      </div>
       <template v-if="resetMode === 'fixed'">
         <!-- Weekly: day of week selector -->
-        <template v-if="dim === 'weekly'">
-          <label class="text-xs text-ink-muted dark:text-ink-muted whitespace-nowrap">{{ t('admin.accounts.quotaWeeklyResetDay') }}</label>
-          <select :value="resetDay ?? 1" @change="emit('update:resetDay', Number(($event.target as HTMLSelectElement).value))" class="input py-1 text-xs w-28">
-            <option v-for="d in dayOptions" :key="d.value" :value="d.value">{{ t('admin.accounts.dayOfWeek.' + d.key) }}</option>
-          </select>
-        </template>
-        <label class="text-xs text-ink-muted dark:text-ink-muted whitespace-nowrap">{{ t('admin.accounts.quotaResetHour') }}</label>
-        <select :value="resetHour ?? 0" @change="emit('update:resetHour', Number(($event.target as HTMLSelectElement).value))" class="input py-1 text-xs w-24">
-          <option v-for="h in hourOptions" :key="h" :value="h">{{ String(h).padStart(2, '0') }}:00</option>
-        </select>
-        <template v-if="timezoneOptions && timezoneOptions.length > 0">
-          <select :value="resetTimezone || 'UTC'" @change="emit('update:resetTimezone', ($event.target as HTMLSelectElement).value)" class="input py-1 text-xs w-auto">
-            <option v-for="tz in timezoneOptions" :key="tz" :value="tz">{{ tz }} ({{ getTimezoneOffsetLabel(tz) }})</option>
-          </select>
-        </template>
+        <div v-if="dim === 'weekly'" class="min-w-0">
+          <div class="mb-1 text-xs text-ink-muted">{{ t('admin.accounts.quotaWeeklyResetDay') }}</div>
+          <Select :model-value="resetDay ?? 1" :options="resetDayOptions" :aria-label="`${label} ${t('admin.accounts.quotaWeeklyResetDay')}`" @update:model-value="emit('update:resetDay', Number($event))" />
+        </div>
+        <div class="min-w-0">
+          <div class="mb-1 text-xs text-ink-muted">{{ t('admin.accounts.quotaResetHour') }}</div>
+          <Select :model-value="resetHour ?? 0" :options="resetHourOptions" :aria-label="`${label} ${t('admin.accounts.quotaResetHour')}`" @update:model-value="emit('update:resetHour', Number($event))" />
+        </div>
+        <div v-if="resetTimezoneOptions.length" class="col-span-2 min-w-0" :class="dim === 'weekly' ? 'sm:col-span-1' : ''">
+          <div class="mb-1 text-xs text-ink-muted">{{ t('admin.accounts.quotaResetTimezone') }}</div>
+          <Select :model-value="resetTimezone || 'UTC'" :options="resetTimezoneOptions" :aria-label="`${label} ${t('admin.accounts.quotaResetTimezone')}`" @update:model-value="emit('update:resetTimezone', String($event))" />
+        </div>
       </template>
-      <span class="text-[11px] text-ink-muted dark:text-ink-muted">
+      <span class="col-span-full text-xs text-ink-muted">
         <template v-if="resetMode === 'fixed'">{{ hintFixed }}</template>
         <template v-else>{{ hintRolling }}</template>
       </span>

@@ -1,12 +1,11 @@
 <template>
-  <div class="space-y-5">
+  <div class="dashboard-metrics space-y-5">
     <!-- Row 1: Core Stats -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="dashboard-primary grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <!-- Balance -->
       <div v-if="!isSimple" class="card relative min-w-0 overflow-hidden p-4">
-        <span class="absolute left-4 top-0 h-1 w-10 rounded-b-sm bg-primary-400" aria-hidden="true" />
         <div class="flex items-start gap-3">
-          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border-2 border-primary-300 bg-primary-100 shadow-pixel-sm dark:border-primary-700 dark:bg-primary-900/30">
+          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-primary-700 dark:text-primary-300">
             <svg
               class="h-5 w-5 text-primary-700 dark:text-primary-300"
               fill="none"
@@ -21,7 +20,7 @@
             <p class="text-xs font-bold uppercase tracking-wide text-ink dark:text-ink-muted">
               {{ t('dashboard.balance') }}
             </p>
-            <p class="mt-1 text-xl font-extrabold tabular-nums text-primary-700 dark:text-primary-300">
+            <p class="mt-1 text-xl font-semibold tabular-nums text-primary-700 dark:text-primary-300">
               ${{ formatBalance(balance) }}
             </p>
             <p class="mt-1 text-xs text-ink dark:text-ink-muted">{{ t('common.available') }}</p>
@@ -31,16 +30,15 @@
 
       <!-- API Keys -->
       <div class="card relative min-w-0 overflow-hidden p-4">
-        <span class="absolute left-4 top-0 h-1 w-10 rounded-b-sm bg-accent-400" aria-hidden="true" />
         <div class="flex items-start gap-3">
-          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border-2 border-accent-300 bg-accent-100 shadow-pixel-sm dark:border-accent-700 dark:bg-accent-900/25">
+          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-primary-700 dark:text-primary-300">
             <Icon name="key" size="md" class="text-accent-700 dark:text-accent-300" :stroke-width="2" />
           </div>
           <div class="min-w-0">
             <p class="text-xs font-bold uppercase tracking-wide text-ink dark:text-ink-muted">
               {{ t('dashboard.apiKeys') }}
             </p>
-            <p class="mt-1 text-xl font-extrabold tabular-nums text-ink-strong dark:text-white">
+            <p class="mt-1 text-xl font-semibold tabular-nums text-ink-strong dark:text-white">
               {{ stats?.total_api_keys || 0 }}
             </p>
             <p class="mt-1 text-xs font-semibold text-primary-700 dark:text-primary-300">
@@ -52,16 +50,15 @@
 
       <!-- Today Requests -->
       <div class="card relative min-w-0 overflow-hidden p-4">
-        <span class="absolute left-4 top-0 h-1 w-10 rounded-b-sm bg-amber-400" aria-hidden="true" />
         <div class="flex items-start gap-3">
-          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border-2 border-amber-300 bg-amber-100 shadow-pixel-sm dark:border-amber-700 dark:bg-amber-900/25">
+          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-primary-700 dark:text-primary-300">
             <Icon name="chart" size="md" class="text-amber-700 dark:text-amber-300" :stroke-width="2" />
           </div>
           <div class="min-w-0">
             <p class="text-xs font-bold uppercase tracking-wide text-ink dark:text-ink-muted">
               {{ t('dashboard.todayRequests') }}
             </p>
-            <p class="mt-1 text-xl font-extrabold tabular-nums text-ink-strong dark:text-white">
+            <p class="mt-1 text-xl font-semibold tabular-nums text-ink-strong dark:text-white">
               {{ stats?.today_requests || 0 }}
             </p>
             <p class="mt-1 text-xs tabular-nums text-ink dark:text-ink-muted">
@@ -73,16 +70,15 @@
 
       <!-- Today Cost -->
       <div class="card relative min-w-0 overflow-hidden p-4">
-        <span class="absolute left-4 top-0 h-1 w-10 rounded-b-sm bg-accent-400" aria-hidden="true" />
         <div class="flex items-start gap-3">
-          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border-2 border-accent-300 bg-accent-100 shadow-pixel-sm dark:border-accent-700 dark:bg-accent-900/25">
+          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-primary-700 dark:text-primary-300">
             <Icon name="dollar" size="md" class="text-accent-700 dark:text-accent-300" :stroke-width="2" />
           </div>
           <div class="min-w-0">
             <p class="text-xs font-bold uppercase tracking-wide text-ink dark:text-ink-muted">
               {{ t('dashboard.todayCost') }}
             </p>
-            <p class="mt-1 flex flex-wrap items-baseline gap-x-1 text-xl font-extrabold tabular-nums text-ink-strong dark:text-white">
+            <p class="mt-1 flex flex-wrap items-baseline gap-x-1 text-xl font-semibold tabular-nums text-ink-strong dark:text-white">
               <span class="text-accent-700 dark:text-accent-300" :title="t('dashboard.actual')">
                 ${{ formatCost(stats?.today_actual_cost || 0) }}
               </span>
@@ -105,19 +101,18 @@
     </div>
 
     <!-- Row 2: Token Stats -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="dashboard-secondary grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <!-- Today Tokens -->
       <div class="card relative min-w-0 overflow-hidden p-4">
-        <span class="absolute left-4 top-0 h-1 w-10 rounded-b-sm bg-amber-400" aria-hidden="true" />
         <div class="flex items-start gap-3">
-          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border-2 border-amber-300 bg-amber-100 shadow-pixel-sm dark:border-amber-700 dark:bg-amber-900/25">
+          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-primary-700 dark:text-primary-300">
             <Icon name="cube" size="md" class="text-amber-700 dark:text-amber-300" :stroke-width="2" />
           </div>
           <div class="min-w-0">
             <p class="text-xs font-bold uppercase tracking-wide text-ink dark:text-ink-muted">
               {{ t('dashboard.todayTokens') }}
             </p>
-            <p class="mt-1 text-xl font-extrabold tabular-nums text-ink-strong dark:text-white">
+            <p class="mt-1 text-xl font-semibold tabular-nums text-ink-strong dark:text-white">
               {{ formatTokens(stats?.today_tokens || 0) }}
             </p>
             <p class="mt-1 text-xs leading-5 tabular-nums text-ink dark:text-ink-muted">
@@ -131,16 +126,15 @@
 
       <!-- Total Tokens -->
       <div class="card relative min-w-0 overflow-hidden p-4">
-        <span class="absolute left-4 top-0 h-1 w-10 rounded-b-sm bg-primary-400" aria-hidden="true" />
         <div class="flex items-start gap-3">
-          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border-2 border-primary-300 bg-primary-100 shadow-pixel-sm dark:border-primary-700 dark:bg-primary-900/30">
+          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-primary-700 dark:text-primary-300">
             <Icon name="database" size="md" class="text-primary-700 dark:text-primary-300" :stroke-width="2" />
           </div>
           <div class="min-w-0">
             <p class="text-xs font-bold uppercase tracking-wide text-ink dark:text-ink-muted">
               {{ t('dashboard.totalTokens') }}
             </p>
-            <p class="mt-1 text-xl font-extrabold tabular-nums text-ink-strong dark:text-white">
+            <p class="mt-1 text-xl font-semibold tabular-nums text-ink-strong dark:text-white">
               {{ formatTokens(stats?.total_tokens || 0) }}
             </p>
             <p class="mt-1 text-xs leading-5 tabular-nums text-ink dark:text-ink-muted">
@@ -154,9 +148,8 @@
 
       <!-- Performance (RPM/TPM) -->
       <div class="card relative min-w-0 overflow-hidden p-4">
-        <span class="absolute left-4 top-0 h-1 w-10 rounded-b-sm bg-accent-400" aria-hidden="true" />
         <div class="flex items-start gap-3">
-          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border-2 border-accent-300 bg-accent-100 shadow-pixel-sm dark:border-accent-700 dark:bg-accent-900/25">
+          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-primary-700 dark:text-primary-300">
             <Icon name="bolt" size="md" class="text-accent-700 dark:text-accent-300" :stroke-width="2" />
           </div>
           <div class="min-w-0 flex-1">
@@ -164,7 +157,7 @@
               {{ t('dashboard.performance') }}
             </p>
             <div class="mt-1 flex items-baseline gap-2">
-              <p class="text-xl font-extrabold tabular-nums text-ink-strong dark:text-white">
+              <p class="text-xl font-semibold tabular-nums text-ink-strong dark:text-white">
                 {{ formatTokens(stats?.rpm || 0) }}
               </p>
               <span class="text-xs font-semibold text-ink dark:text-ink-muted">RPM</span>
@@ -181,16 +174,15 @@
 
       <!-- Avg Response Time -->
       <div class="card relative min-w-0 overflow-hidden p-4">
-        <span class="absolute left-4 top-0 h-1 w-10 rounded-b-sm bg-primary-400" aria-hidden="true" />
         <div class="flex items-start gap-3">
-          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border-2 border-primary-300 bg-primary-100 shadow-pixel-sm dark:border-primary-700 dark:bg-primary-900/30">
+          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-primary-700 dark:text-primary-300">
             <Icon name="clock" size="md" class="text-primary-700 dark:text-primary-300" :stroke-width="2" />
           </div>
           <div class="min-w-0">
             <p class="text-xs font-bold uppercase tracking-wide text-ink dark:text-ink-muted">
               {{ t('dashboard.avgResponse') }}
             </p>
-            <p class="mt-1 text-xl font-extrabold tabular-nums text-ink-strong dark:text-white">
+            <p class="mt-1 text-xl font-semibold tabular-nums text-ink-strong dark:text-white">
               {{ formatDuration(stats?.average_duration_ms || 0) }}
             </p>
             <p class="mt-1 text-xs text-ink dark:text-ink-muted">{{ t('dashboard.averageTime') }}</p>
@@ -199,17 +191,17 @@
       </div>
     </div>
 
+    <div v-if="$slots.actions" class="dashboard-quick-access"><slot name="actions" /></div>
+    <slot />
     <!-- Row 3: Per-platform breakdown -->
-    <section v-if="!isSimple && platformCards.length > 0" class="card relative overflow-hidden p-4 sm:p-5">
-      <span class="absolute left-4 top-0 h-1 w-12 rounded-b-sm bg-amber-400 sm:left-5" aria-hidden="true" />
+    <section v-if="!isSimple && platformCards.length > 0" class="dashboard-platforms card relative overflow-hidden p-4 sm:p-5">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <span class="h-2.5 w-2.5 rounded-sm bg-amber-400" aria-hidden="true" />
           <h3 class="text-base font-bold text-ink-strong dark:text-white">
             {{ t('dashboard.platformBreakdown') }}
           </h3>
         </div>
-        <span class="badge badge-gray border-2 border-line dark:border-line-strong">
+        <span class="badge badge-gray border-0 dark:border-line-strong">
           {{ t('dashboard.platformCount', { count: platformCount }) }}
         </span>
       </div>
@@ -220,7 +212,7 @@
           data-testid="platform-card"
           :data-platform="item.platform"
           :class="[
-            'rounded-xl border-2 p-4 shadow-pixel-sm',
+            'rounded-xl p-4',
             item.isOther
               ? 'border-dashed border-line-strong bg-surface-muted dark:border-line-strong dark:bg-surface-muted/30'
               : 'border-line bg-white dark:border-line-strong dark:bg-canvas/30'
@@ -234,7 +226,7 @@
               ${{ formatCost(item.total_actual_cost) }}
             </span>
           </div>
-          <dl class="mt-3 space-y-2 border-l-2 border-accent-300 pl-3 text-xs dark:border-accent-700">
+          <dl class="mt-3 space-y-2 pl-0 text-xs dark:border-accent-700">
             <div class="flex items-center justify-between gap-3">
               <dt class="text-ink dark:text-ink-muted">{{ t('dashboard.todayCost') }}</dt>
               <dd class="font-mono tabular-nums text-ink-strong dark:text-white">${{ formatCost(item.today_actual_cost) }}</dd>
@@ -254,7 +246,7 @@
           </dl>
 
           <!-- Quota 区：仅当 quota 配置存在、非 __other__ 且至少有一个窗口配了 limit 时显示 -->
-          <div v-if="hasAnyLimit(item.quota) && !item.isOther" class="mt-4 space-y-2 border-t-2 border-line pt-3 dark:border-line">
+          <div v-if="hasAnyLimit(item.quota) && !item.isOther" class="mt-4 space-y-2 border-t border-line pt-3 dark:border-line">
             <p class="text-xs font-bold uppercase tracking-wide text-ink-muted dark:text-ink-muted">
               {{ t('dashboard.platformQuota.title') }}
             </p>
@@ -295,6 +287,7 @@
         </article>
       </div>
     </section>
+    <div v-if="$slots.recent" class="dashboard-bottom"><slot name="recent" /></div>
   </div>
 </template>
 

@@ -35,7 +35,7 @@ function CoverThumbnail({ task }: { task?: TaskRecord }) {
 
   if (src) return <img src={src} alt="" className="h-full w-full object-cover" />
   return (
-    <div className="flex h-full w-full items-center justify-center bg-yellow-50 text-yellow-500 dark:bg-[#2a2211] dark:text-yellow-500">
+    <div className="flex h-full w-full items-center justify-center bg-blue-50 text-blue-500">
       <FavoriteIcon filled className="h-8 w-8 opacity-80" />
     </div>
   )
@@ -208,7 +208,7 @@ export function FavoriteCollectionOverviewCard({
       </div>
       <article
         ref={cardRef}
-        className={`relative bg-white dark:bg-gray-900 rounded-xl border overflow-hidden cursor-pointer touch-pan-y will-change-transform duration-200 hover:shadow-lg dark:hover:bg-gray-800/80 ${!isSwiping ? 'transition-[box-shadow,border-color,background-color,transform]' : 'transition-[box-shadow,border-color,background-color]'} ${isSelected ? 'border-blue-500 shadow-md ring-2 ring-blue-500/50' : 'border-gray-200 dark:border-white/[0.08] hover:border-gray-300 dark:hover:border-white/[0.18]'}`}
+        className={`studio-collection-card relative bg-white dark:bg-gray-900 rounded-xl overflow-hidden cursor-pointer touch-pan-y will-change-transform duration-200 hover:bg-gray-50 dark:hover:bg-gray-800 ${!isSwiping ? 'transition-[background-color,transform]' : 'transition-colors'} ${isSelected ? 'ring-2 ring-blue-500' : ''}`}
         onClick={(e) => {
           if (Date.now() < suppressClickUntilRef.current || Date.now() < suppressSwipeClickUntilRef.current) {
             e.preventDefault()
@@ -228,17 +228,18 @@ export function FavoriteCollectionOverviewCard({
         onTouchEnd={handleTouchEnd}
         onTouchCancel={resetSwipe}
       >
-        <div className="flex h-40">
-          <div className="w-40 min-w-[10rem] h-full bg-gray-100 dark:bg-black/20 relative flex items-center justify-center overflow-hidden flex-shrink-0">
+        <div className="flex h-32">
+          <div className="w-24 bg-gray-100 dark:bg-black/20 relative flex items-center justify-center overflow-hidden flex-shrink-0">
             <CoverThumbnail task={coverTask} />
           </div>
           <div className="flex-1 p-3 flex flex-col min-w-0">
             <div className="flex-1 min-h-0 mb-2 overflow-hidden">
               <div className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-gray-100 mb-2">
-                {isVirtualAll ? <FavoriteIcon filled className="h-4 w-4 shrink-0 text-yellow-500" /> : <FolderIcon className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-400" />}
+                {isVirtualAll ? <FavoriteIcon filled className="h-4 w-4 shrink-0 text-blue-500" /> : <FolderIcon className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-400" />}
                 {editingId === card.id ? (
                   <input
                     type="text"
+                    aria-label="收藏夹名称"
                     className="h-6 min-w-0 flex-1 rounded border border-blue-400/50 bg-white px-1.5 py-0 text-[14px] leading-6 text-gray-900 shadow-sm outline-none focus:border-blue-500 dark:border-white/20 dark:bg-black/20 dark:text-white dark:focus:border-white/40"
                     value={editingName}
                     onChange={(e) => setEditingName(e.target.value)}
@@ -248,12 +249,12 @@ export function FavoriteCollectionOverviewCard({
                     onBlur={confirmRename}
                   />
                 ) : (
-                  <span className="truncate" title={card.name}>{card.name}</span>
+                  <button type="button" className="min-w-0 truncate text-left" title={card.name}>{card.name}</button>
                 )}
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">{card.tasks.length} 条任务</p>
             </div>
-            <div className="mt-auto flex items-center justify-end gap-1">
+            <div className="studio-collection-actions mt-auto flex items-center justify-end">
               {!isVirtualAll && card.collection && (
                 <>
                   <FavoriteActionButton
@@ -262,7 +263,7 @@ export function FavoriteCollectionOverviewCard({
                       e.stopPropagation()
                       handleSetDefault(card.collection!)
                     }}
-                    className={`p-1.5 rounded-md transition ${isDefault ? 'text-yellow-500 hover:bg-yellow-50 dark:hover:bg-yellow-500/10' : 'text-gray-400 hover:text-yellow-500 hover:bg-yellow-50 dark:hover:bg-yellow-500/10'}`}
+                    className="studio-quiet-action studio-icon-action"
                   >
                     <FavoriteIcon filled={isDefault} className="w-4 h-4" />
                   </FavoriteActionButton>
@@ -274,7 +275,7 @@ export function FavoriteCollectionOverviewCard({
                         e.stopPropagation()
                         confirmRename()
                       }}
-                      className="p-1.5 rounded-md hover:bg-green-50 dark:hover:bg-green-950/30 text-green-500 hover:text-green-600 dark:text-green-400 dark:hover:text-green-300 transition"
+                      className="studio-quiet-action studio-icon-action"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -284,7 +285,7 @@ export function FavoriteCollectionOverviewCard({
                     <FavoriteActionButton
                       tooltip="编辑名称"
                       onClick={(e) => startRename(e, card.collection!)}
-                      className="p-1.5 rounded-md hover:bg-green-50 dark:hover:bg-green-950/30 text-gray-400 hover:text-green-500 transition"
+                      className="studio-quiet-action studio-icon-action"
                     >
                       <EditIcon className="w-4 h-4" />
                     </FavoriteActionButton>
@@ -296,7 +297,7 @@ export function FavoriteCollectionOverviewCard({
                       e.stopPropagation()
                       handleDelete(card.collection!, card.tasks)
                     }}
-                    className={`p-1.5 rounded-md transition ${canDelete ? 'hover:bg-red-50 dark:hover:bg-red-950/30 text-gray-400 hover:text-red-500' : 'text-gray-300 dark:text-gray-600 cursor-not-allowed'}`}
+                    className="studio-quiet-action studio-icon-action studio-danger-action"
                   >
                     <TrashIcon className="w-4 h-4" />
                   </FavoriteActionButton>

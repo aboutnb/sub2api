@@ -2,26 +2,26 @@
   <AppLayout>
     <div class="mx-auto max-w-7xl space-y-5">
       <div class="flex flex-col gap-3 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-line">
-        <div class="grid grid-cols-3 gap-6">
+        <div class="grid min-w-0 grid-cols-3 gap-3 sm:gap-6">
           <div>
             <div class="text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('admin.emailBroadcasts.eligibleRecipients') }}</div>
-            <div class="mt-1 text-2xl font-semibold text-gray-950 dark:text-white">{{ eligibleRecipients }}</div>
+            <div class="mt-1 break-words text-xl font-semibold tabular-nums text-ink-strong">{{ eligibleRecipients }}</div>
           </div>
           <div>
             <div class="text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('admin.emailBroadcasts.activeTasks') }}</div>
-            <div class="mt-1 text-2xl font-semibold text-gray-950 dark:text-white">{{ activeTaskCount }}</div>
+            <div class="mt-1 break-words text-xl font-semibold tabular-nums text-ink-strong">{{ activeTaskCount }}</div>
           </div>
           <div>
             <div class="text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('admin.emailBroadcasts.completedTasks') }}</div>
-            <div class="mt-1 text-2xl font-semibold text-gray-950 dark:text-white">{{ completedTaskCount }}</div>
+            <div class="mt-1 break-words text-xl font-semibold tabular-nums text-ink-strong">{{ completedTaskCount }}</div>
           </div>
         </div>
         <div class="flex flex-wrap gap-2">
-          <router-link :to="{ path: '/admin/settings', query: { tab: 'email' } }" class="btn btn-secondary">
+          <router-link :to="{ path: '/admin/settings', query: { tab: 'email' } }" class="btn btn-ghost">
             <Icon name="edit" size="sm" class="mr-1.5" />
             {{ t('admin.emailBroadcasts.templateSettings') }}
           </router-link>
-          <button class="btn btn-secondary" :disabled="loading" :title="t('admin.emailBroadcasts.refresh')" @click="refreshAll">
+          <button type="button" class="btn btn-ghost btn-icon" :disabled="loading" :aria-label="t('admin.emailBroadcasts.refresh')" :title="t('admin.emailBroadcasts.refresh')" @click="refreshAll">
             <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
           </button>
           <button class="btn btn-primary" @click="openCreateDialog">
@@ -31,7 +31,7 @@
         </div>
       </div>
 
-      <div class="overflow-hidden border-y border-line bg-white dark:border-line dark:bg-surface sm:rounded-lg sm:border">
+      <div class="broadcast-task-list min-w-0">
         <div v-if="loading && tasks.length === 0" class="flex items-center justify-center py-20">
           <span class="h-7 w-7 animate-spin rounded-full border-2 border-line border-t-primary-600 dark:border-line-strong dark:border-t-primary-400"></span>
         </div>
@@ -41,7 +41,7 @@
         </div>
 
         <div v-else>
-          <div class="hidden grid-cols-[minmax(240px,1.5fr)_130px_minmax(220px,1fr)_160px_130px] gap-4 border-b border-line bg-surface-muted px-5 py-3 text-xs font-semibold text-ink-muted lg:grid dark:border-line dark:bg-dark-850 dark:text-ink-muted">
+          <div class="broadcast-task-heading hidden gap-4 border-b border-line py-3 text-xs font-medium text-ink-muted">
             <span>{{ t('admin.emailBroadcasts.task') }}</span>
             <span>{{ t('common.status') }}</span>
             <span>{{ t('admin.emailBroadcasts.progress') }}</span>
@@ -52,13 +52,13 @@
           <article
             v-for="task in tasks"
             :key="task.id"
-            class="grid gap-4 border-b border-line px-5 py-4 last:border-b-0 lg:grid-cols-[minmax(240px,1.5fr)_130px_minmax(220px,1fr)_160px_130px] lg:items-center dark:border-line/70"
+            class="broadcast-task-row grid gap-4 border-b border-line py-4 last:border-b-0 dark:border-line/70"
           >
             <div class="min-w-0">
-              <div class="truncate text-sm font-semibold text-gray-950 dark:text-white">{{ task.title }}</div>
+              <div class="break-words text-sm font-semibold text-ink-strong">{{ task.title }}</div>
               <div class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted dark:text-ink-muted">
                 <span>#{{ task.id }}</span>
-                <span>{{ task.variables.broadcast_heading_zh || task.variables.broadcast_heading_en || task.variables.maintenance_title }}</span>
+                <span class="min-w-0 break-words">{{ task.variables.broadcast_heading_zh || task.variables.broadcast_heading_en || task.variables.maintenance_title }}</span>
               </div>
             </div>
 
@@ -69,47 +69,53 @@
             </div>
 
             <div>
-              <div class="flex items-center justify-between text-xs text-ink dark:text-ink-muted">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums text-ink">
                 <span>{{ task.sent_count + task.failed_count }} / {{ task.total_recipients }}</span>
                 <span>{{ progressPercent(task) }}%</span>
               </div>
-              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-muted dark:bg-surface-muted">
-                <div class="h-full bg-emerald-500 transition-all" :style="{ width: `${progressPercent(task)}%` }"></div>
+              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-muted" role="progressbar" :aria-label="`${t('admin.emailBroadcasts.progress')}: ${task.title}`" :aria-valuenow="progressPercent(task)" :aria-valuemin="0" :aria-valuemax="100">
+                <div class="h-full bg-primary-500 transition-[width] motion-reduce:transition-none" :style="{ width: `${progressPercent(task)}%` }"></div>
               </div>
-              <div class="mt-2 flex gap-3 text-xs">
+              <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums">
                 <span class="text-emerald-700 dark:text-emerald-400">{{ t('admin.emailBroadcasts.sent') }} {{ task.sent_count }}</span>
                 <span :class="task.failed_count ? 'text-red-600 dark:text-red-400' : 'text-ink-muted'">{{ t('admin.emailBroadcasts.failed') }} {{ task.failed_count }}</span>
                 <span v-if="pendingCount(task) > 0" class="text-ink-muted dark:text-ink-muted">{{ t('admin.emailBroadcasts.pendingCount', { count: pendingCount(task) }) }}</span>
               </div>
             </div>
 
-            <div class="text-xs text-ink dark:text-ink-muted">
+            <div class="min-w-0 break-words text-xs text-ink">
               <div>{{ formatDateTime(task.scheduled_at) }}</div>
               <div class="mt-1 text-ink-muted">{{ audienceLabel(task) }}</div>
             </div>
 
-            <div class="flex items-center justify-start gap-1 lg:justify-end">
+            <div class="broadcast-task-actions flex items-center justify-start gap-1">
               <button
                 v-if="task.failed_count > 0"
-                class="icon-action text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+                type="button"
+                class="btn btn-ghost btn-icon text-danger"
                 :title="t('admin.emailBroadcasts.viewFailures')"
+                :aria-label="t('admin.emailBroadcasts.viewFailures')"
                 @click="openFailures(task)"
               >
                 <Icon name="exclamationCircle" size="sm" />
               </button>
               <button
                 v-if="task.status === 'partially_failed'"
-                class="icon-action"
+                type="button"
+                class="btn btn-ghost btn-icon btn-sm"
                 :title="t('admin.emailBroadcasts.retryFailed')"
-                @click="retryTask(task)"
+                :aria-label="t('admin.emailBroadcasts.retryFailed')"
+                @click="requestTaskAction('retry', task)"
               >
                 <Icon name="refresh" size="sm" />
               </button>
               <button
                 v-if="isCancelable(task.status)"
-                class="icon-action text-ink-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"
+                type="button"
+                class="btn btn-ghost btn-icon text-danger"
                 :title="t('admin.emailBroadcasts.cancel')"
-                @click="cancelTask(task)"
+                :aria-label="t('admin.emailBroadcasts.cancel')"
+                @click="requestTaskAction('cancel', task)"
               >
                 <Icon name="x" size="sm" />
               </button>
@@ -128,79 +134,73 @@
       />
     </div>
 
-    <BaseDialog :show="showCreateDialog" :title="t('admin.emailBroadcasts.newTask')" width="wide" @close="closeCreateDialog">
-      <form id="email-broadcast-form" class="space-y-6" @submit.prevent="createTask">
+    <BaseDialog :show="showCreateDialog" :title="t('admin.emailBroadcasts.newTask')" :pending="creating || testing" width="extra-wide" @close="closeCreateDialog">
+      <form id="email-broadcast-form" class="space-y-6" @submit.prevent="requestCreate">
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label class="input-label">{{ t('admin.emailBroadcasts.preset') }}</label>
-            <select v-model="form.preset" class="input" @change="applyPreset(form.preset)">
-              <option value="domain_migration">{{ t('admin.emailBroadcasts.presets.domainMigration') }}</option>
-              <option value="maintenance">{{ t('admin.emailBroadcasts.presets.maintenance') }}</option>
-              <option value="service_notice">{{ t('admin.emailBroadcasts.presets.serviceNotice') }}</option>
-              <option value="reactivation">{{ t('admin.emailBroadcasts.presets.reactivation') }}</option>
-              <option value="custom">{{ t('admin.emailBroadcasts.presets.custom') }}</option>
-            </select>
+            <label for="broadcast-preset" class="input-label">{{ t('admin.emailBroadcasts.preset') }}</label>
+            <Select id="broadcast-preset" v-model="form.preset" :options="presetOptions" :aria-label="t('admin.emailBroadcasts.preset')" @change="applyPreset(form.preset)" />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.emailBroadcasts.taskTitle') }}</label>
-            <input v-model.trim="form.title" class="input" maxlength="200" required />
+            <label for="broadcast-title" class="input-label">{{ t('admin.emailBroadcasts.taskTitle') }}</label>
+            <input id="broadcast-title" v-model.trim="form.title" class="input" maxlength="200" required />
           </div>
         </div>
 
         <div class="border-t border-line pt-5 dark:border-line">
-          <div class="mb-4 flex items-center justify-between gap-3">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <label class="input-label mb-0">{{ t('admin.emailBroadcasts.content') }}</label>
-            <div class="inline-flex rounded-md bg-surface-muted p-1 dark:bg-surface-muted">
-              <button type="button" class="language-button" :class="contentLocale === 'zh' && 'mode-button-active'" @click="contentLocale = 'zh'">中文</button>
-              <button type="button" class="language-button" :class="contentLocale === 'en' && 'mode-button-active'" @click="contentLocale = 'en'">English</button>
+            <div class="inline-flex gap-3" role="group" :aria-label="t('admin.emailBroadcasts.content')">
+              <button type="button" class="btn btn-ghost" :aria-pressed="contentLocale === 'zh'" @click="contentLocale = 'zh'">中文</button>
+              <button type="button" class="btn btn-ghost" :aria-pressed="contentLocale === 'en'" @click="contentLocale = 'en'">English</button>
             </div>
           </div>
 
-          <div class="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(260px,0.65fr)]">
+          <div class="grid min-w-0 gap-6 lg:grid-cols-2">
             <div v-if="contentLocale === 'zh'" class="space-y-4">
               <div>
-                <label class="input-label">{{ t('admin.emailBroadcasts.emailSubject') }}</label>
-                <input v-model.trim="form.subject_zh" class="input" maxlength="200" required />
+                <label for="broadcast-subject-zh" class="input-label">{{ t('admin.emailBroadcasts.emailSubject') }}</label>
+                <input id="broadcast-subject-zh" v-model.trim="form.subject_zh" class="input" maxlength="200" required />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.emailBroadcasts.emailHeading') }}</label>
-                <input v-model.trim="form.heading_zh" class="input" maxlength="300" required />
+                <label for="broadcast-heading-zh" class="input-label">{{ t('admin.emailBroadcasts.emailHeading') }}</label>
+                <input id="broadcast-heading-zh" v-model.trim="form.heading_zh" class="input" maxlength="300" required />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.emailBroadcasts.emailBody') }}</label>
-                <textarea v-model="form.body_zh" class="input" rows="7" maxlength="20000" required></textarea>
+                <label for="broadcast-body-zh" class="input-label">{{ t('admin.emailBroadcasts.emailBody') }}</label>
+                <textarea id="broadcast-body-zh" v-model="form.body_zh" class="input" rows="7" maxlength="20000" required></textarea>
               </div>
               <div>
-                <label class="input-label">{{ t('admin.emailBroadcasts.emailAction') }}</label>
-                <textarea v-model="form.action_zh" class="input" rows="2" maxlength="2000"></textarea>
+                <label for="broadcast-action-zh" class="input-label">{{ t('admin.emailBroadcasts.emailAction') }}</label>
+                <textarea id="broadcast-action-zh" v-model="form.action_zh" class="input" rows="2" maxlength="2000"></textarea>
               </div>
             </div>
             <div v-else class="space-y-4">
               <div>
-                <label class="input-label">{{ t('admin.emailBroadcasts.emailSubject') }}</label>
-                <input v-model.trim="form.subject_en" class="input" maxlength="200" />
+                <label for="broadcast-subject-en" class="input-label">{{ t('admin.emailBroadcasts.emailSubject') }}</label>
+                <input id="broadcast-subject-en" v-model.trim="form.subject_en" class="input" maxlength="200" />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.emailBroadcasts.emailHeading') }}</label>
-                <input v-model.trim="form.heading_en" class="input" maxlength="300" />
+                <label for="broadcast-heading-en" class="input-label">{{ t('admin.emailBroadcasts.emailHeading') }}</label>
+                <input id="broadcast-heading-en" v-model.trim="form.heading_en" class="input" maxlength="300" />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.emailBroadcasts.emailBody') }}</label>
-                <textarea v-model="form.body_en" class="input" rows="7" maxlength="20000"></textarea>
+                <label for="broadcast-body-en" class="input-label">{{ t('admin.emailBroadcasts.emailBody') }}</label>
+                <textarea id="broadcast-body-en" v-model="form.body_en" class="input" rows="7" maxlength="20000"></textarea>
               </div>
               <div>
-                <label class="input-label">{{ t('admin.emailBroadcasts.emailAction') }}</label>
-                <textarea v-model="form.action_en" class="input" rows="2" maxlength="2000"></textarea>
+                <label for="broadcast-action-en" class="input-label">{{ t('admin.emailBroadcasts.emailAction') }}</label>
+                <textarea id="broadcast-action-en" v-model="form.action_en" class="input" rows="2" maxlength="2000"></textarea>
               </div>
             </div>
 
-            <div class="min-w-0 border-l-0 border-line lg:border-l lg:pl-5 dark:border-line">
+            <div class="min-w-0 border-t border-line pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 [overflow-wrap:anywhere]">
               <div class="text-xs font-semibold uppercase text-ink-muted">{{ t('admin.emailBroadcasts.preview') }}</div>
-              <div class="mt-3 break-words text-base font-semibold text-gray-950 dark:text-white">{{ previewContent.subject }}</div>
+              <div class="mt-3 break-words text-base font-semibold text-ink-strong">{{ previewContent.subject }}</div>
               <div class="mt-4 border-t border-line pt-4 dark:border-line">
-                <div class="text-lg font-semibold text-gray-950 dark:text-white">{{ previewContent.heading }}</div>
+                <div class="break-words text-lg font-semibold text-ink-strong">{{ previewContent.heading }}</div>
                 <div class="mt-3 whitespace-pre-line break-words text-sm leading-6 text-ink dark:text-ink-muted">{{ previewContent.body }}</div>
-                <div v-if="previewContent.action" class="mt-4 text-sm font-medium text-ink-strong dark:text-white">{{ previewContent.action }}</div>
+                <div v-if="previewContent.action" class="mt-4 break-words text-sm font-medium text-ink-strong">{{ previewContent.action }}</div>
               </div>
             </div>
           </div>
@@ -209,35 +209,30 @@
         <div class="border-t border-line pt-5 dark:border-line">
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('admin.emailBroadcasts.audience') }}</label>
-              <select v-model="form.audience_mode" class="input" @change="loadEstimate">
-                <option value="all">{{ t('admin.emailBroadcasts.audiences.all') }}</option>
-                <option value="role">{{ t('admin.emailBroadcasts.audiences.role') }}</option>
-                <option value="groups">{{ t('admin.emailBroadcasts.audiences.groups') }}</option>
-                <option value="selected">{{ t('admin.emailBroadcasts.audiences.selected') }}</option>
-                <option value="inactive">{{ t('admin.emailBroadcasts.audiences.inactive') }}</option>
-              </select>
+              <label for="broadcast-audience-mode" class="input-label">{{ t('admin.emailBroadcasts.audience') }}</label>
+              <Select id="broadcast-audience-mode" v-model="form.audience_mode" :options="audienceOptions" :aria-label="t('admin.emailBroadcasts.audience')" @change="loadEstimate" />
             </div>
             <div v-if="form.audience_mode === 'role'">
-              <label class="input-label">{{ t('admin.emailBroadcasts.role') }}</label>
-              <select v-model="form.audience_role" class="input" @change="loadEstimate">
-                <option value="user">{{ t('admin.emailBroadcasts.roles.user') }}</option>
-                <option value="admin">{{ t('admin.emailBroadcasts.roles.admin') }}</option>
-              </select>
+              <label for="broadcast-audience-role" class="input-label">{{ t('admin.emailBroadcasts.role') }}</label>
+              <Select id="broadcast-audience-role" v-model="form.audience_role" :options="roleOptions" :aria-label="t('admin.emailBroadcasts.role')" @change="loadEstimate" />
             </div>
-            <div v-if="form.audience_mode === 'groups'" class="md:col-span-2">
-              <label class="input-label">{{ t('admin.emailBroadcasts.groups') }}</label>
-              <select v-model="form.audience_group_ids" class="input min-h-28" multiple @change="loadEstimate">
-                <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.name }}</option>
-              </select>
-            </div>
+            <fieldset v-if="form.audience_mode === 'groups'" class="min-w-0 md:col-span-2">
+              <legend class="input-label">{{ t('admin.emailBroadcasts.groups') }}</legend>
+              <div class="grid max-h-52 gap-x-6 overflow-y-auto sm:grid-cols-2">
+                <label v-for="group in groups" :key="group.id" class="flex min-h-11 cursor-pointer items-center gap-3 border-b border-line py-2 text-sm text-ink">
+                  <input v-model="form.audience_group_ids" type="checkbox" :value="group.id" class="h-4 w-4 shrink-0 accent-primary-600 dark:accent-primary-400" @change="loadEstimate" />
+                  <span class="min-w-0 break-words">{{ group.name }}</span>
+                </label>
+                <p v-if="groups.length === 0" class="py-3 text-sm text-ink-muted">{{ t('common.noOptionsFound') }}</p>
+              </div>
+            </fieldset>
             <div v-if="form.audience_mode === 'selected'" class="md:col-span-2">
-              <label class="input-label">{{ t('admin.emailBroadcasts.selectedEmails') }}</label>
-              <textarea v-model="form.audience_emails" class="input font-mono" rows="4" :placeholder="t('admin.emailBroadcasts.selectedEmailsPlaceholder')" @blur="loadEstimate"></textarea>
+              <label for="broadcast-audience-emails" class="input-label">{{ t('admin.emailBroadcasts.selectedEmails') }}</label>
+              <textarea id="broadcast-audience-emails" v-model="form.audience_emails" class="input font-mono" rows="4" :placeholder="t('admin.emailBroadcasts.selectedEmailsPlaceholder')" @blur="loadEstimate"></textarea>
             </div>
             <div v-if="form.audience_mode === 'inactive'">
-              <label class="input-label">{{ t('admin.emailBroadcasts.inactiveDays') }}</label>
-              <input v-model.number="form.inactive_days" type="number" min="1" max="3650" step="1" class="input" @change="loadEstimate" />
+              <label for="broadcast-inactive-days" class="input-label">{{ t('admin.emailBroadcasts.inactiveDays') }}</label>
+              <input id="broadcast-inactive-days" v-model.number="form.inactive_days" type="number" min="1" max="3650" step="1" class="input" @change="loadEstimate" />
               <div class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.emailBroadcasts.inactiveDaysHelp') }}</div>
             </div>
           </div>
@@ -245,52 +240,54 @@
 
         <div class="border-t border-line pt-5 dark:border-line">
           <label class="input-label">{{ t('admin.emailBroadcasts.deliveryTime') }}</label>
-          <div class="inline-flex rounded-md bg-surface-muted p-1 dark:bg-surface-muted">
-            <button type="button" class="mode-button" :class="form.delivery_mode === 'immediate' && 'mode-button-active'" @click="form.delivery_mode = 'immediate'">
+          <div class="flex flex-wrap gap-3" role="group" :aria-label="t('admin.emailBroadcasts.deliveryTime')">
+            <button type="button" class="btn btn-ghost" :aria-pressed="form.delivery_mode === 'immediate'" @click="form.delivery_mode = 'immediate'">
               {{ t('admin.emailBroadcasts.immediate') }}
             </button>
-            <button type="button" class="mode-button" :class="form.delivery_mode === 'scheduled' && 'mode-button-active'" @click="form.delivery_mode = 'scheduled'">
+            <button type="button" class="btn btn-ghost" :aria-pressed="form.delivery_mode === 'scheduled'" @click="form.delivery_mode = 'scheduled'">
               {{ t('admin.emailBroadcasts.scheduled') }}
             </button>
           </div>
           <div v-if="form.delivery_mode === 'scheduled'" class="mt-3 max-w-sm">
-            <label class="input-label">{{ t('admin.emailBroadcasts.scheduledAt') }}</label>
-            <input v-model="form.scheduled_at" type="datetime-local" class="input" required />
+            <label for="broadcast-scheduled-at" class="input-label">{{ t('admin.emailBroadcasts.scheduledAt') }}</label>
+            <input id="broadcast-scheduled-at" v-model="form.scheduled_at" type="datetime-local" class="input" required />
           </div>
         </div>
 
         <div class="border-t border-line pt-5 dark:border-line">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_130px_auto] sm:items-end">
             <div>
-              <label class="input-label">{{ t('admin.emailBroadcasts.testRecipient') }}</label>
-              <input v-model.trim="form.test_email" type="email" class="input" />
+              <label for="broadcast-test-email" class="input-label">{{ t('admin.emailBroadcasts.testRecipient') }}</label>
+              <input id="broadcast-test-email" v-model.trim="form.test_email" type="email" class="input" />
             </div>
             <div>
-              <label class="input-label">{{ t('admin.emailBroadcasts.testLocale') }}</label>
-              <select v-model="form.test_locale" class="input">
-                <option value="zh">中文</option>
-                <option value="en">English</option>
-              </select>
+              <label for="broadcast-test-locale" class="input-label">{{ t('admin.emailBroadcasts.testLocale') }}</label>
+              <Select id="broadcast-test-locale" v-model="form.test_locale" :options="localeOptions" :aria-label="t('admin.emailBroadcasts.testLocale')" />
             </div>
-            <button type="button" class="btn btn-secondary" :disabled="testing || !form.test_email" @click="sendTest">
+            <button type="button" class="btn btn-ghost" :disabled="creating || testing || !form.test_email" @click="sendTest">
               <Icon name="mail" size="sm" class="mr-1.5" />
               {{ testing ? t('admin.emailBroadcasts.testing') : t('admin.emailBroadcasts.sendTest') }}
             </button>
           </div>
         </div>
 
-        <div class="rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
-          <div class="font-semibold">{{ audienceEstimateLoading ? '...' : eligibleRecipients }} {{ t('admin.emailBroadcasts.recipients') }}</div>
+        <div class="border-l-2 border-amber-400 py-1 pl-4 text-sm text-ink">
           <div class="mt-1 text-xs leading-5">{{ t('admin.emailBroadcasts.confirmAudienceFlexible') }}</div>
           <div class="text-xs leading-5">{{ t('admin.emailBroadcasts.templateSnapshot') }}</div>
         </div>
       </form>
       <template #footer>
-        <div class="flex justify-end gap-2">
-          <button type="button" class="btn btn-secondary" @click="closeCreateDialog">{{ t('common.cancel') }}</button>
-          <button type="submit" form="email-broadcast-form" class="btn btn-primary" :disabled="creating || eligibleRecipients === 0">
+        <div class="flex w-full flex-wrap items-center justify-between gap-3">
+          <p class="min-w-0 text-sm text-ink-muted" role="status" aria-live="polite">
+            <span class="font-semibold tabular-nums text-ink-strong">{{ audienceEstimateLoading ? '...' : eligibleRecipients }}</span>
+            {{ t('admin.emailBroadcasts.recipients') }}
+          </p>
+          <div class="ml-auto flex flex-wrap justify-end gap-2">
+          <button type="button" class="btn btn-ghost" :disabled="creating || testing" @click="closeCreateDialog">{{ t('common.cancel') }}</button>
+          <button type="submit" form="email-broadcast-form" class="btn btn-primary" :disabled="creating || testing || eligibleRecipients === 0">
             {{ creating ? t('admin.emailBroadcasts.creating') : t('admin.emailBroadcasts.create') }}
           </button>
+          </div>
         </div>
       </template>
     </BaseDialog>
@@ -303,13 +300,22 @@
         {{ t('admin.emailBroadcasts.noFailures') }}
       </div>
       <div v-else class="divide-y divide-line dark:divide-line">
-        <div v-for="recipient in failedRecipients" :key="recipient.id" class="grid gap-2 py-3 text-sm sm:grid-cols-[minmax(180px,1fr)_100px_minmax(220px,1.5fr)]">
+        <div v-for="recipient in failedRecipients" :key="recipient.id" class="grid min-w-0 gap-2 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)]">
           <div class="break-all font-medium text-ink-strong dark:text-white">{{ recipient.email }}</div>
           <div class="text-ink-muted">{{ t('admin.emailBroadcasts.attempts') }}: {{ recipient.attempts }}</div>
-          <div class="break-words text-red-600 dark:text-red-400">{{ recipient.last_error || '-' }}</div>
+          <div class="min-w-0 text-red-600 [overflow-wrap:anywhere] dark:text-red-400">{{ recipient.last_error || '-' }}</div>
         </div>
       </div>
     </BaseDialog>
+    <ConfirmDialog
+      :show="confirmation !== null"
+      :title="confirmation?.title ?? ''"
+      :message="confirmation?.message ?? ''"
+      :danger="confirmation?.danger ?? false"
+      :pending="confirmationPending"
+      @confirm="executeConfirmation"
+      @cancel="dismissConfirmation"
+    />
   </AppLayout>
 </template>
 
@@ -332,7 +338,9 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Pagination from '@/components/common/Pagination.vue'
+import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 
 const { t, locale } = useI18n()
@@ -341,6 +349,8 @@ const tasks = ref<EmailBroadcastTask[]>([])
 const eligibleRecipients = ref(0)
 const loading = ref(false)
 const creating = ref(false)
+const confirmation = ref<{ title: string; message: string; danger: boolean; run: () => Promise<void> } | null>(null)
+const confirmationPending = ref(false)
 const testing = ref(false)
 const audienceEstimateLoading = ref(false)
 const showCreateDialog = ref(false)
@@ -360,6 +370,10 @@ function localInput(date: Date): string {
 }
 
 type BroadcastPreset = 'domain_migration' | 'maintenance' | 'service_notice' | 'reactivation' | 'custom'
+const presetOptions = computed(() => Object.entries({ domain_migration: 'domainMigration', maintenance: 'maintenance', service_notice: 'serviceNotice', reactivation: 'reactivation', custom: 'custom' }).map(([value, label]) => ({ value, label: t(`admin.emailBroadcasts.presets.${label}`) })))
+const audienceOptions = computed(() => ['all', 'role', 'groups', 'selected', 'inactive'].map(value => ({ value, label: t(`admin.emailBroadcasts.audiences.${value}`) })))
+const roleOptions = computed(() => ['user', 'admin'].map(value => ({ value, label: t(`admin.emailBroadcasts.roles.${value}`) })))
+const localeOptions = [{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]
 
 const presetContent: Record<Exclude<BroadcastPreset, 'custom'>, Record<string, string>> = {
   domain_migration: {
@@ -574,12 +588,50 @@ async function sendTest() {
   }
 }
 
+function requestCreate() {
+  if (confirmation.value || creating.value || testing.value) return
+  if (!form.title || !contentComplete() || !audienceReady()) {
+    appStore.showError(t('admin.emailBroadcasts.placeholdersMissing'))
+    return
+  }
+  confirmation.value = {
+    title: t('admin.emailBroadcasts.create'),
+    message: t('admin.emailBroadcasts.createConfirm', { count: eligibleRecipients.value }),
+    danger: false,
+    run: createTask
+  }
+}
+
+function requestTaskAction(action: 'retry' | 'cancel', task: EmailBroadcastTask) {
+  if (confirmation.value) return
+  confirmation.value = {
+    title: t(`admin.emailBroadcasts.${action === 'retry' ? 'retryFailed' : 'cancel'}`),
+    message: `${task.title}\n${t(`admin.emailBroadcasts.${action}Confirm`)}`,
+    danger: action === 'cancel',
+    run: () => action === 'retry' ? retryTask(task) : cancelTask(task)
+  }
+}
+
+function dismissConfirmation() {
+  if (!confirmationPending.value) confirmation.value = null
+}
+
+async function executeConfirmation() {
+  if (!confirmation.value || confirmationPending.value) return
+  confirmationPending.value = true
+  try {
+    await confirmation.value.run()
+  } finally {
+    confirmationPending.value = false
+    confirmation.value = null
+  }
+}
+
 async function createTask() {
   if (!form.title || !contentComplete() || !audienceReady()) {
     appStore.showError(t('admin.emailBroadcasts.placeholdersMissing'))
     return
   }
-  if (!window.confirm(t('admin.emailBroadcasts.createConfirm', { count: eligibleRecipients.value }))) return
   creating.value = true
   try {
     const payload: EmailBroadcastPayload = { ...broadcastPayload(), title: form.title }
@@ -623,7 +675,6 @@ function statusClass(status: EmailBroadcastStatus) {
 }
 
 async function cancelTask(task: EmailBroadcastTask) {
-  if (!window.confirm(t('admin.emailBroadcasts.cancelConfirm'))) return
   try {
     await adminAPI.emailBroadcasts.cancel(task.id)
     appStore.showSuccess(t('admin.emailBroadcasts.cancelSuccess'))
@@ -634,7 +685,6 @@ async function cancelTask(task: EmailBroadcastTask) {
 }
 
 async function retryTask(task: EmailBroadcastTask) {
-  if (!window.confirm(t('admin.emailBroadcasts.retryConfirm'))) return
   try {
     const result = await adminAPI.emailBroadcasts.retryFailed(task.id)
     appStore.showSuccess(t('admin.emailBroadcasts.retrySuccess', { count: result.retried_recipients }))
@@ -681,48 +731,19 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.icon-action {
-  display: inline-flex;
-  height: 2rem;
-  width: 2rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.375rem;
-  color: rgb(107 114 128);
-  transition: color 150ms, background-color 150ms;
+.broadcast-task-list { container-type: inline-size; }
+.broadcast-task-row > div { min-width: 0; }
+@container (min-width: 600px) and (max-width: 979px) {
+  .broadcast-task-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .broadcast-task-row > div:first-child { grid-column: 1 / -1; }
+  .broadcast-task-actions { justify-content: flex-end; }
 }
-
-.icon-action:hover {
-  background: rgb(243 244 246);
-  color: rgb(31 41 55);
-}
-
-.mode-button {
-  min-width: 7rem;
-  border-radius: 0.25rem;
-  padding: 0.45rem 0.8rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: rgb(107 114 128);
-}
-
-.language-button {
-  min-width: 5rem;
-  border-radius: 0.25rem;
-  padding: 0.4rem 0.7rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: rgb(107 114 128);
-}
-
-.mode-button-active {
-  background: white;
-  color: rgb(17 24 39);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-}
-
-:global(.dark) .mode-button-active {
-  background: rgb(30 41 59);
-  color: white;
+@container (min-width: 980px) {
+  .broadcast-task-heading, .broadcast-task-row {
+    display: grid;
+    grid-template-columns: minmax(200px, 1.5fr) 100px minmax(180px, 1fr) 150px 130px;
+    align-items: center;
+  }
+  .broadcast-task-actions { justify-content: flex-end; }
 }
 </style>

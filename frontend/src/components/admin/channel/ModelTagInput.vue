@@ -13,7 +13,7 @@
           type="button"
           @click="removeModel(idx)"
           :aria-label="`${t('common.remove')} ${model}`"
-          class="model-tag-remove ml-0.5 flex h-6 min-h-0 w-6 min-w-0 shrink-0 items-center justify-center rounded hover:bg-primary-200 dark:hover:bg-primary-800"
+          class="model-tag-remove btn btn-ghost btn-inline btn-icon"
         >
           <Icon name="x" size="xs" />
         </button>
@@ -24,6 +24,7 @@
         type="text"
         class="h-7 min-h-0 min-w-[120px] max-w-full flex-1 border-none bg-transparent p-0 text-sm leading-5 outline-none placeholder:text-ink-muted dark:text-white"
         :placeholder="models.length === 0 ? placeholder : ''"
+        :aria-label="ariaLabel || placeholder"
         @keydown.enter="handleEnter"
         @keydown.tab="handleTab"
         @keydown.backspace="handleBackspace"
@@ -49,6 +50,7 @@ const props = defineProps<{
   models: string[]
   placeholder?: string
   platform?: string
+  ariaLabel?: string
 }>()
 
 const emit = defineEmits<{

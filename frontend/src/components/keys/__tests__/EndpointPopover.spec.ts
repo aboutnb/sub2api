@@ -47,7 +47,7 @@ describe('EndpointPopover', () => {
 
     expect(wrapper.text()).toContain('自定义说明')
     expect(wrapper.text()).toContain('点击可复制此端点')
-    expect(wrapper.find('[role="button"]').attributes('title')).toBeUndefined()
+    expect(wrapper.find('button').attributes('title')).toBeUndefined()
     expect(wrapper.find('[title="自定义说明"]').exists()).toBe(false)
   })
 
@@ -59,7 +59,7 @@ describe('EndpointPopover', () => {
       },
     })
 
-    await wrapper.find('[role="button"]').trigger('click')
+    await wrapper.find('button').trigger('click')
     await flushPromises()
 
     expect(copyToClipboard).toHaveBeenCalledWith('https://default.example.com/v1', '已复制')

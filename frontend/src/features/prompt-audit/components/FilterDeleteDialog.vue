@@ -1,6 +1,6 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.promptAudit.events.filterDeleteDialogTitle')" width="wide" @close="$emit('close')">
-    <div class="space-y-5 text-sm">
+    <div class="delete-criteria query-controls reference-native-selects min-w-0 space-y-5 text-sm">
       <p class="text-ink-muted dark:text-ink">{{ t('admin.promptAudit.events.filterDeleteDialogDesc') }}</p>
 
       <fieldset>
@@ -12,7 +12,7 @@
             class="cursor-pointer"
           >
             <input v-model="preset" type="radio" name="prompt-delete-range" :value="option.id" class="peer sr-only" :data-test="`range-preset-${option.id}`" @change="criteriaChanged" />
-            <span class="inline-flex items-center rounded-full border border-line px-3 py-1.5 text-xs font-medium text-ink transition-colors peer-checked:border-red-500 peer-checked:bg-red-50 peer-checked:text-red-700 peer-focus-visible:ring-2 peer-focus-visible:ring-red-500/30 dark:border-line-strong dark:text-ink dark:peer-checked:border-red-500 dark:peer-checked:bg-red-950/40 dark:peer-checked:text-red-300">
+            <span class="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 py-2 text-sm text-ink transition-colors peer-checked:border-primary-500 peer-checked:text-primary-700 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-primary-500 dark:peer-checked:text-primary-300">
               {{ t(`admin.promptAudit.events.timePresets.${option.id}`) }}
             </span>
           </label>
@@ -53,8 +53,8 @@
         </label>
       </div>
 
-      <details class="rounded-xl border border-line px-4 py-3 dark:border-line/60" data-test="more-conditions">
-        <summary class="cursor-pointer select-none text-xs font-medium text-ink dark:text-ink-strong">{{ t('admin.promptAudit.events.moreConditions') }}</summary>
+      <details class="border-y border-line py-2" data-test="more-conditions">
+        <summary class="min-h-11 cursor-pointer select-none py-3 text-sm font-medium text-ink">{{ t('admin.promptAudit.events.moreConditions') }}</summary>
         <div class="mt-3 grid gap-3 sm:grid-cols-2">
           <label class="text-xs text-ink dark:text-ink-strong">
             <span>{{ t('admin.promptAudit.events.endpoint') }}</span>
@@ -75,9 +75,9 @@
         </div>
       </details>
 
-      <div v-if="preview" class="rounded-xl border border-red-200 bg-red-50/60 px-4 py-3 dark:border-red-900/60 dark:bg-red-950/20" data-test="delete-preview-result">
+      <div v-if="preview" class="border-l-2 border-red-400 pl-4" data-test="delete-preview-result" role="status">
         <p class="text-sm font-semibold text-red-700 dark:text-red-300">{{ t('admin.promptAudit.events.filterDeleteCount', { count: preview.matched_count }) }}</p>
-        <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-ink dark:text-ink">
+        <dl class="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs text-ink">
           <dt>{{ t('admin.promptAudit.events.snapshotMax') }}</dt>
           <dd>{{ preview.snapshot_max_id }}</dd>
           <dt>Filter SHA-256</dt>
@@ -85,9 +85,9 @@
           <dt>{{ t('admin.promptAudit.events.expiresAt') }}</dt>
           <dd>{{ formatDate(preview.expires_at) }}</dd>
         </dl>
-        <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{{ t('admin.promptAudit.events.filterDeleteWarning') }}</p>
+        <p class="mt-3 text-xs leading-5 text-amber-800 dark:text-amber-200">{{ t('admin.promptAudit.events.filterDeleteWarning') }}</p>
       </div>
-      <p v-else class="rounded-xl border border-dashed border-line-strong px-4 py-3 text-xs text-ink-muted dark:border-line-strong dark:text-ink-muted" data-test="delete-preview-empty">
+      <p v-else class="border-l-2 border-line pl-3 text-sm text-ink-muted" data-test="delete-preview-empty">
         {{ t('admin.promptAudit.events.filterDeleteNeedPreview') }}
       </p>
     </div>
@@ -97,7 +97,7 @@
         <p v-if="confirmDisabledReason" class="mr-auto text-xs text-ink-muted dark:text-ink-muted" data-test="confirm-disabled-reason">
           {{ t(confirmDisabledReason) }}
         </p>
-        <button type="button" class="btn btn-secondary" @click="$emit('close')">{{ t('common.cancel') }}</button>
+        <button type="button" class="btn btn-ghost" @click="$emit('close')">{{ t('common.cancel') }}</button>
         <button type="button" class="btn btn-secondary" :disabled="!canPreview || previewing || deleting" data-test="run-delete-preview" @click="requestPreview">
           {{ previewing ? t('admin.promptAudit.events.filterDeletePreviewing') : t('admin.promptAudit.events.filterDeletePreviewAction') }}
         </button>
@@ -192,3 +192,13 @@ function formatDate(value: string): string {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value))
 }
 </script>
+
+<style scoped>
+.delete-criteria label,
+.delete-criteria .input,
+.delete-criteria dd { min-width: 0; overflow-wrap: anywhere; }
+.delete-criteria summary:focus-visible {
+  outline: 2px solid var(--av-color-focus-ring);
+  outline-offset: 2px;
+}
+</style>

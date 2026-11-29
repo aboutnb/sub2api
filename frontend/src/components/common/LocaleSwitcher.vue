@@ -5,14 +5,14 @@
       type="button"
       @click="toggleDropdown"
       :disabled="switching"
-      class="btn btn-secondary min-h-11 min-w-11 gap-2 px-3 py-1.5 text-sm leading-tight"
+      class="nav-action inline-flex min-h-11 min-w-11 items-center gap-2 px-2 py-1.5 text-sm leading-tight"
       :title="currentLocale?.name"
       :aria-label="currentLocale?.name"
       :aria-expanded="isOpen"
       aria-controls="locale-switcher-menu"
       aria-haspopup="menu"
     >
-      <span class="text-base" aria-hidden="true">{{ currentLocale?.flag }}</span>
+      <Icon name="globe" size="md" aria-hidden="true" />
       <span class="hidden sm:inline">{{ currentLocale?.code.toUpperCase() }}</span>
       <Icon
         name="chevronDown"
@@ -40,7 +40,7 @@
           @click="selectLocale(locale.code)"
           class="dropdown-item mx-0 min-h-11 w-full"
           :class="{
-            'border border-primary-700 bg-primary-100 text-primary-800 shadow-pixel-sm dark:border-primary-500 dark:bg-primary-900/30 dark:text-primary-200':
+            'bg-brand-soft text-primary-700 dark:text-primary-200':
               locale.code === currentLocaleCode
           }"
         >

@@ -91,6 +91,7 @@ describe('OpenAIFastPolicyUserSelector', () => {
       button.text().includes('alice@example.com'),
     )
     expect(result).toBeDefined()
+    expect(result!.classes()).toContain('workspace-option')
     await result!.trigger('click')
 
     expect(wrapper.emitted('update:modelValue')).toEqual([[[9]]])

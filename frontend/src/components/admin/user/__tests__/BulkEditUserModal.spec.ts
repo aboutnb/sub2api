@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import BulkEditUserModal from '../BulkEditUserModal.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 
 const { batchUpdateLimits, showSuccess, showError } = vi.hoisted(() => ({
   batchUpdateLimits: vi.fn(),
@@ -65,12 +66,12 @@ describe('BulkEditUserModal', () => {
     [{ response: { data: { detail: 'Legacy detail' } } }, 'Legacy detail'],
     [{}, 'admin.users.bulkLimits.failed'],
   ])('shows API error details and allows retry after failure', async (error, expected) => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     batchUpdateLimits.mockRejectedValueOnce(error)
     const wrapper = mountModal()
     await wrapper.get('[data-test="enable-concurrency"]').trigger('click')
     await wrapper.get('[data-test="concurrency-input"]').setValue('5')
     await wrapper.get('form').trigger('submit')
+    wrapper.getComponent(ConfirmDialog).vm.$emit('confirm')
     await flushPromises()
 
     expect(showError).toHaveBeenCalledWith(expected)
@@ -103,13 +104,15 @@ describe('BulkEditUserModal', () => {
   })
 
   it('submits only the enabled RPM field and preserves zero as unlimited', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const wrapper = mountModal()
 
     await wrapper.get('[data-test="enable-rpm-limit"]').trigger('click')
     await wrapper.get('[data-test="rpm-limit-input"]').setValue('0')
     expect(wrapper.text()).toContain('admin.users.bulkLimits.unlimited')
     await wrapper.get('form').trigger('submit')
+    expect(wrapper.getComponent(ConfirmDialog).props('message')).toContain('admin.users.bulkLimits.rpmUnlimitedValue')
+    expect(batchUpdateLimits).not.toHaveBeenCalled()
+    wrapper.getComponent(ConfirmDialog).vm.$emit('confirm')
     await flushPromises()
 
     expect(batchUpdateLimits).toHaveBeenCalledWith({
@@ -117,19 +120,16 @@ describe('BulkEditUserModal', () => {
       all: false,
       rpm_limit: 0
     })
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining('admin.users.bulkLimits.rpmUnlimitedValue')
-    )
     expect(wrapper.emitted('success')).toEqual([[2]])
   })
 
   it('omits disabled fields from the request', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const wrapper = mountModal()
 
     await wrapper.get('[data-test="enable-concurrency"]').trigger('click')
     await wrapper.get('[data-test="concurrency-input"]').setValue('9')
     await wrapper.get('form').trigger('submit')
+    wrapper.getComponent(ConfirmDialog).vm.$emit('confirm')
     await flushPromises()
 
     expect(batchUpdateLimits).toHaveBeenCalledWith({
@@ -140,14 +140,41 @@ describe('BulkEditUserModal', () => {
   })
 
   it('does not call the API when overwrite confirmation is cancelled', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     const wrapper = mountModal()
 
     await wrapper.get('[data-test="enable-concurrency"]').trigger('click')
     await wrapper.get('[data-test="concurrency-input"]').setValue('9')
     await wrapper.get('form').trigger('submit')
+    wrapper.getComponent(ConfirmDialog).vm.$emit('cancel')
     await flushPromises()
 
     expect(batchUpdateLimits).not.toHaveBeenCalled()
+    expect(wrapper.getComponent(ConfirmDialog).props('show')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps the reviewed request and blocks duplicate confirmation while pending', async () => {
+    let resolve!: (value: { affected: number }) => void
+    batchUpdateLimits.mockImplementation(() => new Promise((done) => { resolve = done }))
+    const wrapper = mountModal()
+    await wrapper.get('[data-test="enable-concurrency"]').trigger('click')
+    await wrapper.get('[data-test="concurrency-input"]').setValue('-1')
+    await wrapper.get('form').trigger('submit')
+    await wrapper.setProps({ selectedIds: [8] })
+    const dialog = wrapper.getComponent(ConfirmDialog)
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(dialog.props('pending')).toBe(true)
+    dialog.vm.$emit('confirm')
+    dialog.vm.$emit('cancel')
+    await flushPromises()
+    expect(dialog.props('show')).toBe(true)
+    expect(batchUpdateLimits).toHaveBeenCalledTimes(1)
+    expect(batchUpdateLimits).toHaveBeenCalledWith({ user_ids: [4, 7], all: false, concurrency: -1 })
+    resolve({ affected: 2 })
+    await flushPromises()
+    expect(dialog.props('show')).toBe(false)
+    expect(wrapper.emitted('success')).toEqual([[2]])
+    wrapper.unmount()
   })
 })

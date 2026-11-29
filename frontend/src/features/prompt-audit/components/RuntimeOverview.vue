@@ -9,33 +9,33 @@
           {{ t('admin.promptAudit.runtime.description') }}
         </p>
       </div>
-      <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="$emit('refresh')">
+      <button type="button" class="btn btn-ghost btn-sm" :disabled="loading" @click="$emit('refresh')">
         {{ t('admin.promptAudit.actions.refresh') }}
       </button>
     </div>
 
-    <div v-if="error" role="alert" class="mt-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">
+    <div v-if="error" role="alert" class="mt-5 border-l-2 border-red-400 pl-3 text-sm text-red-700 dark:text-red-300">
       {{ error }}
     </div>
     <div v-else-if="loading && !runtime" class="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-busy="true">
-      <div v-for="index in 6" :key="index" class="h-16 animate-pulse rounded-xl bg-surface-muted dark:bg-surface" />
+      <div v-for="index in 6" :key="index" class="h-16 animate-pulse bg-surface-muted motion-reduce:animate-none dark:bg-surface" />
     </div>
     <template v-else-if="runtime">
       <dl class="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <div v-for="item in statusItems" :key="item.label" class="rounded-xl border border-line bg-surface-muted/80 px-3 py-3 dark:border-line/60 dark:bg-canvas/40">
+        <div v-for="item in statusItems" :key="item.label" class="min-w-0 border-l border-line pl-3 py-2">
           <dt class="text-xs text-ink-muted dark:text-ink-muted">{{ item.label }}</dt>
           <dd class="mt-1.5 flex items-center gap-2 text-sm font-semibold text-ink-strong dark:text-white">
             <span v-if="item.dot" class="h-2 w-2 shrink-0 rounded-full" :class="item.dot" />
-            <span class="min-w-0 truncate">{{ item.value }}</span>
+            <span class="min-w-0 [overflow-wrap:anywhere]">{{ item.value }}</span>
           </dd>
         </div>
       </dl>
 
       <div class="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(220px,0.6fr)]">
-        <div class="rounded-xl border border-line px-4 py-3 dark:border-line/60 dark:bg-canvas/20">
+        <div class="min-w-0 border-t border-line pt-4">
           <h3 class="text-sm font-medium text-ink-strong dark:text-white">{{ t('admin.promptAudit.runtime.guardMetrics') }}</h3>
           <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div v-for="metric in guardMetricItems" :key="metric.label" class="rounded-lg bg-surface-muted px-2.5 py-2 dark:bg-canvas/60">
+            <div v-for="metric in guardMetricItems" :key="metric.label" class="min-w-0 py-2 [overflow-wrap:anywhere]">
               <p class="text-[11px] text-ink-muted dark:text-ink-muted">{{ metric.label }}</p>
               <p class="mt-0.5 text-sm font-semibold tabular-nums text-ink-strong dark:text-white">{{ metric.value }}</p>
             </div>
@@ -52,7 +52,7 @@
             {{ t('admin.promptAudit.runtime.deliveryTotals', { enqueued: runtime.enqueued_total, dropped: runtime.dropped_total, processed: runtime.processed_total, failed: runtime.failed_total }) }}
           </p>
         </div>
-        <div class="rounded-xl border border-line px-4 py-3 dark:border-line/60 dark:bg-canvas/20">
+        <div class="min-w-0 border-t border-line pt-4 lg:border-l lg:pl-5">
           <h3 class="text-sm font-medium text-ink-strong dark:text-white">{{ t('admin.promptAudit.runtime.latest') }}</h3>
           <p class="mt-2 text-sm text-ink dark:text-ink">
             {{ runtime.last_processed_at ? formatDate(runtime.last_processed_at) : t('admin.promptAudit.common.never') }}
@@ -61,7 +61,7 @@
             {{ runtime.last_error_code }}<span v-if="runtime.last_error_message"> · {{ runtime.last_error_message }}</span>
           </p>
           <div v-if="Object.keys(runtime.endpoints).length" class="mt-3 flex flex-wrap gap-2">
-            <span v-for="(probe, id) in runtime.endpoints" :key="id" class="rounded-md px-2 py-1 text-xs" :class="probe.ok ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300'">
+            <span v-for="(probe, id) in runtime.endpoints" :key="id" class="max-w-full break-all py-1 text-xs" :class="probe.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'">
               {{ id }} · {{ probe.status }} · {{ probe.latency_ms }} ms
             </span>
           </div>

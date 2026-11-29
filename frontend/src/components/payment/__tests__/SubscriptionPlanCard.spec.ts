@@ -124,11 +124,11 @@ describe("SubscriptionPlanCard", () => {
     expect([...(badge?.element.parentElement?.classList ?? [])]).toEqual(expect.arrayContaining([
       "flex",
       "items-center",
-      "justify-end",
+      "flex-wrap",
     ]));
     expect(badge?.element.parentElement?.textContent).toContain("/ 30 days");
-    expect(badge?.element.parentElement?.parentElement?.classList).toContain("shrink-0");
-    expect(price?.element.parentElement?.parentElement?.classList).toContain("shrink-0");
+    expect(badge?.element.parentElement?.parentElement?.classList).toContain("min-w-0");
+    expect(price?.element.parentElement?.parentElement?.classList).toContain("min-w-0");
     expect(wrapper.get("p").text()).toBe("Includes advanced models and priority support.");
     expect(wrapper.get("button").text()).toBe("Subscribe now");
   });
@@ -144,7 +144,7 @@ describe("SubscriptionPlanCard", () => {
     expect([...(badge?.element.parentElement?.classList ?? [])]).toEqual(expect.arrayContaining([
       "flex",
       "items-center",
-      "justify-end",
+      "flex-wrap",
     ]));
     expect(badge?.element.parentElement?.textContent).toContain("/ 30 days");
   });

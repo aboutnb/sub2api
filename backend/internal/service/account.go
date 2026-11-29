@@ -22,6 +22,8 @@ import (
 )
 
 type Account struct {
+	AuthConnectionID        string
+	AuthConnectionRevision  int64
 	ID                      int64
 	Name                    string
 	Notes                   *string
@@ -47,6 +49,8 @@ type Account struct {
 	UpdatedAt          time.Time
 
 	Schedulable bool
+	// Runtime-only performance monitor state, refreshed at scheduler reads.
+	PerformancePaused bool `json:"-"`
 
 	RateLimitedAt    *time.Time
 	RateLimitResetAt *time.Time
@@ -96,6 +100,7 @@ const (
 	OpenAIEndpointCapabilityChatCompletions OpenAIEndpointCapability = "chat_completions"
 	OpenAIEndpointCapabilityEmbeddings      OpenAIEndpointCapability = "embeddings"
 	OpenAIEndpointCapabilityAlphaSearch     OpenAIEndpointCapability = "alpha_search"
+	OpenAIEndpointCapabilityDeepSeekTools   OpenAIEndpointCapability = "deepseek_tools"
 	OpenAIEndpointCapabilityLive            OpenAIEndpointCapability = "live"
 	// OpenAIEndpointCapabilityGrokMediaGeneration keeps image/video generation
 	// away from Grok accounts that are explicitly disabled or whose billing
@@ -107,7 +112,8 @@ const (
 	// （openai_responses_supported / openai_responses_mode），而非
 	// credentials["openai_capabilities"] 配置集。仅用于生图意图的 /v1/responses
 	// 调度，避免把请求调度到会在 forward 阶段被降级为 Chat Completions 的账号（#4417）。
-	OpenAIEndpointCapabilityResponses OpenAIEndpointCapability = "responses"
+	OpenAIEndpointCapabilityResponses        OpenAIEndpointCapability = "responses"
+	OpenAIEndpointCapabilityResponsesCompact OpenAIEndpointCapability = "responses_compact"
 )
 
 const openAIEndpointCapabilitiesCredentialKey = "openai_capabilities"
@@ -192,7 +198,7 @@ func (a *Account) EffectiveLoadFactor() int {
 }
 
 func (a *Account) IsSchedulable() bool {
-	if !a.IsActive() || !a.Schedulable {
+	if !a.IsActive() || !a.Schedulable || a.PerformancePaused {
 		return false
 	}
 	now := time.Now()
@@ -1931,8 +1937,14 @@ func (a *Account) GetOpenAISessionID() string {
 }
 
 func (a *Account) SupportsOpenAIEndpointCapability(capability OpenAIEndpointCapability) bool {
+	if a != nil && capability == OpenAIEndpointCapabilityMiniMaxH3 {
+		return a.Platform == PlatformMiniMax && a.Type == AccountTypeAPIKey && !a.IsCodingPlan() && strings.TrimSpace(a.GetCredential("base_url")) != ""
+	}
 	if a == nil {
 		return false
+	}
+	if capability == OpenAIEndpointCapabilityDeepSeekTools {
+		return a.Platform == PlatformDeepseek && a.Type == AccountTypeAPIKey && !a.IsCodingPlan()
 	}
 	if capability == OpenAIEndpointCapabilitySeedance {
 		configured, _ := a.openAIEndpointCapabilitySet()

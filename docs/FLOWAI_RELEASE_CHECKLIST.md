@@ -178,8 +178,9 @@ docker compose --env-file deploy/.env.preview -f deploy/docker-compose.preview.y
 - [ ] Sub2API 应用仍使用 `flowai-app`、`flowai-postgres`、`flowai-redis` 和
       `/root/flowai-data/{app,postgres,redis}`；不得误用通用 `docker-compose.yml` 创建
       另一套 `sub2api*` 容器或空命名卷。
-- [ ] BEpusdt 生产容器和活跃目录不存在，Sub2API 镜像中没有独立 BEpusdt 配置、路由或
-      服务；Caddy 当前配置不再包含 `bepusdt` 上游，历史 206 迁移文件未被改写。
+- [ ] 内置 BEpusdt 与 GM/EasyPay 独立配置和存储，不恢复旧独立 BEpusdt 服务或 Caddy 上游；
+      历史 206 迁移文件未被改写。新增引擎数据目录纳入备份，验证蓝绿单扫描器锁交接、
+      重启恢复、过期补查、确认中禁止取消及幂等入账；未配置钱包的网络不得开放收款。
 - [ ] GM 使用独立 `gm-epusdt` Compose、`flowai-gm` 容器和独立数据目录；更新 GM 时不得
       重建 `flowai-app` 或复用 BEpusdt 数据目录。
 - [ ] 启用 GM/EasyPay USDT 前，`/payments/gmpay/v1/config` 返回非空

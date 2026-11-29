@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requesttiming"
 	"io"
 	"net/http"
 	"runtime/debug"
@@ -41,6 +42,7 @@ type OpenAIGatewayHandler struct {
 	gatewayService             *service.OpenAIGatewayService
 	billingCacheService        *service.BillingCacheService
 	apiKeyService              *service.APIKeyService
+	groupAntiDistillation      *service.GroupAntiDistillationService
 	usageRecordWorkerPool      *service.UsageRecordWorkerPool
 	errorPassthroughService    *service.ErrorPassthroughService
 	contentModerationService   *service.ContentModerationService
@@ -51,6 +53,13 @@ type OpenAIGatewayHandler struct {
 	imageLimiter               *imageConcurrencyLimiter
 	maxAccountSwitches         int
 	cfg                        *config.Config
+}
+
+func (h *OpenAIGatewayHandler) SetGroupAntiDistillationService(protection *service.GroupAntiDistillationService) {
+	h.groupAntiDistillation = protection
+	if h.gatewayService != nil {
+		h.gatewayService.SetGroupAntiDistillationService(protection)
+	}
 }
 
 type openAIWSTurnChannelMappingSnapshot struct {
@@ -258,7 +267,7 @@ func usageRecordContext(parent context.Context, base context.Context) context.Co
 	if requestID, _ := parent.Value(ctxkey.RequestID).(string); strings.TrimSpace(requestID) != "" {
 		base = context.WithValue(base, ctxkey.RequestID, strings.TrimSpace(requestID))
 	}
-	return base
+	return requesttiming.With(base, requesttiming.From(parent))
 }
 
 // wrapUsageRecordTaskContext 包装计费任务：复制请求级 context 值，并接管请求的在途余额预留引用。
@@ -403,6 +412,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	apiKey, ok := middleware2.GetAPIKeyFromContext(c)
 	if !ok {
 		h.errorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")
+		return
+	}
+	if !h.checkGroupAntiDistillation(c, apiKey) {
 		return
 	}
 
@@ -619,6 +631,15 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	if userReleaseFunc != nil {
 		defer userReleaseFunc()
 	}
+	if h.groupAntiDistillation != nil {
+		if remaining, checkErr := h.groupAntiDistillation.Check(c.Request.Context(), apiKey.UserID, apiKey.Group.ID, apiKey.ID); checkErr != nil {
+			reqLog.Warn("openai.group_zero_cache_recheck_unavailable", zap.Error(checkErr))
+		} else if remaining > 0 {
+			h.setGroupAntiDistillationRetryAfter(c, remaining)
+			h.handleStreamingAwareError(c, http.StatusTooManyRequests, "rate_limit_error", "零缓存保护已暂停此分组的新请求，请稍后重试", streamStarted)
+			return
+		}
+	}
 
 	// 2. Re-check billing eligibility after wait
 	if err := h.billingCacheService.CheckBillingEligibility(c.Request.Context(), apiKey.User, apiKey, apiKey.Group, subscription, service.QuotaPlatform(c.Request.Context(), apiKey)); err != nil {
@@ -828,6 +849,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		if h.handleForwardRequestBodyMemoryOverload(c, err, streamStarted) {
 			return
 		}
+		if h.handleOpenAIRPMForwardError(c, err, streamStarted, false) {
+			return
+		}
 		var cyberBlockBodyHTTP []byte
 		if service.GetOpsCyberPolicy(c) != nil {
 			cyberBlockBodyHTTP = sessionHashBody
@@ -1028,6 +1052,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		}
 
 		// 使用量记录通过有界 worker 池提交，避免请求热路径创建无界 goroutine。
+		h.observeGroupAntiDistillation(c.Request.Context(), apiKey, account, result, requestStart, body)
 		submitResponsesUsage(result)
 		reqLog.Debug("openai.request_completed",
 			zap.Int64("account_id", account.ID),
@@ -1193,6 +1218,9 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 		h.anthropicErrorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")
 		return
 	}
+	if !h.checkGroupAntiDistillation(c, apiKey) {
+		return
+	}
 
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
@@ -1288,6 +1316,15 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 	}
 	if userReleaseFunc != nil {
 		defer userReleaseFunc()
+	}
+	if h.groupAntiDistillation != nil {
+		if remaining, checkErr := h.groupAntiDistillation.Check(c.Request.Context(), apiKey.UserID, apiKey.Group.ID, apiKey.ID); checkErr != nil {
+			reqLog.Warn("openai_messages.group_zero_cache_recheck_unavailable", zap.Error(checkErr))
+		} else if remaining > 0 {
+			h.setGroupAntiDistillationRetryAfter(c, remaining)
+			h.anthropicStreamingAwareError(c, http.StatusTooManyRequests, "rate_limit_error", "零缓存保护已暂停此分组的新请求，请稍后重试", streamStarted)
+			return
+		}
 	}
 
 	if err := h.billingCacheService.CheckBillingEligibility(c.Request.Context(), apiKey.User, apiKey, apiKey.Group, subscription, service.QuotaPlatform(c.Request.Context(), apiKey)); err != nil {
@@ -1425,6 +1462,9 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			}()
 			return h.gatewayService.ForwardAsAnthropic(c.Request.Context(), c, account, forwardBody, promptCacheKey, defaultMappedModel)
 		}()
+		if h.handleOpenAIRPMForwardError(c, err, streamStarted, true) {
+			return
+		}
 		var cyberBlockBodyMsg []byte
 		if service.GetOpsCyberPolicy(c) != nil {
 			cyberBlockBodyMsg = body
@@ -1589,6 +1629,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, currentRoutingModel, false, result), true, nil)
 		}
 
+		h.observeGroupAntiDistillation(c.Request.Context(), apiKey, account, result, requestStart, body)
 		submitMessagesUsage(result)
 		reqLog.Debug("openai_messages.request_completed",
 			zap.Int64("account_id", account.ID),
@@ -2505,6 +2546,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		h.errorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")
 		return
 	}
+	if !h.checkGroupAntiDistillation(c, apiKey) {
+		return
+	}
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
 		h.errorResponse(c, http.StatusInternalServerError, "api_error", "User context not found")
@@ -3154,6 +3198,11 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				// 当前账号，越线即要求客户端重连重选（连接绑定单一上游账号，
 				// 无法中途换号）。本 turn 的准入与计费共用同一 pricingAt。
 				turnBillingCtx := turnBillingAPIKeys.begin(ctx, h.apiKeyService, turn, apiKey)
+				if h.groupAntiDistillation != nil {
+					if remaining, checkErr := h.groupAntiDistillation.Check(turnBillingCtx, apiKey.UserID, apiKey.Group.ID, apiKey.ID); checkErr == nil && remaining > 0 {
+						return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "zero-cache protection paused new requests", nil)
+					}
+				}
 				turnCtx, turnAt := h.gatewayService.WithOpenAITurnPricingContext(turnBillingCtx, apiKey.GroupID)
 				if _, vetoed, reason := h.gatewayService.ProfitControlVetoLatest(turnCtx, account); vetoed {
 					reqLog.Info("openai.websocket_turn_profit_vetoed",
@@ -3248,6 +3297,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				}
 				if result == nil {
 					return
+				}
+				if turnErr == nil {
+					h.observeGroupAntiDistillation(ctx, apiKey, account, result, turnStart, cyberBlockBody)
 				}
 				result.BillingModel = openAIWSTurnBillingModel(result, turnMapping, turnRequestedModel, turnUpstreamModel)
 				reqLog.Debug("openai.websocket_turn_billing",

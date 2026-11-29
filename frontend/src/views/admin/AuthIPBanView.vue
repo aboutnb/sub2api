@@ -2,15 +2,16 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="card p-4 sm:p-5">
-          <div class="filter-toolbar">
+        <div>
+          <div class="filter-toolbar auth-ban-toolbar">
             <div class="filter-grid">
               <div class="min-w-0">
-                <label class="input-label">{{ t('common.search') }}</label>
+                <label for="auth-ban-search" class="input-label">{{ t('common.search') }}</label>
                 <div class="relative">
                   <Icon name="search" size="md" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
                   <input
                     v-model.trim="filters.q"
+                    id="auth-ban-search"
                     type="search"
                     class="input pl-10"
                     :placeholder="t('admin.authIPBan.searchPlaceholder')"
@@ -20,16 +21,15 @@
               </div>
               <div class="min-w-0">
                 <label class="input-label">{{ t('admin.authIPBan.filters.status') }}</label>
-                <Select v-model="filters.status" :options="statusOptions" @change="search" />
+                <Select v-model="filters.status" :options="statusOptions" :aria-label="t('admin.authIPBan.filters.status')" @change="search" />
               </div>
             </div>
             <div class="filter-actions">
-              <button type="button" class="btn btn-secondary" :disabled="loading" @click="resetFilters">
+              <button type="button" class="btn btn-ghost" :disabled="loading" @click="resetFilters">
                 {{ t('common.reset') }}
               </button>
-              <button type="button" class="btn btn-primary inline-flex items-center gap-2" :disabled="loading" @click="loadRecords">
+              <button type="button" class="btn btn-ghost btn-icon" :aria-label="t('admin.authIPBan.refresh')" :title="t('admin.authIPBan.refresh')" :disabled="loading" @click="loadRecords">
                 <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
-                {{ t('admin.authIPBan.refresh') }}
               </button>
             </div>
           </div>
@@ -38,27 +38,28 @@
             <div class="mb-2 text-xs font-semibold text-ink-muted dark:text-ink-muted">
               {{ t('admin.authIPBan.policy.title') }}
             </div>
-            <div class="flex flex-wrap gap-2">
+            <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
               <div
                 v-for="policy in policies"
                 :key="policy.ua_category"
-                class="rounded-md border border-line bg-surface-muted px-3 py-2 text-xs text-ink dark:border-line-strong dark:bg-surface dark:text-ink-muted"
+                class="min-w-0 border-l-2 border-line pl-3 text-sm text-ink"
               >
-                <span class="font-semibold text-ink-strong dark:text-white">{{ categoryLabel(policy.ua_category) }}</span>
-                <span class="mx-1 text-ink-muted dark:text-ink-muted">·</span>
-                {{ policySummary(policy) }}
-                <span class="ml-1 text-ink-muted">({{ scopeLabel(policy.ban_scope) }})</span>
+                <dt class="font-medium text-ink-strong">{{ categoryLabel(policy.ua_category) }}</dt>
+                <dd class="mt-1 text-xs leading-relaxed text-ink-muted">
+                  {{ policySummary(policy) }}
+                  <span class="ml-1">({{ scopeLabel(policy.ban_scope) }})</span>
+                </dd>
               </div>
-            </div>
+            </dl>
           </div>
         </div>
       </template>
 
       <template #table>
-        <DataTable :columns="columns" :data="records" :loading="loading" row-key="id">
+        <DataTable :columns="columns" :data="records" :loading="loading" row-key="id" :aria-label="t('admin.authIPBan.title')" :caption="t('admin.authIPBan.title')">
           <template #cell-source="{ row }">
             <div class="min-w-0 max-w-[220px]">
-              <div class="whitespace-nowrap font-mono text-sm font-semibold text-ink-strong dark:text-white">
+              <div class="break-all font-mono text-sm font-semibold text-ink-strong dark:text-white">
                 {{ row.ip_address }}
               </div>
               <div class="mt-1 truncate text-xs text-ink-muted" :title="row.trigger_path">
@@ -93,14 +94,14 @@
           </template>
 
           <template #cell-failure_count="{ row }">
-            <div class="whitespace-nowrap text-center">
-              <div class="text-base font-bold text-ink-strong dark:text-white">{{ row.failure_count }}</div>
+            <div class="whitespace-nowrap text-center tabular-nums">
+              <div class="text-sm font-semibold text-ink-strong dark:text-white">{{ row.failure_count }}</div>
               <div v-if="row.ban_count > 1" class="text-[11px] text-ink-muted">× {{ row.ban_count }}</div>
             </div>
           </template>
 
           <template #cell-timeline="{ row }">
-            <div class="whitespace-nowrap text-xs text-ink-muted dark:text-ink-muted">
+            <div class="whitespace-nowrap text-xs tabular-nums text-ink-muted dark:text-ink-muted">
               <div>{{ formatDateTime(row.banned_at) }}</div>
               <div class="mt-1 text-ink-muted">{{ formatDateTime(row.expires_at) }}</div>
             </div>
@@ -111,15 +112,15 @@
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="flex items-center justify-end gap-3">
-              <button type="button" class="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400" @click="openDetail(row)">
+            <div class="flex flex-wrap items-center justify-end gap-1">
+              <button type="button" class="btn btn-ghost btn-sm" @click="openDetail(row)">
                 <Icon name="eye" size="sm" />
                 {{ t('admin.authIPBan.actions.detail') }}
               </button>
               <button
                 v-if="row.status === 'active'"
                 type="button"
-                class="inline-flex items-center gap-1 text-sm font-medium text-red-600 hover:text-red-700 dark:text-red-400"
+                class="btn btn-ghost text-danger"
                 @click="openRelease(row)"
               >
                 <Icon name="xCircle" size="sm" />
@@ -152,8 +153,8 @@
     <BaseDialog :show="detailVisible" :title="t('admin.authIPBan.detail.title')" width="wide" @close="detailVisible = false">
       <div v-if="detail" class="space-y-5 py-1">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4 dark:border-line">
-          <div>
-            <div class="font-mono text-lg font-bold text-ink-strong dark:text-white">{{ detail.ip_address }}</div>
+          <div class="min-w-0">
+            <div class="break-all font-mono text-base font-semibold text-ink-strong dark:text-white">{{ detail.ip_address }}</div>
             <div class="mt-1 flex flex-wrap items-center gap-2">
               <span :class="statusBadgeClass(detail.status)">{{ statusLabel(detail.status) }}</span>
               <span :class="categoryBadgeClass(detail.ua_category)">{{ categoryLabel(detail.ua_category) }}</span>
@@ -166,9 +167,9 @@
         </div>
 
         <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-          <div v-for="field in detailFields" :key="field.label" class="min-w-0 border-b border-line pb-3 dark:border-line">
+          <div v-for="field in detailFields" :key="field.label" class="min-w-0">
             <dt class="text-xs font-semibold text-ink-muted">{{ field.label }}</dt>
-            <dd class="mt-1 break-words text-sm text-ink-strong dark:text-gray-200" :class="field.mono ? 'font-mono' : ''">
+            <dd class="mt-1 whitespace-pre-wrap text-sm tabular-nums text-ink-strong [overflow-wrap:anywhere]" :class="field.mono ? 'font-mono' : ''">
               {{ field.value || '—' }}
             </dd>
           </div>
@@ -176,7 +177,7 @@
 
         <div>
           <div class="text-xs font-semibold text-ink-muted">{{ t('admin.authIPBan.detail.userAgent') }}</div>
-          <div class="mt-2 break-all rounded-md bg-surface-muted p-3 font-mono text-xs leading-5 text-ink dark:bg-surface dark:text-ink-muted">
+          <div class="mt-2 break-all border-l-2 border-line pl-3 font-mono text-xs leading-5 text-ink">
             {{ detail.user_agent || '—' }}
           </div>
         </div>
@@ -383,3 +384,29 @@ async function confirmRelease() {
 
 onMounted(loadRecords)
 </script>
+
+<style scoped>
+.auth-ban-toolbar.filter-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  max-width: 60rem;
+  gap: 0.75rem;
+}
+
+.auth-ban-toolbar > .filter-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  width: 100%;
+}
+
+.auth-ban-toolbar > .filter-grid > * {
+  width: auto;
+}
+
+@media (max-width: 639px) {
+  .auth-ban-toolbar.filter-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

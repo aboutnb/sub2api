@@ -77,12 +77,13 @@ const options = computed(() => {
   return {
     responsive: true,
     maintainAspectRatio: false,
+    animation: false as const,
     interaction: { intersect: false, mode: 'index' as const },
     plugins: {
       legend: {
         position: 'top' as const,
         align: 'end' as const,
-        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 10 } }
+        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 12 } }
       },
       tooltip: {
         backgroundColor: chartTheme.value.tooltipBackground,
@@ -106,7 +107,8 @@ const options = computed(() => {
         grid: { display: false },
         ticks: {
           color: c.text,
-          font: { size: 10 },
+          font: { size: 12 },
+          maxRotation: 0,
           maxTicksLimit: 8,
           autoSkip: true,
           autoSkipPadding: 10
@@ -119,7 +121,7 @@ const options = computed(() => {
         grid: { color: c.grid, borderDash: [4, 4] },
         ticks: {
           color: c.text,
-          font: { size: 10 },
+          font: { size: 12 },
           callback: (value: any) => Number(value).toFixed(3)
         }
       }
@@ -129,18 +131,18 @@ const options = computed(() => {
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-2xl border-2 border-line bg-white p-6 shadow-card dark:border-line dark:bg-surface">
-    <div class="mb-4 flex shrink-0 items-center justify-between">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-ink-strong dark:text-white">
-        <svg class="h-4 w-4 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+  <div class="flex h-full min-w-0 flex-col rounded-xl bg-surface p-4 sm:p-5">
+    <div class="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+      <h3 class="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink-strong">
+        <svg class="h-4 w-4 shrink-0 text-primary-500" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h10M7 12h6m-6 5h3" />
         </svg>
-        {{ t('admin.ops.switchRateTrend') }}
+        <span class="min-w-0 break-words">{{ t('admin.ops.switchRateTrend') }}</span>
         <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.switchRateTrend')" />
       </h3>
     </div>
 
-    <div class="min-h-0 flex-1">
+    <div class="min-h-0 min-w-0 flex-1">
       <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
       <div v-else class="flex h-full items-center justify-center">
         <div v-if="state === 'loading'" class="animate-pulse text-sm text-ink-muted">{{ t('common.loading') }}</div>

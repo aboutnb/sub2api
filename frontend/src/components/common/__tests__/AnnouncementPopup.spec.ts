@@ -96,6 +96,8 @@ describe('AnnouncementPopup', () => {
     expect(document.body.querySelector('.markdown-body h2')?.textContent).toBe('Preview heading')
     expect(document.body.querySelector('.markdown-body script')).toBeNull()
     expect(document.body.textContent).toContain('common.close')
+    expect(document.body.textContent).toContain('admin.announcements.preview')
+    expect(document.body.textContent).not.toContain('announcements.markReadHint')
 
     const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
     expect(dialog.getAttribute('aria-modal')).toBe('true')

@@ -1,0 +1,138 @@
+/* Navigation composition follows the same rose tokens as the feature pages. */
+.rose-shell { --rose-ink:#4d3740; --rose-muted:#856d76; --rose-accent:#a34f6a; --rose-line:#eddee3; --rose-paper:#fffdfd; --rose-tab:#f9e8ee; --rose-main-vertical-space:64px; background:#fffafa; }
+.rose-shell .app-shell-backdrop { background:radial-gradient(ellipse at 75% 10%,#f9e7ee80,transparent 55%),#fffafa; }
+.rose-shell .sidebar { background:var(--rose-paper); border-right:1px solid var(--rose-line); box-shadow:none; }
+.rose-shell .sidebar-link { border:0; border-radius:8px; box-shadow:none; color:var(--rose-ink); font-weight:400; min-height:44px; }
+.rose-shell .sidebar-link:hover,.rose-shell .sidebar-link-active { background:#f9e8ee; color:var(--rose-accent); transform:none; }
+.rose-shell .sidebar-header,.rose-shell .sidebar-footer { border:0; }
+.rose-shell .app-header { background:var(--rose-paper); border-bottom:1px solid var(--rose-line); box-shadow:none; backdrop-filter:none; }
+.rose-shell .app-header-inner { min-height:76px; height:auto; flex-wrap:wrap; padding:12px 24px; }
+.rose-shell .app-header-leading { flex:0 0 auto; }
+.rose-shell .app-header-leading>div { display:none; }
+.rose-shell .app-header::after { display:none; }
+.rose-shell .water-ripple-backdrop { display:none; }
+.rose-shell .header-primary-actions { flex:1; flex-wrap:wrap; gap:16px; }
+.rose-top-link { display:inline-flex; align-items:center; gap:7px; min-height:44px; white-space:nowrap; font-size:14px; }
+.rose-shell .rose-top-link { color:var(--rose-ink); }
+.rose-shell .rose-top-link.router-link-active { color:var(--rose-accent); }
+.rose-shell [data-testid="header-help-center"],.rose-shell .header-primary-actions>a[href*="model-plaza"],.rose-shell .header-primary-actions>a[target="_blank"] { display:none; }
+.rose-shell #app-user-menu-trigger>div:not(:first-child),.rose-shell #app-user-menu-trigger>svg { display:none; }
+.rose-shell #app-user-menu-trigger>div:first-child { border:0; border-radius:50%; box-shadow:none; background:#f9e8ee; color:var(--rose-accent); }
+.rose-shell .header-wallet { margin-left:auto; background:#fff2f5; }
+.rose-shell .header-balance-value { max-width:none; color:var(--rose-accent); }
+.rose-shell .app-main { padding:32px; }
+.rose-shell .app-main-content { max-width:1440px; }
+.rose-shell .sidebar-group-title { color:var(--rose-muted); font-size:12px; padding:18px 12px 8px; }
+.dark .rose-shell { --rose-ink:#f3e7ed; --rose-muted:#c6b2bd; --rose-accent:#eab3ca; --rose-line:#493740; --rose-paper:#241d22; --rose-tab:#3b2933; background:#201a1f; }
+.dark .rose-shell .app-shell-backdrop { background:#201a1f; }
+.dark .rose-shell .sidebar-link:hover,.dark .rose-shell .sidebar-link-active,.dark .rose-shell .header-wallet { background:#3b2933; }
+.rose-shell { --rose-header-height:153px; }
+.rose-shell>.app-header { position:sticky; top:0; }
+.rose-shell .app-header-inner { display:grid; grid-template-areas:none; grid-template-columns:minmax(0,1fr) auto auto auto auto auto auto; grid-template-rows:64px 48px; gap:8px 16px; padding:12px 32px; }
+.rose-header-brand { grid-column:1; grid-row:1; display:flex; align-items:center; gap:10px; width:fit-content; max-width:100%; min-width:0; white-space:nowrap; color:var(--rose-ink); font-family:Georgia,'Times New Roman',serif; font-size:24px; font-weight:700; letter-spacing:-.5px; line-height:1; }
+.rose-header-logo { width:28px; height:28px; flex-shrink:0; object-fit:contain; }
+.rose-header-name { overflow:hidden; text-overflow:ellipsis; }
+.rose-shell .app-header-leading { display:none; }
+.rose-shell .header-primary-actions { display:contents; }
+.rose-shell .header-secondary-actions { display:none; }
+.header-navigation-links { display:contents; }
+.rose-shell .header-navigation-links { display:flex; align-items:center; gap:32px; grid-column:1 / -1; grid-row:2; min-width:0; overflow:visible; }
+.rose-shell .header-navigation-links > :is(a, .rose-checkin) { flex:0 0 auto; min-width:max-content; }
+.rose-shell .rose-checkin>button { min-height:44px; padding-inline:0; background:transparent; color:var(--rose-ink); font-size:inherit; font-weight:400; }
+.rose-shell .rose-checkin:has(a.router-link-active)>button { color:var(--rose-accent); }
+.rose-shell .checkin-shortcut-popover { left:0; right:auto; }
+.rose-shell .header-locale { grid-column:2; grid-row:1; }
+.rose-shell .header-wallet { grid-column:3; grid-row:1; background:transparent; margin:0; }
+.rose-shell .header-announcements { grid-column:4; grid-row:1; }
+.rose-shell .header-subscriptions { grid-column:2; grid-row:1; }
+.rose-shell .header-subscriptions>button,.rose-shell .header-subscriptions>a { background:transparent; color:var(--rose-accent); }
+.rose-shell .header-subscriptions>button>svg,.rose-shell .header-subscriptions>a>svg { color:inherit; }
+.rose-shell .header-locale { grid-column:3; }
+.rose-shell .header-wallet { grid-column:4; }
+.rose-shell .header-announcements { grid-column:5; }
+.rose-shell .app-header .header-user-menu { grid-area:auto; grid-column:7; grid-row:1; }
+.rose-shell .rose-top-link,.rose-shell .rose-checkin,.rose-shell [data-testid="header-ticket-support"] { grid-row:2; justify-self:start; border-radius:0; border-bottom:2px solid transparent; padding:4px 0; font-size:14px; }
+.rose-shell .header-primary-actions>.rose-top-link:first-child { grid-column:1; }
+.rose-shell .rose-top-link.router-link-active,.rose-shell [data-testid="header-ticket-support"][aria-current="page"] { border-bottom-color:var(--rose-accent); background:transparent; }
+.rose-shell .sidebar { top:var(--rose-header-height); height:calc(100dvh - var(--rose-header-height)); border-right:0; }
+.rose-shell .sidebar-header { display:none; }
+.rose-shell .sidebar-nav { padding:20px 16px; }
+.rose-shell .sidebar-link { margin-bottom:6px; }
+.rose-shell .app-workspace { min-height:calc(100dvh - var(--rose-header-height)); }
+@media(min-width:1280px){
+ .rose-shell { --rose-header-height:65px; }
+ .rose-shell .app-header-inner { min-height:64px; padding:8px 24px; grid-template-columns:minmax(120px,220px) minmax(0,1fr) auto auto auto auto auto auto; grid-template-rows:48px; }
+ .rose-shell .header-navigation-links { grid-column:2; grid-row:1; gap:24px; }
+ .rose-shell .header-subscriptions { grid-column:3; }
+ .rose-shell .header-locale { grid-column:4; }
+ .rose-shell .header-wallet { grid-column:5; }
+ .rose-shell .header-announcements { grid-column:6; }
+ .rose-shell .app-header .header-user-menu { grid-column:8; }
+}
+@media(max-width:1023px){
+ .rose-shell{display:flex;flex-direction:column}
+ .rose-shell .sidebar{position:fixed;inset:0 auto 0 0;width:256px;max-width:calc(100vw - 48px);height:100dvh;z-index:40;transform:translateX(0)!important}
+ .rose-shell .sidebar[aria-hidden='true']{transform:translateX(-100%)!important}
+ .rose-shell .sidebar-nav{display:block;overflow-y:auto}
+ .rose-shell .sidebar-header{display:flex}
+ .rose-shell .sidebar-version{display:none}
+ .rose-shell .sidebar-footer{display:block}
+ .rose-shell .sidebar-label-collapsed{display:inline!important;opacity:1!important;width:auto!important}
+ .rose-shell .sidebar-link-collapsed{justify-content:flex-start}
+ .rose-shell .app-workspace{min-height:0}
+ .rose-shell .app-header-leading{display:none}
+ .rose-shell .app-header-inner{display:grid!important}
+ .rose-shell .header-primary-actions{border:0;padding:0}
+}
+@media(max-width:1100px){.rose-shell{--rose-main-vertical-space:48px}.rose-shell .app-header-inner{padding:10px 16px;gap:10px}.rose-shell .header-primary-actions{gap:10px}.rose-shell .app-main{padding:24px}}
+@media(max-width:640px){.rose-shell{--rose-main-vertical-space:32px}.rose-shell .app-header-inner{display:flex;flex-wrap:wrap}.rose-shell .header-primary-actions{flex:1 1 calc(100% - 60px);justify-content:flex-start;gap:8px}.rose-shell .header-primary-actions>a,.rose-shell .rose-top-link{font-size:12px}.rose-shell .header-wallet{margin-left:0}.rose-shell .app-main{padding:16px}.rose-shell .header-user-menu{margin-left:auto}}
+@media(max-width:1023px){
+ .rose-shell .app-workspace { order:1; margin-left:0; width:100%; }
+ .rose-shell>.app-header { order:0; }
+}
+@media(max-width:640px){
+ .rose-shell .app-header .app-header-inner { grid-template-areas:none; grid-template-columns:minmax(0,1fr) auto auto auto auto auto; grid-template-rows:52px auto; padding:8px 16px; gap:6px; }
+ .rose-header-brand { font-size:20px; gap:6px; }
+ .rose-header-logo { width:24px; height:24px; }
+ .rose-shell .header-locale { grid-column:2; }
+ .rose-shell .header-subscriptions { display:none; }
+ .rose-shell .header-wallet { grid-column:3; }
+ .rose-shell .header-announcements { grid-column:4; }
+ .rose-shell .app-header .header-user-menu { grid-area:auto; grid-column:6; grid-row:1; }
+ .rose-shell .header-navigation-links { width:100%; justify-self:stretch; flex-wrap:wrap; gap:4px 20px; }
+ .rose-shell .header-wallet .header-balance { padding-inline:4px; }
+ .rose-shell .rose-top-link,.rose-shell .rose-checkin,.rose-shell [data-testid="header-ticket-support"] { font-size:14px; }
+}
+
+.rose-shell .header-theme-toggle { grid-column:6; grid-row:1; }
+@media(min-width:1280px){ .rose-shell .header-theme-toggle { grid-column:7; } }
+@media(max-width:640px){ .rose-shell .header-theme-toggle { grid-column:5; } }
+
+/* Keep account actions together without reducing their touch targets. */
+.rose-shell .app-header-inner { column-gap:6px; }
+.rose-shell .header-wallet .header-balance { padding-inline:6px; }
+.rose-shell .header-locale > button,
+.rose-shell .header-subscriptions > a,
+.rose-shell .header-subscriptions > button { padding-inline:6px; }
+@media(max-width:640px){ .rose-shell .app-header-inner { column-gap:4px; } }
+
+/* Preserve the brand mark when account actions fill the mobile header. */
+@media(max-width:640px){
+ .rose-shell .app-header .app-header-inner { grid-template-columns:minmax(74px,1fr) auto auto auto auto auto; padding-inline:8px; column-gap:2px; }
+ .rose-header-brand { min-width:74px; }
+ .rose-header-brand > a { flex-shrink:0; }
+ .rose-header-logo { max-width:none; }
+ .rose-header-name { display:none; }
+}
+@media(max-width:359px){
+ .rose-shell .app-header .app-header-inner { grid-template-columns:minmax(74px,1fr) auto auto auto auto; }
+ .rose-shell .header-wallet { grid-column:2; }
+ .rose-shell .header-announcements { grid-column:3; }
+ .rose-shell .header-theme-toggle { grid-column:4; }
+ .rose-shell .app-header .header-user-menu { grid-column:5; }
+ .rose-shell .header-locale { grid-column:5; grid-row:2; }
+ .rose-shell .header-navigation-links { grid-column:1 / 5; gap:4px 12px; }
+}
+
+/* Page-owned headings replace the shared administrative heading. */
+.app-main-content:has(.app-page-body h1) > .app-page-heading { display: none; }

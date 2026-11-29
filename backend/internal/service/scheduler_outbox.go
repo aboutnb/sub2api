@@ -29,3 +29,16 @@ type SchedulerOutboxRepository interface {
 type SchedulerOutboxCleanupLease interface {
 	Release()
 }
+
+type SchedulerOutboxRetryRepository interface {
+	DeferOutboxEvent(ctx context.Context, eventID int64) error
+	ClaimOutboxRetry(ctx context.Context, lease time.Duration) (*SchedulerOutboxRetry, error)
+	CompleteOutboxRetry(ctx context.Context, eventID, generation int64) error
+	RescheduleOutboxRetry(ctx context.Context, eventID, generation int64, delay time.Duration) error
+}
+
+type SchedulerOutboxRetry struct {
+	Event      SchedulerOutboxEvent
+	Generation int64
+	Attempts   int
+}

@@ -688,6 +688,8 @@ export default {
         edit: '批量编辑账号',
         delete: '批量删除',
         confirmDelete: '确认删除选中的 {count} 个账号吗？此操作不可恢复。',
+        confirmResetStatus: '重置选中的 {count} 个账号的错误状态？请确认导致异常的问题已经处理。',
+        confirmRefreshToken: '刷新选中的 {count} 个账号的令牌？将逐个请求更新，结果会在完成后显示。',
         deleteSuccess: '已成功删除 {count} 个账号',
         enableScheduling: '批量启用调度',
         disableScheduling: '批量停止调度',
@@ -872,6 +874,8 @@ export default {
         responsesWebsocketsV2Desc:
           '默认关闭。开启后可启用 responses_websockets_v2 协议能力（受网关全局开关与账号类型开关约束）。',
         wsMode: 'WS mode',
+        wsSseAcceleration: 'HTTP 流式 WS 加速',
+        wsSseAccelerationDesc: '符合条件的 OAuth 流式请求使用上游 WS 连接池；仍受全局 WS 设置约束。仅握手失败时回退 HTTP，已提交的请求不会重放。',
         wsModeDesc:
           '仅对当前 OpenAI 账号类型生效。选择“关闭”可禁用 WS；其余模式需全局 gateway.openai_ws.mode_router_v2_enabled=true 才按所选方式连接，未开启时统一使用上下文池。',
         wsModeOff: '关闭（off）',

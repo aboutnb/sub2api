@@ -1,11 +1,11 @@
 <template>
   <div class="help-code">
     <div class="help-code-bar">
-      <span v-if="displayLabel">{{ displayLabel }}</span>
-      <span v-else class="help-code-spacer" />
-      <button type="button" :aria-label="copyLabel" @click="copyToClipboard(content, t('helpCenter.copied'))">{{ t('helpCenter.copyConfig') }}</button>
+      <span class="terminal-lights" aria-hidden="true"><i /><i /><i /></span>
+      <span class="terminal-title">{{ displayLabel || 'Terminal' }}</span>
+      <button type="button" class="btn btn-ghost btn-sm" :aria-label="copyLabel" @click="copyToClipboard(content, t('helpCenter.copied'))">{{ t('helpCenter.copyConfig') }}</button>
     </div>
-    <pre class="shiki github-light-default github-dark-default" translate="no"><code class="shiki" v-html="highlighted" /></pre>
+    <pre class="shiki github-light-default github-dark-default" translate="no" tabindex="0" role="region" :aria-label="displayLabel || t('helpCenter.generatedConfig')"><code class="shiki" v-html="highlighted" /></pre>
   </div>
 </template>
 <script setup lang="ts">
@@ -37,14 +37,14 @@ const highlighted = computed(() => {
   min-width: 0;
   overflow: hidden;
   margin: 1rem 0;
-  border: 1px solid var(--gh-line);
-  border-radius: 6px;
+  border-radius: 12px;
   background: var(--gh-bg);
   color: var(--gh-fg);
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 .help-code-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
@@ -57,28 +57,25 @@ const highlighted = computed(() => {
   line-height: 1.4;
 }
 .help-code-bar span { min-width: 0; overflow-wrap: anywhere; }
-.help-code-spacer { flex: 1; }
+.terminal-title { text-align: center; font-family: inherit; }
+.terminal-lights { display: flex; gap: 7px; }
+.terminal-lights i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+.terminal-lights i:nth-child(2) { background: #febc2e; }
+.terminal-lights i:nth-child(3) { background: #28c840; }
 .help-code-bar button {
   flex-shrink: 0;
-  min-height: 2rem;
-  padding: 0.2rem 0.7rem;
-  border: 1px solid var(--gh-line);
-  border-radius: 6px;
-  background: var(--gh-btn);
   color: var(--gh-fg);
-  font-size: 12px;
-  line-height: 1.4;
 }
-.help-code-bar button:hover { background: var(--gh-btn-hover); }
-.help-code-bar button:focus-visible { outline: 2px solid var(--gh-focus); outline-offset: 2px; }
+.help-code-bar .btn:hover:not(:disabled) { background: #3c3c43; color: #ffffff; }
+pre:focus-visible { outline: 2px solid var(--av-color-brand-primary); outline-offset: -2px; }
 pre {
   margin: 0;
   padding: 16px;
   overflow-x: auto;
   background: var(--gh-bg);
   color: var(--gh-fg);
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.7;
   tab-size: 2;
 }
 code { font-family: inherit; }
@@ -89,15 +86,15 @@ code { font-family: inherit; }
 
 <style>
 .help-code {
-  --gh-bg: #ffffff;
-  --gh-fg: #1f2328;
-  --gh-bar: #f6f8fa;
-  --gh-muted: #59636e;
-  --gh-line: #d0d7de;
+  --gh-bg: #202024;
+  --gh-fg: #e6edf3;
+  --gh-bar: #2c2c30;
+  --gh-muted: #c4c4cb;
+  --gh-line: #3c3c43;
   --gh-btn: #f6f8fa;
   --gh-btn-hover: #f3f4f6;
   --gh-focus: #0969da;
-  color-scheme: light;
+  color-scheme: dark;
 }
 :root.dark .help-code,
 .dark .help-code {
@@ -120,10 +117,10 @@ code { font-family: inherit; }
   color: var(--gh-fg);
 }
 .help-code pre.shiki span {
-  color: var(--shiki-light);
-  font-style: var(--shiki-light-font-style);
-  font-weight: var(--shiki-light-font-weight);
-  text-decoration: var(--shiki-light-text-decoration);
+  color: var(--shiki-dark, var(--shiki-light));
+  font-style: var(--shiki-dark-font-style);
+  font-weight: var(--shiki-dark-font-weight);
+  text-decoration: var(--shiki-dark-text-decoration);
 }
 :root.dark .help-code pre.shiki span,
 .dark .help-code pre.shiki span {

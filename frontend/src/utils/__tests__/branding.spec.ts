@@ -1,27 +1,27 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
-  FLOWAI_DARK_LOGO,
-  FLOWAI_LIGHT_LOGO,
+  DEFAULT_BRAND_LOGO,
   resolveBrandLogo,
   updateFavicon,
 } from '@/utils/branding'
 
 describe('resolveBrandLogo', () => {
-  it('uses the light FlowAI logo by default', () => {
-    expect(resolveBrandLogo('', false)).toBe(FLOWAI_LIGHT_LOGO)
+  it('uses the official default logo in either theme', () => {
+    expect(resolveBrandLogo('', false)).toBe(DEFAULT_BRAND_LOGO)
+    expect(resolveBrandLogo('', true)).toBe(DEFAULT_BRAND_LOGO)
   })
 
-  it('switches the bundled FlowAI mark in dark mode', () => {
-    expect(resolveBrandLogo('/flowai-logo-mark.svg', true)).toBe(FLOWAI_DARK_LOGO)
+  it('does not replace an explicitly configured logo when switching themes', () => {
+    expect(resolveBrandLogo('/flowai-logo-mark.svg', true)).toBe('/flowai-logo-mark.svg')
   })
 
   it('keeps a custom configured logo unchanged', () => {
     expect(resolveBrandLogo('/uploads/brand.svg', true)).toBe('/uploads/brand.svg')
   })
 
-  it('falls back to the themed FlowAI logo for invalid URLs', () => {
-    expect(resolveBrandLogo('javascript:alert(1)', false)).toBe(FLOWAI_LIGHT_LOGO)
+  it('falls back to the official logo for invalid URLs', () => {
+    expect(resolveBrandLogo('javascript:alert(1)', false)).toBe(DEFAULT_BRAND_LOGO)
   })
 })
 

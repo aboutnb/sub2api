@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
+    <div class="affiliate-workspace mx-auto min-w-0 max-w-7xl space-y-6">
       <div v-if="loading" class="flex justify-center py-12">
         <div
           class="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"
@@ -8,8 +8,8 @@
       </div>
 
       <template v-else-if="detail">
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="card p-5">
+        <div class="affiliate-metrics grid grid-cols-2 gap-x-6 gap-y-5 border-b border-line pb-5 lg:grid-cols-4">
+          <div class="min-w-0">
             <p class="flex items-center gap-1.5 text-sm text-ink-muted dark:text-ink-muted">
               <Icon name="dollar" size="sm" class="text-primary-500" />
               {{ t('affiliate.stats.rebateRate') }}
@@ -21,19 +21,19 @@
               {{ t('affiliate.stats.rebateRateHint') }}
             </p>
           </div>
-          <div class="card p-5">
+          <div class="min-w-0">
             <p class="text-sm text-ink-muted dark:text-ink-muted">{{ t('affiliate.stats.invitedUsers') }}</p>
             <p class="mt-2 text-2xl font-semibold text-ink-strong dark:text-white">
               {{ formatCount(detail.aff_count) }}
             </p>
           </div>
-          <div class="card p-5">
+          <div class="min-w-0">
             <p class="text-sm text-ink-muted dark:text-ink-muted">{{ t('affiliate.stats.availableQuota') }}</p>
             <p class="mt-2 text-2xl font-semibold text-emerald-600 dark:text-emerald-400">
               {{ formatCurrency(detail.aff_quota) }}
             </p>
           </div>
-          <div class="card p-5">
+          <div class="min-w-0">
             <p class="text-sm text-ink-muted dark:text-ink-muted">{{ t('affiliate.stats.totalQuota') }}</p>
             <p class="mt-2 text-2xl font-semibold text-ink-strong dark:text-white">
               {{ formatCurrency(detail.aff_history_quota) }}
@@ -44,16 +44,17 @@
           </div>
         </div>
 
-        <div class="card p-6">
+        <section class="min-w-0">
           <h3 class="text-base font-semibold text-ink-strong dark:text-white">{{ t('affiliate.title') }}</h3>
           <p class="mt-1 text-sm text-ink-muted dark:text-ink-muted">{{ t('affiliate.description') }}</p>
 
-          <div class="mt-5 grid gap-4 md:grid-cols-2">
+          <div class="mt-5 grid min-w-0 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div class="min-w-0 space-y-5">
             <div class="space-y-2">
               <p class="text-sm font-medium text-ink dark:text-ink-muted">{{ t('affiliate.yourCode') }}</p>
-              <div class="flex flex-col items-stretch gap-2 rounded-xl border border-line bg-surface-muted px-3 py-2 dark:border-line dark:bg-canvas sm:flex-row sm:items-center">
+              <div class="flex items-center gap-3 border-b border-line py-2">
                 <code class="min-w-0 break-all text-sm font-semibold text-ink-strong dark:text-white sm:flex-1 sm:truncate">{{ detail.aff_code }}</code>
-                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" @click="copyCode">
+                <button class="btn btn-ghost btn-sm ml-auto shrink-0" @click="copyCode">
                   <Icon name="copy" size="sm" />
                   <span>{{ t('affiliate.copyCode') }}</span>
                 </button>
@@ -62,9 +63,9 @@
 
             <div class="space-y-2">
               <p class="text-sm font-medium text-ink dark:text-ink-muted">{{ t('affiliate.inviteLink') }}</p>
-              <div class="flex flex-col items-stretch gap-2 rounded-xl border border-line bg-surface-muted px-3 py-2 dark:border-line dark:bg-canvas sm:flex-row sm:items-center">
+              <div class="flex items-center gap-3 border-b border-line py-2">
                 <code class="min-w-0 break-all text-sm text-ink dark:text-ink-muted sm:flex-1 sm:truncate">{{ inviteLink }}</code>
-                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" @click="copyInviteLink">
+                <button class="btn btn-ghost btn-sm ml-auto shrink-0" @click="copyInviteLink">
                   <Icon name="copy" size="sm" />
                   <span>{{ t('affiliate.copyLink') }}</span>
                 </button>
@@ -72,7 +73,7 @@
             </div>
           </div>
 
-          <div class="mt-5 rounded-xl border border-primary-200 bg-primary-50 p-4 dark:border-primary-900/40 dark:bg-primary-900/20">
+          <div class="min-w-0 border-t border-line pt-4 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
             <p class="text-sm font-medium text-primary-800 dark:text-primary-200">{{ t('affiliate.tips.title') }}</p>
             <ul class="mt-2 space-y-1 text-sm text-primary-700 dark:text-primary-300">
               <li>1. {{ t('affiliate.tips.line1') }}</li>
@@ -81,9 +82,10 @@
               <li v-if="detail.aff_frozen_quota > 0">4. {{ t('affiliate.tips.line4') }}</li>
             </ul>
           </div>
-        </div>
+          </div>
+        </section>
 
-        <div class="card p-6">
+        <section class="min-w-0 border-y border-line py-5">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 class="text-base font-semibold text-ink-strong dark:text-white">{{ t('affiliate.transfer.title') }}</h3>
@@ -102,14 +104,25 @@
           <p v-if="detail.aff_quota <= 0" class="mt-3 text-sm text-amber-600 dark:text-amber-400">
             {{ t('affiliate.transfer.empty') }}
           </p>
-        </div>
+        </section>
 
-        <div class="card p-6">
+        <section class="min-w-0">
           <h3 class="text-base font-semibold text-ink-strong dark:text-white">{{ t('affiliate.invitees.title') }}</h3>
-          <div v-if="detail.invitees.length === 0" class="mt-4 rounded-xl border border-dashed border-line-strong p-6 text-center text-sm text-ink-muted dark:border-line dark:text-ink-muted">
+          <div v-if="detail.invitees.length === 0" class="py-8 text-center text-sm text-ink-muted">
             {{ t('affiliate.invitees.empty') }}
           </div>
-          <div v-else class="mt-4 overflow-x-auto">
+          <template v-else>
+          <ul class="mt-4 divide-y divide-line md:hidden">
+            <li v-for="item in detail.invitees" :key="item.user_id" class="min-w-0 space-y-2 py-4">
+              <p class="break-all text-sm font-medium text-ink-strong">{{ item.email || '-' }}</p>
+              <p class="break-words text-xs text-ink-muted">{{ item.username || '-' }}</p>
+              <div class="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                <time :datetime="item.created_at" class="text-ink-muted">{{ formatDateTime(item.created_at) || '-' }}</time>
+                <span class="tabular-nums text-emerald-600 dark:text-emerald-400">{{ t('affiliate.invitees.columns.rebate') }} {{ formatCurrency(item.total_rebate) }}</span>
+              </div>
+            </li>
+          </ul>
+          <div class="mt-4 hidden overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 md:block" role="region" tabindex="0" :aria-label="t('affiliate.invitees.title')">
             <table class="w-full min-w-[560px] text-left text-sm">
               <thead>
                 <tr class="border-b border-line text-ink-muted dark:border-line dark:text-ink-muted">
@@ -133,7 +146,8 @@
               </tbody>
             </table>
           </div>
-        </div>
+          </template>
+        </section>
       </template>
     </div>
   </AppLayout>
@@ -149,7 +163,7 @@ import type { UserAffiliateDetail } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useClipboard } from '@/composables/useClipboard'
-import { formatCurrency, formatDateTime } from '@/utils/format'
+import { formatPlatformBalance as formatCurrency, formatDateTime } from '@/utils/format'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
 const { t } = useI18n()
@@ -225,3 +239,11 @@ onMounted(() => {
   void loadAffiliateDetail()
 })
 </script>
+
+<style scoped>
+.affiliate-metrics > div { overflow-wrap: anywhere; }
+.affiliate-workspace > .affiliate-metrics .text-2xl { font-size: 20px; font-variant-numeric: tabular-nums; }
+@media (max-width: 639px) {
+  .affiliate-metrics > div:nth-child(n+3) { grid-column: 1 / -1; }
+}
+</style>

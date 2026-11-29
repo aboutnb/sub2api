@@ -3,7 +3,7 @@
     <TablePageLayout>
       <template #filters>
         <div
-          class="filter-toolbar"
+          class="filter-toolbar group-filter-toolbar"
         >
           <!-- Left: fuzzy search + filters (can wrap to multiple lines) -->
           <div class="filter-grid">
@@ -17,6 +17,7 @@
                 v-model="searchQuery"
                 type="text"
                 :placeholder="t('admin.groups.searchGroups')"
+                :aria-label="t('admin.groups.searchGroups')"
                 class="input pl-10"
                 @input="handleSearch"
               />
@@ -25,6 +26,7 @@
               v-model="filters.platform"
               :options="platformFilterOptions"
               :placeholder="t('admin.groups.allPlatforms')"
+              :aria-label="t('admin.groups.allPlatforms')"
               class="min-w-0"
               @change="loadGroups"
             />
@@ -32,6 +34,7 @@
               v-model="filters.status"
               :options="statusOptions"
               :placeholder="t('admin.groups.allStatus')"
+              :aria-label="t('admin.groups.allStatus')"
               class="min-w-0"
               @change="loadGroups"
             />
@@ -40,6 +43,7 @@
               v-model="filters.is_exclusive"
               :options="exclusiveOptions"
               :placeholder="t('admin.groups.allGroups')"
+              :aria-label="t('admin.groups.allGroups')"
               class="min-w-0"
               @change="loadGroups"
             />
@@ -52,7 +56,9 @@
             <button
               @click="loadGroups"
               :disabled="loading"
-              class="btn btn-secondary"
+              type="button"
+              class="btn btn-ghost btn-icon"
+              :aria-label="t('common.refresh')"
               :title="t('common.refresh')"
             >
               <Icon
@@ -64,7 +70,11 @@
             <div class="relative" ref="columnDropdownRef">
               <button
                 @click="showColumnDropdown = !showColumnDropdown"
-                class="btn btn-secondary"
+                type="button"
+                :aria-expanded="showColumnDropdown"
+                aria-controls="group-column-options"
+                :aria-label="t('admin.groups.columnSettings')"
+                class="btn btn-ghost"
                 :title="t('admin.groups.columnSettings')"
               >
                 <Icon name="grid" size="md" class="mr-2" />
@@ -74,13 +84,16 @@
               </button>
               <div
                 v-if="showColumnDropdown"
-                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-line bg-white py-1 shadow-lg dark:border-line-strong dark:bg-surface"
+                id="group-column-options"
+                class="workspace-options absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto"
               >
                 <button
                   v-for="col in toggleableColumns"
                   :key="col.key"
+                  type="button"
+                  :aria-pressed="isColumnVisible(col.key)"
                   @click="toggleColumn(col.key)"
-                  class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-ink hover:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-700"
+                  class="workspace-option flex w-full items-center justify-between text-left text-sm text-ink"
                 >
                   <span>{{ col.label }}</span>
                   <Icon
@@ -96,7 +109,8 @@
             <button
               v-if="!authStore.isSimpleMode"
               @click="openSortModal"
-              class="btn btn-secondary"
+              type="button"
+              class="btn btn-ghost"
               :title="t('admin.groups.sortOrder')"
             >
               <Icon name="arrowsUpDown" size="md" class="mr-2" />
@@ -104,6 +118,7 @@
             </button>
             <button
               @click="openCreateModal"
+              type="button"
               class="btn btn-primary"
               data-tour="groups-create-btn"
             >
@@ -382,12 +397,14 @@
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
               <button
+                type="button"
                 @click="handleEdit(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="btn btn-ghost"
               >
                 <Icon name="edit" size="sm" />
                 <span class="text-xs">{{ t("common.edit") }}</span>
               </button>
+              <RowActions :label="`${t('common.more')} · ${row.name}`">
               <button
                 v-if="!authStore.isSimpleMode"
                 data-testid="group-duplicate"
@@ -398,7 +415,7 @@
                 "
                 :disabled="duplicatingGroupIds.has(row.id)"
                 @click="handleDuplicate(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="btn btn-ghost"
               >
                 <Icon name="copy" size="sm" />
                 <span class="text-xs">
@@ -413,7 +430,7 @@
                 v-if="!authStore.isSimpleMode && row.platform === 'composite'"
                 data-testid="group-composite-routes"
                 @click="handleCompositeRoutes(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-cyan-600 dark:hover:bg-dark-700 dark:hover:text-cyan-400"
+                class="btn btn-ghost"
               >
                 <Icon name="swap" size="sm" />
                 <span class="text-xs">{{
@@ -424,7 +441,7 @@
                 v-if="!authStore.isSimpleMode"
                 data-testid="group-rate-multipliers"
                 @click="handleRateMultipliers(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-purple-600 dark:hover:bg-dark-700 dark:hover:text-purple-400"
+                class="btn btn-ghost"
               >
                 <Icon name="dollar" size="sm" />
                 <span class="text-xs">{{
@@ -435,7 +452,7 @@
                 v-if="!authStore.isSimpleMode"
                 data-testid="group-rpm-overrides"
                 @click="handleRPMOverrides(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-orange-600 dark:hover:bg-dark-700 dark:hover:text-orange-400"
+                class="btn btn-ghost"
               >
                 <Icon name="bolt" size="sm" />
                 <span class="text-xs">{{
@@ -444,11 +461,12 @@
               </button>
               <button
                 @click="handleDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                class="btn btn-ghost text-danger"
               >
                 <Icon name="trash" size="sm" />
                 <span class="text-xs">{{ t("common.delete") }}</span>
               </button>
+              </RowActions>
             </div>
           </template>
 
@@ -515,6 +533,7 @@
           }}</label>
           <Select
             v-model="createForm.platform"
+            :aria-label="t('admin.groups.form.platform')"
             :options="platformOptions"
             data-tour="group-form-platform"
             @change="createForm.copy_accounts_from_group_ids = []"
@@ -527,28 +546,7 @@
             <label class="text-sm font-medium text-ink dark:text-ink-muted">
               {{ t("admin.groups.copyAccounts.title") }}
             </label>
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-72 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.copyAccounts.tooltip") }}
-                  </p>
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.copyAccounts.tooltip')" width-class="w-72" />
           </div>
           <!-- 已选分组标签 -->
           <div
@@ -572,42 +570,32 @@
                       (id) => id !== groupId,
                     )
                 "
-                class="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200"
+                class="btn btn-ghost btn-icon"
+                :aria-label="`${t('common.remove')} ${copyAccountsGroupOptions.find((o) => o.value === groupId)?.label || `#${groupId}`}`"
               >
                 <Icon name="x" size="xs" />
               </button>
             </span>
           </div>
           <!-- 分组选择下拉 -->
-          <select
-            class="input"
-            @change="
-              (e) => {
-                const val = Number((e.target as HTMLSelectElement).value);
+          <Select
+            :model-value="''"
+            :placeholder="t('admin.groups.copyAccounts.selectPlaceholder')"
+            :aria-label="t('admin.groups.copyAccounts.selectPlaceholder')"
+            :disabled="submitting"
+            :options="copyAccountsGroupOptions.map(option => ({ ...option, disabled: createForm.copy_accounts_from_group_ids.includes(option.value) }))"
+            @update:model-value="
+              (value) => {
+                const val = Number(value);
                 if (
                   val &&
                   !createForm.copy_accounts_from_group_ids.includes(val)
                 ) {
                   createForm.copy_accounts_from_group_ids.push(val);
                 }
-                (e.target as HTMLSelectElement).value = '';
               }
             "
-          >
-            <option value="">
-              {{ t("admin.groups.copyAccounts.selectPlaceholder") }}
-            </option>
-            <option
-              v-for="opt in copyAccountsGroupOptions"
-              :key="opt.value"
-              :value="opt.value"
-              :disabled="
-                createForm.copy_accounts_from_group_ids.includes(opt.value)
-              "
-            >
-              {{ opt.label }}
-            </option>
-          </select>
+          />
           <p class="input-hint">{{ t("admin.groups.copyAccounts.hint") }}</p>
         </div>
         <template v-if="!authStore.isSimpleMode">
@@ -656,43 +644,14 @@
               {{ t("admin.groups.form.exclusive") }}
             </label>
             <!-- Help Tooltip -->
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <!-- Tooltip Popover -->
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-72 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="mb-2 text-xs font-medium">
-                    {{ t("admin.groups.exclusiveTooltip.title") }}
-                  </p>
-                  <p class="mb-2 text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.exclusiveTooltip.description") }}
-                  </p>
-                  <div class="rounded bg-gray-800 p-2 dark:bg-surface-muted">
-                    <p class="text-xs leading-relaxed text-ink-muted">
-                      <span
-                        class="inline-flex items-center gap-1 text-primary-400"
-                        ><Icon name="lightbulb" size="xs" />
-                        {{ t("admin.groups.exclusiveTooltip.example") }}</span
-                      >
-                      {{ t("admin.groups.exclusiveTooltip.exampleContent") }}
-                    </p>
-                  </div>
-                  <!-- Arrow -->
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.exclusiveTooltip.title')" width-class="w-72">
+              <p class="mb-2 font-medium">{{ t('admin.groups.exclusiveTooltip.title') }}</p>
+              <p class="text-ink-muted">{{ t('admin.groups.exclusiveTooltip.description') }}</p>
+              <p class="mt-3 border-t border-line pt-2 text-ink-muted">
+                <span class="font-medium text-primary-600">{{ t('admin.groups.exclusiveTooltip.example') }}</span>
+                {{ t('admin.groups.exclusiveTooltip.exampleContent') }}
+              </p>
+            </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
             <Toggle :aria-label="t('admin.groups.form.exclusive')" v-model="createForm.is_exclusive" />
@@ -714,6 +673,7 @@
             }}</label>
             <Select
               v-model="createForm.subscription_type"
+              :aria-label="t('admin.groups.subscription.type')"
               :options="subscriptionTypeOptions"
             />
             <p class="input-hint">
@@ -782,11 +742,11 @@
           </div>
           <div
             v-if="createModelAllowlistState.enabled"
-            class="overflow-hidden rounded-lg border border-line bg-surface-muted/50 dark:border-line-strong dark:bg-surface/40"
+            class="min-w-0 border-y border-line"
           >
             <div
               v-if="!createModelAllowlistLoading && createModelAllowlistState.items.length > 0"
-              class="flex items-center justify-between gap-2 border-b border-line bg-surface-muted px-3 py-2 text-xs dark:border-line-strong dark:bg-surface"
+              class="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 text-xs"
             >
               <span class="text-ink-muted dark:text-ink-muted">
                 {{
@@ -799,14 +759,14 @@
               <div class="flex items-center gap-1.5">
                 <button
                   type="button"
-                  class="rounded px-2 py-1 font-medium text-primary-600 transition-colors hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
+                  class="btn btn-ghost btn-sm"
                   @click="selectAllModelAllowlistItems(createModelAllowlistState)"
                 >
                   {{ t("admin.groups.modelAllowlist.selectAll") }}
                 </button>
                 <button
                   type="button"
-                  class="rounded px-2 py-1 font-medium text-ink transition-colors hover:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-700"
+                  class="btn btn-ghost btn-sm"
                   @click="invertModelAllowlistSelection(createModelAllowlistState)"
                 >
                   {{ t("admin.groups.modelAllowlist.invertSelection") }}
@@ -814,7 +774,10 @@
               </div>
             </div>
             <div
-              class="max-h-64 space-y-2 overflow-y-auto p-2"
+              class="max-h-64 divide-y divide-line overflow-y-auto px-1 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
+              tabindex="0"
+              role="region"
+              :aria-label="t('admin.groups.modelAllowlist.title')"
             >
               <p v-if="createModelAllowlistLoading" class="text-xs text-ink-muted dark:text-ink-muted">
                 {{ t("admin.groups.modelAllowlist.loading") }}
@@ -828,12 +791,13 @@
               <div
                 v-for="(item, index) in createModelAllowlistState.items"
                 :key="item.id"
-                class="flex items-center gap-2 rounded border border-line bg-white px-3 py-2 dark:border-line-strong dark:bg-surface"
+                class="flex min-h-11 items-center gap-2 py-2"
               >
                 <input
                   v-model="item.selected"
                   type="checkbox"
-                  class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500"
+                  :aria-label="item.id"
+                  class="h-4 w-4 shrink-0 rounded border-line-strong accent-primary-600 focus:ring-primary-500"
                 />
                 <span class="min-w-0 flex-1 break-all text-sm text-ink dark:text-ink-muted">
                   {{ item.id }}
@@ -847,7 +811,8 @@
                 <button
                   type="button"
                   :disabled="index === 0"
-                  class="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink disabled:opacity-40 dark:hover:bg-dark-600 dark:hover:text-gray-200"
+                  class="btn btn-ghost btn-icon shrink-0"
+                  :aria-label="`${t('common.moveUp')} ${item.id}`"
                   @click="moveCreateModelAllowlistItem(index, index - 1)"
                 >
                   <Icon name="arrowUp" size="sm" />
@@ -855,7 +820,8 @@
                 <button
                   type="button"
                   :disabled="index === createModelAllowlistState.items.length - 1"
-                  class="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink disabled:opacity-40 dark:hover:bg-dark-600 dark:hover:text-gray-200"
+                  class="btn btn-ghost btn-icon shrink-0"
+                  :aria-label="`${t('common.moveDown')} ${item.id}`"
                   @click="moveCreateModelAllowlistItem(index, index + 1)"
                 >
                   <Icon name="arrowDown" size="sm" />
@@ -868,12 +834,13 @@
                   v-model="createAllowlistCustomEntry"
                   type="text"
                   :placeholder="t('admin.groups.modelAllowlist.customPlaceholder')"
-                  class="min-w-0 flex-1 rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-700 focus:border-primary-500 focus:outline-none dark:border-dark-500 dark:bg-dark-700 dark:text-gray-200"
+                  class="input min-w-0 flex-1"
+                  :aria-label="t('admin.groups.modelAllowlist.customPlaceholder')"
                   @keydown.enter.prevent="submitCreateAllowlistCustomEntry"
                 />
                 <button
                   type="button"
-                  class="rounded bg-primary-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-700"
+                  class="btn btn-ghost btn-sm shrink-0"
                   @click="submitCreateAllowlistCustomEntry"
                 >
                   {{ t("admin.groups.modelAllowlist.addCustom") }}
@@ -1186,6 +1153,12 @@
           </div>
         </div>
 
+        <MiniMaxH3VideoPricing
+          v-if="createForm.platform === 'minimax'"
+          v-model="createForm.video_model_prices"
+          :multiplier="createForm.video_rate_independent ? createForm.video_rate_multiplier : createForm.rate_multiplier"
+        />
+
         <!-- 高峰时段倍率配置（仅订阅类型分组） -->
         <div v-if="createForm.subscription_type === 'subscription'" class="border-t pt-4">
           <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -1290,28 +1263,7 @@
               {{ t("admin.groups.supportedScopes.title") }}
             </label>
             <!-- Help Tooltip -->
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-72 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.supportedScopes.tooltip") }}
-                  </p>
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.supportedScopes.tooltip')" width-class="w-72" />
           </div>
           <div class="space-y-2">
             <label class="flex items-center gap-2 cursor-pointer">
@@ -1363,28 +1315,7 @@
             <label class="text-sm font-medium text-ink dark:text-ink-muted">
               {{ t("admin.groups.mcpXml.title") }}
             </label>
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-72 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.mcpXml.tooltip") }}
-                  </p>
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.mcpXml.tooltip')" width-class="w-72" />
           </div>
           <div class="flex items-center gap-3">
             <Toggle :aria-label="t('admin.groups.mcpXml.title')" v-model="createForm.mcp_xml_inject" />
@@ -1405,28 +1336,7 @@
               {{ t("admin.groups.claudeCode.title") }}
             </label>
             <!-- Help Tooltip -->
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-72 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.claudeCode.tooltip") }}
-                  </p>
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.claudeCode.tooltip')" width-class="w-72" />
           </div>
           <div class="flex items-center gap-3">
             <Toggle :aria-label="t('admin.groups.claudeCode.title')" v-model="createForm.claude_code_only" />
@@ -1492,7 +1402,7 @@
 
         <div class="border-t border-line pt-4 mt-4 dark:border-line-strong">
           <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 basis-72">
               <h4 class="text-sm font-medium text-ink dark:text-ink-muted">{{ t("admin.groups.modelPricing.title") }}</h4>
               <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t("admin.groups.modelPricing.description") }}</p>
             </div>
@@ -1670,13 +1580,13 @@
             class="mt-3"
           >
             <div
-              class="relative overflow-hidden rounded-xl border border-line bg-white shadow-sm dark:border-line-strong dark:bg-surface"
+              class="space-y-3"
             >
               <div
-                class="border-b border-line bg-surface-muted/80 px-4 py-3 dark:border-line dark:bg-surface-muted/50"
+                class="py-2"
               >
                 <div class="flex items-center gap-2">
-                  <div class="h-2 w-2 rounded-full bg-blue-500"></div>
+                  <Icon name="link" size="sm" class="text-primary-500" />
                   <label
                     class="text-sm font-medium text-ink-strong dark:text-white"
                     >{{
@@ -1688,7 +1598,7 @@
                   {{ t("admin.groups.openaiMessages.familyMappingHint") }}
                 </p>
               </div>
-              <div class="p-4">
+              <div>
                 <div class="grid gap-4 md:grid-cols-3">
                   <div>
                     <label class="input-label">{{
@@ -1734,10 +1644,10 @@
             </div>
 
             <div
-              class="mt-5 relative overflow-hidden rounded-xl border border-primary-200 bg-white shadow-sm dark:border-primary-900/50 dark:bg-surface"
+              class="mt-5 space-y-3 border-t border-line pt-4"
             >
               <div
-                class="border-b border-primary-100 bg-primary-50/80 px-4 py-3 dark:border-primary-900/40 dark:bg-primary-900/20"
+                class="py-2"
               >
                 <div class="flex items-start justify-between gap-3">
                   <div>
@@ -1759,10 +1669,10 @@
                 </div>
               </div>
 
-              <div class="p-4 bg-surface-muted/30 dark:bg-surface/30">
+              <div>
                 <div
                   v-if="createForm.exact_model_mappings.length === 0"
-                  class="flex items-center justify-between gap-3 rounded-xl border-2 border-dashed border-primary-200 bg-white px-5 py-4 text-sm text-primary-700 transition-colors hover:border-primary-300 dark:border-primary-900/40 dark:bg-surface dark:text-primary-300 dark:hover:border-primary-800"
+                  class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm text-ink-muted"
                 >
                   <span>{{
                     t("admin.groups.openaiMessages.noExactMappings")
@@ -1770,7 +1680,7 @@
                   <button
                     type="button"
                     @click="addCreateMessagesDispatchMapping"
-                    class="flex items-center gap-1.5 text-sm font-medium text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+                    class="btn btn-secondary shrink-0"
                   >
                     <Icon name="plus" size="sm" />
                     {{ t("admin.groups.openaiMessages.addExactMapping") }}
@@ -1781,11 +1691,11 @@
                   <div
                     v-for="row in createForm.exact_model_mappings"
                     :key="getCreateMessagesDispatchRowKey(row)"
-                    class="group relative rounded-xl border border-line bg-white p-4 shadow-sm transition-all hover:border-primary-300 hover:shadow-md dark:border-line-strong dark:bg-surface-muted dark:hover:border-primary-700"
+                    class="group border-b border-line py-4"
                   >
                     <div class="flex items-center gap-4">
                       <div
-                        class="grid flex-1 gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-start"
+                        class="grid min-w-0 flex-1 gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-start"
                       >
                         <div>
                           <label class="input-label">{{
@@ -1830,7 +1740,7 @@
                       <button
                         type="button"
                         @click="removeCreateMessagesDispatchMapping(row)"
-                        class="mt-6 flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                        class="btn btn-ghost btn-icon mt-6 shrink-0 text-danger"
                         :title="
                           t('admin.groups.openaiMessages.removeExactMapping')
                         "
@@ -1843,7 +1753,7 @@
                   <button
                     type="button"
                     @click="addCreateMessagesDispatchMapping"
-                    class="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line-strong bg-white py-3 text-sm font-medium text-ink-muted transition-all hover:border-primary-300 hover:bg-primary-50/50 hover:text-primary-600 dark:border-line-strong dark:bg-surface dark:text-ink-muted dark:hover:border-primary-800 dark:hover:bg-primary-900/20 dark:hover:text-primary-400"
+                    class="btn btn-secondary"
                   >
                     <Icon name="plus" size="sm" />
                     {{ t("admin.groups.openaiMessages.addExactMapping") }}
@@ -1930,28 +1840,7 @@
               {{ t("admin.groups.modelRouting.title") }}
             </label>
             <!-- Help Tooltip -->
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-80 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.modelRouting.tooltip") }}
-                  </p>
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.modelRouting.tooltip')" width-class="w-72" />
           </div>
           <!-- 启用开关 -->
           <div class="flex items-center gap-3 mb-3">
@@ -1978,7 +1867,7 @@
             <div
               v-for="rule in createModelRoutingRules"
               :key="getCreateRuleRenderKey(rule)"
-              class="rounded-lg border border-line p-3 dark:border-line-strong"
+              class="min-w-0 border-b border-line pb-4 last:border-b-0"
             >
               <div class="flex items-start gap-3">
                 <div class="flex-1 space-y-2">
@@ -2007,13 +1896,14 @@
                       <span
                         v-for="account in rule.accounts"
                         :key="account.id"
-                        class="inline-flex items-center gap-1 rounded-full bg-primary-100 px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
+                        class="inline-flex max-w-full items-center gap-1 rounded bg-primary-50 py-1 pl-2 pr-1 text-xs font-medium text-primary-700 dark:bg-primary-900/20 dark:text-primary-300"
                       >
-                        {{ account.name }}
+                        <span class="min-w-0 break-words">{{ account.name }}</span>
                         <button
                           type="button"
+                          :aria-label="`${t('common.remove')} ${account.name}`"
                           @click="removeSelectedAccount(rule, account.id)"
-                          class="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200"
+                          class="btn btn-ghost btn-icon btn-sm shrink-0"
                         >
                           <Icon name="x" size="xs" />
                         </button>
@@ -2042,7 +1932,7 @@
                           accountSearchResults[getCreateRuleSearchKey(rule)]
                             ?.length > 0
                         "
-                        class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-white shadow-lg dark:border-line-strong dark:bg-surface"
+                        class="workspace-options absolute z-50 mt-1 max-h-48 w-full overflow-auto"
                       >
                         <button
                           v-for="account in accountSearchResults[
@@ -2051,7 +1941,7 @@
                           :key="account.id"
                           type="button"
                           @click="selectAccount(rule, account)"
-                          class="w-full px-3 py-2 text-left text-sm hover:bg-surface-muted dark:hover:bg-dark-700"
+                          class="workspace-option w-full text-left text-sm text-ink disabled:cursor-not-allowed"
                           :class="{
                             'opacity-50': rule.accounts.some(
                               (a) => a.id === account.id,
@@ -2076,7 +1966,8 @@
                 <button
                   type="button"
                   @click="removeCreateRoutingRule(rule)"
-                  class="mt-5 p-1.5 text-ink-muted hover:text-red-500 transition-colors"
+                  class="btn btn-ghost btn-icon mt-5 text-danger"
+                  :aria-label="t('admin.groups.modelRouting.removeRule')"
                   :title="t('admin.groups.modelRouting.removeRule')"
                 >
                   <Icon name="trash" size="sm" />
@@ -2089,7 +1980,7 @@
             v-if="createForm.model_routing_enabled"
             type="button"
             @click="addCreateRoutingRule"
-            class="mt-3 flex items-center gap-1.5 text-sm text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+            class="btn btn-ghost mt-3"
           >
             <Icon name="plus" size="sm" />
             {{ t("admin.groups.modelRouting.addRule") }}
@@ -2179,6 +2070,7 @@
           }}</label>
           <Select
             v-model="editForm.platform"
+            :aria-label="t('admin.groups.form.platform')"
             :options="platformOptions"
             :disabled="true"
             data-tour="group-form-platform"
@@ -2192,28 +2084,7 @@
             <label class="text-sm font-medium text-ink dark:text-ink-muted">
               {{ t("admin.groups.copyAccounts.title") }}
             </label>
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-72 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.copyAccounts.tooltipEdit") }}
-                  </p>
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.copyAccounts.tooltipEdit')" width-class="w-72" />
           </div>
           <!-- 已选分组标签 -->
           <div
@@ -2237,42 +2108,32 @@
                       (id) => id !== groupId,
                     )
                 "
-                class="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200"
+                class="btn btn-ghost btn-icon"
+                :aria-label="`${t('common.remove')} ${copyAccountsGroupOptionsForEdit.find((o) => o.value === groupId)?.label || `#${groupId}`}`"
               >
                 <Icon name="x" size="xs" />
               </button>
             </span>
           </div>
           <!-- 分组选择下拉 -->
-          <select
-            class="input"
-            @change="
-              (e) => {
-                const val = Number((e.target as HTMLSelectElement).value);
+          <Select
+            :model-value="''"
+            :placeholder="t('admin.groups.copyAccounts.selectPlaceholder')"
+            :aria-label="t('admin.groups.copyAccounts.selectPlaceholder')"
+            :disabled="submitting"
+            :options="copyAccountsGroupOptionsForEdit.map(option => ({ ...option, disabled: editForm.copy_accounts_from_group_ids.includes(option.value) }))"
+            @update:model-value="
+              (value) => {
+                const val = Number(value);
                 if (
                   val &&
                   !editForm.copy_accounts_from_group_ids.includes(val)
                 ) {
                   editForm.copy_accounts_from_group_ids.push(val);
                 }
-                (e.target as HTMLSelectElement).value = '';
               }
             "
-          >
-            <option value="">
-              {{ t("admin.groups.copyAccounts.selectPlaceholder") }}
-            </option>
-            <option
-              v-for="opt in copyAccountsGroupOptionsForEdit"
-              :key="opt.value"
-              :value="opt.value"
-              :disabled="
-                editForm.copy_accounts_from_group_ids.includes(opt.value)
-              "
-            >
-              {{ opt.label }}
-            </option>
-          </select>
+          />
           <p class="input-hint">
             {{ t("admin.groups.copyAccounts.hintEdit") }}
           </p>
@@ -2318,43 +2179,14 @@
               {{ t("admin.groups.form.exclusive") }}
             </label>
             <!-- Help Tooltip -->
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <!-- Tooltip Popover -->
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-72 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="mb-2 text-xs font-medium">
-                    {{ t("admin.groups.exclusiveTooltip.title") }}
-                  </p>
-                  <p class="mb-2 text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.exclusiveTooltip.description") }}
-                  </p>
-                  <div class="rounded bg-gray-800 p-2 dark:bg-surface-muted">
-                    <p class="text-xs leading-relaxed text-ink-muted">
-                      <span
-                        class="inline-flex items-center gap-1 text-primary-400"
-                        ><Icon name="lightbulb" size="xs" />
-                        {{ t("admin.groups.exclusiveTooltip.example") }}</span
-                      >
-                      {{ t("admin.groups.exclusiveTooltip.exampleContent") }}
-                    </p>
-                  </div>
-                  <!-- Arrow -->
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.exclusiveTooltip.title')" width-class="w-72">
+              <p class="mb-2 font-medium">{{ t('admin.groups.exclusiveTooltip.title') }}</p>
+              <p class="text-ink-muted">{{ t('admin.groups.exclusiveTooltip.description') }}</p>
+              <p class="mt-3 border-t border-line pt-2 text-ink-muted">
+                <span class="font-medium text-primary-600">{{ t('admin.groups.exclusiveTooltip.example') }}</span>
+                {{ t('admin.groups.exclusiveTooltip.exampleContent') }}
+              </p>
+            </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
             <Toggle :aria-label="t('admin.groups.form.exclusive')" v-model="editForm.is_exclusive" />
@@ -2380,6 +2212,7 @@
             }}</label>
             <Select
               v-model="editForm.subscription_type"
+              :aria-label="t('admin.groups.subscription.type')"
               :options="subscriptionTypeOptions"
               :disabled="true"
             />
@@ -2449,11 +2282,11 @@
           </div>
           <div
             v-if="editModelAllowlistState.enabled"
-            class="overflow-hidden rounded-lg border border-line bg-surface-muted/50 dark:border-line-strong dark:bg-surface/40"
+            class="min-w-0 border-y border-line"
           >
             <div
               v-if="!editModelAllowlistLoading && editModelAllowlistState.items.length > 0"
-              class="flex items-center justify-between gap-2 border-b border-line bg-surface-muted px-3 py-2 text-xs dark:border-line-strong dark:bg-surface"
+              class="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 text-xs"
             >
               <span class="text-ink-muted dark:text-ink-muted">
                 {{
@@ -2466,14 +2299,14 @@
               <div class="flex items-center gap-1.5">
                 <button
                   type="button"
-                  class="rounded px-2 py-1 font-medium text-primary-600 transition-colors hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
+                  class="btn btn-ghost btn-sm"
                   @click="selectAllModelAllowlistItems(editModelAllowlistState)"
                 >
                   {{ t("admin.groups.modelAllowlist.selectAll") }}
                 </button>
                 <button
                   type="button"
-                  class="rounded px-2 py-1 font-medium text-ink transition-colors hover:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-700"
+                  class="btn btn-ghost btn-sm"
                   @click="invertModelAllowlistSelection(editModelAllowlistState)"
                 >
                   {{ t("admin.groups.modelAllowlist.invertSelection") }}
@@ -2481,7 +2314,10 @@
               </div>
             </div>
             <div
-              class="max-h-64 space-y-2 overflow-y-auto p-2"
+              class="max-h-64 divide-y divide-line overflow-y-auto px-1 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
+              tabindex="0"
+              role="region"
+              :aria-label="t('admin.groups.modelAllowlist.title')"
             >
               <p v-if="editModelAllowlistLoading" class="text-xs text-ink-muted dark:text-ink-muted">
                 {{ t("admin.groups.modelAllowlist.loading") }}
@@ -2495,12 +2331,13 @@
               <div
                 v-for="(item, index) in editModelAllowlistState.items"
                 :key="item.id"
-                class="flex items-center gap-2 rounded border border-line bg-white px-3 py-2 dark:border-line-strong dark:bg-surface"
+                class="flex min-h-11 items-center gap-2 py-2"
               >
                 <input
                   v-model="item.selected"
                   type="checkbox"
-                  class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500"
+                  :aria-label="item.id"
+                  class="h-4 w-4 shrink-0 rounded border-line-strong accent-primary-600 focus:ring-primary-500"
                 />
                 <span class="min-w-0 flex-1 break-all text-sm text-ink dark:text-ink-muted">
                   {{ item.id }}
@@ -2514,7 +2351,8 @@
                 <button
                   type="button"
                   :disabled="index === 0"
-                  class="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink disabled:opacity-40 dark:hover:bg-dark-600 dark:hover:text-gray-200"
+                  class="btn btn-ghost btn-icon shrink-0"
+                  :aria-label="`${t('common.moveUp')} ${item.id}`"
                   @click="moveEditModelAllowlistItem(index, index - 1)"
                 >
                   <Icon name="arrowUp" size="sm" />
@@ -2522,7 +2360,8 @@
                 <button
                   type="button"
                   :disabled="index === editModelAllowlistState.items.length - 1"
-                  class="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink disabled:opacity-40 dark:hover:bg-dark-600 dark:hover:text-gray-200"
+                  class="btn btn-ghost btn-icon shrink-0"
+                  :aria-label="`${t('common.moveDown')} ${item.id}`"
                   @click="moveEditModelAllowlistItem(index, index + 1)"
                 >
                   <Icon name="arrowDown" size="sm" />
@@ -2535,12 +2374,13 @@
                   v-model="editAllowlistCustomEntry"
                   type="text"
                   :placeholder="t('admin.groups.modelAllowlist.customPlaceholder')"
-                  class="min-w-0 flex-1 rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-700 focus:border-primary-500 focus:outline-none dark:border-dark-500 dark:bg-dark-700 dark:text-gray-200"
+                  class="input min-w-0 flex-1"
+                  :aria-label="t('admin.groups.modelAllowlist.customPlaceholder')"
                   @keydown.enter.prevent="submitEditAllowlistCustomEntry"
                 />
                 <button
                   type="button"
-                  class="rounded bg-primary-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-700"
+                  class="btn btn-ghost btn-sm shrink-0"
                   @click="submitEditAllowlistCustomEntry"
                 >
                   {{ t("admin.groups.modelAllowlist.addCustom") }}
@@ -2854,6 +2694,11 @@
         </div>
 
         <!-- 高峰时段倍率配置（仅订阅类型分组） -->
+        <MiniMaxH3VideoPricing
+          v-if="editForm.platform === 'minimax'"
+          v-model="editForm.video_model_prices"
+          :multiplier="editForm.video_rate_independent ? editForm.video_rate_multiplier : editForm.rate_multiplier"
+        />
         <div v-if="editForm.subscription_type === 'subscription'" class="border-t pt-4">
           <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
             <label class="flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
@@ -2957,28 +2802,7 @@
               {{ t("admin.groups.supportedScopes.title") }}
             </label>
             <!-- Help Tooltip -->
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-72 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.supportedScopes.tooltip") }}
-                  </p>
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.supportedScopes.tooltip')" width-class="w-72" />
           </div>
           <div class="space-y-2">
             <label class="flex items-center gap-2 cursor-pointer">
@@ -3030,28 +2854,7 @@
             <label class="text-sm font-medium text-ink dark:text-ink-muted">
               {{ t("admin.groups.mcpXml.title") }}
             </label>
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-72 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.mcpXml.tooltip") }}
-                  </p>
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.mcpXml.tooltip')" width-class="w-72" />
           </div>
           <div class="flex items-center gap-3">
             <Toggle :aria-label="t('admin.groups.mcpXml.title')" v-model="editForm.mcp_xml_inject" />
@@ -3072,28 +2875,7 @@
               {{ t("admin.groups.claudeCode.title") }}
             </label>
             <!-- Help Tooltip -->
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-72 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.claudeCode.tooltip") }}
-                  </p>
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.claudeCode.tooltip')" width-class="w-72" />
           </div>
           <div class="flex items-center gap-3">
             <Toggle :aria-label="t('admin.groups.claudeCode.title')" v-model="editForm.claude_code_only" />
@@ -3166,10 +2948,15 @@
           :account-names="editCodexManifestAccountNames"
         />
 
+        <GroupAntiDistillationPanel
+          v-if="editForm.platform === 'openai' && editingGroup"
+          :group-id="editingGroup.id"
+        />
+
 
         <div class="border-t border-line pt-4 mt-4 dark:border-line-strong">
           <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 basis-72">
               <h4 class="text-sm font-medium text-ink dark:text-ink-muted">{{ t("admin.groups.modelPricing.title") }}</h4>
               <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t("admin.groups.modelPricing.description") }}</p>
             </div>
@@ -3346,13 +3133,13 @@
             class="mt-3"
           >
             <div
-              class="relative overflow-hidden rounded-xl border border-line bg-white shadow-sm dark:border-line-strong dark:bg-surface"
+              class="space-y-3"
             >
               <div
-                class="border-b border-line bg-surface-muted/80 px-4 py-3 dark:border-line dark:bg-surface-muted/50"
+                class="py-2"
               >
                 <div class="flex items-center gap-2">
-                  <div class="h-2 w-2 rounded-full bg-blue-500"></div>
+                  <Icon name="link" size="sm" class="text-primary-500" />
                   <label
                     class="text-sm font-medium text-ink-strong dark:text-white"
                     >{{
@@ -3364,7 +3151,7 @@
                   {{ t("admin.groups.openaiMessages.familyMappingHint") }}
                 </p>
               </div>
-              <div class="p-4">
+              <div>
                 <div class="grid gap-4 md:grid-cols-3">
                   <div>
                     <label class="input-label">{{
@@ -3410,10 +3197,10 @@
             </div>
 
             <div
-              class="mt-5 relative overflow-hidden rounded-xl border border-primary-200 bg-white shadow-sm dark:border-primary-900/50 dark:bg-surface"
+              class="mt-5 space-y-3 border-t border-line pt-4"
             >
               <div
-                class="border-b border-primary-100 bg-primary-50/80 px-4 py-3 dark:border-primary-900/40 dark:bg-primary-900/20"
+                class="py-2"
               >
                 <div class="flex items-start justify-between gap-3">
                   <div>
@@ -3435,10 +3222,10 @@
                 </div>
               </div>
 
-              <div class="p-4 bg-surface-muted/30 dark:bg-surface/30">
+              <div>
                 <div
                   v-if="editForm.exact_model_mappings.length === 0"
-                  class="flex items-center justify-between gap-3 rounded-xl border-2 border-dashed border-primary-200 bg-white px-5 py-4 text-sm text-primary-700 transition-colors hover:border-primary-300 dark:border-primary-900/40 dark:bg-surface dark:text-primary-300 dark:hover:border-primary-800"
+                  class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm text-ink-muted"
                 >
                   <span>{{
                     t("admin.groups.openaiMessages.noExactMappings")
@@ -3446,7 +3233,7 @@
                   <button
                     type="button"
                     @click="addEditMessagesDispatchMapping"
-                    class="flex items-center gap-1.5 text-sm font-medium text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+                    class="btn btn-secondary shrink-0"
                   >
                     <Icon name="plus" size="sm" />
                     {{ t("admin.groups.openaiMessages.addExactMapping") }}
@@ -3457,11 +3244,11 @@
                   <div
                     v-for="row in editForm.exact_model_mappings"
                     :key="getEditMessagesDispatchRowKey(row)"
-                    class="group relative rounded-xl border border-line bg-white p-4 shadow-sm transition-all hover:border-primary-300 hover:shadow-md dark:border-line-strong dark:bg-surface-muted dark:hover:border-primary-700"
+                    class="group border-b border-line py-4"
                   >
                     <div class="flex items-center gap-4">
                       <div
-                        class="grid flex-1 gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-start"
+                        class="grid min-w-0 flex-1 gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-start"
                       >
                         <div>
                           <label class="input-label">{{
@@ -3506,7 +3293,7 @@
                       <button
                         type="button"
                         @click="removeEditMessagesDispatchMapping(row)"
-                        class="mt-6 flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                        class="btn btn-ghost btn-icon mt-6 shrink-0 text-danger"
                         :title="
                           t('admin.groups.openaiMessages.removeExactMapping')
                         "
@@ -3519,7 +3306,7 @@
                   <button
                     type="button"
                     @click="addEditMessagesDispatchMapping"
-                    class="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line-strong bg-white py-3 text-sm font-medium text-ink-muted transition-all hover:border-primary-300 hover:bg-primary-50/50 hover:text-primary-600 dark:border-line-strong dark:bg-surface dark:text-ink-muted dark:hover:border-primary-800 dark:hover:bg-primary-900/20 dark:hover:text-primary-400"
+                    class="btn btn-secondary"
                   >
                     <Icon name="plus" size="sm" />
                     {{ t("admin.groups.openaiMessages.addExactMapping") }}
@@ -3606,28 +3393,7 @@
               {{ t("admin.groups.modelRouting.title") }}
             </label>
             <!-- Help Tooltip -->
-            <div class="group relative inline-flex">
-              <Icon
-                name="questionCircle"
-                size="sm"
-                :stroke-width="2"
-                class="cursor-help text-ink-muted transition-colors hover:text-primary-500 dark:text-ink-muted dark:hover:text-primary-400"
-              />
-              <div
-                class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 w-80 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:opacity-100"
-              >
-                <div
-                  class="rounded-lg bg-gray-900 p-3 text-white shadow-lg dark:bg-surface"
-                >
-                  <p class="text-xs leading-relaxed text-ink-muted">
-                    {{ t("admin.groups.modelRouting.tooltip") }}
-                  </p>
-                  <div
-                    class="absolute -bottom-1.5 left-3 h-3 w-3 rotate-45 bg-gray-900 dark:bg-surface"
-                  ></div>
-                </div>
-              </div>
-            </div>
+            <HelpTooltip :content="t('admin.groups.modelRouting.tooltip')" width-class="w-72" />
           </div>
           <!-- 启用开关 -->
           <div class="flex items-center gap-3 mb-3">
@@ -3654,7 +3420,7 @@
             <div
               v-for="rule in editModelRoutingRules"
               :key="getEditRuleRenderKey(rule)"
-              class="rounded-lg border border-line p-3 dark:border-line-strong"
+              class="min-w-0 border-b border-line pb-4 last:border-b-0"
             >
               <div class="flex items-start gap-3">
                 <div class="flex-1 space-y-2">
@@ -3683,13 +3449,14 @@
                       <span
                         v-for="account in rule.accounts"
                         :key="account.id"
-                        class="inline-flex items-center gap-1 rounded-full bg-primary-100 px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
+                        class="inline-flex max-w-full items-center gap-1 rounded bg-primary-50 py-1 pl-2 pr-1 text-xs font-medium text-primary-700 dark:bg-primary-900/20 dark:text-primary-300"
                       >
-                        {{ account.name }}
+                        <span class="min-w-0 break-words">{{ account.name }}</span>
                         <button
                           type="button"
+                          :aria-label="`${t('common.remove')} ${account.name}`"
                           @click="removeSelectedAccount(rule, account.id, true)"
-                          class="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200"
+                          class="btn btn-ghost btn-icon btn-sm shrink-0"
                         >
                           <Icon name="x" size="xs" />
                         </button>
@@ -3718,7 +3485,7 @@
                           accountSearchResults[getEditRuleSearchKey(rule)]
                             ?.length > 0
                         "
-                        class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-white shadow-lg dark:border-line-strong dark:bg-surface"
+                        class="workspace-options absolute z-50 mt-1 max-h-48 w-full overflow-auto"
                       >
                         <button
                           v-for="account in accountSearchResults[
@@ -3727,7 +3494,7 @@
                           :key="account.id"
                           type="button"
                           @click="selectAccount(rule, account, true)"
-                          class="w-full px-3 py-2 text-left text-sm hover:bg-surface-muted dark:hover:bg-dark-700"
+                          class="workspace-option w-full text-left text-sm text-ink disabled:cursor-not-allowed"
                           :class="{
                             'opacity-50': rule.accounts.some(
                               (a) => a.id === account.id,
@@ -3752,7 +3519,8 @@
                 <button
                   type="button"
                   @click="removeEditRoutingRule(rule)"
-                  class="mt-5 p-1.5 text-ink-muted hover:text-red-500 transition-colors"
+                  class="btn btn-ghost btn-icon mt-5 text-danger"
+                  :aria-label="t('admin.groups.modelRouting.removeRule')"
                   :title="t('admin.groups.modelRouting.removeRule')"
                 >
                   <Icon name="trash" size="sm" />
@@ -3765,7 +3533,7 @@
             v-if="editForm.model_routing_enabled"
             type="button"
             @click="addEditRoutingRule"
-            class="mt-3 flex items-center gap-1.5 text-sm text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+            class="btn btn-ghost mt-3"
           >
             <Icon name="plus" size="sm" />
             {{ t("admin.groups.modelRouting.addRule") }}
@@ -3818,6 +3586,18 @@
 
     <!-- Delete Confirmation Dialog -->
     <ConfirmDialog
+      :show="!!compositeDeleteTarget"
+      :title="t('common.delete')"
+      :message="t('admin.groups.compositeRoutes.deleteConfirm')"
+      :pending="compositeDeleting"
+      danger
+      @confirm="confirmDeleteCompositeRoute"
+      @cancel="compositeDeleteTarget = null"
+    >
+      <p class="break-all font-mono text-sm text-ink-muted">{{ compositeDeleteTarget?.route.public_model }}</p>
+      <p v-if="compositeDeleteError" role="alert" class="text-sm text-red-600 dark:text-red-300">{{ compositeDeleteError }}</p>
+    </ConfirmDialog>
+    <ConfirmDialog
       :show="showDeleteDialog"
       :title="t('admin.groups.deleteGroup')"
       :message="deleteConfirmMessage"
@@ -3853,18 +3633,20 @@
         <VueDraggable
           v-model="sortableGroups"
           :animation="200"
-          class="space-y-2"
+          :disabled="sortSubmitting"
+          handle=".group-sort-handle"
+          class="divide-y divide-line"
         >
           <div
-            v-for="group in sortableGroups"
+            v-for="(group, index) in sortableGroups"
             :key="group.id"
-            class="flex cursor-grab items-center gap-3 rounded-lg border border-line bg-white p-3 transition-shadow hover:shadow-md active:cursor-grabbing dark:border-line-strong dark:bg-surface-muted"
+            class="flex min-w-0 items-center gap-3 py-3"
           >
-            <div class="text-ink-muted">
+            <div class="group-sort-handle cursor-grab text-ink-muted active:cursor-grabbing">
               <Icon name="menu" size="md" />
             </div>
-            <div class="flex-1">
-              <div class="font-medium text-ink-strong dark:text-white">
+            <div class="min-w-0 flex-1">
+              <div class="break-words font-medium text-ink-strong dark:text-white">
                 {{ group.name }}
               </div>
               <div class="text-xs text-ink-muted dark:text-ink-muted">
@@ -3896,7 +3678,11 @@
                 </span>
               </div>
             </div>
-            <div class="text-sm text-ink-muted">#{{ group.id }}</div>
+            <div class="shrink-0 text-xs tabular-nums text-ink-muted">#{{ group.id }}</div>
+            <div class="flex shrink-0 gap-1">
+              <button type="button" class="btn btn-ghost btn-icon btn-sm" :aria-label="`${t('common.moveUp')} ${group.name}`" :disabled="sortSubmitting || index === 0" @click="moveSortableGroup(index, -1)"><Icon name="chevronUp" size="sm" /></button>
+              <button type="button" class="btn btn-ghost btn-icon btn-sm" :aria-label="`${t('common.moveDown')} ${group.name}`" :disabled="sortSubmitting || index === sortableGroups.length - 1" @click="moveSortableGroup(index, 1)"><Icon name="chevronDown" size="sm" /></button>
+            </div>
           </div>
         </VueDraggable>
       </div>
@@ -3962,8 +3748,9 @@
             </h3>
             <button
               type="button"
-              class="btn btn-secondary btn-sm"
+              class="btn btn-ghost btn-sm btn-icon"
               :disabled="compositeRoutesLoading"
+              :aria-label="t('common.refresh')"
               @click="loadCompositeRoutes"
             >
               <Icon
@@ -3975,7 +3762,7 @@
           </div>
 
           <div
-            class="overflow-hidden rounded-lg border border-line dark:border-line-strong"
+            class="min-w-0 border-y border-line"
           >
             <div
               v-if="compositeRoutesLoading"
@@ -3989,7 +3776,7 @@
             >
               {{ t("admin.groups.compositeRoutes.empty") }}
             </div>
-            <div v-else class="overflow-x-auto">
+            <div v-else class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500" tabindex="0" role="region" :aria-label="t('admin.groups.compositeRoutes.routes')">
               <table class="min-w-full divide-y divide-line text-sm dark:divide-line-strong">
                 <thead class="bg-surface-muted text-left text-xs font-medium uppercase tracking-wide text-ink-muted dark:bg-surface dark:text-ink-muted">
                   <tr>
@@ -4051,7 +3838,8 @@
                       <div class="flex justify-end gap-1">
                         <button
                           type="button"
-                          class="rounded p-1.5 text-ink-muted hover:bg-surface-muted hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                          class="btn btn-ghost btn-sm btn-icon"
+                          :aria-label="t('common.edit')"
                           :title="t('common.edit')"
                           @click="editCompositeRoute(route)"
                         >
@@ -4059,7 +3847,8 @@
                         </button>
                         <button
                           type="button"
-                          class="rounded p-1.5 text-ink-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                          class="btn btn-ghost btn-icon text-danger"
+                          :aria-label="t('common.delete')"
                           :title="t('common.delete')"
                           @click="deleteCompositeRoute(route)"
                         >
@@ -4074,9 +3863,9 @@
           </div>
         </section>
 
-        <section class="space-y-5">
+        <section class="min-w-0 space-y-5">
           <form class="space-y-3" @submit.prevent="saveCompositeRoute">
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
               <h3 class="text-sm font-semibold text-ink-strong dark:text-white">
                 {{
                   compositeRouteEditingId
@@ -4087,7 +3876,7 @@
               <button
                 v-if="compositeRouteEditingId"
                 type="button"
-                class="text-xs font-medium text-ink-muted hover:text-ink dark:text-ink-muted dark:hover:text-gray-200"
+                class="btn btn-ghost btn-sm"
                 @click="resetCompositeRouteForm"
               >
                 {{ t("common.cancel") }}
@@ -4095,11 +3884,12 @@
             </div>
 
             <div>
-              <label class="input-label">{{
+              <label for="composite-public-model" class="input-label">{{
                 t("admin.groups.compositeRoutes.publicModel")
               }}</label>
               <input
                 v-model.trim="compositeRouteForm.public_model"
+                id="composite-public-model"
                 type="text"
                 class="input"
                 required
@@ -4114,6 +3904,7 @@
                 }}</label>
                 <Select
                   v-model="compositeRouteForm.match_type"
+                  :aria-label="t('admin.groups.compositeRoutes.matchType')"
                   :options="compositeRouteMatchOptions"
                 />
               </div>
@@ -4123,6 +3914,7 @@
                 }}</label>
                 <Select
                   v-model="compositeRouteForm.endpoint"
+                  :aria-label="t('admin.groups.compositeRoutes.endpoint')"
                   :options="compositeRouteEndpointOptions"
                 />
               </div>
@@ -4135,15 +3927,17 @@
                 }}</label>
                 <Select
                   v-model="compositeRouteForm.target_platform"
+                  :aria-label="t('admin.groups.compositeRoutes.targetPlatform')"
                   :options="compositeRoutePlatformOptions"
                 />
               </div>
               <div>
-                <label class="input-label">{{
+                <label for="composite-priority" class="input-label">{{
                   t("admin.groups.compositeRoutes.priority")
                 }}</label>
                 <input
                   v-model.number="compositeRouteForm.priority"
+                  id="composite-priority"
                   type="number"
                   min="1"
                   step="1"
@@ -4153,11 +3947,12 @@
             </div>
 
             <div>
-              <label class="input-label">{{
+              <label for="composite-upstream-model" class="input-label">{{
                 t("admin.groups.compositeRoutes.upstreamModel")
               }}</label>
               <input
                 v-model.trim="compositeRouteForm.upstream_model"
+                id="composite-upstream-model"
                 type="text"
                 class="input"
                 placeholder="gpt-5"
@@ -4168,17 +3963,18 @@
             </div>
 
             <div>
-              <label class="input-label">{{
+              <label for="composite-notes" class="input-label">{{
                 t("admin.groups.compositeRoutes.notes")
               }}</label>
               <textarea
                 v-model.trim="compositeRouteForm.notes"
+                id="composite-notes"
                 rows="2"
                 class="input"
               ></textarea>
             </div>
 
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
               <label class="flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
                 <input
                   v-model="compositeRouteForm.enabled"
@@ -4210,6 +4006,7 @@
             <div class="space-y-3">
               <input
                 v-model.trim="compositePreviewModel"
+                :aria-label="t('admin.groups.compositeRoutes.publicModel')"
                 type="text"
                 class="input"
                 placeholder="openrouter/gpt-5"
@@ -4218,12 +4015,15 @@
               <div class="flex gap-2">
                 <Select
                   v-model="compositePreviewEndpoint"
+                  :aria-label="t('admin.groups.compositeRoutes.endpoint')"
                   :options="compositeRouteEndpointOptions"
                   class="min-w-0 flex-1"
                 />
                 <button
                   type="button"
-                  class="btn btn-secondary"
+                  class="btn btn-ghost btn-icon shrink-0"
+                  :aria-label="t('admin.groups.compositeRoutes.preview')"
+                  :title="t('admin.groups.compositeRoutes.preview')"
                   :disabled="compositePreviewLoading || !compositePreviewModel"
                   @click="previewCompositeRoute"
                 >
@@ -4233,9 +4033,9 @@
 
               <div
                 v-if="compositePreviewDecision"
-                class="rounded-lg border border-line bg-surface-muted p-3 text-sm dark:border-line-strong dark:bg-surface"
+                class="border-l-2 border-primary-300 py-2 pl-3 text-sm"
               >
-                <div class="mb-2 flex items-center gap-2">
+                <div class="mb-2 flex flex-wrap items-center gap-2">
                   <span
                     :class="[
                       'badge',
@@ -4288,10 +4088,10 @@
       </div>
 
       <template #footer>
-        <div class="flex justify-end pt-4">
+        <div class="flex justify-end">
           <button
             type="button"
-            class="btn btn-secondary"
+            class="btn btn-ghost"
             @click="closeCompositeRoutesModal"
           >
             {{ t("common.close") }}
@@ -4354,12 +4154,15 @@ import Select from "@/components/common/Select.vue";
 import PlatformIcon from "@/components/common/PlatformIcon.vue";
 import { platformLabel } from "@/utils/platformColors";
 import Icon from "@/components/icons/Icon.vue";
+import HelpTooltip from "@/components/common/HelpTooltip.vue";
+import RowActions from "@/components/common/RowActions.vue";
 import GroupI18nField from "@/components/admin/group/GroupI18nField.vue";
 import GroupRateMultipliersModal from "@/components/admin/group/GroupRateMultipliersModal.vue";
 import GroupRPMOverridesModal from "@/components/admin/group/GroupRPMOverridesModal.vue";
 import GroupCapacityBadge from "@/components/common/GroupCapacityBadge.vue";
 import ReasoningEffortPolicyFields from "@/components/admin/group/ReasoningEffortPolicyFields.vue";
 import CodexManifestAccountsField from "@/components/admin/group/CodexManifestAccountsField.vue";
+import GroupAntiDistillationPanel from "@/components/admin/group/GroupAntiDistillationPanel.vue";
 import PricingEntryCard from "@/components/admin/channel/PricingEntryCard.vue";
 import type { PricingFormEntry } from "@/components/admin/channel/types";
 import {
@@ -4434,6 +4237,7 @@ import {
   serializeVideoModelPrices,
   videoModelPriceFamilyRows,
 } from "./groupsVideoModelPricing";
+import MiniMaxH3VideoPricing from "./MiniMaxH3VideoPricing.vue";
 
 const supportsLivePlatform = (platform: string): boolean =>
   platform === "openai" || platform === "composite";
@@ -4922,6 +4726,9 @@ const compositeRoutes = ref<CompositeModelRoute[]>([]);
 const compositeRoutesLoading = ref(false);
 const compositeRouteSaving = ref(false);
 const compositeRouteEditingId = ref<number | null>(null);
+const compositeDeleteTarget = ref<{ groupID: number; route: CompositeModelRoute } | null>(null);
+const compositeDeleting = ref(false);
+const compositeDeleteError = ref('');
 const compositePreviewModel = ref("");
 const compositePreviewEndpoint = ref<CompositeRouteEndpoint>("any");
 const compositePreviewLoading = ref(false);
@@ -6621,6 +6428,8 @@ const handleCompositeRoutes = async (group: AdminGroup) => {
 };
 
 const closeCompositeRoutesModal = () => {
+  if (compositeDeleting.value) return;
+  compositeDeleteTarget.value = null;
   showCompositeRoutesModal.value = false;
   compositeRoutesGroup.value = null;
   compositeRoutes.value = [];
@@ -6677,26 +6486,37 @@ const saveCompositeRoute = async () => {
   }
 };
 
-const deleteCompositeRoute = async (route: CompositeModelRoute) => {
-  if (!compositeRoutesGroup.value) return;
-  if (!window.confirm(t("admin.groups.compositeRoutes.deleteConfirm"))) return;
+const deleteCompositeRoute = (route: CompositeModelRoute) => {
+  if (!compositeRoutesGroup.value || compositeDeleting.value) return;
+  compositeDeleteError.value = '';
+  compositeDeleteTarget.value = { groupID: compositeRoutesGroup.value.id, route };
+};
+const confirmDeleteCompositeRoute = async () => {
+  const target = compositeDeleteTarget.value;
+  if (!target || compositeDeleting.value) return;
+  const { route, groupID } = target;
+  compositeDeleting.value = true;
+  compositeDeleteError.value = '';
   try {
     await adminAPI.groups.deleteCompositeRoute(
-      compositeRoutesGroup.value.id,
+      groupID,
       route.id,
     );
+    compositeDeleteTarget.value = null;
     if (compositeRouteEditingId.value === route.id) {
       resetCompositeRouteForm();
     }
     appStore.showSuccess(t("admin.groups.compositeRoutes.routeDeleted"));
     await loadCompositeRoutes();
   } catch (error: any) {
-    appStore.showError(
+    compositeDeleteError.value = (
       error.response?.data?.detail ||
         error.response?.data?.message ||
-        t("admin.groups.compositeRoutes.failedToDelete"),
+        t("admin.groups.compositeRoutes.failedToDelete")
     );
     console.error("Error deleting composite route:", error);
+  } finally {
+    compositeDeleting.value = false;
   }
 };
 
@@ -6946,6 +6766,16 @@ const closeSortModal = () => {
 };
 
 // 保存排序
+function moveSortableGroup(index: number, direction: -1 | 1) {
+  const target = index + direction;
+  if (sortSubmitting.value || target < 0 || target >= sortableGroups.value.length) return;
+  const next = [...sortableGroups.value];
+  const item = next.splice(index, 1)[0];
+  if (!item) return;
+  next.splice(target, 0, item);
+  sortableGroups.value = next;
+}
+
 const saveSortOrder = async () => {
   sortSubmitting.value = true;
   try {

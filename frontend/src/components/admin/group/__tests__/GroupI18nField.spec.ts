@@ -64,6 +64,7 @@ describe('GroupI18nField', () => {
     expect(labelRow.contains(trigger(wrapper).element)).toBe(true)
     expect(labelRow.contains(wrapper.get('input').element)).toBe(false)
     expect(wrapper.findAll('input')).toHaveLength(1)
+    expect(wrapper.get('label').attributes('for')).toBe(wrapper.get('input').attributes('id'))
   })
 
   it('starts on the default content', async () => {
@@ -87,6 +88,7 @@ describe('GroupI18nField', () => {
 
     await trigger(wrapper).trigger('click')
 
+    expect(menuItems(wrapper).every(item => item.classes().includes('workspace-option'))).toBe(true)
     expect(menuItems(wrapper).map((item) => [item.attributes('data-locale'), item.text()])).toEqual([
       ['default', 'admin.groups.i18nField.default'],
       ['en', 'admin.groups.i18nField.edit:English'],
@@ -192,6 +194,21 @@ describe('GroupI18nField', () => {
     document.body.click()
     await wrapper.vm.$nextTick()
 
+    expect(menuItems(wrapper)).toHaveLength(0)
+  })
+
+  it('preserves caller IDs and dismisses the menu with Escape or focus leaving', async () => {
+    const { wrapper } = mountField({ text: 'Standard', i18n: {} }, { id: 'group-name' })
+    expect(wrapper.get('label').attributes('for')).toBe('group-name')
+    expect(wrapper.get('input').attributes('id')).toBe('group-name')
+    await trigger(wrapper).trigger('click')
+    expect(wrapper.get('[role="group"]').attributes('id')).toBe(trigger(wrapper).attributes('aria-controls'))
+    expect(wrapper.get('button[data-locale="default"]').attributes('aria-pressed')).toBe('true')
+    await wrapper.get('button[data-locale="en"]').trigger('keydown', { key: 'Escape' })
+    expect(menuItems(wrapper)).toHaveLength(0)
+    expect(document.activeElement).toBe(trigger(wrapper).element)
+    await trigger(wrapper).trigger('click')
+    await trigger(wrapper).trigger('focusout', { relatedTarget: wrapper.get('input').element })
     expect(menuItems(wrapper)).toHaveLength(0)
   })
 })

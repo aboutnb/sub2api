@@ -1,39 +1,43 @@
 <template>
   <button
+    ref="importTriggerRef"
     type="button"
-    class="rounded-lg bg-primary-50 px-3 py-1 text-xs text-primary-700 transition-colors hover:bg-primary-100 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50"
+    class="btn btn-ghost btn-sm"
+    :aria-expanded="showImportPanel"
+    :aria-controls="showImportPanel ? importPanelId : undefined"
     @click="toggleImportPanel"
   >
     {{ t('admin.accounts.headerOverride.importJson') }}
   </button>
   <button
     type="button"
-    class="rounded-lg bg-primary-50 px-3 py-1 text-xs text-primary-700 transition-colors hover:bg-primary-100 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50"
+    class="btn btn-ghost btn-sm"
     :disabled="!hasNamedRows"
     @click="copyAsJson"
   >
     {{ t('admin.accounts.headerOverride.copyJson') }}
   </button>
 
-  <div v-if="showImportPanel" ref="importPanelRef" class="w-full space-y-2">
+  <div v-if="showImportPanel" :id="importPanelId" ref="importPanelRef" class="w-full min-w-0 space-y-2" @keydown.esc.stop="closeImportPanel">
     <textarea
       ref="importTextareaRef"
       v-model="importText"
       rows="5"
       class="input font-mono text-xs"
+      :aria-label="t('admin.accounts.headerOverride.importJson')"
       :placeholder="IMPORT_JSON_PLACEHOLDER"
     ></textarea>
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-2">
       <button
         type="button"
-        class="rounded-lg bg-primary-600 px-3 py-1 text-xs text-white transition-colors hover:bg-primary-700"
+        class="btn btn-primary btn-sm"
         @click="applyImport"
       >
         {{ t('admin.accounts.headerOverride.importJsonApply') }}
       </button>
       <button
         type="button"
-        class="rounded-lg bg-surface-muted px-3 py-1 text-xs text-ink transition-colors hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500"
+        class="btn btn-ghost btn-sm"
         @click="closeImportPanel"
       >
         {{ t('admin.accounts.headerOverride.importJsonCancel') }}
@@ -46,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
@@ -73,6 +77,8 @@ const { copyToClipboard } = useClipboard()
 const IMPORT_JSON_PLACEHOLDER = '{"user-agent": "my-client/1.0", "x-relay-token": "..."}'
 
 const showImportPanel = ref(false)
+const importPanelId = useId()
+const importTriggerRef = ref<HTMLButtonElement | null>(null)
 const importText = ref('')
 const importPanelRef = ref<HTMLElement | null>(null)
 const importTextareaRef = ref<HTMLTextAreaElement | null>(null)
@@ -92,6 +98,7 @@ const toggleImportPanel = async () => {
 const closeImportPanel = () => {
   showImportPanel.value = false
   importText.value = ''
+  importTriggerRef.value?.focus()
 }
 
 const applyImport = () => {

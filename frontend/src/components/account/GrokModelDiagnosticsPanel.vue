@@ -1,7 +1,7 @@
 <template>
   <section
     data-testid="grok-model-diagnostics"
-    class="min-w-0 max-w-full overflow-hidden rounded-xl border border-gray-200 bg-white text-sm text-gray-700 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200"
+    class="min-w-0 max-w-full overflow-hidden text-sm text-gray-700 dark:text-gray-200"
   >
     <div
       data-testid="grok-diagnostics-summary"
@@ -50,7 +50,7 @@
 
     <div
       v-if="showFailureNotice || showFallbackNotice || showStateNotice || showPreviousValid"
-      class="mx-4 mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+      class="mx-4 mb-3 border-l-2 border-amber-400 px-3 py-2 text-xs text-amber-800 dark:border-amber-500 dark:text-amber-200"
     >
       <p v-if="showFailureNotice" class="flex items-start gap-2">
         <Icon name="exclamationTriangle" size="xs" aria-hidden="true" class="mt-0.5 shrink-0" />
@@ -68,7 +68,7 @@
 
     <div
       v-if="missingMappings.length > 0"
-      class="mx-4 mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+      class="mx-4 mb-3 border-l-2 border-amber-400 px-3 py-2 text-xs text-amber-800 dark:border-amber-500 dark:text-amber-200"
     >
       <p data-testid="grok-diagnostics-missing-summary" class="flex items-start gap-2">
         <Icon name="exclamationTriangle" size="xs" aria-hidden="true" class="mt-0.5 shrink-0" />
@@ -78,7 +78,7 @@
       <button
         type="button"
         data-testid="grok-diagnostics-difference-toggle"
-        class="mt-2 inline-flex items-center gap-1 font-medium"
+        class="btn btn-ghost mt-2"
         :aria-expanded="differencesOpen"
         :aria-controls="differencesId"
         @click="differencesOpen = !differencesOpen"
@@ -115,7 +115,7 @@
       <button
         type="button"
         data-testid="grok-diagnostics-details-toggle"
-        class="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-gray-800 dark:text-gray-100"
+        class="btn btn-ghost w-full justify-start text-left"
         :aria-expanded="detailsOpen"
         :aria-controls="detailsId"
         @click="detailsOpen = !detailsOpen"

@@ -1,21 +1,21 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.promptAudit.events.detailTitle')" width="extra-wide" @close="$emit('close')">
     <div v-if="loading" class="py-12 text-center text-sm text-ink-muted" aria-busy="true">{{ t('common.loading') }}</div>
-    <div v-else-if="event" class="flex flex-col">
-      <div class="flex flex-wrap gap-2 border-b border-line pb-3 dark:border-line" role="tablist">
-        <button v-for="tab in tabs" :key="tab" type="button" role="tab" :aria-selected="activeTab === tab" class="rounded-md px-3 py-1.5 text-sm" :class="activeTab === tab ? 'bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300' : 'text-ink dark:text-ink'" @click="activeTab = tab">
+    <div v-else-if="event" class="event-detail flex min-w-0 flex-col">
+      <div class="tabs flex flex-wrap gap-2" role="tablist" :aria-label="t('admin.promptAudit.events.detailTitle')">
+        <button v-for="tab in tabs" :key="tab" type="button" role="tab" :aria-selected="activeTab === tab" class="tab" :class="{ 'tab-active': activeTab === tab }" @click="activeTab = tab">
           {{ t(`admin.promptAudit.events.tabs.${tab}`) }}
         </button>
       </div>
 
       <!-- Fixed panel height so switching tabs does not resize the dialog -->
-      <div class="mt-5 h-[min(62vh,36rem)] overflow-y-auto" data-test="event-detail-tab-panel">
+      <div class="mt-5 h-[min(62vh,36rem)] min-w-0 overflow-y-auto" data-test="event-detail-tab-panel">
         <div v-show="activeTab === 'summary'" class="grid gap-5 lg:grid-cols-2" role="tabpanel">
           <div>
             <h4 class="text-sm font-medium text-ink-strong dark:text-white">{{ t('admin.promptAudit.events.promptFull') }}</h4>
-            <pre class="mt-2 max-h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-muted p-4 text-sm text-ink dark:bg-canvas dark:text-ink-strong" data-test="summary-prompt-full">{{ displayPrompt(event) }}</pre>
+            <pre class="mt-2 max-h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap break-words bg-surface-muted p-4 text-sm text-ink dark:bg-canvas dark:text-ink-strong" role="region" tabindex="0" :aria-label="t('admin.promptAudit.events.promptFull')" data-test="summary-prompt-full">{{ displayPrompt(event) }}</pre>
           </div>
-          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dl class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
             <dt class="text-ink-muted">{{ t('admin.promptAudit.events.decision') }}</dt><dd class="font-medium text-ink-strong dark:text-white">{{ formatDecisionAction(event.decision, event.action) }}</dd>
             <dt class="text-ink-muted">{{ t('admin.promptAudit.events.user') }}</dt><dd>{{ event.snapshot.username || '—' }}</dd>
             <dt class="text-ink-muted">{{ t('admin.promptAudit.events.email') }}</dt><dd>{{ event.snapshot.user_email || '—' }}</dd>
@@ -31,12 +31,12 @@
             <section data-test="risk-prompt-preview">
               <h4 class="text-sm font-medium text-ink-strong dark:text-white">{{ t('admin.promptAudit.events.promptFull') }}</h4>
               <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.promptAudit.events.promptFullHint') }}</p>
-              <pre class="mt-2 h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-muted p-4 text-sm text-ink dark:bg-canvas dark:text-ink-strong" data-test="risk-prompt-full">{{ displayPrompt(event) }}</pre>
+              <pre class="mt-2 h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap break-words bg-surface-muted p-4 text-sm text-ink dark:bg-canvas dark:text-ink-strong" role="region" tabindex="0" :aria-label="t('admin.promptAudit.events.promptFull')" data-test="risk-prompt-full">{{ displayPrompt(event) }}</pre>
             </section>
             <section data-test="risk-guard-return">
               <h4 class="text-sm font-medium text-ink-strong dark:text-white">{{ t('admin.promptAudit.events.guardReturn') }}</h4>
               <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.promptAudit.events.guardReturnHint') }}</p>
-              <pre class="mt-2 h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-muted p-4 font-mono text-xs text-ink dark:bg-canvas dark:text-ink-strong">{{ formatGuardReturn(event) }}</pre>
+              <pre class="mt-2 h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap break-words bg-surface-muted p-4 font-mono text-xs text-ink dark:bg-canvas dark:text-ink-strong" role="region" tabindex="0" :aria-label="t('admin.promptAudit.events.guardReturn')">{{ formatGuardReturn(event) }}</pre>
             </section>
           </div>
 
@@ -154,3 +154,12 @@ function issueAction(issue: PromptIssueSummary): string {
   return ACTIONS.has(issue.action) ? t(`admin.promptAudit.actions.${issue.action}`) : issue.action_label || issue.action
 }
 </script>
+
+<style scoped>
+.event-detail .grid > *,
+.event-detail dd { min-width: 0; overflow-wrap: anywhere; }
+.event-detail pre:focus-visible {
+  outline: 2px solid var(--av-color-focus-ring);
+  outline-offset: 2px;
+}
+</style>

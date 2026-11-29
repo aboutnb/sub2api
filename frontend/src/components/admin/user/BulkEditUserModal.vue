@@ -3,9 +3,10 @@
     :show="show"
     :title="t('admin.users.bulkLimits.title')"
     width="normal"
+    :pending="submitting"
     @close="emit('close')"
   >
-    <form id="bulk-edit-user-limits-form" class="space-y-5" @submit.prevent="handleSubmit">
+    <form id="bulk-edit-user-limits-form" class="query-controls space-y-5" @submit.prevent="handleSubmit">
       <p class="text-sm font-medium text-ink dark:text-ink-muted">
         {{ t('admin.users.bulkLimits.selectedCount', { count: selectedIds.length }) }}
       </p>
@@ -71,8 +72,8 @@
     </form>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button type="button" class="btn btn-secondary" @click="emit('close')">
+      <div class="flex flex-wrap justify-end gap-3">
+        <button type="button" class="btn btn-ghost" :disabled="submitting" @click="emit('close')">
           {{ t('common.cancel') }}
         </button>
         <button
@@ -87,6 +88,14 @@
       </div>
     </template>
   </BaseDialog>
+  <ConfirmDialog
+    :show="show && confirmation !== null"
+    :title="t('admin.users.bulkLimits.apply')"
+    :message="confirmation?.message ?? ''"
+    :pending="submitting"
+    @confirm="applyConfirmedChanges"
+    @cancel="cancelConfirmation"
+  />
 </template>
 
 <script setup lang="ts">
@@ -97,6 +106,7 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import type { BatchUpdateUserLimitsRequest } from '@/api/admin/users'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 
 const props = defineProps<{
@@ -116,6 +126,7 @@ const enableRPMLimit = ref(false)
 const concurrencyValue = ref<string | number>('')
 const rpmLimitValue = ref<string | number>('')
 const submitting = ref(false)
+const confirmation = ref<{ request: BatchUpdateUserLimitsRequest; message: string } | null>(null)
 const MAX_BATCH_USER_IDS = 500
 
 const parseLimit = (value: string | number, minimum = 0): number | null | undefined => {
@@ -154,6 +165,7 @@ const reset = () => {
   concurrencyValue.value = ''
   rpmLimitValue.value = ''
   submitting.value = false
+  confirmation.value = null
 }
 
 watch(
@@ -163,8 +175,8 @@ watch(
   }
 )
 
-const handleSubmit = async () => {
-  if (!canSubmit.value) return
+const handleSubmit = () => {
+  if (!canSubmit.value || confirmation.value) return
 
   const request: BatchUpdateUserLimitsRequest = {
     user_ids: [...props.selectedIds],
@@ -186,13 +198,22 @@ const handleSubmit = async () => {
     )
   }
 
-  const confirmed = window.confirm(
-    t('admin.users.bulkLimits.confirm', {
+  confirmation.value = {
+    request,
+    message: t('admin.users.bulkLimits.confirm', {
       count: props.selectedIds.length,
       fields: fields.join(', ')
     })
-  )
-  if (!confirmed) return
+  }
+}
+
+const cancelConfirmation = () => {
+  if (!submitting.value) confirmation.value = null
+}
+
+const applyConfirmedChanges = async () => {
+  if (!confirmation.value || submitting.value) return
+  const request = confirmation.value.request
 
   submitting.value = true
   try {
@@ -208,6 +229,7 @@ const handleSubmit = async () => {
     )
   } finally {
     submitting.value = false
+    confirmation.value = null
   }
 }
 </script>

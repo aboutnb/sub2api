@@ -3,23 +3,21 @@
     <div class="space-y-6">
       <!-- Header with Day Switcher -->
       <div class="flex items-center justify-end">
-        <div class="flex items-center gap-2">
-          <div class="flex rounded-lg border border-line dark:border-line-strong">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex flex-wrap gap-1">
             <button
               v-for="d in DAYS_OPTIONS"
               :key="d"
               type="button"
-              class="px-3 py-1.5 text-xs font-medium transition-colors first:rounded-l-lg last:rounded-r-lg"
-              :class="days === d
-                ? 'bg-primary-600 text-white'
-                : 'text-ink hover:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-700'"
+              class="btn btn-ghost"
+              :aria-pressed="days === d"
               @click="days = d"
             >
               {{ d }}{{ t('payment.admin.daySuffix') }}
             </button>
           </div>
-          <button @click="loadDashboard" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')">
-            <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
+          <button type="button" @click="loadDashboard" :disabled="loading" class="btn btn-ghost btn-icon" :aria-label="t('common.refresh')" :title="t('common.refresh')">
+            <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
           </button>
         </div>
       </div>
@@ -32,34 +30,34 @@
         <OrderStatsCards :stats="stats" />
         <DailyRevenueChart :data="stats.daily_series || []" :loading="loading" />
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div class="card p-4">
+          <div class="min-w-0 border-t border-line pt-5">
             <h3 class="mb-4 text-sm font-semibold text-ink-strong dark:text-white">{{ t('payment.admin.paymentDistribution') }}</h3>
             <div v-if="!stats.payment_methods?.length" class="flex h-32 items-center justify-center text-sm text-ink-muted dark:text-ink-muted">{{ t('payment.admin.noData') }}</div>
             <div v-else class="space-y-3">
-              <div v-for="method in stats.payment_methods" :key="method.type" class="flex items-center justify-between">
+              <div v-for="method in stats.payment_methods" :key="method.type" class="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3 last:border-b-0">
                 <div class="flex items-center gap-2">
                   <span :class="['inline-block h-3 w-3 rounded-full', methodColor(method.type)]"></span>
                   <span class="text-sm text-ink dark:text-ink-muted">{{ t('payment.methods.' + method.type, method.type) }}</span>
                 </div>
-                <div class="space-y-1 text-right">
+                <div class="min-w-0 space-y-1 break-all text-right tabular-nums">
                   <span v-for="[currency, amount] in sortedAmounts(method.amount)" :key="currency" class="block text-sm font-medium text-ink-strong dark:text-white">{{ formatMoney(currency, amount) }}</span>
                   <span class="ml-2 text-xs text-ink-muted dark:text-ink-muted">({{ method.count }})</span>
                 </div>
               </div>
             </div>
           </div>
-          <div class="card p-4">
+          <div class="min-w-0 border-t border-line pt-5">
             <h3 class="mb-4 text-sm font-semibold text-ink-strong dark:text-white">{{ t('payment.admin.topUsers') }}</h3>
             <div v-if="!hasTopUsers(stats.top_users)" class="flex h-32 items-center justify-center text-sm text-ink-muted dark:text-ink-muted">{{ t('payment.admin.noData') }}</div>
             <div v-else class="space-y-2">
               <div v-for="[currency, users] in sortedTopUsers(stats.top_users)" :key="currency" class="space-y-2">
                 <p class="text-xs font-semibold text-ink-muted dark:text-ink-muted">{{ currency }}</p>
-                <div v-for="(user, idx) in users" :key="user.user_id" class="flex items-center justify-between rounded-lg px-3 py-2 hover:bg-surface-muted dark:hover:bg-dark-700">
-                  <div class="flex items-center gap-3">
-                    <span :class="['flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold', rankClass(idx)]">{{ idx + 1 }}</span>
-                    <span class="text-sm text-ink dark:text-ink-muted">{{ user.email }}</span>
+                <div v-for="(user, idx) in users" :key="user.user_id" class="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3 last:border-b-0">
+                  <div class="flex min-w-0 flex-1 basis-40 items-center gap-3">
+                    <span :class="['flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold', rankClass(idx)]">{{ idx + 1 }}</span>
+                    <span class="min-w-0 break-all text-sm text-ink">{{ user.email }}</span>
                   </div>
-                  <span class="text-sm font-medium text-ink-strong dark:text-white">{{ formatMoney(currency, user.amount) }}</span>
+                  <span class="break-all text-sm font-medium tabular-nums text-ink-strong">{{ formatMoney(currency, user.amount) }}</span>
                 </div>
               </div>
             </div>

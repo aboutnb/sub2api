@@ -1,10 +1,15 @@
 <template>
-  <div class="rounded-lg border border-line bg-surface-muted p-3 dark:border-line-strong dark:bg-surface">
+  <div class="border-b border-line py-3 last:border-b-0">
     <!-- Collapsed summary header (clickable) -->
     <div
-      class="flex cursor-pointer select-none items-center gap-2"
-      @click="collapsed = !collapsed"
+      class="flex items-center gap-2"
     >
+      <button
+        type="button"
+        class="btn btn-ghost min-w-0 flex-1 justify-start text-left"
+        :aria-expanded="!collapsed"
+        @click="collapsed = !collapsed"
+      >
       <Icon
         :name="collapsed ? 'chevronRight' : 'chevronDown'"
         size="sm"
@@ -19,7 +24,7 @@
           <span
             v-for="(m, i) in entry.models.slice(0, 3)"
             :key="i"
-            class="inline-flex shrink-0 rounded px-1.5 py-0.5 text-xs"
+            class="inline-flex max-w-full break-all rounded px-1.5 py-0.5 text-xs"
             :class="getPlatformTagClass(props.platform || '')"
           >
             {{ m }}
@@ -32,7 +37,7 @@
           </span>
           <span
             v-if="entry.models.length === 0"
-            class="text-xs italic text-ink-muted"
+            class="text-sm text-ink-muted"
           >
             {{ t('admin.channels.form.noModels') }}
           </span>
@@ -47,15 +52,17 @@
       </div>
 
       <!-- Expanded: show the label "Pricing Entry" or similar -->
-      <div v-else class="flex-1 text-xs font-medium text-ink-muted dark:text-ink-muted">
+      <div v-else class="flex-1 text-sm font-medium text-ink-muted dark:text-ink-muted">
         {{ t('admin.channels.form.pricingEntry') }}
       </div>
+      </button>
 
       <!-- Remove button (always visible, stop propagation) -->
       <button
         type="button"
         @click.stop="emit('remove')"
-        class="flex-shrink-0 rounded p-1 text-ink-muted hover:text-red-500"
+        class="btn btn-ghost btn-icon shrink-0 text-danger"
+        :aria-label="t('common.delete')"
       >
         <Icon name="trash" size="sm" />
       </button>
@@ -68,8 +75,8 @@
     >
       <div class="collapsible-inner">
         <!-- Header: Models + Billing Mode -->
-        <div class="mt-3 flex items-start gap-2">
-          <div class="flex-1">
+        <div class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] items-start gap-3">
+          <div class="min-w-0">
             <label class="text-xs font-medium text-ink-muted dark:text-ink-muted">
               {{ t('admin.channels.form.models') }} <span class="text-red-500">*</span>
             </label>
@@ -81,7 +88,7 @@
               class="mt-1"
             />
           </div>
-          <div class="w-40">
+          <div class="min-w-0">
             <label class="text-xs font-medium text-ink-muted dark:text-ink-muted">
               {{ t('admin.channels.form.billingMode') }}
             </label>
@@ -104,7 +111,7 @@
           <!-- Default prices (fallback when no interval matches) -->
           <label class="mt-3 block text-xs font-medium text-ink-muted dark:text-ink-muted">
             {{ t('admin.channels.form.defaultPrices') }}
-            <span class="ml-1 font-normal text-ink-muted">$/MTok</span>
+            <span class="ml-1 font-normal text-ink-muted">{{ currency === 'CNY' ? '¥' : '$' }} / 1M token</span>
           </label>
           <div class="pricing-default-grid mt-1 grid gap-2">
             <div>
@@ -169,12 +176,12 @@
 
           <!-- Channel token intervals; the group long-context toggle controls whether tiers apply. -->
           <div v-if="!hideTokenIntervals" class="mt-3">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="text-xs font-medium text-ink-muted dark:text-ink-muted">
                 {{ t('admin.channels.form.intervals') }}
                 <span class="ml-1 font-normal text-ink-muted">(min, max]</span>
               </label>
-              <button type="button" @click="addInterval" class="text-xs text-primary-600 hover:text-primary-700">
+              <button type="button" @click="addInterval" class="btn btn-ghost">
                 + {{ t('admin.channels.form.addInterval') }}
               </button>
             </div>
@@ -186,6 +193,7 @@
                 :platform="props.platform"
                 :mode="entry.billing_mode"
                 :enable-multipliers="enableTierMultipliers"
+                :currency="currency"
                 @update="updateInterval(idx, $event)"
                 @remove="removeInterval(idx)"
               />
@@ -212,11 +220,11 @@
           </div>
 
           <!-- Tiers -->
-          <div class="mt-3 flex items-center justify-between">
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
             <label class="text-xs font-medium text-ink-muted dark:text-ink-muted">
               {{ t('admin.channels.form.requestTiers') }}
             </label>
-            <button type="button" @click="addInterval" class="text-xs text-primary-600 hover:text-primary-700">
+            <button type="button" @click="addInterval" class="btn btn-ghost">
               + {{ t('admin.channels.form.addTier') }}
             </button>
           </div>
@@ -230,7 +238,7 @@
               @remove="removeInterval(idx)"
             />
           </div>
-          <div v-else class="mt-2 rounded border border-dashed border-line-strong p-3 text-center text-xs text-ink-muted dark:border-line-strong">
+          <div v-else class="mt-2 border-t border-line py-3 text-xs text-ink-muted">
             {{ t('admin.channels.form.noTiersYet') }}
           </div>
         </div>
@@ -248,11 +256,11 @@
           </div>
 
           <!-- Image tiers -->
-          <div class="mt-3 flex items-center justify-between">
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
             <label class="text-xs font-medium text-ink-muted dark:text-ink-muted">
               {{ entry.billing_mode === 'video' ? t('admin.channels.form.videoTiers') : t('admin.channels.form.imageTiers') }}
             </label>
-            <button type="button" @click="addMediaTier" class="text-xs text-primary-600 hover:text-primary-700">
+            <button type="button" @click="addMediaTier" class="btn btn-ghost">
               + {{ t('admin.channels.form.addTier') }}
             </button>
           </div>
@@ -276,7 +284,7 @@
             <button
               v-if="Object.keys(entry.reasoning_effort_multipliers || {}).length"
               type="button"
-              class="text-xs text-gray-500 hover:text-red-500"
+              class="btn btn-ghost text-danger"
               @click="emit('update', { ...entry, reasoning_effort_multipliers: null })"
             >
               {{ t('admin.channels.form.clearReasoningEffortMultipliers') }}
@@ -331,10 +339,12 @@ const props = withDefaults(defineProps<{
   hideTokenIntervals?: boolean
   enableTimePricing?: boolean
   enableTierMultipliers?: boolean
+  currency?: 'USD' | 'CNY'
 }>(), {
   hideTokenIntervals: false,
   enableTimePricing: false,
   enableTierMultipliers: false,
+  currency: 'USD',
 })
 
 const emit = defineEmits<{
@@ -420,9 +430,14 @@ function removeInterval(idx: number) {
   emit('update', { ...props.entry, intervals })
 }
 
+function usesCNY(): boolean {
+  return props.currency === 'CNY'
+}
+
 async function onModelsUpdate(newModels: string[]) {
   const oldModels = props.entry.models
   emit('update', { ...props.entry, models: newModels })
+  if (usesCNY()) return
 
   // 仅在「空条目首次加入单个模型」时自动填充默认价：
   // 条目已有模型时（即使价格留空、按各模型的官方默认价回退）追加模型不应改写整条价格，
@@ -439,7 +454,7 @@ async function onModelsUpdate(newModels: string[]) {
   // 查询第一个新增模型的默认价格
   try {
     const result = await channelsAPI.getModelDefaultPricing(addedModels[0])
-    if (result.found) {
+    if (result.found && !usesCNY()) {
       emit('update', {
         ...props.entry,
         models: newModels,

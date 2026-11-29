@@ -58,7 +58,8 @@ type ContextPricingSchedule struct {
 
 // ContextPricingScheduleInput 阶梯表查询输入。
 type ContextPricingScheduleInput struct {
-	Model string
+	CatalogOnly bool
+	Model       string
 	// Group 为 nil 表示查官方参考价：无分组、无渠道定价，也不套用平台旧规则。
 	Group *Group
 	// Platform 为请求的具体平台（composite 分组传模型所属平台），
@@ -91,7 +92,7 @@ func (s *BillingService) ResolveContextPricingSchedule(ctx context.Context, reso
 		ctx = WithResolvedTargetPlatform(ctx, in.Platform)
 	}
 
-	pricingInput := PricingInput{Model: in.Model, Group: in.Group}
+	pricingInput := PricingInput{Model: in.Model, Group: in.Group, CatalogOnly: in.CatalogOnly}
 	if in.Group != nil {
 		gid := in.Group.ID
 		pricingInput.GroupID = &gid

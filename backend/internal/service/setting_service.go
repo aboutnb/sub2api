@@ -5,10 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/requestcapture"
+	"github.com/Wei-Shaw/sub2api/internal/serverless"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/iprisk"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
 	"golang.org/x/sync/singleflight"
@@ -124,24 +128,54 @@ type WebSearchManagerBuilder func(cfg *WebSearchEmulationConfig, proxyURLs map[i
 
 // SettingService 系统设置服务
 type SettingService struct {
-	scopedAdminKeyRepo          ScopedAdminKeyRepository
-	settingRepo                 SettingRepository
-	defaultSubGroupReader       DefaultSubscriptionGroupReader
-	proxyRepo                   ProxyRepository // for resolving websearch provider proxy URLs
-	cfg                         *config.Config
-	onUpdate                    func() // Callback when settings are updated (for cache invalidation)
-	version                     string // Application version
-	webSearchManagerBuilder     WebSearchManagerBuilder
-	antigravityUAVersionCache   atomic.Value // *cachedAntigravityUserAgentVersion
-	antigravityUAVersionSF      singleflight.Group
-	openAICodexUACache          atomic.Value // *cachedOpenAICodexUserAgent
-	openAICodexUASF             singleflight.Group
-	openAICodexVersionCache     atomic.Value // *cachedOpenAICodexClientVersion
-	openAICodexVersionSF        singleflight.Group
-	claudeCodeVersionCache      atomic.Value // *cachedClaudeCodeClientVersion
-	claudeCodeVersionSF         singleflight.Group
-	codexRestrictionPolicyCache atomic.Value // *cachedCodexRestrictionPolicy
-	codexRestrictionPolicySF    singleflight.Group
+	IPRisk                             *iprisk.Manager
+	openAICodexTicketEnabledCache      atomic.Value
+	openAICodexTicketEnabledSF         singleflight.Group
+	openAICodexTicketFailClosedCache   atomic.Value
+	openAICodexTicketFailClosedSF      singleflight.Group
+	openAICodexTicketModelsCache       atomic.Value
+	openAICodexTicketModelsSF          singleflight.Group
+	openAICodexTicketHarvestProxyCache atomic.Value
+	openAICodexTicketHarvestProxySF    singleflight.Group
+	Serverless                         *serverless.Manager // Initialized before requests start.
+	modelBillingCache                  modelBillingConfigCache
+	requestCapture                     *requestcapture.Manager
+	astraRoutingMu                     sync.Mutex
+	astraRoutingOnSaved                func(config.AstraRoutingSettings)
+	astraRoutingCache                  *config.AstraRoutingSettings
+	astraRoutingExpires                time.Time
+	openAIRequestTimezoneEnabledCache  atomic.Value // *cachedOpenAIRequestTimezoneEnabled
+	openAIRequestTimezoneAutoCache     atomic.Value // *cachedOpenAIRequestTimezoneAuto
+	openAIRequestTimezoneEnabledSF     singleflight.Group
+	openAIRequestTimezoneAutoSF        singleflight.Group
+	openAICodexTicketHarvestScopeCache atomic.Value // *cachedOpenAICodexTicketHarvestScope
+	openAICodexTicketHarvestScopeSF    singleflight.Group
+	safetyPromptRuntimeCache           atomic.Value // *cachedSafetyPromptRuntime
+	openAIResponseHeaderTimeoutCache   atomic.Value // *cachedOpenAIResponseHeaderTimeoutSettings
+	openAIResponseHeaderTimeoutSF      singleflight.Group
+	openAIResponseHeaderTimeoutMu      sync.Mutex
+	openAIResponseHeaderTimeoutGen     uint64 // guarded by Mu; successful saves supersede in-flight reads
+	codexHarvestWakeOnce               sync.Once
+	codexHarvestWake                   chan struct{}
+	prioritySchedulingConfig           priorityConfigCache
+	scopedAdminKeyRepo                 ScopedAdminKeyRepository
+	settingRepo                        SettingRepository
+	defaultSubGroupReader              DefaultSubscriptionGroupReader
+	proxyRepo                          ProxyRepository // for resolving websearch provider proxy URLs
+	cfg                                *config.Config
+	onUpdate                           func() // Callback when settings are updated (for cache invalidation)
+	version                            string // Application version
+	webSearchManagerBuilder            WebSearchManagerBuilder
+	antigravityUAVersionCache          atomic.Value // *cachedAntigravityUserAgentVersion
+	antigravityUAVersionSF             singleflight.Group
+	openAICodexUACache                 atomic.Value // *cachedOpenAICodexUserAgent
+	openAICodexUASF                    singleflight.Group
+	openAICodexVersionCache            atomic.Value // *cachedOpenAICodexClientVersion
+	openAICodexVersionSF               singleflight.Group
+	claudeCodeVersionCache             atomic.Value // *cachedClaudeCodeClientVersion
+	claudeCodeVersionSF                singleflight.Group
+	codexRestrictionPolicyCache        atomic.Value // *cachedCodexRestrictionPolicy
+	codexRestrictionPolicySF           singleflight.Group
 
 	cyberSessionBlockRuntimeMu    sync.Mutex
 	cyberSessionBlockRuntimeCache atomic.Value // *cachedCyberSessionBlockRuntime

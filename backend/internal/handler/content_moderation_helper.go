@@ -34,6 +34,20 @@ func clientRequestedModel(c *gin.Context, fallback string) string {
 	return fallback
 }
 
+func bindOpenAIPriorityObservation(c *gin.Context, apiKey *service.APIKey, model string, body []byte) {
+	if c == nil || c.Request == nil {
+		return
+	}
+	var groupID *int64
+	if apiKey != nil && apiKey.GroupID != nil {
+		id := *apiKey.GroupID
+		groupID = &id
+	}
+	ctx := service.WithPrioritySchedulingObservation(c.Request.Context(), groupID, clientRequestedModel(c, model), GetInboundEndpoint(c))
+	ctx = service.WithObservationRequestEffort(ctx, body)
+	c.Request = c.Request.WithContext(ctx)
+}
+
 func clientRequestedUsageFields(c *gin.Context, mapping service.ChannelMappingResult, fallbackModel, upstreamModel string) service.ChannelUsageFields {
 	return mapping.ToUsageFields(clientRequestedModel(c, fallbackModel), upstreamModel)
 }

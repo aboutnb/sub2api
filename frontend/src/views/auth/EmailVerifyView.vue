@@ -151,7 +151,7 @@
             v-if="countdown > 0"
             type="button"
             disabled
-            class="cursor-not-allowed text-sm text-ink-muted dark:text-ink-muted"
+            class="btn btn-ghost"
           >
             {{ t('auth.resendCountdown', { countdown }) }}
           </button>
@@ -162,7 +162,7 @@
             :disabled="
               isSendingCode || (turnstileEnabled && showResendTurnstile && !resendTurnstileToken)
             "
-            class="text-sm text-primary-600 transition-colors hover:text-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-400 dark:hover:text-primary-300"
+            class="btn btn-ghost"
           >
             <span v-if="isSendingCode">{{ t('auth.sendingCode') }}</span>
             <span v-else-if="captchaEnabled && !showResendTurnstile">
@@ -178,7 +178,7 @@
     <template #footer>
       <button
         @click="handleBack"
-        class="flex items-center gap-2 text-ink-muted transition-colors hover:text-ink dark:text-ink-muted dark:hover:text-ink-muted"
+        class="btn btn-ghost"
       >
         <Icon name="arrowLeft" size="sm" />
         {{ t('auth.backToRegistration') }}

@@ -79,6 +79,9 @@ type Handlers struct {
 	AsyncImage       *AsyncImageHandler
 	BatchImage       *BatchImageHandler
 	Checkin          *CheckinHandler
+	Lottery          *LotteryHandler
+	QQCommunity      *QQCommunityHandler
+	QQBot            *QQBotHandler
 }
 
 // BuildInfo contains build-time information
