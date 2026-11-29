@@ -28,15 +28,20 @@ func IsWindowExpired(windowStart *time.Time, duration time.Duration) bool {
 }
 
 type APIKey struct {
-	ID          int64
-	UserID      int64
-	Key         string
-	Name        string
-	Purpose     string
-	GroupID     *int64
-	Status      string
-	IPWhitelist []string
-	IPBlacklist []string
+	// Nil preserves existing keys' inherited context policy.
+	AllowLongContext  *bool
+	GroupIDs          []int64 // Configured groups; GroupID is the selected group for a request.
+	ModelMapping      map[string]string
+	ContextTokenLimit int // Positive overrides the legacy policy; zero inherits it.
+	ID                int64
+	UserID            int64
+	Key               string
+	Name              string
+	Purpose           string
+	GroupID           *int64
+	Status            string
+	IPWhitelist       []string
+	IPBlacklist       []string
 	// 预编译的 IP 规则，用于认证热路径避免重复 ParseIP/ParseCIDR。
 	CompiledIPWhitelist *ip.CompiledIPRules `json:"-"`
 	CompiledIPBlacklist *ip.CompiledIPRules `json:"-"`
@@ -67,6 +72,10 @@ type APIKey struct {
 
 func (k *APIKey) IsActive() bool {
 	return k.Status == StatusActive
+}
+
+func (k *APIKey) RequiresContextCheck() bool {
+	return k != nil && (k.ContextTokenLimit > 0 || (k.AllowLongContext != nil && !*k.AllowLongContext))
 }
 
 // HasRateLimits returns true if any rate limit window is configured

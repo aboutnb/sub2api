@@ -4,7 +4,7 @@
       <template #filters>
         <div class="flex flex-col gap-3">
           <div class="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
-            <div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[260px_160px_144px_152px] 2xl:w-auto">
+            <div class="query-controls grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[260px_160px_144px_152px] 2xl:w-auto">
               <div class="min-w-0">
                 <SearchInput
                   v-model="filters.taskName"
@@ -21,7 +21,7 @@
               <button type="button" class="btn btn-secondary" :disabled="loadingJobs" @click="resetFilters">
                 {{ t('common.reset') }}
               </button>
-              <button type="button" class="btn btn-secondary" :disabled="loadingKeys || loadingJobs" :title="t('common.refresh')" @click="refreshPage">
+              <button type="button" class="btn btn-ghost btn-icon" :disabled="loadingKeys || loadingJobs" :aria-label="t('common.refresh')" :title="t('common.refresh')" @click="refreshPage">
                 <Icon name="refresh" size="md" :class="loadingKeys || loadingJobs ? 'animate-spin' : ''" />
               </button>
               <button type="button" class="btn btn-secondary" @click="showGuideModal = true">
@@ -62,7 +62,7 @@
               </button>
               <button
                 type="button"
-                class="btn btn-secondary btn-sm text-red-600 hover:text-red-700 dark:text-red-400"
+                class="btn btn-secondary text-danger"
                 :disabled="bulkDeleting"
                 @click="deleteSelectedJobs"
               >
@@ -107,14 +107,16 @@
 	              <button
 	                v-if="row.child_count > 0 && !row.is_child"
 	                type="button"
-	                class="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:text-ink-muted dark:hover:bg-dark-700 dark:hover:text-white"
+	                class="btn btn-ghost btn-icon"
+	                :aria-expanded="expandedParentIds.has(row.id)"
+	                :aria-label="expandedParentIds.has(row.id) ? t('batchImage.list.collapseChildren') : t('batchImage.list.expandChildren', { n: row.child_count }, row.child_count)"
 	                :title="expandedParentIds.has(row.id) ? t('batchImage.list.collapseChildren') : t('batchImage.list.expandChildren', { n: row.child_count }, row.child_count)"
 	                @click.stop="toggleChildRows(row.id)"
 	              >
 	                <Icon :name="expandedParentIds.has(row.id) ? 'chevronDown' : 'chevronRight'" size="xs" />
 	              </button>
-	              <span v-else class="w-6 flex-shrink-0" />
-	              <button type="button" class="min-w-0 flex-1 rounded-lg py-1 text-left transition-colors hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:bg-dark-700" @click="selectJob(row.id)">
+	              <span v-else class="w-[var(--av-button-height)] flex-shrink-0" />
+	              <button type="button" class="btn btn-ghost min-w-0 flex-1 flex-col items-start text-left" @click="selectJob(row.id)">
 	                <span
 	                  class="flex min-w-0 items-center gap-2 text-sm font-medium"
 	                  :class="row.task_name ? 'text-ink-strong dark:text-white' : 'text-ink-muted dark:text-ink-muted'"
@@ -179,19 +181,19 @@
 	            <div class="flex items-center justify-center gap-1">
               <button
                 type="button"
-                class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="btn btn-ghost btn-icon"
                 :title="t('batchImage.actions.viewDetail')"
+                :aria-label="t('batchImage.actions.viewDetail')"
                 @click="selectJob(row.id)"
               >
                 <Icon name="eye" size="sm" />
-                <span class="text-xs">{{ t('common.view') }}</span>
               </button>
               <button
                 type="button"
-                class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
-                :class="canDownload(row) ? 'text-ink-muted hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400' : 'text-ink-muted dark:text-ink-muted'"
+                class="btn btn-ghost btn-icon"
                 :disabled="!canDownload(row) || downloading"
                 :title="t('batchImage.actions.downloadZip')"
+                :aria-label="t('batchImage.actions.downloadZip')"
                 @click="downloadJob(row)"
               >
                 <Icon
@@ -199,18 +201,18 @@
 	                  size="sm"
 	                  :class="isDownloadingJob(row.id) ? 'animate-spin' : ''"
 	                />
-                <span class="text-xs">{{ t('batchImage.actions.download') }}</span>
 	              </button>
               <div v-if="canRetry(row) || canDeleteRecord(row)">
                 <button
                   type="button"
-                  class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:bg-dark-700 dark:hover:text-white"
-                  :class="{ 'bg-surface-muted text-ink-strong dark:bg-surface-muted dark:text-white': openMoreJobId === row.id }"
+                  class="btn btn-ghost btn-icon"
+                  :aria-expanded="openMoreJobId === row.id"
+                  :aria-pressed="openMoreJobId === row.id"
                   :title="t('batchImage.actions.moreActions')"
+                  :aria-label="t('batchImage.actions.moreActions')"
                   @click.stop="toggleMoreMenu(row, $event)"
                 >
                   <Icon name="more" size="sm" />
-                  <span class="text-xs">{{ t('common.more') }}</span>
                 </button>
               </div>
 	            </div>
@@ -281,7 +283,7 @@
     <Teleport to="body">
       <div
         v-if="openMoreJobId"
-        class="fixed z-[9999] w-44 overflow-hidden rounded-xl bg-white py-1 text-sm shadow-lg ring-1 ring-black/5 dark:bg-surface dark:ring-white/10"
+        class="workspace-options fixed z-[9999] w-44 overflow-hidden text-sm"
         :style="moreMenuStyle"
         @click.stop
       >
@@ -290,7 +292,7 @@
             <button
               v-if="canRetry(job)"
               type="button"
-              class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink transition-colors hover:bg-amber-50 hover:text-amber-700 disabled:opacity-60 dark:text-gray-200 dark:hover:bg-amber-900/20 dark:hover:text-amber-300"
+              class="workspace-option flex w-full items-center text-left text-ink transition-colors disabled:opacity-60"
               :disabled="retryingBatchId === job.id"
               @click="retryFailedJob(job)"
             >
@@ -300,7 +302,7 @@
             <button
               v-if="canDeleteRecord(job)"
               type="button"
-              class="flex w-full items-center gap-2 px-3 py-2 text-left text-red-600 transition-colors hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-900/20"
+              class="workspace-option flex w-full items-center text-left transition-colors disabled:opacity-60 text-danger"
               :disabled="deletingBatchId === job.id"
               @click="deleteJob(job)"
             >
@@ -315,7 +317,7 @@
     <Teleport to="body">
       <div
         v-if="promptPopover.visible"
-        class="batch-prompt-popover fixed z-[9999] rounded-lg border border-line bg-white p-3 text-sm text-ink-strong shadow-xl ring-1 ring-black/5 dark:border-line dark:bg-canvas dark:text-gray-100 dark:ring-white/10"
+        class="batch-prompt-popover fixed z-[9999] rounded-lg border border-line bg-surface p-3 text-sm text-ink-strong"
         :style="promptPopover.style"
         @mouseenter="cancelPromptPopoverClose"
         @mouseleave="schedulePromptPopoverClose"
@@ -324,13 +326,13 @@
           <span class="text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('batchImage.promptPopover.title') }}</span>
           <button
             type="button"
-            class="rounded-md px-2 py-1 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:text-primary-300 dark:hover:bg-primary-900/20"
+            class="btn btn-ghost btn-sm"
             @click="copyPromptPopover"
           >
             {{ t('common.copy') }}
           </button>
         </div>
-        <p class="max-h-48 overflow-y-auto whitespace-pre-wrap break-words leading-6 selection:bg-primary-100 selection:text-primary-900 dark:selection:bg-primary-900/60 dark:selection:text-primary-100">
+        <p class="max-h-48 overflow-y-auto overscroll-contain whitespace-pre-wrap leading-6 [overflow-wrap:anywhere] selection:bg-primary-100 selection:text-primary-900 dark:selection:bg-primary-900/60 dark:selection:text-primary-100">
           {{ promptPopover.text }}
         </p>
       </div>
@@ -338,8 +340,8 @@
 
     <BaseDialog :show="!!currentJob" :title="t('batchImage.detail.title')" width="extra-wide" @close="closeDetail">
       <div v-if="currentJob" class="space-y-4">
-        <div class="rounded-lg border border-line bg-surface-muted/70 px-4 py-3 dark:border-line dark:bg-canvas/40">
-          <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="border-b border-line pb-4">
+          <div class="grid grid-cols-2 gap-x-6 gap-y-3 lg:grid-cols-4">
             <div class="min-w-0 text-center">
               <p class="text-xs text-ink-muted dark:text-ink-muted">{{ t('common.status') }}</p>
               <div class="mt-1 flex justify-center">
@@ -377,7 +379,7 @@
           </button>
         </div>
 
-        <div v-if="items.length" class="overflow-x-auto rounded-lg border border-line bg-white dark:border-line dark:bg-canvas">
+        <div v-if="items.length" class="overflow-x-auto overscroll-contain">
           <table class="w-full min-w-[860px] table-fixed divide-y divide-line text-sm dark:divide-line">
             <colgroup>
               <col class="w-[18%]" />
@@ -413,7 +415,7 @@
                 </td>
                 <td class="px-3 py-2.5 text-left" :class="isRecoveredOriginalFailure(item) ? 'text-ink-muted dark:text-ink-muted' : 'text-ink dark:text-ink-muted'">
                   <div
-                    class="batch-prompt-trigger cursor-default truncate rounded px-1 text-sm leading-6 focus:outline-none"
+                    class="batch-prompt-trigger cursor-default truncate rounded px-1 text-sm leading-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
                     tabindex="0"
                     @pointerenter="schedulePromptPopoverOpen($event, item.prompt_preview || '-')"
                     @pointerleave="schedulePromptPopoverClose"
@@ -439,6 +441,7 @@
                       type="button"
                       class="block h-full w-full overflow-hidden"
                       :title="t('batchImage.detail.previewZoom', { id: item.custom_id })"
+                      :aria-label="t('batchImage.detail.previewZoom', { id: item.custom_id })"
                       @click="openImagePreview(item)"
                     >
                       <img
@@ -454,6 +457,7 @@
                       class="flex h-full w-full items-center justify-center text-ink-muted transition-colors hover:bg-surface-muted hover:text-primary-600 disabled:cursor-wait disabled:opacity-70 dark:text-ink-muted dark:hover:bg-dark-700"
                       :disabled="previewLoadingIds.has(itemPreviewKey(item))"
                       :title="previewErrorIds.has(itemPreviewKey(item)) ? t('batchImage.detail.previewReload') : t('batchImage.detail.previewLoad')"
+                      :aria-label="previewErrorIds.has(itemPreviewKey(item)) ? t('batchImage.detail.previewReload') : t('batchImage.detail.previewLoad')"
                       @click="loadItemPreview(item)"
                     >
                       <Icon :name="previewLoadingIds.has(itemPreviewKey(item)) ? 'refresh' : 'eye'" size="sm" :class="previewLoadingIds.has(itemPreviewKey(item)) ? 'animate-spin' : ''" />
@@ -465,7 +469,7 @@
                 </td>
                 <td class="px-3 py-2.5 text-center">
                   <span
-                    class="inline-flex max-w-full items-center justify-center truncate rounded-md px-2.5 py-1 text-xs font-medium leading-5 ring-1 ring-inset"
+                    class="inline-flex max-w-full items-center justify-center truncate rounded px-2 py-1 text-xs font-medium leading-5"
                     :class="itemResultClass(item)"
                     :title="itemResultLabel(item)"
                   >
@@ -476,7 +480,7 @@
             </tbody>
           </table>
         </div>
-        <div v-else class="rounded-lg border border-dashed border-line py-10 text-center dark:border-line">
+        <div v-else class="py-10 text-center">
           <Icon name="refresh" size="lg" class="mx-auto mb-3 text-ink-muted" :class="loadingItems ? 'animate-spin' : ''" />
           <p class="text-sm font-medium text-ink dark:text-gray-200">
             {{ loadingItems ? t('batchImage.detail.loadingItems') : t('batchImage.detail.noItems') }}
@@ -552,27 +556,16 @@
           </div>
 
           <div class="md:col-span-2">
-            <label class="input-label">API Key</label>
-            <select v-model.number="form.apiKeyId" class="input" :disabled="loadingKeys">
-              <option :value="0">{{ loadingKeys ? t('batchImage.create.loadingKeys') : t('batchImage.create.selectKeyPlaceholder') }}</option>
-              <option v-for="key in geminiApiKeys" :key="key.id" :value="key.id">
-                {{ key.name }} · {{ key.group?.name || 'Gemini' }}
-              </option>
-            </select>
+            <label for="batch-create-key" class="input-label">API Key</label>
+            <Select id="batch-create-key" :model-value="form.apiKeyId" :options="createKeyOptions" :disabled="loadingKeys" @update:model-value="form.apiKeyId = Number($event)" />
             <p v-if="!loadingKeys && geminiApiKeys.length === 0" class="input-hint text-amber-600 dark:text-amber-400">
               {{ t('batchImage.create.noKeysHint') }}
             </p>
           </div>
 
           <div>
-            <label class="input-label">{{ t('batchImage.create.model') }}</label>
-            <select v-model="form.model" class="input" :disabled="loadingModels || availableBatchImageModels.length === 0">
-              <option v-if="loadingModels" value="">{{ batchImageText('loadingModels') }}</option>
-              <option v-else-if="availableBatchImageModels.length === 0" value="">{{ batchImageText('noModels') }}</option>
-              <option v-for="model in availableBatchImageModels" :key="model.value" :value="model.value">
-                {{ model.label }}
-              </option>
-            </select>
+            <label for="batch-create-model" class="input-label">{{ t('batchImage.create.model') }}</label>
+            <Select id="batch-create-model" v-model="form.model" :options="availableBatchImageModels" :placeholder="batchImageText(loadingModels ? 'loadingModels' : 'noModels')" :disabled="loadingModels || availableBatchImageModels.length === 0" />
             <p v-if="modelLoadError" class="input-hint text-amber-600 dark:text-amber-400">
               {{ modelLoadError }}
             </p>
@@ -590,12 +583,8 @@
           </div>
 
           <div>
-            <label class="input-label">{{ t('batchImage.create.outputFormat') }}</label>
-            <select v-model="form.responseMimeType" class="input">
-              <option value="image/png">PNG</option>
-              <option value="image/jpeg">JPEG</option>
-              <option value="image/webp">WebP</option>
-            </select>
+            <label for="batch-create-format" class="input-label">{{ t('batchImage.create.outputFormat') }}</label>
+            <Select id="batch-create-format" v-model="form.responseMimeType" :options="outputFormatOptions" />
           </div>
 
           <div>
@@ -611,7 +600,7 @@
             <label class="input-label mb-0">Prompt</label>
             <span class="text-xs text-ink-muted dark:text-ink-muted">{{ t('batchImage.create.promptAdded', { count: promptRows.length }) }}</span>
           </div>
-          <div class="rounded-lg border border-line p-3 dark:border-line">
+          <div class="space-y-2">
             <textarea
               v-model="promptDraft"
               rows="3"
@@ -626,18 +615,15 @@
                 class="input h-9 text-sm"
                 :placeholder="t('batchImage.create.customIdPlaceholder')"
               />
-              <select
-                v-model.number="outputCountDraft"
-                class="batch-output-count-select input h-9 text-sm"
+              <Select
+                :model-value="outputCountDraft"
+                :options="outputCountSelectOptions"
                 :title="t('batchImage.create.outputCountPerPrompt')"
                 :aria-label="t('batchImage.create.outputCountPerPrompt')"
-              >
-                <option v-for="count in outputCountOptions" :key="count" :value="count">
-                  {{ t('batchImage.create.outputCountOption', { n: count }, count) }}
-                </option>
-              </select>
+                @update:model-value="outputCountDraft = Number($event)"
+              />
               <label
-                class="btn btn-secondary h-9 cursor-pointer justify-center text-sm"
+                class="btn btn-secondary cursor-pointer justify-center"
                 :class="referenceImageDrafts.length >= selectedModelReferenceLimit ? 'pointer-events-none opacity-60' : ''"
               >
                 <Icon name="upload" size="sm" class="mr-1.5" />
@@ -651,7 +637,7 @@
                   @change="handleReferenceImageFiles"
                 />
               </label>
-              <button type="button" class="btn btn-secondary h-9 justify-center whitespace-nowrap px-4 text-sm" :disabled="!promptDraft.trim()" @click="addPromptRow">
+              <button type="button" class="btn btn-secondary justify-center" :disabled="!promptDraft.trim()" @click="addPromptRow">
                 <Icon name="plus" size="sm" class="mr-1.5" />
                 {{ t('common.add') }}
               </button>
@@ -663,7 +649,7 @@
                 class="inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-surface-muted px-2 py-1 text-xs text-ink dark:border-line dark:bg-canvas dark:text-gray-200"
               >
                 <span class="max-w-[180px] truncate">{{ ref.name }}</span>
-                <button type="button" class="text-ink-muted hover:text-red-600" :title="t('batchImage.create.removeReferenceImage')" @click="removeReferenceImageDraft(refIndex)">
+                <button type="button" class="btn btn-ghost btn-icon text-danger" :aria-label="t('batchImage.create.removeReferenceImage')" :title="t('batchImage.create.removeReferenceImage')" @click="removeReferenceImageDraft(refIndex)">
                   <Icon name="x" size="xs" />
                 </button>
               </span>
@@ -686,7 +672,7 @@
               <span v-if="row.reference_images.length" class="flex-shrink-0 text-xs text-ink-muted dark:text-ink-muted">
                 {{ t('batchImage.create.referenceCount', { n: row.reference_images.length }, row.reference_images.length) }}
               </span>
-              <button type="button" class="btn-ghost btn-icon flex-shrink-0 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20" :title="t('common.delete')" @click="removePromptRow(index)">
+              <button type="button" class="btn btn-ghost btn-icon text-danger" :aria-label="t('common.delete')" :title="t('common.delete')" @click="removePromptRow(index)">
                 <Icon name="trash" size="sm" />
               </button>
             </div>
@@ -832,11 +818,20 @@ const PREVIEW_CACHE_MAX_BYTES = 48 * 1024 * 1024
 const BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM = 4
 const BATCH_IMAGE_MAX_OUTPUTS_PER_JOB = 200
 const outputCountOptions = Array.from({ length: BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM }, (_, index) => index + 1)
+const outputFormatOptions: SelectOption[] = [
+  { value: 'image/png', label: 'PNG' },
+  { value: 'image/jpeg', label: 'JPEG' },
+  { value: 'image/webp', label: 'WebP' },
+]
 const batchPageSizeOptions: SelectOption[] = [20, 50, 100].map(size => ({ value: size, label: String(size) }))
 
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 const { t, locale } = useI18n()
+const outputCountSelectOptions = computed<SelectOption[]>(() => outputCountOptions.map(count => ({
+  value: count,
+  label: t('batchImage.create.outputCountOption', { n: count }, count),
+})))
 
 const columns = computed<Column[]>(() => [
   { key: 'select', label: '', sortable: false, class: 'w-12 text-center' },
@@ -948,6 +943,10 @@ const geminiApiKeys = computed(() =>
 const selectedApiKey = computed(() =>
   geminiApiKeys.value.find((key) => key.id === Number(form.apiKeyId)) || null,
 )
+const createKeyOptions = computed<SelectOption[]>(() => [
+  { value: 0, label: loadingKeys.value ? t('batchImage.create.loadingKeys') : t('batchImage.create.selectKeyPlaceholder') },
+  ...geminiApiKeys.value.map(key => ({ value: key.id, label: `${key.name} · ${key.group?.name || 'Gemini'}` })),
+])
 
 const filteredApiKeys = computed(() => {
   const selectedFilterID = Number(filters.apiKeyId || 0)
@@ -2650,27 +2649,9 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.batch-row-action {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  min-width: 42px;
-  line-height: 1;
-  outline: none;
-}
-
-.batch-row-action:focus {
-  outline: none;
-}
-
-.batch-row-action :deep(svg) {
-  margin-right: 0 !important;
-}
-
-.batch-prompt-trigger:focus {
-  outline: none;
-  box-shadow: none;
+.batch-prompt-trigger:focus-visible {
+  outline: 2px solid var(--av-color-focus-ring);
+  outline-offset: 2px;
 }
 
 .batch-prompt-popover {
@@ -2681,13 +2662,4 @@ onBeforeUnmount(() => {
   scrollbar-width: thin;
 }
 
-.batch-output-count-select {
-  height: 36px;
-  min-height: 36px;
-  padding-top: 0;
-  padding-bottom: 0;
-  padding-left: 14px;
-  padding-right: 34px;
-  line-height: 36px;
-}
 </style>

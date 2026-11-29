@@ -5,11 +5,7 @@
       type="button"
       @click="toggle"
       :disabled="disabled"
-      :class="[
-        'select-trigger',
-        isOpen && 'select-trigger-open',
-        disabled && 'select-trigger-disabled'
-      ]"
+      class="select-trigger btn btn-ghost w-full justify-between"
       aria-haspopup="dialog"
       :aria-expanded="isOpen"
       :aria-controls="popupId"
@@ -30,7 +26,7 @@
       <div
         v-if="isOpen"
         :id="popupId"
-        class="select-dropdown"
+        class="select-dropdown workspace-options"
         role="dialog"
         :aria-label="t('admin.accounts.proxy')"
         @keydown.esc.stop.prevent="closeWithKeyboard"
@@ -54,7 +50,7 @@
             type="button"
             @click.stop="handleBatchTest"
             :disabled="batchTesting"
-            class="batch-test-btn"
+            class="batch-test-btn btn btn-ghost btn-icon"
             :title="t('admin.proxies.batchTest')"
             :aria-label="t('admin.proxies.batchTest')"
           >
@@ -85,7 +81,7 @@
             type="button"
             :aria-pressed="modelValue === null"
             @click="selectOption(null)"
-            :class="['select-option', modelValue === null && 'select-option-selected']"
+            class="workspace-option flex w-full items-center justify-between text-left"
           >
             <span class="select-option-label">{{ t('admin.accounts.noProxy') }}</span>
             <Icon v-if="modelValue === null" name="check" size="sm" class="text-primary-500" />
@@ -101,7 +97,7 @@
               type="button"
               :aria-pressed="modelValue === proxy.id"
               @click="selectOption(proxy.id)"
-              :class="['select-option min-w-0 flex-1', modelValue === proxy.id && 'select-option-selected']"
+              class="workspace-option flex min-w-0 flex-1 items-center justify-between text-left"
             >
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2">
@@ -151,7 +147,7 @@
               type="button"
               @click.stop="handleTestProxy(proxy)"
               :disabled="testingProxyIds.has(proxy.id)"
-              class="test-btn"
+              class="test-btn btn btn-ghost btn-icon"
               :title="t('admin.proxies.testConnection')"
               :aria-label="`${t('admin.proxies.testConnection')}: ${proxy.name}`"
             >
@@ -338,26 +334,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.select-trigger {
-  @apply flex w-full items-center justify-between gap-2;
-  @apply min-h-11 rounded-xl px-4 py-2.5 text-sm;
-  @apply bg-white dark:bg-surface;
-  @apply border-2 border-line-control;
-  @apply text-ink-strong dark:text-gray-100;
-  @apply transition-all duration-200;
-  @apply focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
-  @apply hover:border-line-control;
-  @apply cursor-pointer;
-}
-
-.select-trigger-open {
-  @apply border-primary-500 ring-2 ring-primary-500/30;
-}
-
-.select-trigger-disabled {
-  @apply cursor-not-allowed bg-surface-muted opacity-60 dark:bg-canvas;
-}
-
 .select-value {
   @apply flex-1 truncate text-left;
 }
@@ -367,56 +343,32 @@ onUnmounted(() => {
 }
 
 .select-dropdown {
-  @apply absolute z-[100] mt-2 w-full;
-  @apply bg-white dark:bg-surface;
-  @apply rounded-xl;
-  @apply border-2 border-line dark:border-line;
-  @apply shadow-xl;
+  @apply absolute z-[100] mt-1 w-full;
   @apply overflow-hidden;
 }
 
 .select-header {
   @apply flex items-center gap-2 px-3 py-2;
-  @apply border-b-2 border-line dark:border-line;
+  @apply border-b border-line;
 }
 
 .select-search {
-  @apply flex flex-1 items-center gap-2;
+  @apply flex min-w-0 flex-1 items-center gap-2;
 }
 
 .select-search-input {
-  @apply flex-1 bg-transparent text-sm;
+  @apply min-w-0 flex-1 bg-transparent text-sm;
   @apply text-ink-strong dark:text-gray-100;
   @apply placeholder:text-ink-muted dark:placeholder:text-ink-muted;
   @apply focus:outline-none;
-}
-
-.batch-test-btn {
-  @apply flex min-h-11 min-w-11 flex-shrink-0 items-center justify-center rounded-lg border border-transparent p-2;
-  @apply text-ink-muted hover:text-emerald-600 dark:hover:text-emerald-400;
-  @apply hover:bg-emerald-50 dark:hover:bg-emerald-900/20;
-  @apply transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 .select-options {
   @apply max-h-60 overflow-y-auto py-1;
 }
 
-.select-option {
-  @apply flex items-center justify-between gap-2;
-  @apply min-h-11 w-full px-4 py-2.5 text-left text-sm;
-  @apply text-ink dark:text-ink-muted;
-  @apply cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40;
-  @apply hover:bg-surface-muted dark:hover:bg-dark-700;
-}
-
 .select-option-row {
   @apply flex min-w-0 items-center;
-}
-
-.select-option-selected {
-  @apply bg-primary-50 dark:bg-primary-900/20;
-  @apply text-primary-700 dark:text-primary-300;
 }
 
 .select-option-label {
@@ -426,13 +378,6 @@ onUnmounted(() => {
 .select-empty {
   @apply px-4 py-8 text-center text-sm;
   @apply text-ink-muted dark:text-ink-muted;
-}
-
-.test-btn {
-  @apply flex min-h-9 min-w-9 flex-shrink-0 items-center justify-center rounded-lg border border-transparent p-2;
-  @apply text-ink-muted hover:text-emerald-600 dark:hover:text-emerald-400;
-  @apply hover:bg-emerald-50 dark:hover:bg-emerald-900/20;
-  @apply transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 /* Dropdown animation */

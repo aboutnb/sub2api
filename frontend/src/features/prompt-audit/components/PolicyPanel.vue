@@ -5,17 +5,17 @@
       <p class="mt-1 text-sm text-ink-muted dark:text-ink">{{ t('admin.promptAudit.policy.description') }}</p>
     </div>
 
-    <div class="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.45fr)]">
-      <div class="rounded-xl border border-line p-4 dark:border-line/60 dark:bg-canvas/20 sm:p-5">
+    <div class="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.45fr)]">
+      <div class="min-w-0">
         <fieldset>
           <legend class="text-sm font-medium text-ink-strong dark:text-white">{{ t('admin.promptAudit.policy.scope') }}</legend>
           <div class="mt-3 flex flex-wrap gap-5 text-sm text-ink dark:text-ink-strong">
-            <label class="flex items-center gap-2">
-              <input type="radio" name="prompt-audit-scope" :checked="draft.all_groups" @change="patch({ all_groups: true, group_ids: [] })" />
+            <label class="flex min-h-11 cursor-pointer items-center gap-2">
+              <input type="radio" class="h-4 w-4 shrink-0 border-line-strong text-primary-600 focus:ring-primary-500" name="prompt-audit-scope" :checked="draft.all_groups" @change="patch({ all_groups: true, group_ids: [] })" />
               {{ t('admin.promptAudit.policy.allGroups') }}
             </label>
-            <label class="flex items-center gap-2">
-              <input type="radio" name="prompt-audit-scope" :checked="!draft.all_groups" @change="patch({ all_groups: false })" />
+            <label class="flex min-h-11 cursor-pointer items-center gap-2">
+              <input type="radio" class="h-4 w-4 shrink-0 border-line-strong text-primary-600 focus:ring-primary-500" name="prompt-audit-scope" :checked="!draft.all_groups" @change="patch({ all_groups: false })" />
               {{ t('admin.promptAudit.policy.selectedGroups') }}
             </label>
           </div>
@@ -26,17 +26,17 @@
             <span>{{ t('admin.promptAudit.policy.searchGroups') }}</span>
             <input v-model="groupSearch" type="search" class="input mt-1.5 w-full" :aria-label="t('admin.promptAudit.policy.searchGroups')" />
           </label>
-          <div class="mt-3 max-h-52 overflow-y-auto rounded-lg border border-line p-2 dark:border-line">
-            <label v-for="group in filteredGroups" :key="group.id" class="flex cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2 text-sm hover:bg-surface-muted dark:hover:bg-dark-800">
-              <span class="flex items-center gap-2 text-ink-strong dark:text-ink-strong">
-                <input type="checkbox" :checked="draft.group_ids.includes(group.id)" @change="toggleGroup(group.id)" />
+          <div class="mt-3 max-h-52 divide-y divide-line overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500" role="region" tabindex="0" :aria-label="t('admin.promptAudit.policy.selectedGroups')">
+            <label v-for="group in filteredGroups" :key="group.id" class="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 py-2 text-sm hover:bg-surface-muted">
+              <span class="flex min-w-0 items-center gap-2 text-ink-strong [overflow-wrap:anywhere]">
+                <input type="checkbox" class="h-4 w-4 shrink-0 rounded border-line-strong text-primary-600 focus:ring-primary-500" :checked="draft.group_ids.includes(group.id)" @change="toggleGroup(group.id)" />
                 {{ group.name }}
               </span>
               <span class="text-xs text-ink-muted dark:text-ink-muted">{{ group.platform }} · {{ group.status }}</span>
             </label>
             <p v-if="filteredGroups.length === 0" class="px-2 py-4 text-center text-sm text-ink-muted">{{ t('admin.promptAudit.policy.noGroups') }}</p>
           </div>
-          <div v-if="missingGroupIds.length" class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+          <div v-if="missingGroupIds.length" role="status" class="mt-3 border-l-2 border-amber-400 pl-3 text-sm text-amber-800 [overflow-wrap:anywhere] dark:text-amber-200">
             {{ t('admin.promptAudit.policy.missingGroups') }}: {{ missingGroupIds.join(', ') }}
           </div>
           <p class="mt-2 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.promptAudit.policy.selectedCount', { count: draft.group_ids.length }) }}</p>
@@ -45,15 +45,15 @@
         <fieldset class="mt-5 border-t border-line pt-5 dark:border-line">
           <legend class="text-sm font-medium text-ink-strong dark:text-white">{{ t('admin.promptAudit.policy.scanners') }}</legend>
           <div class="mt-3 grid gap-2 sm:grid-cols-2">
-            <label v-for="scanner in SCANNER_CATALOG" :key="scanner.id" class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink hover:bg-surface-muted dark:text-ink-strong dark:hover:bg-dark-800">
-              <input type="checkbox" :checked="draft.scanners.includes(scanner.id)" :aria-label="scannerLabel(scanner.id)" @change="toggleScanner(scanner.id)" />
+            <label v-for="scanner in SCANNER_CATALOG" :key="scanner.id" class="flex min-h-11 cursor-pointer items-center gap-2 px-2 py-2 text-sm text-ink hover:bg-surface-muted">
+              <input type="checkbox" class="h-4 w-4 shrink-0 rounded border-line-strong text-primary-600 focus:ring-primary-500" :checked="draft.scanners.includes(scanner.id)" :aria-label="scannerLabel(scanner.id)" @change="toggleScanner(scanner.id)" />
               <span>{{ scannerLabel(scanner.id) }}</span>
             </label>
           </div>
         </fieldset>
       </div>
 
-      <div class="space-y-4 rounded-xl border border-line p-4 dark:border-line/60 dark:bg-canvas/20 sm:p-5">
+      <div class="min-w-0 space-y-4 border-t border-line pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
         <label class="block text-sm text-ink dark:text-ink-strong">
           <span>{{ t('admin.promptAudit.policy.workerCount') }}</span>
           <input :value="draft.worker_count" type="number" min="1" max="32" class="input mt-1.5 w-full" :aria-label="t('admin.promptAudit.policy.workerCount')" @input="patch({ worker_count: Number(($event.target as HTMLInputElement).value) })" />
@@ -62,7 +62,7 @@
           <span>{{ t('admin.promptAudit.policy.queueCapacity') }}</span>
           <input :value="draft.queue_capacity" type="number" min="1" max="100000" class="input mt-1.5 w-full" :aria-label="t('admin.promptAudit.policy.queueCapacity')" @input="patch({ queue_capacity: Number(($event.target as HTMLInputElement).value) })" />
         </label>
-        <div class="rounded-lg bg-surface-muted px-4 py-3 text-sm text-ink dark:bg-canvas/50 dark:text-ink">
+        <div class="border-t border-line pt-4 text-sm leading-6 text-ink-muted">
           <p class="font-medium text-ink-strong dark:text-ink-strong">{{ t('admin.promptAudit.policy.strategy') }}</p>
           <p class="mt-1">priority · {{ t('admin.promptAudit.policy.strategyHint') }}</p>
         </div>

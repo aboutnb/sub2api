@@ -16,9 +16,9 @@ function deferred<T>() {
 
 import OpsAlertEventsCard from '../OpsAlertEventsCard.vue'
 import { ref } from 'vue'
-const { listAlertEvents, showError } = vi.hoisted(() => ({ listAlertEvents: vi.fn(), showError: vi.fn() }))
-vi.mock('@vueuse/core', () => ({ useMediaQuery: () => ref(true) }))
-vi.mock('@/api/admin/ops', () => ({ opsAPI: { listAlertEvents } }))
+const { listAlertEvents, getAlertEvent, showError, viewport } = vi.hoisted(() => ({ listAlertEvents: vi.fn(), getAlertEvent: vi.fn(), showError: vi.fn(), viewport: { desktop: true } }))
+vi.mock('@vueuse/core', () => ({ useMediaQuery: () => ref(viewport.desktop) }))
+vi.mock('@/api/admin/ops', () => ({ opsAPI: { listAlertEvents, getAlertEvent } }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError }) }))
 const rows = (first: number, count = 10) => Array.from({ length: count }, (_, i) => ({
   id: first + i, severity: 'P1', status: 'firing', created_at: '2026-10-03T00:00:00Z',
@@ -30,7 +30,35 @@ function mountCard() {
 }
 
 describe('alert events filtered pagination', () => {
-  beforeEach(() => { vi.resetAllMocks() })
+  beforeEach(() => { vi.resetAllMocks(); viewport.desktop = true })
+
+  it.each(['Enter', ' '] as const)('opens mobile details using the %s key', async key => {
+    viewport.desktop = false
+    const event = { ...rows(1, 1)[0], title: 'Channel alert' }
+    listAlertEvents.mockResolvedValue([event])
+    getAlertEvent.mockResolvedValue(event)
+    const { wrapper } = mountCard()
+    await flushPromises()
+    const entry = wrapper.get('[role="button"]')
+    expect(entry.attributes('tabindex')).toBe('0')
+    expect(entry.attributes('aria-label')).toBe('Channel alert')
+    await entry.trigger('keydown', { key })
+    await flushPromises()
+    expect(getAlertEvent).toHaveBeenCalledWith(1)
+  })
+
+  it('offers a native detail button in the desktop table', async () => {
+    const event = { ...rows(1, 1)[0], title: 'Channel alert' }
+    listAlertEvents.mockResolvedValue([event])
+    getAlertEvent.mockResolvedValue(event)
+    const { wrapper } = mountCard()
+    await flushPromises()
+    const detailButton = wrapper.get('tbody button')
+    expect(detailButton.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    await detailButton.trigger('click')
+    await flushPromises()
+    expect(getAlertEvent).toHaveBeenCalledTimes(1)
+  })
 
   it.each(['resolve', 'reject'] as const)('ignores a superseded first page that %ss', async outcome => {
     const old = deferred<ReturnType<typeof rows>>()

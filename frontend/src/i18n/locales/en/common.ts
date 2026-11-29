@@ -1,5 +1,15 @@
 export default {
   common: {
+    tableSortBy: 'Sort by',
+    tableAscending: 'Ascending',
+    tableDescending: 'Descending',
+    tableSortAscending: 'Sort ascending',
+    tableSortDescending: 'Sort descending',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    newFeature: 'New feature',
+    dismissNewFeature: 'Dismiss new feature notice',
+    blockKeyIP: { action: 'Block IP', blocked: 'Blocked', scope: 'Block this IP only for API Key #{id}', success: 'Blocked {ip} for API Key #{id}', failed: 'Could not block IP. Check that the address is valid and the key still exists, then retry.' },
     support: {
       nameRequired: 'Enter a name for each contact.',
       "editorHint": "Add contacts with custom names, icons and tags. Reorder to set display order. Changes apply after saving settings.",
@@ -47,6 +57,7 @@ export default {
     required: 'Required',
     sending: 'Sending...',
     tryAgain: 'Please try again',
+    retry: 'Retry',
     update: 'Update',
     confirm: 'Confirm',
     reset: 'Reset',
@@ -193,8 +204,12 @@ export default {
 
   // Navigation
   nav: {
+    lotteryShort: 'Lucky draw',
+    accountSection: 'Orders & account',
+    toolsSection: 'Create & use',
     helpCenter: 'Guides',
     helpDocuments: 'Help Documents',
+    helpDocumentManagement: 'Document Management',
     dashboard: 'Dashboard',
     announcements: 'Announcements',
     announcementManagement: 'Announcement Management',
@@ -249,6 +264,9 @@ export default {
     channelPricing: 'Channel Pricing',
     channelMonitor: 'Channel Monitor',
     channelStatus: 'Channel Status',
+    qqCommunity: 'QQ Community',
+    qqTransfer: 'Member Transfer',
+    channelOperations: 'Channel Operations',
     riskControl: 'Risk Control',
     securityAudit: 'Security Audit',
     contentModeration: 'Content Moderation',
@@ -281,6 +299,8 @@ export default {
     emailPlaceholder: 'Enter your email',
     passwordLabel: 'Password',
     passwordPlaceholder: 'Enter your password',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
     createPasswordPlaceholder: 'Create a strong password',
     passwordHint: 'At least 6 characters',
     emailRequired: 'Email is required',

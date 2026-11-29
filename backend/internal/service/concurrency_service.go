@@ -229,7 +229,10 @@ const (
 
 // ConcurrencyService 管理账号和用户的并发限制。
 type ConcurrencyService struct {
-	cache ConcurrencyCache
+	cache             ConcurrencyCache
+	performancePauses PerformancePauseReader
+	apiKeyQueuePolicy atomic.Pointer[APIKeyQueuePolicy]
+	apiKeyQueueStop   *apiKeyQueueStopState
 
 	accountLoadCacheTTL atomic.Int64
 	accountLoadCacheMu  sync.RWMutex
@@ -245,6 +248,7 @@ type cachedAccountLoadBatch struct {
 // NewConcurrencyService 创建并发控制服务。
 func NewConcurrencyService(cache ConcurrencyCache) *ConcurrencyService {
 	svc := &ConcurrencyService{
+		apiKeyQueueStop:  newAPIKeyQueueStopState(),
 		cache:            cache,
 		accountLoadCache: make(map[string]cachedAccountLoadBatch),
 	}
@@ -308,6 +312,7 @@ func (s *ConcurrencyService) SetAccountLoadBatchCacheTTL(ttl time.Duration) {
 
 // AcquireResult represents the result of acquiring a concurrency slot
 type AcquireResult struct {
+	RequestID   string
 	Acquired    bool
 	ReleaseFunc func() // Must be called when done (typically via defer)
 }
@@ -345,6 +350,15 @@ func (s *ConcurrencyService) AcquireAccountSlot(ctx context.Context, accountID i
 	if maxConcurrency < 0 {
 		return &AcquireResult{Acquired: false}, nil
 	}
+	if s.performancePauses != nil {
+		paused, err := s.performancePauses.PerformancePaused(ctx, []int64{accountID})
+		if err != nil {
+			return nil, err
+		}
+		if paused[accountID] {
+			return &AcquireResult{Acquired: false}, nil
+		}
+	}
 	if maxConcurrency == 0 {
 		return &AcquireResult{
 			Acquired:    true,
@@ -362,7 +376,8 @@ func (s *ConcurrencyService) AcquireAccountSlot(ctx context.Context, accountID i
 
 	if acquired {
 		return &AcquireResult{
-			Acquired: true,
+			RequestID: requestID,
+			Acquired:  true,
 			ReleaseFunc: func() {
 				bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
@@ -405,7 +420,8 @@ func (s *ConcurrencyService) AcquireUserSlot(ctx context.Context, userID int64, 
 
 	if acquired {
 		return &AcquireResult{
-			Acquired: true,
+			RequestID: requestID,
+			Acquired:  true,
 			ReleaseFunc: func() {
 				bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
@@ -424,36 +440,10 @@ func (s *ConcurrencyService) AcquireUserSlot(ctx context.Context, userID int64, 
 
 // TrackAPIKeySlot records one active request slot for an API key without
 // applying key-level concurrency limits. It is fail-open: Redis errors are
-// logged and return a no-op release function.
+// logged without blocking requests; release still cleans up potentially committed writes.
 func (s *ConcurrencyService) TrackAPIKeySlot(ctx context.Context, apiKeyID int64) func() {
-	if s == nil || s.cache == nil || apiKeyID <= 0 {
-		return func() {}
-	}
-	cache, ok := s.cache.(APIKeyConcurrencyCache)
-	if !ok {
-		return func() {}
-	}
-
-	requestID := generateRequestID()
-	baseCtx := context.Background()
-	if ctx != nil {
-		baseCtx = context.WithoutCancel(ctx)
-	}
-	trackCtx, cancel := context.WithTimeout(baseCtx, apiKeySlotTrackTimeout)
-	err := cache.TrackAPIKeySlot(trackCtx, apiKeyID, requestID)
-	cancel()
-	if err != nil {
-		logger.LegacyPrintf("service.concurrency", "Warning: failed to track api key slot for %d (req=%s): %v", apiKeyID, requestID, err)
-		return func() {}
-	}
-
-	return func() {
-		bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := cache.ReleaseAPIKeySlot(bgCtx, apiKeyID, requestID); err != nil {
-			logger.LegacyPrintf("service.concurrency", "Warning: failed to release api key slot for %d (req=%s): %v", apiKeyID, requestID, err)
-		}
-	}
+	_, release, _ := s.TrackAPIKeySlotOwned(ctx, apiKeyID)
+	return release
 }
 
 // GetAPIKeyConcurrencyBatch gets real-time active request counts for API keys.

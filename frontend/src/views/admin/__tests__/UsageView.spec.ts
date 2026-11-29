@@ -510,10 +510,16 @@ describe('admin UsageView request ID column visibility', () => {
       expect.arrayContaining([expect.objectContaining({ key: 'request_id' })]),
     )
 
-    await wrapper.get('button[title="admin.users.columnSettings"]').trigger('click')
+    const columnTrigger = wrapper.get('[aria-controls="usage-column-options"]')
+    expect(columnTrigger.attributes('aria-expanded')).toBe('false')
+    await columnTrigger.trigger('click')
+    expect(columnTrigger.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('#usage-column-options').classes()).toContain('workspace-options')
     const requestIdToggle = wrapper.findAll('button').find((button) => button.text() === 'Request ID')
     expect(requestIdToggle).toBeDefined()
+    expect(requestIdToggle!.attributes('aria-pressed')).toBe('false')
     await requestIdToggle!.trigger('click')
+    expect(requestIdToggle!.attributes('aria-pressed')).toBe('true')
 
     expect(usageTable.props('columns')).toEqual(
       expect.arrayContaining([expect.objectContaining({ key: 'request_id', label: 'Request ID' })]),

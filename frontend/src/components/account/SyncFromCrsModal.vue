@@ -4,6 +4,7 @@
     :title="t('admin.accounts.syncFromCrsTitle')"
     width="normal"
     close-on-click-outside
+    :pending="previewing || syncing"
     @close="handleClose"
   >
     <!-- Step 1: Input credentials -->
@@ -74,29 +75,29 @@
       <!-- Existing accounts (read-only info) -->
       <div
         v-if="previewResult.existing_accounts.length"
-        class="rounded-lg bg-surface-muted p-3 dark:bg-surface-muted/60"
+        class="space-y-2 border-b border-line pb-4"
       >
         <div class="mb-2 text-sm font-medium text-ink dark:text-ink">
           {{ t('admin.accounts.crsExistingAccounts') }}
           <span class="ml-1 text-xs text-ink-muted">({{ previewResult.existing_accounts.length }})</span>
         </div>
-        <div class="max-h-32 overflow-auto text-xs text-ink-muted dark:text-ink-muted">
+        <div class="max-h-32 overflow-auto text-xs text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500" role="region" :aria-label="t('admin.accounts.crsExistingAccounts')" tabindex="0">
           <div
             v-for="acc in previewResult.existing_accounts"
             :key="acc.crs_account_id"
-            class="flex items-center gap-2 py-0.5"
+            class="flex flex-wrap items-center gap-2 py-1.5"
           >
             <span
               class="inline-block rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
             >{{ acc.platform }} / {{ acc.type }}</span>
-            <span class="truncate">{{ acc.name }}</span>
+            <span class="min-w-0 break-words">{{ acc.name }}</span>
           </div>
         </div>
       </div>
 
       <!-- New accounts (selectable) -->
       <div v-if="previewResult.new_accounts.length">
-        <div class="mb-2 flex items-center justify-between">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div class="text-sm font-medium text-ink-strong dark:text-white">
             {{ t('admin.accounts.crsNewAccounts') }}
             <span class="ml-1 text-xs text-ink-muted">({{ previewResult.new_accounts.length }})</span>
@@ -104,34 +105,34 @@
           <div class="flex gap-2">
             <button
               type="button"
-              class="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400"
+              class="btn btn-ghost btn-sm"
               @click="selectAll"
             >{{ t('admin.accounts.crsSelectAll') }}</button>
             <button
               type="button"
-              class="text-xs text-ink-muted hover:text-ink dark:text-ink-muted"
+              class="btn btn-ghost btn-sm"
               @click="selectNone"
             >{{ t('admin.accounts.crsSelectNone') }}</button>
           </div>
         </div>
         <div
-          class="max-h-48 overflow-auto rounded-lg border border-line p-2 dark:border-line-strong"
+          class="max-h-48 divide-y divide-line overflow-auto"
         >
           <label
             v-for="acc in previewResult.new_accounts"
             :key="acc.crs_account_id"
-            class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-surface-muted dark:hover:bg-dark-700/40"
+            class="flex min-h-11 cursor-pointer items-center gap-2 rounded px-2 py-2 hover:bg-surface-muted"
           >
             <input
               type="checkbox"
               :checked="selectedIds.has(acc.crs_account_id)"
-              class="rounded border-line-strong dark:border-line-strong"
+              class="h-4 w-4 shrink-0 rounded border-line-strong text-primary-600 focus:ring-primary-500"
               @change="toggleSelect(acc.crs_account_id)"
             />
             <span
               class="inline-block rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400"
             >{{ acc.platform }} / {{ acc.type }}</span>
-            <span class="truncate text-sm text-ink dark:text-ink">{{ acc.name }}</span>
+            <span class="min-w-0 break-words text-sm text-ink">{{ acc.name }}</span>
           </label>
         </div>
         <div class="mt-1 text-xs text-ink-muted">
@@ -162,7 +163,7 @@
     <!-- Step 3: Result -->
     <div v-else-if="currentStep === 'result' && result" class="space-y-4">
       <div
-        class="space-y-2 rounded-xl border border-line p-4 dark:border-line"
+        class="space-y-3"
       >
         <div class="text-sm font-medium text-ink-strong dark:text-white">
           {{ t('admin.accounts.syncResult') }}
@@ -177,6 +178,9 @@
           </div>
           <div
             class="mt-2 max-h-48 overflow-auto rounded-lg bg-surface-muted p-3 font-mono text-xs dark:bg-surface"
+            role="region"
+            :aria-label="t('admin.accounts.syncErrors')"
+            tabindex="0"
           >
             <div v-for="(item, idx) in errorItems" :key="idx" class="whitespace-pre-wrap">
               {{ item.kind }} {{ item.crs_account_id }} — {{ item.action

@@ -90,6 +90,20 @@ func (_c *UserCreate) SetNillableRechargeBonusDisabled(v *bool) *UserCreate {
 	return _c
 }
 
+// SetDefaultModelPricing sets the "default_model_pricing" field.
+func (_c *UserCreate) SetDefaultModelPricing(v bool) *UserCreate {
+	_c.mutation.SetDefaultModelPricing(v)
+	return _c
+}
+
+// SetNillableDefaultModelPricing sets the "default_model_pricing" field if the given value is not nil.
+func (_c *UserCreate) SetNillableDefaultModelPricing(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetDefaultModelPricing(*v)
+	}
+	return _c
+}
+
 // SetEmail sets the "email" field.
 func (_c *UserCreate) SetEmail(v string) *UserCreate {
 	_c.mutation.SetEmail(v)
@@ -632,6 +646,10 @@ func (_c *UserCreate) defaults() error {
 		v := user.DefaultRechargeBonusDisabled
 		_c.mutation.SetRechargeBonusDisabled(v)
 	}
+	if _, ok := _c.mutation.DefaultModelPricing(); !ok {
+		v := user.DefaultDefaultModelPricing
+		_c.mutation.SetDefaultModelPricing(v)
+	}
 	if _, ok := _c.mutation.Role(); !ok {
 		v := user.DefaultRole
 		_c.mutation.SetRole(v)
@@ -705,6 +723,9 @@ func (_c *UserCreate) check() error {
 	}
 	if _, ok := _c.mutation.RechargeBonusDisabled(); !ok {
 		return &ValidationError{Name: "recharge_bonus_disabled", err: errors.New(`ent: missing required field "User.recharge_bonus_disabled"`)}
+	}
+	if _, ok := _c.mutation.DefaultModelPricing(); !ok {
+		return &ValidationError{Name: "default_model_pricing", err: errors.New(`ent: missing required field "User.default_model_pricing"`)}
 	}
 	if _, ok := _c.mutation.Email(); !ok {
 		return &ValidationError{Name: "email", err: errors.New(`ent: missing required field "User.email"`)}
@@ -829,6 +850,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.RechargeBonusDisabled(); ok {
 		_spec.SetField(user.FieldRechargeBonusDisabled, field.TypeBool, value)
 		_node.RechargeBonusDisabled = value
+	}
+	if value, ok := _c.mutation.DefaultModelPricing(); ok {
+		_spec.SetField(user.FieldDefaultModelPricing, field.TypeBool, value)
+		_node.DefaultModelPricing = value
 	}
 	if value, ok := _c.mutation.Email(); ok {
 		_spec.SetField(user.FieldEmail, field.TypeString, value)
@@ -1221,6 +1246,18 @@ func (u *UserUpsert) SetRechargeBonusDisabled(v bool) *UserUpsert {
 // UpdateRechargeBonusDisabled sets the "recharge_bonus_disabled" field to the value that was provided on create.
 func (u *UserUpsert) UpdateRechargeBonusDisabled() *UserUpsert {
 	u.SetExcluded(user.FieldRechargeBonusDisabled)
+	return u
+}
+
+// SetDefaultModelPricing sets the "default_model_pricing" field.
+func (u *UserUpsert) SetDefaultModelPricing(v bool) *UserUpsert {
+	u.Set(user.FieldDefaultModelPricing, v)
+	return u
+}
+
+// UpdateDefaultModelPricing sets the "default_model_pricing" field to the value that was provided on create.
+func (u *UserUpsert) UpdateDefaultModelPricing() *UserUpsert {
+	u.SetExcluded(user.FieldDefaultModelPricing)
 	return u
 }
 
@@ -1645,6 +1682,20 @@ func (u *UserUpsertOne) SetRechargeBonusDisabled(v bool) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateRechargeBonusDisabled() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateRechargeBonusDisabled()
+	})
+}
+
+// SetDefaultModelPricing sets the "default_model_pricing" field.
+func (u *UserUpsertOne) SetDefaultModelPricing(v bool) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetDefaultModelPricing(v)
+	})
+}
+
+// UpdateDefaultModelPricing sets the "default_model_pricing" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateDefaultModelPricing() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateDefaultModelPricing()
 	})
 }
 
@@ -2290,6 +2341,20 @@ func (u *UserUpsertBulk) SetRechargeBonusDisabled(v bool) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateRechargeBonusDisabled() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateRechargeBonusDisabled()
+	})
+}
+
+// SetDefaultModelPricing sets the "default_model_pricing" field.
+func (u *UserUpsertBulk) SetDefaultModelPricing(v bool) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetDefaultModelPricing(v)
+	})
+}
+
+// UpdateDefaultModelPricing sets the "default_model_pricing" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateDefaultModelPricing() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateDefaultModelPricing()
 	})
 }
 

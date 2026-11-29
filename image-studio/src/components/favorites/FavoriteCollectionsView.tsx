@@ -127,7 +127,7 @@ export function FavoriteCollectionsView() {
           <p className="text-sm">{cards.length === 0 ? '还没有收藏的图片' : '没有找到匹配的收藏夹'}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 pb-10">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 pb-10">
           {filteredCards.map((card) => {
             const coverTask = getLatestCoverTask(card.tasks)
             const isVirtualAll = card.id === ALL_FAVORITES_COLLECTION_ID

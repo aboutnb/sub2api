@@ -62,12 +62,12 @@ export default function GeneralSettingsTab({
           <button
             type="button"
             onClick={() => commitSettings({ ...draft, clearInputAfterSubmit: !draft.clearInputAfterSubmit })}
-            className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${draft.clearInputAfterSubmit ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+            className={`studio-switch${draft.clearInputAfterSubmit ? ' is-on' : ''}`}
             role="switch"
             aria-checked={draft.clearInputAfterSubmit}
             aria-label="提交任务后清空输入框"
           >
-            <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${draft.clearInputAfterSubmit ? 'translate-x-[14px]' : 'translate-x-[2px]'}`} />
+            <span className="studio-switch-track"><span className="studio-switch-thumb" /></span>
           </button>
         </div>
         <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
@@ -80,7 +80,7 @@ export default function GeneralSettingsTab({
           <button
             type="button"
             onClick={onOpenZipDownloadRouteManager}
-            className="shrink-0 rounded-xl border border-gray-200/80 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 hover:text-gray-900 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-gray-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+            className="studio-quiet-action shrink-0"
           >
             管理
           </button>
@@ -95,12 +95,12 @@ export default function GeneralSettingsTab({
           <button
             type="button"
             onClick={() => commitSettings({ ...draft, persistInputOnRestart: !draft.persistInputOnRestart })}
-            className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${draft.persistInputOnRestart ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+            className={`studio-switch${draft.persistInputOnRestart ? ' is-on' : ''}`}
             role="switch"
             aria-checked={draft.persistInputOnRestart}
             aria-label="重启后加载上次的输入框"
           >
-            <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${draft.persistInputOnRestart ? 'translate-x-[14px]' : 'translate-x-[2px]'}`} />
+            <span className="studio-switch-track"><span className="studio-switch-thumb" /></span>
           </button>
         </div>
         <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
@@ -113,12 +113,12 @@ export default function GeneralSettingsTab({
           <button
             type="button"
             onClick={() => commitSettings({ ...draft, reuseTaskApiProfileTemporarily: !draft.reuseTaskApiProfileTemporarily })}
-            className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${draft.reuseTaskApiProfileTemporarily ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+            className={`studio-switch${draft.reuseTaskApiProfileTemporarily ? ' is-on' : ''}`}
             role="switch"
             aria-checked={draft.reuseTaskApiProfileTemporarily}
             aria-label="复用配置时临时复用该任务的 API 配置"
           >
-            <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${draft.reuseTaskApiProfileTemporarily ? 'translate-x-[14px]' : 'translate-x-[2px]'}`} />
+            <span className="studio-switch-track"><span className="studio-switch-thumb" /></span>
           </button>
         </div>
         <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
@@ -131,12 +131,12 @@ export default function GeneralSettingsTab({
           <button
             type="button"
             onClick={() => commitSettings({ ...draft, alwaysShowRetryButton: !draft.alwaysShowRetryButton })}
-            className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${draft.alwaysShowRetryButton ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+            className={`studio-switch${draft.alwaysShowRetryButton ? ' is-on' : ''}`}
             role="switch"
             aria-checked={draft.alwaysShowRetryButton}
             aria-label="成功任务仍然展示重试按钮"
           >
-            <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${draft.alwaysShowRetryButton ? 'translate-x-[14px]' : 'translate-x-[2px]'}`} />
+            <span className="studio-switch-track"><span className="studio-switch-thumb" /></span>
           </button>
         </div>
         <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
@@ -149,12 +149,12 @@ export default function GeneralSettingsTab({
           <button
             type="button"
             onClick={() => commitSettings({ ...draft, allowPromptRewrite: !draft.allowPromptRewrite })}
-            className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${draft.allowPromptRewrite ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+            className={`studio-switch${draft.allowPromptRewrite ? ' is-on' : ''}`}
             role="switch"
             aria-checked={draft.allowPromptRewrite}
             aria-label="允许模型改写优化提示词"
           >
-            <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${draft.allowPromptRewrite ? 'translate-x-[14px]' : 'translate-x-[2px]'}`} />
+            <span className="studio-switch-track"><span className="studio-switch-thumb" /></span>
           </button>
         </div>
         <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
@@ -167,12 +167,12 @@ export default function GeneralSettingsTab({
           <button
             type="button"
             onClick={() => { void toggleTaskCompletionNotification() }}
-            className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${draft.taskCompletionNotification ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+            className={`studio-switch${draft.taskCompletionNotification ? ' is-on' : ''}`}
             role="switch"
             aria-checked={draft.taskCompletionNotification}
             aria-label="任务完成后发送系统通知"
           >
-            <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${draft.taskCompletionNotification ? 'translate-x-[14px]' : 'translate-x-[2px]'}`} />
+            <span className="studio-switch-track"><span className="studio-switch-thumb" /></span>
           </button>
         </div>
         <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
@@ -185,12 +185,12 @@ export default function GeneralSettingsTab({
           <button
             type="button"
             onClick={() => commitSettings({ ...draft, agentScrollToBottomAfterSubmit: !draft.agentScrollToBottomAfterSubmit })}
-            className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${draft.agentScrollToBottomAfterSubmit ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+            className={`studio-switch${draft.agentScrollToBottomAfterSubmit ? ' is-on' : ''}`}
             role="switch"
             aria-checked={draft.agentScrollToBottomAfterSubmit}
             aria-label="发送消息后自动滚动到底部"
           >
-            <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${draft.agentScrollToBottomAfterSubmit ? 'translate-x-[14px]' : 'translate-x-[2px]'}`} />
+            <span className="studio-switch-track"><span className="studio-switch-thumb" /></span>
           </button>
         </div>
         <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
@@ -203,12 +203,12 @@ export default function GeneralSettingsTab({
           <button
             type="button"
             onClick={() => commitSettings({ ...draft, agentMathFormattingPrompt: !draft.agentMathFormattingPrompt })}
-            className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${draft.agentMathFormattingPrompt ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+            className={`studio-switch${draft.agentMathFormattingPrompt ? ' is-on' : ''}`}
             role="switch"
             aria-checked={draft.agentMathFormattingPrompt}
             aria-label="公式输出提示"
           >
-            <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${draft.agentMathFormattingPrompt ? 'translate-x-[14px]' : 'translate-x-[2px]'}`} />
+            <span className="studio-switch-track"><span className="studio-switch-thumb" /></span>
           </button>
         </div>
         <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">

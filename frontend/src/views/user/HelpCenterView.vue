@@ -20,16 +20,21 @@
       <div v-else-if="error" role="alert" class="card p-8"><p>{{ error }}</p><button class="btn btn-secondary mt-3" @click="load">{{ t('helpCenter.retry') }}</button></div>
       <div v-else-if="!activeDocument" class="card p-8">{{ t('helpCenter.empty') }}</div>
       <template v-else>
-        <section v-if="activeDocument.category !== 'api'" class="setup-panel card" :aria-label="t('helpCenter.setup')">
-          <nav class="channel-row" :aria-label="t('helpCenter.channel')"><span class="row-label">{{ t('helpCenter.channel') }}</span><div class="choice-row"><button v-for="platform in platforms" :key="platform" :aria-pressed="selectedPlatform === platform" :class="{ selected: selectedPlatform === platform }" @click="choosePlatform(platform)">{{ platformLabel(platform) }}</button></div></nav>
-          <nav class="client-row" :aria-label="t('helpCenter.client')"><span class="row-label">{{ t('helpCenter.client') }}</span><div class="choice-row"><button v-for="client in clients" :key="client" :aria-pressed="isClientArticle && selectedClient === client" :class="{ selected: isClientArticle && selectedClient === client }" @click="chooseClient(client)"><ClientLogo :client="client" />{{ clientLabel(client) }}</button></div><span v-if="!clients.length">{{ t('helpCenter.empty') }}</span></nav>
+        <section v-if="activeDocument.category !== 'api'" class="setup-panel" :aria-label="t('helpCenter.setup')">
+          <nav class="channel-row" :aria-label="t('helpCenter.channel')"><span class="row-label">{{ t('helpCenter.channel') }}</span><div class="choice-row"><button v-for="platform in platforms" :key="platform" type="button" class="btn btn-ghost" :aria-pressed="selectedPlatform === platform" @click="choosePlatform(platform)">{{ platformLabel(platform) }}</button></div></nav>
+          <nav class="client-row" :class="{ 'client-row-article': isClientArticle }" :aria-label="t('helpCenter.client')">
+            <span class="row-label">{{ t('helpCenter.client') }}</span>
+            <Select v-if="isClientArticle && clients.length" class="mobile-client-select" :options="clientSelectOptions" :aria-label="t('helpCenter.client')" :model-value="selectedClient" @update:model-value="chooseClient(String($event))" />
+            <div class="choice-row"><button v-for="client in clients" :key="client" type="button" class="btn btn-ghost" :aria-pressed="isClientArticle && selectedClient === client" @click="chooseClient(client)"><ClientLogo :client="client" />{{ clientLabel(client) }}</button></div>
+            <span v-if="!clients.length">{{ t('helpCenter.empty') }}</span>
+          </nav>
           <p class="navigation-hint">{{ t('helpCenter.channelHint') }}</p>
           <template v-if="isClientArticle">
-          <div class="selection-grid">
-            <div class="setup-group"><label for="help-group">{{ t('helpCenter.group') }}</label><select id="help-group" v-model="groupId" class="input" @change="changeGroup"><option v-if="!availableGroups.length" value="">{{ t('helpCenter.choose') }}</option><option v-for="group in availableGroups" :key="group.id" :value="String(group.id)">{{ group.name }}</option></select><span class="selection-hint">{{ t('helpCenter.groupHint') }}</span></div>
-            <div class="setup-group model-selection"><label for="help-model">{{ t('helpCenter.model') }}</label><select id="help-model" v-model="selectedModel" class="input" :disabled="modelsLoading || !modelOptions.length"><option v-if="!modelOptions.length" value="">{{ t(modelsLoading ? 'common.loading' : 'helpCenter.noModels') }}</option><option v-for="model in modelOptions" :key="model" :value="model">{{ model }}</option></select><span class="selection-hint">{{ t('helpCenter.modelHint') }}</span><button v-if="modelsError" type="button" @click="loadModels">{{ t('helpCenter.retry') }}</button></div>
+          <div class="selection-grid query-controls">
+            <div class="setup-group"><label for="help-group">{{ t('helpCenter.group') }}</label><Select id="help-group" v-model="groupId" :options="groupSelectOptions" :aria-label="t('helpCenter.group')" @change="changeGroup" /><span class="selection-hint">{{ t('helpCenter.groupHint') }}</span></div>
+            <div class="setup-group model-selection"><label for="help-model">{{ t('helpCenter.model') }}</label><Select id="help-model" v-model="selectedModel" :options="modelSelectOptions" :aria-label="t('helpCenter.model')" :disabled="modelsLoading || !modelOptions.length" /><span class="selection-hint">{{ t('helpCenter.modelHint') }}</span><button v-if="modelsError" type="button" class="btn btn-ghost justify-self-start" @click="loadModels">{{ t('helpCenter.retry') }}</button></div>
           </div>
-          <div v-if="!isDesktopClient(selectedClient) && !isTavernClient(selectedClient)" class="client-row"><span class="row-label">{{ t('helpCenter.os') }}</span><div class="choice-row"><button v-for="system in systems" :key="system.id" :aria-pressed="os === system.id" :class="{ selected: os === system.id }" @click="changeOS(system.id)">{{ system.label }}</button></div><label class="shell-label">Shell <select v-model="shell" class="input" @change="syncSelection"><option v-for="item in shells" :key="item">{{ item }}</option></select></label></div>
+          <div v-if="!isDesktopClient(selectedClient) && !isTavernClient(selectedClient)" class="client-row"><span class="row-label">{{ t('helpCenter.os') }}</span><div class="choice-row"><button v-for="system in systems" :key="system.id" type="button" class="btn btn-ghost" :aria-pressed="os === system.id" @click="changeOS(system.id)">{{ system.label }}</button></div><div class="shell-label query-controls">Shell <Select v-model="shell" :options="shellSelectOptions" aria-label="Shell" @change="syncSelection" /></div></div>
           <p v-if="!compatible" role="status" class="selection-warning">{{ !hasCompatibleGroup ? t('helpCenter.noClientGroup') : t('helpCenter.unsupported') }}</p>
           </template>
         </section>
@@ -55,9 +60,9 @@
                   <template v-else-if="isConfiguration(section.title)">
                     <template v-if="prepareCommand"><p>{{ t(selectedClient === 'gemini' ? 'helpCenter.cleanGeminiEnv' : 'helpCenter.createDirectory') }}</p><HelpCodeBlock :content="prepareCommand" :label="os === 'windows' ? shell : 'Terminal'" /></template>
                     <p v-if="!isGuiClient">{{ t('helpCenter.writeConfig') }}</p>
-                    <div v-if="selectedClient === 'claude'" class="choice-row my-3"><button :class="{ selected: configMode === 'file' }" :aria-pressed="configMode === 'file'" @click="configMode = 'file'">{{ t('helpCenter.persistentConfig') }}</button><button :class="{ selected: configMode === 'terminal' }" :aria-pressed="configMode === 'terminal'" @click="configMode = 'terminal'">{{ t('helpCenter.temporaryConfig') }}</button></div>
+                    <div v-if="selectedClient === 'claude'" class="choice-row my-3"><button type="button" class="btn btn-ghost" :aria-pressed="configMode === 'file'" @click="configMode = 'file'">{{ t('helpCenter.persistentConfig') }}</button><button type="button" class="btn btn-ghost" :aria-pressed="configMode === 'terminal'" @click="configMode = 'terminal'">{{ t('helpCenter.temporaryConfig') }}</button></div>
                     <p v-if="selectedClient === 'claude'" class="text-sm text-ink-muted">{{ t(configMode === 'file' ? 'helpCenter.persistentHint' : 'helpCenter.temporaryHint') }}</p>
-                    <label v-if="selectedGroup?.platform === 'openai' && selectedClient.startsWith('codex')" class="block my-4">{{ t('helpCenter.authMode') }}<select v-model="codexAuthMode" class="input ml-2"><option value="legacy">{{ t('keys.useKeyModal.openai.authModeLegacy') }}</option><option value="api-key">{{ t('keys.useKeyModal.openai.authModeApiKey') }}</option></select></label>
+                    <div v-if="selectedGroup?.platform === 'openai' && selectedClient.startsWith('codex')" class="my-4 space-y-2">{{ t('helpCenter.authMode') }}<Select v-model="codexAuthMode" :options="authModeOptions" :aria-label="t('helpCenter.authMode')" /></div>
                     <div v-if="selectedClient.startsWith('codex')" class="instruction-note"><p>{{ t('helpCenter.codexCatalogHint') }}</p><RouterLink to="/keys" class="underline">{{ t('helpCenter.openKeys') }} ↗</RouterLink></div>
                     <HelpClientSettings v-if="compatible && isGuiClient" :client-id="selectedClient" :client-name="clientLabel(selectedClient)" :fields="displayedFiles" />
                     <template v-else-if="compatible"><div v-for="file in displayedFiles" :key="file.path"><HelpCodeBlock :content="file.content" :label="file.path" /><p v-if="file.hint && !selectedClient.startsWith('codex')" class="text-sm text-ink-muted">{{ file.hint }}</p></div></template>
@@ -99,6 +104,7 @@ import { useAppStore } from '@/stores/app'
 import { supportedClientIds, useClientConfiguration, type ClientId } from '@/composables/useClientConfiguration'
 import type { Group, GroupPlatform } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import Select from '@/components/common/Select.vue'
 import HelpMarkdown from '@/components/help/HelpMarkdown.vue'
 import HelpCodeBlock from '@/components/help/HelpCodeBlock.vue'
 import HelpClientSettings from '@/components/help/HelpClientSettings.vue'
@@ -132,6 +138,11 @@ const selectedModel = ref('')
 const modelOptions = ref<string[]>([])
 const modelsLoading = ref(false)
 const modelsError = ref(false)
+const clientSelectOptions = computed(() => clients.value.map(value => ({ value, label: clientLabel(value) })))
+const groupSelectOptions = computed(() => availableGroups.value.length ? availableGroups.value.map(group => ({ value: String(group.id), label: group.name })) : [{ value: '', label: t('helpCenter.choose') }])
+const modelSelectOptions = computed(() => modelOptions.value.length ? modelOptions.value.map(value => ({ value, label: value })) : [{ value: '', label: t(modelsLoading.value ? 'common.loading' : 'helpCenter.noModels') }])
+const shellSelectOptions = computed(() => shells.value.map(value => ({ value, label: value })))
+const authModeOptions = computed(() => [{ value: 'legacy', label: t('keys.useKeyModal.openai.authModeLegacy') }, { value: 'api-key', label: t('keys.useKeyModal.openai.authModeApiKey') }])
 let modelRequest: AbortController | undefined
 async function loadModels() {
   modelRequest?.abort()
@@ -265,30 +276,25 @@ onBeforeUnmount(() => modelRequest?.abort())
 .topic-tabs a, .topic-tabs button { white-space: nowrap; padding: .9rem 1rem; font-size: .875rem; border-bottom: 2px solid transparent; color: var(--av-color-text-muted); }
 .topic-tabs .selected { border-color: var(--av-color-brand-primary); color: var(--av-color-brand-primary); font-weight: 650; }
 .search-input { width: 180px; margin-bottom: .5rem; }
-.setup-panel { padding: 1.25rem 1.5rem; margin-bottom: 2rem; }
+.tutorial .setup-panel { padding: 0 0 1rem; margin-bottom: 2rem; border-bottom: 1px solid var(--av-line); }
 .channel-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .navigation-hint { font-size: .75rem; line-height: 1.7; color: var(--av-color-text-muted); margin: 1rem 0; }
 .setup-group { display: flex; align-items: center; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--av-line); flex-wrap: wrap; }
 .selection-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: .75rem 0 .25rem; }
-.selection-grid .setup-group { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .35rem .65rem; padding: .7rem .8rem .75rem; margin: 0; border: 1px solid var(--av-color-border-default); border-radius: 12px; background: color-mix(in srgb, var(--av-color-bg-surface) 86%, var(--av-color-brand-primary) 14%); }
+.selection-grid .setup-group { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .5rem .75rem; padding: .75rem 0; margin: 0; border: 0; }
 .selection-grid .setup-group label { min-width: 0; font-size: .7rem; color: var(--av-color-brand-primary); }
-.selection-grid .setup-group select { min-width: 0; width: 100%; height: 2.25rem; padding: .25rem .65rem; font-size: .75rem; color-scheme: light; background: var(--av-color-bg-surface); color: var(--av-color-text-strong); border-color: var(--av-color-border-control); }
-.selection-grid .setup-group select:disabled { background: var(--av-color-bg-surface-muted); color: var(--av-color-text-muted); }
-:global(:root.dark) .selection-grid .setup-group select { color-scheme: dark; }
-.selection-hint { grid-column: 1 / -1; overflow: hidden; color: var(--av-color-text-muted); font-size: .65rem; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.selection-grid .setup-group > :deep(.relative) { min-width: 0; width: 100%; }
+.selection-hint { grid-column: 1 / -1; color: var(--av-color-text-muted); font-size: .75rem; line-height: 1.6; overflow-wrap: anywhere; }
 .setup-group label, .row-label { font-size: .75rem; font-weight: 600; min-width: 64px; color: var(--av-color-text-muted); }
-.setup-group select { min-width: 180px; max-width: 100%; }
 .client-row { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
 .choice-row { display: flex; gap: .4rem; flex-wrap: wrap; }
-.choice-row button { display: inline-flex; align-items: center; gap: .5rem; }
+.choice-row :deep(.client-logo) { flex-basis: 18px; width: 18px; height: 18px; }
 .model-selection { margin: 0; }
-.choice-row button { border-radius: 8px; padding: .65rem 1rem; font-size: .8125rem; border: 1px solid transparent; }
-.choice-row button:hover { background: var(--av-color-brand-primary-soft); }
-.choice-row .selected { color: var(--av-color-brand-primary); background: var(--av-color-brand-primary-soft); border-color: color-mix(in srgb, var(--av-color-brand-primary) 45%, transparent); font-weight: 650; }
+.mobile-client-select { display: none; }
+.client-directory a:focus-visible { outline: 2px solid var(--av-color-brand-primary); outline-offset: 2px; }
 .shell-label { display: flex; align-items: center; gap: .5rem; font-size: .75rem; margin-left: auto; color: var(--av-color-text-muted); }
-.shell-label select { width: auto; min-width: 8.5rem; color-scheme: light; background: var(--av-color-bg-surface); color: var(--av-color-text-strong); border-color: var(--av-color-border-control); }
-:global(:root.dark) .shell-label select { color-scheme: dark; }
-.reading-layout { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 4rem; padding: 0 1rem; }
+.shell-label > :deep(.relative) { width: 8.5rem; min-width: 0; }
+.reading-layout { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 3rem; }
 .article-heading { margin: 0 0 2rem; }
 .eyebrow { color: var(--av-color-text-muted); font-size: .7rem; letter-spacing: .12em; margin-bottom: .5rem; }
 .article-heading h2 { font-size: 1.65rem; font-weight: 650; letter-spacing: -.025em; }
@@ -303,15 +309,17 @@ onBeforeUnmount(() => modelRequest?.abort())
 .reading-toc a { display: block; font-size: .75rem; padding: .6rem 0; color: var(--av-color-text-muted); }
 .reading-toc a:hover { color: var(--av-color-brand-primary); }
 .reading-toc p { margin-top: 1.5rem; font-size: .7rem; line-height: 1.8; color: var(--av-color-text-muted); }
-.instruction-note, .success-note, .selection-warning { border-radius: 10px; padding: 1rem; margin: 1rem 0; background: var(--av-color-brand-primary-soft); border: 1px solid color-mix(in srgb, var(--av-color-brand-primary) 28%, transparent); font-size: .8125rem; line-height: 1.8; }
-.protocol-branch-note { border-radius: 10px; padding: 1rem; margin: 1rem 0; background: var(--av-color-info-soft); border: 1px solid color-mix(in srgb, var(--av-color-info) 35%, transparent); font-size: .8125rem; line-height: 1.8; }
+.instruction-note, .success-note, .selection-warning { padding: .25rem 0 .25rem 1rem; margin: 1rem 0; border-left: 2px solid var(--av-color-brand-primary); font-size: .8125rem; line-height: 1.8; }
+.protocol-branch-note { padding: .25rem 0 .25rem 1rem; margin: 1rem 0; border-left: 2px solid var(--av-color-info); font-size: .8125rem; line-height: 1.8; }
 .protocol-branch-note strong { color: var(--av-color-info); }
-.selection-warning { background: var(--av-color-warning-soft); border-color: color-mix(in srgb, var(--av-color-warning) 40%, transparent); color: var(--av-color-text-default); }
+.selection-warning { border-color: var(--av-color-warning); color: var(--av-color-text-default); }
 .success-note strong { color: var(--av-color-brand-primary); }
 .supplement summary { cursor: pointer; font-size: .8125rem; color: var(--av-color-text-muted); padding: .75rem 0; }
-.client-directory { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-bottom: 2rem; }
-.client-directory a { display: flex; align-items: center; gap: 1rem; padding: 1.25rem; border: 1px solid var(--av-line); border-radius: 12px; }
-.client-directory a:hover { border-color: var(--av-color-brand-primary); background: color-mix(in srgb, var(--av-color-brand-primary-soft) 70%, transparent); }
+.client-directory { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; margin-bottom: 2rem; }
+.client-directory a { display: flex; align-items: center; gap: 1rem; padding: 1rem .5rem; border-bottom: 1px solid var(--av-line); transition: background-color .15s; }
+.client-directory a:hover { background: var(--av-color-brand-primary-soft); }
+.client-directory a > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.client-directory a > span:last-child { flex-shrink: 0; }
 .client-mark { font-family: monospace; font-size: 1.2rem; color: var(--av-color-brand-primary); }
 .client-directory strong { font-size: .875rem; }
 .client-directory p { font-size: .75rem; line-height: 1.7; margin-top: .4rem; color: var(--av-color-text-muted); }
@@ -323,5 +331,5 @@ onBeforeUnmount(() => modelRequest?.abort())
 .search-results a { display: block; padding: .75rem; }
 .search-results span { display: block; font-size: .75rem; margin-top: .3rem; }
 @media (max-width: 1100px) { .reading-layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; } .reading-toc { display: none; } }
-@media (max-width: 640px) { .tutorial-header { align-items: start; } .tutorial-header .btn { font-size: .75rem; } .tutorial-toolbar { flex-direction: column-reverse; align-items: stretch; gap: .2rem; } .search-input { width: 100%; } .setup-panel { padding: 1rem; } .client-row { gap: .5rem; } .row-label { width: 100%; } .shell-label { margin-left: 0; } .choice-row button { padding: .6rem .75rem; } .selection-grid { grid-template-columns: minmax(0, 1fr); } .selection-grid .setup-group { grid-template-columns: 5rem minmax(0, 1fr); } .guide-step { gap: .65rem; } .client-directory { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .tutorial-header { align-items: start; } .tutorial-header .btn { flex-shrink: 0; white-space: nowrap; } .tutorial-toolbar { flex-direction: column-reverse; align-items: stretch; gap: .2rem; } .search-input { width: 100%; } .setup-panel { padding: 1rem; } .client-row { gap: .5rem; } .row-label { width: 100%; } .client-row-article .choice-row { display: none; } .mobile-client-select { display: block; min-width: 0; width: 100%; } .shell-label { margin-left: 0; } .selection-grid { grid-template-columns: minmax(0, 1fr); } .selection-grid .setup-group { grid-template-columns: 5rem minmax(0, 1fr); } .guide-step { gap: .65rem; } .client-directory { grid-template-columns: minmax(0, 1fr); } }
 </style>

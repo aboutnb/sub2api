@@ -65,11 +65,13 @@ const (
 // 若编辑 Key 时无条件整行回写，并发累计的配额与限流计数就会被旧快照覆盖。
 // 因此调用方必须显式声明要改的列。
 type APIKeyUpdateFields struct {
-	Name      bool
-	Status    bool
-	Quota     bool
-	GroupID   bool
-	ExpiresAt bool
+	Credential  bool
+	PreviousKey string
+	Name        bool
+	Status      bool
+	Quota       bool
+	GroupID     bool
+	ExpiresAt   bool
 	// QuotaUsed 仅供"重置配额用量"路径声明；常规计费走 IncrementQuotaUsed。
 	QuotaUsed bool
 	// RateLimits 覆盖 rate_limit_5h / _1d / _7d 三个阈值。
@@ -289,6 +291,13 @@ type RateLimitCacheInvalidator interface {
 }
 
 type APIKeyService struct {
+	groupAntiDistillation     *GroupAntiDistillationService
+	groupRouter               APIKeyGroupRouter
+	localAuth                 *RegionalAuthReader
+	autoCredit                AutoCreditRepository
+	autoCreditBilling         *BillingCacheService
+	balanceRejectionNotifier  BalanceRejectionNotifier
+	securityPenalties         *SecurityPenaltyService
 	apiKeyRepo                APIKeyRepository
 	userRepo                  UserRepository
 	groupRepo                 GroupRepository
@@ -755,8 +764,25 @@ func (s *APIKeyService) GetByKey(ctx context.Context, key string) (*APIKey, erro
 	return apiKey, err
 }
 
+// RefreshQueuedKey bypasses cached authorization after an admission wait.
+func (s *APIKeyService) RefreshQueuedKey(ctx context.Context, key string) (*APIKey, error) {
+	if strings.HasPrefix(key, StoredAPIKeyPrefix) {
+		return nil, ErrAPIKeyNotFound
+	}
+	apiKey, err := s.lookupAPIKeyForAuth(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	if apiKey == nil || ((IsImageStudioCredential(key) || apiKey.Purpose == ImageStudioKeyPurpose) && ctx.Value(imageStudioCredentialContextKey{}) != key) {
+		return nil, ErrAPIKeyNotFound
+	}
+	apiKey.Key = key
+	s.compileAPIKeyIPRules(apiKey)
+	return apiKey, nil
+}
+
 func (s *APIKeyService) getByKey(ctx context.Context, key string) (*APIKey, error) {
-	if len(key) == 0 || len(key) > MaxAPIKeyCredentialBytes || !utf8.ValidString(key) {
+	if len(key) == 0 || len(key) > MaxAPIKeyCredentialBytes || !utf8.ValidString(key) || strings.HasPrefix(key, StoredAPIKeyPrefix) {
 		return nil, ErrAPIKeyNotFound
 	}
 	cacheKey := s.authCacheKey(key)
@@ -967,6 +993,28 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 	}
 
 	return apiKey, nil
+}
+
+// Rotate uses a compare-and-swap update so concurrent rotations cannot disclose a stale credential.
+func (s *APIKeyService) Rotate(ctx context.Context, id, userID int64) (*APIKey, error) {
+	key, err := s.apiKeyRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if key.UserID != userID || key.Purpose == ImageStudioKeyPurpose || IsImageStudioCredential(key.Key) {
+		return nil, ErrAPIKeyNotFound
+	}
+	previous := key.Key
+	key.Key, err = s.GenerateKey()
+	if err != nil {
+		return nil, err
+	}
+	if err = s.apiKeyRepo.Update(ctx, key, APIKeyUpdateFields{Credential: true, PreviousKey: previous}); err != nil {
+		return nil, err
+	}
+	s.InvalidateAuthCacheByKey(ctx, previous)
+	s.InvalidateAuthCacheByKey(ctx, key.Key)
+	return key, nil
 }
 
 // Delete 删除API Key

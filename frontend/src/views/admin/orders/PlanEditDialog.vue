@@ -1,14 +1,14 @@
 <template>
-  <BaseDialog :show="show" :title="plan ? t('payment.admin.editPlan') : t('payment.admin.createPlan')" width="wide" @close="emit('close')">
-    <form id="plan-form" @submit.prevent="handleSavePlan" class="space-y-4">
-      <div class="grid grid-cols-2 gap-4">
+  <BaseDialog :show="show" :pending="saving" :title="plan ? t('payment.admin.editPlan') : t('payment.admin.createPlan')" width="wide" @close="emit('close')">
+    <form id="plan-form" @submit.prevent="handleSavePlan" class="plan-edit-layout space-y-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label class="input-label">{{ t('payment.admin.planName') }} <span class="text-red-500">*</span></label>
-          <input v-model="planForm.name" type="text" class="input" required />
+          <label for="plan-name" class="input-label">{{ t('payment.admin.planName') }} <span class="text-red-500">*</span></label>
+          <input id="plan-name" v-model="planForm.name" type="text" class="input" required />
         </div>
         <div>
           <label class="input-label">{{ t('payment.admin.group') }} <span class="text-red-500">*</span></label>
-          <Select v-model="planForm.group_id" :options="groupOptions" :placeholder="t('payment.admin.selectGroup')" class="w-full">
+          <Select v-model="planForm.group_id" :options="groupOptions" :aria-label="t('payment.admin.group')" :placeholder="t('payment.admin.selectGroup')" class="w-full">
             <template #selected="{ option }">
               <span v-if="option?.platform" :class="platformTextClass(String(option.platform))">{{ option.label }}</span>
               <span v-else>{{ option?.label || t('payment.admin.selectGroup') }}</span>
@@ -22,22 +22,22 @@
       </div>
 
       <!-- Group Info Preview -->
-      <div v-if="selectedGroupInfo" class="rounded-lg border border-line bg-surface-muted p-3 dark:border-line-strong dark:bg-surface">
+      <div v-if="selectedGroupInfo" class="border-l-2 border-primary-200 py-1 pl-4">
         <div class="mb-2 flex items-center gap-2">
           <GroupBadge :name="selectedGroupInfo.name" :platform="selectedGroupInfo.platform" :rate-multiplier="selectedGroupInfo.rate_multiplier" />
         </div>
-        <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
           <div><span class="text-ink-muted">{{ t('payment.admin.dailyLimit') }}:</span> <span class="ml-1 font-medium text-ink dark:text-ink-muted">{{ selectedGroupInfo.daily_limit_usd != null ? '$' + selectedGroupInfo.daily_limit_usd : t('payment.admin.unlimited') }}</span></div>
           <div><span class="text-ink-muted">{{ t('payment.admin.weeklyLimit') }}:</span> <span class="ml-1 font-medium text-ink dark:text-ink-muted">{{ selectedGroupInfo.weekly_limit_usd != null ? '$' + selectedGroupInfo.weekly_limit_usd : t('payment.admin.unlimited') }}</span></div>
           <div><span class="text-ink-muted">{{ t('payment.admin.monthlyLimit') }}:</span> <span class="ml-1 font-medium text-ink dark:text-ink-muted">{{ selectedGroupInfo.monthly_limit_usd != null ? '$' + selectedGroupInfo.monthly_limit_usd : t('payment.admin.unlimited') }}</span></div>
         </div>
       </div>
 
-      <div><label class="input-label">{{ t('payment.admin.planDescription') }} <span class="text-red-500">*</span></label><textarea v-model="planForm.description" rows="2" class="input" required></textarea></div>
-      <div class="grid grid-cols-2 gap-4">
+      <div><label for="plan-description" class="input-label">{{ t('payment.admin.planDescription') }} <span class="text-red-500">*</span></label><textarea id="plan-description" v-model="planForm.description" rows="2" class="input" required></textarea></div>
+      <div class="grid grid-cols-1 gap-4 border-t border-line pt-4 sm:grid-cols-2">
         <div>
-          <label class="input-label">{{ t('payment.admin.price') }} <span class="text-red-500">*</span></label>
-          <input v-model.number="planForm.price" type="number" step="0.01" min="0.01" class="input" required />
+          <label for="plan-price" class="input-label">{{ t('payment.admin.price') }} <span class="text-red-500">*</span></label>
+          <input id="plan-price" v-model.number="planForm.price" type="number" step="0.01" min="0.01" class="input tabular-nums" required />
           <p v-if="subscriptionCnyPreview" class="mt-1 text-xs font-medium text-primary-600 dark:text-primary-400">
             {{ t('payment.admin.subscriptionCnyPayPreview', { amount: subscriptionCnyPreview.amount }) }}
             <span v-if="subscriptionCnyPreview.feeRate > 0">
@@ -45,45 +45,36 @@
             </span>
           </p>
         </div>
-        <div><label class="input-label">{{ t('payment.admin.originalPrice') }}</label><input v-model.number="planForm.original_price" type="number" step="0.01" min="0" class="input" /></div>
+        <div><label for="plan-original-price" class="input-label">{{ t('payment.admin.originalPrice') }}</label><input id="plan-original-price" v-model.number="planForm.original_price" type="number" step="0.01" min="0" class="input tabular-nums" /></div>
       </div>
-      <div class="grid grid-cols-2 gap-4">
-        <div><label class="input-label">{{ t('payment.admin.validity') }} <span class="text-red-500">*</span></label><input v-model.number="planForm.validity_days" type="number" min="1" class="input" required /></div>
-        <div><label class="input-label">{{ t('payment.admin.validityUnit') }} <span class="text-red-500">*</span></label><Select v-model="planForm.validity_unit" :options="validityUnitOptions" /></div>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div><label for="plan-validity" class="input-label">{{ t('payment.admin.validity') }} <span class="text-red-500">*</span></label><input id="plan-validity" v-model.number="planForm.validity_days" type="number" min="1" class="input" required /></div>
+        <div><label class="input-label">{{ t('payment.admin.validityUnit') }} <span class="text-red-500">*</span></label><Select v-model="planForm.validity_unit" :aria-label="t('payment.admin.validityUnit')" :options="validityUnitOptions" /></div>
       </div>
-      <div class="grid grid-cols-2 gap-4">
-        <div><label class="input-label">{{ t('payment.admin.sortOrder') }}</label><input v-model.number="planForm.sort_order" type="number" min="0" class="input" /></div>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div><label for="plan-sort-order" class="input-label">{{ t('payment.admin.sortOrder') }}</label><input id="plan-sort-order" v-model.number="planForm.sort_order" type="number" min="0" class="input" /></div>
         <div>
-          <label class="input-label">{{ t('payment.admin.currency') }}</label>
-          <input v-model="planForm.currency" type="text" maxlength="3" class="input uppercase" :placeholder="t('payment.admin.currencyPlaceholder')" />
+          <label for="plan-currency" class="input-label">{{ t('payment.admin.currency') }}</label>
+          <input id="plan-currency" v-model="planForm.currency" type="text" maxlength="3" class="input uppercase" :placeholder="t('payment.admin.currencyPlaceholder')" />
           <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('payment.admin.currencyHint') }}</p>
         </div>
       </div>
       <div>
-        <label class="input-label">{{ t('payment.admin.features') }}</label>
-        <textarea v-model="planFeaturesText" rows="3" class="input" :placeholder="t('payment.admin.featuresPlaceholder')"></textarea>
+        <label for="plan-features" class="input-label">{{ t('payment.admin.features') }}</label>
+        <textarea id="plan-features" v-model="planFeaturesText" rows="3" class="input" :placeholder="t('payment.admin.featuresPlaceholder')"></textarea>
         <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('payment.admin.featuresHint') }}</p>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center justify-between gap-3 border-t border-line pt-4">
         <label class="text-sm text-ink dark:text-ink-muted">{{ t('payment.admin.forSale') }}</label>
-        <button
-          type="button"
-          :class="[
-            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-            planForm.for_sale ? 'bg-primary-500' : 'bg-line-strong dark:bg-line-strong'
-          ]"
-          @click="planForm.for_sale = !planForm.for_sale"
-        >
-          <span :class="[
-            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-            planForm.for_sale ? 'translate-x-5' : 'translate-x-0'
-          ]" />
-        </button>
+        <Toggle
+          v-model="planForm.for_sale"
+          :aria-label="t('payment.admin.forSale')"
+        />
       </div>
     </form>
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button type="button" @click="emit('close')" class="btn btn-secondary">{{ t('common.cancel') }}</button>
+      <div class="flex flex-wrap justify-end gap-3">
+        <button type="button" @click="emit('close')" :disabled="saving" class="btn btn-ghost">{{ t('common.cancel') }}</button>
         <button type="submit" form="plan-form" :disabled="saving" class="btn btn-primary">{{ saving ? t('common.saving') : t('common.save') }}</button>
       </div>
     </template>
@@ -103,6 +94,7 @@ import type { AdminGroup } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import { platformTextClass } from '@/utils/platformColors'
 
@@ -204,6 +196,7 @@ function buildPlanPayload() {
 }
 
 async function handleSavePlan() {
+  if (saving.value) return
   if (!planForm.group_id) {
     appStore.showError(t('payment.admin.groupRequired'))
     return

@@ -4,17 +4,15 @@
     <template v-if="isAdmin">
       <button
         @click="toggleDropdown"
-        class="group flex min-h-11 min-w-11 items-center justify-center rounded-xl text-xs"
+        type="button"
+        class="btn btn-ghost btn-inline"
+        :aria-expanded="dropdownOpen"
         :title="hasUpdate ? t('version.updateAvailable') : t('version.upToDate')"
       >
         <span
           data-version-chip
-          class="flex h-6 items-center gap-1.5 rounded-lg px-2 transition-colors"
-          :class="[
-            hasUpdate
-              ? 'bg-amber-100 text-amber-700 group-hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:group-hover:bg-amber-900/50'
-              : 'bg-surface-muted text-ink group-hover:bg-line dark:bg-surface dark:text-ink-muted dark:group-hover:bg-dark-700'
-          ]"
+          class="flex min-w-0 items-center gap-1.5"
+          :class="hasUpdate ? 'text-warning' : 'text-ink-muted'"
         >
           <span v-if="currentVersion" class="font-medium">v{{ currentVersion }}</span>
           <span
@@ -36,7 +34,7 @@
         <div
           v-if="dropdownOpen"
           ref="dropdownRef"
-          class="absolute left-0 z-50 mt-2 overflow-hidden whitespace-normal rounded-xl border border-line bg-white shadow-lg transition-all duration-200 dark:border-line dark:bg-surface"
+          class="absolute left-0 z-50 mt-1 max-h-[70vh] max-w-[calc(100vw-1rem)] overflow-y-auto whitespace-normal rounded-lg border border-line bg-surface"
           :class="rollbackPanelOpen && isReleaseBuild ? 'w-80' : 'w-64'"
         >
           <!-- Header with refresh button -->
@@ -48,7 +46,8 @@
             }}</span>
             <button
               @click="refreshVersion(true)"
-              class="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink dark:hover:bg-dark-700 dark:hover:text-ink-strong"
+              class="btn btn-ghost btn-icon btn-sm shrink-0 text-ink-muted"
+              :aria-label="t('version.refresh')"
               :disabled="loading"
               :title="t('version.refresh')"
             >
@@ -148,7 +147,8 @@
                 <button
                   @click="handleUpdate"
                   :disabled="updating"
-                  class="flex w-full items-center justify-center gap-2 rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  type="button"
+                  class="btn btn-danger w-full"
                 >
                   {{ t('version.retry') }}
                 </button>
@@ -190,7 +190,8 @@
                 <button
                   @click="handleRestart"
                   :disabled="restarting"
-                  class="flex w-full items-center justify-center gap-2 rounded-lg bg-green-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  type="button"
+                  class="btn btn-primary w-full"
                 >
                   <svg
                     v-if="restarting"
@@ -326,7 +327,8 @@
                 <button
                   @click="handleUpdate"
                   :disabled="updating"
-                  class="flex w-full items-center justify-center gap-2 rounded-lg bg-primary-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  type="button"
+                  class="btn btn-primary w-full"
                 >
                   <svg v-if="updating" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                     <circle
@@ -353,7 +355,7 @@
                   :href="releaseInfo.html_url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="flex items-center justify-center gap-1 text-xs text-ink-muted transition-colors hover:text-ink dark:text-ink-muted dark:hover:text-ink-strong"
+                  class="btn btn-ghost w-full"
                 >
                   {{ t('version.viewChangelog') }}
                   <Icon name="externalLink" size="xs" :stroke-width="2" />
@@ -367,7 +369,7 @@
                   :href="releaseInfo.html_url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="flex items-center justify-center gap-2 py-2 text-sm text-ink-muted transition-colors hover:text-ink dark:text-ink-muted dark:hover:text-ink-strong"
+                  class="btn btn-ghost w-full"
                 >
                   <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
                     <path
@@ -383,7 +385,9 @@
                 <div class="border-t border-line pt-2 dark:border-line">
                   <button
                     @click="toggleRollbackPanel"
-                    class="group flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink dark:text-ink-muted dark:hover:bg-dark-700/50 dark:hover:text-ink"
+                    type="button"
+                    :aria-expanded="rollbackPanelOpen"
+                    class="btn btn-ghost group w-full justify-between"
                   >
                     <span class="flex items-center gap-1.5">
                       <Icon name="clock" size="xs" :stroke-width="2" />
@@ -458,7 +462,8 @@
                         </p>
                         <button
                           @click="loadRollbackVersions"
-                          class="w-full rounded-lg border border-line py-1.5 text-xs text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink dark:border-line dark:text-ink-muted dark:hover:bg-dark-700/50 dark:hover:text-ink-strong"
+                          type="button"
+                          class="btn btn-secondary w-full"
                         >
                           {{ t('version.retry') }}
                         </button>
@@ -481,38 +486,15 @@
                         <button
                           v-for="item in rollbackVersions"
                           :key="item.version"
+                          type="button"
                           @click="selectRollbackVersion(item.version)"
                           :disabled="rollingBack"
-                          class="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60"
-                          :class="
-                            selectedRollbackVersion === item.version
-                              ? 'border-amber-300 bg-amber-50 shadow-sm dark:border-amber-700 dark:bg-amber-900/20'
-                              : 'border-line hover:border-line-strong hover:bg-surface-muted dark:border-line dark:hover:border-line-strong dark:hover:bg-dark-700/40'
-                          "
+                          class="btn btn-ghost w-full flex-wrap justify-between text-left"
+                          :aria-pressed="selectedRollbackVersion === item.version"
                         >
                           <span class="flex items-center gap-2">
-                            <span
-                              class="flex h-3.5 w-3.5 items-center justify-center rounded-full border transition-colors"
-                              :class="
-                                selectedRollbackVersion === item.version
-                                  ? 'border-amber-500'
-                                  : 'border-line-strong dark:border-line-strong'
-                              "
-                            >
-                              <span
-                                v-if="selectedRollbackVersion === item.version"
-                                class="h-1.5 w-1.5 rounded-full bg-amber-500"
-                              ></span>
-                            </span>
-                            <span
-                              class="text-sm font-semibold"
-                              :class="
-                                selectedRollbackVersion === item.version
-                                  ? 'text-amber-700 dark:text-amber-300'
-                                  : 'text-ink dark:text-ink-strong'
-                              "
-                              >v{{ item.version }}</span
-                            >
+                            <Icon name="check" size="sm" :class="selectedRollbackVersion === item.version ? '' : 'invisible'" />
+                            <span>v{{ item.version }}</span>
                           </span>
                           <span class="text-[11px] tabular-nums text-ink-muted dark:text-ink-muted">
                             {{ formatPublishedAt(item.published_at) }}
@@ -531,28 +513,26 @@
                               class="overflow-hidden rounded-lg border border-line dark:border-line-strong"
                             >
                               <div
-                                class="flex items-center justify-between border-b border-line bg-surface-muted px-2 py-1.5 dark:border-line-strong dark:bg-surface-muted"
+                                class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-muted px-2 py-1.5 dark:border-line-strong dark:bg-surface-muted"
                               >
                                 <div
-                                  class="flex items-center gap-0.5 rounded-md bg-line/70 p-0.5 dark:bg-line-strong/70"
+                                  class="flex flex-wrap items-center gap-1"
                                 >
                                   <button
                                     v-for="tab in manualTabs"
                                     :key="tab.key"
+                                    type="button"
                                     @click="manualTab = tab.key"
-                                    class="rounded px-2 py-0.5 text-[11px] font-medium transition-colors"
-                                    :class="
-                                      manualTab === tab.key
-                                        ? 'bg-white text-ink shadow-sm dark:bg-surface dark:text-ink-strong'
-                                        : 'text-ink-muted hover:text-ink dark:text-ink-muted dark:hover:text-ink-strong'
-                                    "
+                                    class="btn btn-ghost"
+                                    :aria-pressed="manualTab === tab.key"
                                   >
                                     {{ tab.label }}
                                   </button>
                                 </div>
                                 <button
                                   @click="copyToClipboard(activeManualCommand)"
-                                  class="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-ink-muted transition-colors hover:bg-line hover:text-ink dark:text-ink-muted dark:hover:bg-dark-600 dark:hover:text-ink-strong"
+                                  type="button"
+                                  class="btn btn-ghost"
                                 >
                                   <Icon
                                     :name="copied ? 'check' : 'copy'"
@@ -591,7 +571,8 @@
                             <button
                               @click="handleRollback"
                               :disabled="rollingBack"
-                              class="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+                              type="button"
+                              class="btn btn-danger w-full"
                             >
                               <svg
                                 v-if="rollingBack"

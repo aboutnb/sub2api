@@ -321,6 +321,16 @@ security:
 # 网关配置
 # =============================================================================
 gateway:
+  # Per-instance admission for authenticated gateway POST requests.
+  api_key_concurrency: 0
+  api_key_queue_size: 5
+  api_key_queue_wait_seconds: 30
+  # Scheduled plan IDs for exact-answer arithmetic checks on OpenAI text accounts.
+  quality_probe_plans: []
+  quality_isolation_seconds: 0
+  # Double the TTFT score weight for this percentage of sessions in one group.
+  latency_experiment_group: 0
+  latency_experiment_percent: 0
   # Minimum max_output_tokens when converting Chat Completions or Anthropic requests to Responses (minimum 16, default 128)
   # Chat Completions 或 Anthropic 请求转换为 Responses 时的最小 max_output_tokens（最小 16，默认 128）
   min_output_tokens: 128

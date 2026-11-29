@@ -1,5 +1,5 @@
 <template>
-  <div class="min-w-0 w-full space-y-2">
+  <div class="query-controls min-w-0 w-full space-y-2">
     <div class="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
       <SearchInput
         :model-value="searchQuery"
@@ -12,7 +12,7 @@
       <Select :model-value="filters.status" :aria-label="t('admin.accounts.allStatus')" class="min-w-0 w-full sm:w-36" :options="sOpts" @update:model-value="updateStatus" @change="$emit('change')" />
       <button
         type="button"
-        class="btn btn-secondary col-span-2 min-w-0 w-full sm:w-auto"
+        class="btn btn-ghost col-span-2 min-w-0 w-full sm:w-auto"
         :aria-expanded="moreFiltersOpen"
         :aria-controls="moreFiltersId"
         :aria-label="activeSecondaryCount ? t('admin.accounts.moreFiltersActive', { count: activeSecondaryCount }) : t('admin.accounts.moreFilters')"
@@ -22,10 +22,10 @@
         <span v-if="activeSecondaryCount" aria-hidden="true" class="rounded-full bg-primary-100 px-2 text-xs font-medium text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">{{ activeSecondaryCount }}</span>
       </button>
     </div>
-    <div v-show="moreFiltersOpen" :id="moreFiltersId" class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">
+    <div v-show="moreFiltersOpen" :id="moreFiltersId" class="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
       <Select :model-value="filters.type" :aria-label="t('admin.accounts.allTypes')" class="min-w-0 w-full" :options="tOpts" @update:model-value="updateType" @change="$emit('change')" />
       <Select :model-value="filters.privacy_mode" :aria-label="t('admin.accounts.allPrivacyModes')" class="min-w-0 w-full" :options="privacyOpts" @update:model-value="updatePrivacyMode" @change="$emit('change')" />
-      <Select :model-value="filters.group" :aria-label="t('admin.accounts.allGroups')" class="min-w-0 w-full" :options="gOpts" @update:model-value="updateGroup" @change="$emit('change')" />
+      <Select :model-value="filters.group" :aria-label="t('admin.accounts.allGroups')" class="col-span-2 min-w-0 w-full sm:col-span-1" :options="gOpts" @update:model-value="updateGroup" @change="$emit('change')" />
     </div>
   </div>
 </template>

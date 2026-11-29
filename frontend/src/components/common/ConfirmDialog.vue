@@ -7,16 +7,16 @@
     @close="handleCancel"
   >
     <div class="space-y-4">
-      <p class="text-sm text-ink dark:text-ink-muted">{{ message }}</p>
+      <p class="whitespace-pre-line break-words text-sm leading-relaxed text-ink dark:text-ink-muted [overflow-wrap:anywhere]">{{ message }}</p>
       <slot></slot>
     </div>
 
     <template #footer>
-      <div class="flex justify-end space-x-3">
+      <div class="flex flex-wrap justify-end gap-3">
         <button
           @click="handleCancel"
           type="button"
-          class="btn btn-secondary"
+          class="btn btn-ghost"
           :disabled="pending || cancelDisabled"
         >
           {{ cancelText }}

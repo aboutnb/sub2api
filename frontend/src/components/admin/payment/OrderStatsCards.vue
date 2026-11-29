@@ -1,14 +1,14 @@
 <template>
-  <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+  <div class="payment-summary grid grid-cols-2 gap-x-6 gap-y-5 border-y border-line py-5 lg:grid-cols-4">
     <!-- Today Revenue -->
-    <div class="card p-4">
-      <div class="flex items-center gap-3">
-        <div class="rounded-lg bg-green-100 p-2 dark:bg-green-900/30">
-          <Icon name="dollar" size="md" class="text-green-600 dark:text-green-400" :stroke-width="2" />
+    <div class="min-w-0">
+      <div class="flex items-start gap-3">
+        <div class="payment-summary-icon">
+          <Icon name="dollar" size="md" :stroke-width="1.75" />
         </div>
-        <div>
+        <div class="payment-summary-content">
           <p class="text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('payment.admin.todayRevenue') }}</p>
-          <p v-for="[currency, amount] in sortedAmounts(stats.today_amount)" :key="currency" class="text-xl font-bold text-ink-strong dark:text-white">
+          <p v-for="[currency, amount] in sortedAmounts(stats.today_amount)" :key="currency" class="payment-summary-value">
             {{ formatMoney(currency, amount) }}
           </p>
           <p class="text-xs text-ink-muted dark:text-ink-muted">
@@ -19,14 +19,14 @@
     </div>
 
     <!-- Total Revenue -->
-    <div class="card p-4">
-      <div class="flex items-center gap-3">
-        <div class="rounded-lg bg-blue-100 p-2 dark:bg-blue-900/30">
-          <Icon name="creditCard" size="md" class="text-blue-600 dark:text-blue-400" :stroke-width="2" />
+    <div class="min-w-0">
+      <div class="flex items-start gap-3">
+        <div class="payment-summary-icon">
+          <Icon name="creditCard" size="md" :stroke-width="1.75" />
         </div>
-        <div>
+        <div class="payment-summary-content">
           <p class="text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('payment.admin.totalRevenue') }}</p>
-          <p v-for="[currency, amount] in sortedAmounts(stats.total_amount)" :key="currency" class="text-xl font-bold text-ink-strong dark:text-white">
+          <p v-for="[currency, amount] in sortedAmounts(stats.total_amount)" :key="currency" class="payment-summary-value">
             {{ formatMoney(currency, amount) }}
           </p>
           <p class="text-xs text-ink-muted dark:text-ink-muted">
@@ -37,27 +37,27 @@
     </div>
 
     <!-- Today Orders -->
-    <div class="card p-4">
-      <div class="flex items-center gap-3">
-        <div class="rounded-lg bg-purple-100 p-2 dark:bg-purple-900/30">
-          <Icon name="chart" size="md" class="text-purple-600 dark:text-purple-400" :stroke-width="2" />
+    <div class="min-w-0">
+      <div class="flex items-start gap-3">
+        <div class="payment-summary-icon">
+          <Icon name="chart" size="md" :stroke-width="1.75" />
         </div>
-        <div>
+        <div class="payment-summary-content">
           <p class="text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('payment.admin.todayOrders') }}</p>
-          <p class="text-xl font-bold text-ink-strong dark:text-white">{{ stats.today_count }}</p>
+          <p class="payment-summary-value">{{ stats.today_count }}</p>
         </div>
       </div>
     </div>
 
     <!-- Average Amount -->
-    <div class="card p-4">
-      <div class="flex items-center gap-3">
-        <div class="rounded-lg bg-amber-100 p-2 dark:bg-amber-900/30">
-          <Icon name="chart" size="md" class="text-amber-600 dark:text-amber-400" :stroke-width="2" />
+    <div class="min-w-0">
+      <div class="flex items-start gap-3">
+        <div class="payment-summary-icon">
+          <Icon name="chart" size="md" :stroke-width="1.75" />
         </div>
-        <div>
+        <div class="payment-summary-content">
           <p class="text-xs font-medium text-ink-muted dark:text-ink-muted">{{ t('payment.admin.avgAmount') }}</p>
-          <p v-for="[currency, amount] in sortedAmounts(stats.avg_amount)" :key="currency" class="text-xl font-bold text-ink-strong dark:text-white">
+          <p v-for="[currency, amount] in sortedAmounts(stats.avg_amount)" :key="currency" class="payment-summary-value">
             {{ formatMoney(currency, amount) }}
           </p>
         </div>
@@ -85,3 +85,18 @@ function formatMoney(currency: string, amount: number): string {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount)
 }
 </script>
+
+<style scoped>
+.payment-summary-icon { @apply mt-0.5 shrink-0 text-primary-600 dark:text-primary-300; }
+.payment-summary-content { min-width: 0; }
+.payment-summary p { overflow-wrap: anywhere; }
+.payment-summary-value { @apply mt-1 text-xl font-semibold tabular-nums text-ink-strong; }
+@media (max-width: 639px) {
+  .payment-summary { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .payment-summary-icon { display: none; }
+  .payment-summary-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; width: 100%; gap: 4px 12px; }
+  .payment-summary p { grid-column: 2; text-align: right; }
+  .payment-summary p:first-child { grid-column: 1; grid-row: 1; text-align: left; }
+  .payment-summary-value { margin-top: 0; font-size: 18px; }
+}
+</style>

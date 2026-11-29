@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-4">
     <nav v-if="showToc && rendered.headings.length" :aria-label="t('helpCenter.onThisPage')" class="flex flex-wrap gap-x-4 gap-y-2 border-b border-line pb-4">
-      <a v-for="heading in rendered.headings" :key="heading.id" :href="`#${heading.id}`" class="text-sm text-primary-600">{{ heading.text }}</a>
+      <a v-for="heading in rendered.headings" :key="heading.id" :href="`#${heading.id}`" class="text-sm text-primary-600 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-300">{{ heading.text }}</a>
     </nav>
     <template v-for="(part, index) in parts" :key="index">
       <HelpCodeBlock v-if="part.code !== undefined" :content="part.code" :label="part.language" />
@@ -33,7 +33,8 @@ const parts = computed(() => rendered.value.html.split(/(<pre\b[\s\S]*?<\/pre>)/
 .help-markdown :deep(p), .help-markdown :deep(li) { line-height: 1.8; overflow-wrap: anywhere; }
 .help-markdown :deep(p) { margin-bottom: 1em; }
 .help-markdown :deep(ul), .help-markdown :deep(ol) { padding-left: 1.5rem; list-style: revert; }
-.help-markdown :deep(a) { text-decoration: underline; }
+.help-markdown :deep(a) { @apply text-primary-600 underline underline-offset-4 dark:text-primary-300; }
+.help-markdown :deep(a:focus-visible) { @apply outline outline-2 outline-offset-2 outline-primary-500; }
 .help-markdown :deep(img) { max-width: 100%; height: auto; }
 .help-markdown :deep(table) { width: 100%; border-collapse: collapse; display: block; overflow-x: auto; font-size: .875rem; }
 .help-markdown :deep(th), .help-markdown :deep(td) { border-bottom: 1px solid var(--av-line); padding: .7rem .75rem; text-align: left; vertical-align: top; line-height: 1.7; }

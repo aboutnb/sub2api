@@ -45,10 +45,20 @@ export interface PlazaTimePricing {
 }
 
 export interface PlazaModel {
+  official_currency?: 'USD' | 'CNY'
+  metadata?: {
+    max_input_tokens?: number
+    max_output_tokens?: number
+    supports_vision?: boolean
+    supports_function_calling?: boolean
+    supports_reasoning?: boolean
+  }
   name: string
   platform: string
   /** 实收口径的展示定价：档位可提供绝对单价或相对基础价倍率；均为标准时段价。 */
   pricing: UserSupportedModelPricing | null
+  default_pricing?: UserSupportedModelPricing | null
+  default_long_context_basis?: PlazaLongContextBasis
   official_pricing: PlazaOfficialPricing | null
   /** 仅多档模型返回。 */
   long_context_basis?: PlazaLongContextBasis

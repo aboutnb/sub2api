@@ -38,6 +38,8 @@ export default {
     adminEmptyDescription: '当前筛选条件下没有工单。',
     reply: '发送回复',
     replyLabel: '回复内容',
+    replyToUser: '发送给用户',
+    replyToSupport: '发送给客服',
     replyPlaceholder: '输入回复内容',
     closeTicket: '关闭工单',
     closedHint: '工单已关闭。如需继续沟通，请创建新工单。',

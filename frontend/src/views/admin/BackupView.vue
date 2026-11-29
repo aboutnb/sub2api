@@ -1,7 +1,7 @@
 <template>
-    <div class="space-y-6">
+    <div class="backup-workspace grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-2">
       <!-- S3 Storage Config -->
-      <div class="card p-6">
+      <div class="min-w-0 py-2">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-base font-semibold text-ink-strong dark:text-white">
@@ -9,7 +9,7 @@
             </h3>
             <p class="mt-1 text-sm text-ink-muted dark:text-ink-muted">
               {{ t('admin.backup.s3.descriptionPrefix') }}
-              <button type="button" class="text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300" @click="showR2Guide = true">Cloudflare R2</button>
+              <button type="button" class="btn btn-ghost" @click="showR2Guide = true">Cloudflare R2</button>
               {{ t('admin.backup.s3.descriptionSuffix') }}
             </p>
           </div>
@@ -17,35 +17,35 @@
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.s3.endpoint') }}</label>
-            <input v-model="s3Form.endpoint" class="input w-full" placeholder="https://<account_id>.r2.cloudflarestorage.com" />
+            <input v-model="s3Form.endpoint" :aria-label="t('admin.backup.s3.endpoint')" class="input w-full" placeholder="https://<account_id>.r2.cloudflarestorage.com" />
           </div>
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.s3.region') }}</label>
-            <input v-model="s3Form.region" class="input w-full" placeholder="auto" />
+            <input v-model="s3Form.region" :aria-label="t('admin.backup.s3.region')" class="input w-full" placeholder="auto" />
           </div>
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.s3.bucket') }}</label>
-            <input v-model="s3Form.bucket" class="input w-full" />
+            <input v-model="s3Form.bucket" :aria-label="t('admin.backup.s3.bucket')" class="input w-full" />
           </div>
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.s3.prefix') }}</label>
-            <input v-model="s3Form.prefix" class="input w-full" placeholder="backups/" />
+            <input v-model="s3Form.prefix" :aria-label="t('admin.backup.s3.prefix')" class="input w-full" placeholder="backups/" />
           </div>
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.s3.accessKeyId') }}</label>
-            <input v-model="s3Form.access_key_id" class="input w-full" />
+            <input v-model="s3Form.access_key_id" :aria-label="t('admin.backup.s3.accessKeyId')" class="input w-full" />
           </div>
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.s3.secretAccessKey') }}</label>
-            <input v-model="s3Form.secret_access_key" type="password" class="input w-full" :placeholder="s3SecretConfigured ? t('admin.backup.s3.secretConfigured') : ''" />
+            <input v-model="s3Form.secret_access_key" :aria-label="t('admin.backup.s3.secretAccessKey')" type="password" class="input w-full" :placeholder="s3SecretConfigured ? t('admin.backup.s3.secretConfigured') : ''" />
           </div>
-          <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted md:col-span-2">
-            <input v-model="s3Form.force_path_style" type="checkbox" />
-            <span>{{ t('admin.backup.s3.forcePathStyle') }}</span>
-          </label>
+          <div class="flex items-center justify-between gap-3 border-t border-line pt-2 text-sm text-ink md:col-span-2">
+            <label for="backup-path-style">{{ t('admin.backup.s3.forcePathStyle') }}</label>
+            <Toggle id="backup-path-style" v-model="s3Form.force_path_style" :aria-label="t('admin.backup.s3.forcePathStyle')" />
+          </div>
         </div>
         <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="testingS3" @click="testS3">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="testingS3" @click="testS3">
             {{ testingS3 ? t('common.loading') : t('admin.backup.s3.testConnection') }}
           </button>
           <button type="button" class="btn btn-primary btn-sm" :disabled="savingS3" @click="saveS3Config">
@@ -55,9 +55,9 @@
       </div>
 
       <!-- Async image object storage -->
-      <div class="card p-6">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
+      <div class="min-w-0 border-t border-line pt-6 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-2">
+        <div class="mb-4 flex items-start justify-between gap-3">
+          <div class="min-w-0 flex-1">
             <h3 class="text-base font-semibold text-ink-strong dark:text-white">
               {{ t('admin.backup.imageStorage.title') }}
             </h3>
@@ -65,62 +65,62 @@
               {{ t('admin.backup.imageStorage.description') }}
             </p>
           </div>
-          <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
-            <input v-model="imageStorageForm.enabled" type="checkbox" />
-            <span>{{ t('admin.backup.imageStorage.enabled') }}</span>
-          </label>
+          <div class="flex shrink-0 items-center gap-2 text-xs text-ink-muted">
+            <label for="image-storage-enabled">{{ t(imageStorageForm.enabled ? 'common.enabled' : 'common.disabled') }}</label>
+            <Toggle id="image-storage-enabled" v-model="imageStorageForm.enabled" :aria-label="t('admin.backup.imageStorage.enabled')" />
+          </div>
         </div>
 
-        <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
-          <input v-model="imageStorageForm.reuse_backup_s3" type="checkbox" />
-          <span>{{ t('admin.backup.imageStorage.reuseBackupS3') }}</span>
-        </label>
+        <div class="flex items-center justify-between gap-3 border-b border-line pb-2 text-sm text-ink">
+          <label for="image-reuse-backup">{{ t('admin.backup.imageStorage.reuseBackupS3') }}</label>
+          <Toggle id="image-reuse-backup" v-model="imageStorageForm.reuse_backup_s3" :aria-label="t('admin.backup.imageStorage.reuseBackupS3')" />
+        </div>
 
         <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.imageStorage.bucket') }}</label>
-            <input v-model="imageStorageForm.bucket" class="input w-full" :placeholder="imageStorageForm.reuse_backup_s3 ? t('admin.backup.imageStorage.bucketInherited') : ''" />
+            <input v-model="imageStorageForm.bucket" :aria-label="t('admin.backup.imageStorage.bucket')" class="input w-full" :placeholder="imageStorageForm.reuse_backup_s3 ? t('admin.backup.imageStorage.bucketInherited') : ''" />
           </div>
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.imageStorage.prefix') }}</label>
-            <input v-model="imageStorageForm.prefix" class="input w-full" placeholder="images/" />
+            <input v-model="imageStorageForm.prefix" :aria-label="t('admin.backup.imageStorage.prefix')" class="input w-full" placeholder="images/" />
           </div>
 
           <template v-if="!imageStorageForm.reuse_backup_s3">
             <div>
               <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.s3.endpoint') }}</label>
-              <input v-model="imageStorageForm.endpoint" class="input w-full" placeholder="https://<account_id>.r2.cloudflarestorage.com" />
+              <input v-model="imageStorageForm.endpoint" :aria-label="t('admin.backup.s3.endpoint')" class="input w-full" placeholder="https://<account_id>.r2.cloudflarestorage.com" />
             </div>
             <div>
               <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.s3.region') }}</label>
-              <input v-model="imageStorageForm.region" class="input w-full" placeholder="auto" />
+              <input v-model="imageStorageForm.region" :aria-label="t('admin.backup.s3.region')" class="input w-full" placeholder="auto" />
             </div>
             <div>
               <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.s3.accessKeyId') }}</label>
-              <input v-model="imageStorageForm.access_key_id" class="input w-full" />
+              <input v-model="imageStorageForm.access_key_id" :aria-label="t('admin.backup.s3.accessKeyId')" class="input w-full" />
             </div>
             <div>
               <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.s3.secretAccessKey') }}</label>
-              <input v-model="imageStorageForm.secret_access_key" type="password" class="input w-full" :placeholder="imageStorageSecretConfigured ? t('admin.backup.s3.secretConfigured') : ''" />
+              <input v-model="imageStorageForm.secret_access_key" :aria-label="t('admin.backup.s3.secretAccessKey')" type="password" class="input w-full" :placeholder="imageStorageSecretConfigured ? t('admin.backup.s3.secretConfigured') : ''" />
             </div>
-            <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted md:col-span-2">
-              <input v-model="imageStorageForm.force_path_style" type="checkbox" />
-              <span>{{ t('admin.backup.s3.forcePathStyle') }}</span>
-            </label>
+            <div class="flex items-center justify-between gap-3 text-sm text-ink md:col-span-2">
+              <label for="image-path-style">{{ t('admin.backup.s3.forcePathStyle') }}</label>
+              <Toggle id="image-path-style" v-model="imageStorageForm.force_path_style" :aria-label="t('admin.backup.s3.forcePathStyle')" />
+            </div>
           </template>
 
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.imageStorage.publicBaseUrl') }}</label>
-            <input v-model="imageStorageForm.public_base_url" class="input w-full" :placeholder="t('admin.backup.imageStorage.publicBaseUrlPlaceholder')" />
+            <input v-model="imageStorageForm.public_base_url" :aria-label="t('admin.backup.imageStorage.publicBaseUrl')" class="input w-full" :placeholder="t('admin.backup.imageStorage.publicBaseUrlPlaceholder')" />
           </div>
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.imageStorage.presignExpiryHours') }}</label>
-            <input v-model.number="imageStorageForm.presign_expiry_hours" type="number" min="1" class="input w-full" />
+            <input v-model.number="imageStorageForm.presign_expiry_hours" :aria-label="t('admin.backup.imageStorage.presignExpiryHours')" type="number" min="1" class="input w-full" />
           </div>
         </div>
 
         <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="testingImageStorage" @click="testImageStorage">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="testingImageStorage" @click="testImageStorage">
             {{ testingImageStorage ? t('common.loading') : t('admin.backup.s3.testConnection') }}
           </button>
           <button type="button" class="btn btn-primary btn-sm" :disabled="savingImageStorage" @click="saveImageStorageConfig">
@@ -130,41 +130,43 @@
       </div>
 
       <!-- Schedule Config -->
-      <div class="card p-6" data-testid="backup-schedule">
-        <div class="mb-4">
+      <div class="min-w-0 border-t border-line py-6 xl:col-span-2" data-testid="backup-schedule">
+        <div class="mb-4 flex items-start justify-between gap-4">
+          <div>
           <h3 class="text-base font-semibold text-ink-strong dark:text-white">
             {{ t('admin.backup.schedule.title') }}
           </h3>
           <p class="mt-1 text-sm text-ink-muted dark:text-ink-muted">
             {{ t('admin.backup.schedule.description') }}
           </p>
+          </div>
+          <div class="flex shrink-0 items-center gap-2 text-xs text-ink-muted">
+            <label for="backup-schedule-enabled">{{ t(scheduleForm.enabled ? 'common.enabled' : 'common.disabled') }}</label>
+            <Toggle id="backup-schedule-enabled" v-model="scheduleForm.enabled" :aria-label="t('admin.backup.schedule.enabled')" />
+          </div>
         </div>
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted md:col-span-2">
-            <input v-model="scheduleForm.enabled" type="checkbox" />
-            <span>{{ t('admin.backup.schedule.enabled') }}</span>
-          </label>
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.schedule.cronExpr') }}</label>
-            <input v-model="scheduleForm.cron_expr" class="input w-full" placeholder="0 2 * * *" />
+            <input v-model="scheduleForm.cron_expr" :aria-label="t('admin.backup.schedule.cronExpr')" class="input w-full font-mono" placeholder="0 2 * * *" />
             <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.backup.schedule.cronHint') }}</p>
           </div>
           <h4 class="mt-2 text-sm font-medium text-gray-900 dark:text-white md:col-span-2">{{ t('admin.backup.schedule.ordinaryRetention') }}</h4>
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.schedule.retainDays') }}</label>
-            <input v-model.number="scheduleForm.retain_days" data-testid="backup-retain-days" type="number" min="0" step="1" class="input w-full" />
+            <input v-model.number="scheduleForm.retain_days" :aria-label="t('admin.backup.schedule.retainDays')" data-testid="backup-retain-days" type="number" min="0" step="1" class="input w-full" />
             <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.backup.schedule.retainDaysHint') }}</p>
           </div>
           <div>
             <label class="mb-1 block text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.backup.schedule.retainCount') }}</label>
-            <input v-model.number="scheduleForm.retain_count" data-testid="backup-retain-count" type="number" min="0" step="1" class="input w-full" />
+            <input v-model.number="scheduleForm.retain_count" :aria-label="t('admin.backup.schedule.retainCount')" data-testid="backup-retain-count" type="number" min="0" step="1" class="input w-full" />
             <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.backup.schedule.retainCountHint') }}</p>
           </div>
         </div>
         <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.schedule.ordinaryHint') }}</p>
         <BackupArchiveSettings v-model="archiveForm" />
         <p v-if="scheduleValidationError" class="mt-3 text-sm text-red-600 dark:text-red-400" role="alert">{{ scheduleValidationError }}</p>
-        <div class="mt-4 rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-dark-800 dark:text-gray-300" aria-live="polite">
+        <div class="mt-4 border-l-2 border-primary-300 pl-4 text-sm leading-6 text-ink" aria-live="polite">
           <p class="font-medium">{{ t('admin.backup.schedule.preview') }}</p>
           <p>{{ retentionPreview }}</p>
         </div>
@@ -176,7 +178,7 @@
       </div>
 
       <!-- Backup Operations -->
-      <div class="card p-6">
+      <div class="min-w-0 border-t border-line py-6 xl:col-span-2">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-base font-semibold text-ink-strong dark:text-white">
@@ -189,18 +191,18 @@
           <div class="flex flex-wrap items-center gap-2">
             <div class="flex items-center gap-1">
               <label class="text-xs text-ink dark:text-ink-muted">{{ t('admin.backup.operations.expireDays') }}</label>
-              <input v-model.number="manualExpireDays" type="number" min="0" class="input w-20 text-xs" />
+              <input v-model.number="manualExpireDays" :aria-label="t('admin.backup.operations.expireDays')" type="number" min="0" class="input w-20 text-xs" />
             </div>
             <button type="button" class="btn btn-primary btn-sm" :disabled="creatingBackup" @click="createBackup">
               {{ creatingBackup ? t('admin.backup.operations.backing') : t('admin.backup.operations.createBackup') }}
             </button>
-            <button type="button" class="btn btn-secondary btn-sm" :disabled="loadingBackups" @click="loadBackups">
+            <button type="button" class="btn btn-ghost btn-sm" :disabled="loadingBackups" @click="loadBackups">
               {{ loadingBackups ? t('common.loading') : t('common.refresh') }}
             </button>
           </div>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500" role="region" tabindex="0" :aria-label="t('admin.backup.operations.title')">
           <table class="w-full min-w-[800px] text-sm">
             <thead>
               <tr class="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted dark:border-line dark:text-ink-muted">
@@ -245,11 +247,11 @@
                 </td>
                 <td class="py-3 pr-4 text-xs">{{ formatDate(record.started_at) }}</td>
                 <td class="py-3 text-xs">
-                  <div class="flex flex-wrap gap-1">
+                  <div class="flex items-center gap-1 whitespace-nowrap">
                     <button
                       v-if="record.status === 'completed'"
                       type="button"
-                      class="btn btn-secondary btn-xs"
+                      class="btn btn-ghost btn-sm"
                       @click="downloadBackup(record.id)"
                     >
                       {{ t('admin.backup.actions.download') }}
@@ -257,17 +259,18 @@
                     <button
                       v-if="record.status === 'completed'"
                       type="button"
-                      class="btn btn-secondary btn-xs"
-                      :disabled="restoringId === record.id"
-                      @click="restoreBackup(record.id)"
+                      class="btn btn-ghost btn-sm"
+                      :disabled="!!restoringId || deletingBackup"
+                      @click="requestBackupAction('restore', record)"
                     >
                       {{ restoringId === record.id ? t('common.loading') : t('admin.backup.actions.restore') }}
                     </button>
                     <button
                       v-if="record.status !== 'running'"
                       type="button"
-                      class="btn btn-danger btn-xs"
-                      @click="removeBackup(record.id)"
+                      class="btn btn-ghost text-danger"
+                      :disabled="!!restoringId || deletingBackup"
+                      @click="requestBackupAction('delete', record)"
                     >
                       {{ t('common.delete') }}
                     </button>
@@ -286,16 +289,7 @@
     </div>
 
     <!-- Cloudflare R2 Setup Guide Modal -->
-    <teleport to="body">
-      <transition name="modal">
-        <div v-if="showR2Guide" class="fixed inset-0 z-50 flex items-center justify-center p-4" @mousedown.self="showR2Guide = false">
-          <div class="fixed inset-0 bg-black/50" @click="showR2Guide = false"></div>
-          <div class="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-2xl dark:bg-surface">
-            <button type="button" class="absolute right-4 top-4 text-ink-muted hover:text-ink dark:hover:text-gray-200" @click="showR2Guide = false">
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-            </button>
-
-            <h2 class="mb-4 text-lg font-bold text-ink-strong dark:text-white">{{ t('admin.backup.r2Guide.title') }}</h2>
+    <BaseDialog :show="showR2Guide" :title="t('admin.backup.r2Guide.title')" width="wide" close-on-click-outside @close="showR2Guide = false">
             <p class="mb-4 text-sm text-ink-muted dark:text-ink-muted">{{ t('admin.backup.r2Guide.intro') }}</p>
 
             <!-- Step 1 -->
@@ -335,7 +329,7 @@
                 {{ t('admin.backup.r2Guide.step3.title') }}
               </h3>
               <p class="ml-8 text-sm text-ink dark:text-ink-muted">{{ t('admin.backup.r2Guide.step3.desc') }}</p>
-              <code class="ml-8 mt-1 block rounded bg-surface-muted px-3 py-2 text-xs text-ink-strong dark:bg-surface-muted dark:text-gray-200">https://&lt;{{ t('admin.backup.r2Guide.step3.accountId') }}&gt;.r2.cloudflarestorage.com</code>
+              <code class="ml-8 mt-1 block break-all rounded bg-surface-muted px-3 py-2 text-xs text-ink-strong dark:bg-surface-muted dark:text-gray-200">https://&lt;{{ t('admin.backup.r2Guide.step3.accountId') }}&gt;.r2.cloudflarestorage.com</code>
             </div>
 
             <!-- Step 4: Fill form -->
@@ -344,12 +338,12 @@
                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">4</span>
                 {{ t('admin.backup.r2Guide.step4.title') }}
               </h3>
-              <div class="ml-8 overflow-hidden rounded-lg border border-line dark:border-line-strong">
+              <div class="ml-8 overflow-x-auto">
                 <table class="w-full text-sm">
                   <tbody>
                     <tr v-for="(row, i) in r2ConfigRows" :key="i" class="border-b border-line dark:border-line last:border-0">
                       <td class="whitespace-nowrap bg-surface-muted px-3 py-2 font-medium text-ink dark:bg-surface-muted dark:text-ink-muted">{{ row.field }}</td>
-                      <td class="px-3 py-2 text-ink dark:text-ink-muted"><code class="text-xs">{{ row.value }}</code></td>
+                      <td class="break-all px-3 py-2 text-ink dark:text-ink-muted"><code class="text-xs">{{ row.value }}</code></td>
                     </tr>
                   </tbody>
                 </table>
@@ -361,38 +355,18 @@
               {{ t('admin.backup.r2Guide.freeTier') }}
             </div>
 
-            <div class="mt-4 text-right">
+            <template #footer>
               <button type="button" class="btn btn-primary btn-sm" @click="showR2Guide = false">{{ t('common.close') }}</button>
-            </div>
-          </div>
-        </div>
-      </transition>
-    </teleport>
+            </template>
+    </BaseDialog>
     <!-- 分卷下载链接 -->
-    <teleport to="body">
-      <transition name="modal">
-        <div
-          v-if="downloadPartsModalOpen"
-          class="fixed inset-0 z-50 flex items-center justify-center p-4"
-          @mousedown.self="closeDownloadParts"
-        >
-          <div class="fixed inset-0 bg-black/50" @click="closeDownloadParts"></div>
-          <div class="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-2xl dark:bg-surface">
-            <button
-              type="button"
-              class="absolute right-4 top-4 text-ink-muted hover:text-ink dark:hover:text-gray-200"
-              :aria-label="t('common.close')"
-              @click="closeDownloadParts"
-            >
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-            </button>
-            <h2 class="mb-1 text-lg font-bold text-ink-strong dark:text-white">{{ t('admin.backup.actions.downloadParts') }}</h2>
+    <BaseDialog :show="downloadPartsModalOpen" :title="t('admin.backup.actions.downloadParts')" close-on-click-outside @close="closeDownloadParts">
             <p class="mb-4 text-sm text-ink-muted dark:text-ink-muted">{{ t('admin.backup.actions.downloadPartsHint') }}</p>
             <div class="space-y-2">
               <div
                 v-for="part in downloadParts"
                 :key="part.index"
-                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 dark:border-line-strong"
+                class="flex items-center justify-between gap-3 border-b border-line py-3 last:border-0"
               >
                 <span class="text-sm text-ink dark:text-ink-muted">
                   {{ t('admin.backup.actions.partLabel', { index: part.index }) }}
@@ -403,13 +377,25 @@
                 </a>
               </div>
             </div>
-            <div class="mt-4 text-right">
+            <template #footer>
               <button type="button" class="btn btn-primary btn-sm" @click="closeDownloadParts">{{ t('common.close') }}</button>
-            </div>
-          </div>
-        </div>
-      </transition>
-    </teleport>
+            </template>
+    </BaseDialog>
+    <ConfirmDialog
+      :show="!!backupAction"
+      :title="t(backupAction?.kind === 'restore' ? 'admin.backup.actions.restore' : 'common.delete')"
+      :message="backupActionMessage"
+      :pending="deletingBackup"
+      :confirm-disabled="backupAction?.kind === 'restore' && !restorePassword"
+      danger
+      @cancel="cancelBackupAction"
+      @confirm="confirmBackupAction"
+    >
+      <div v-if="backupAction?.kind === 'restore'" class="space-y-2">
+        <label for="backup-restore-password" class="block text-sm text-ink">{{ t('admin.backup.actions.restorePasswordPrompt') }}</label>
+        <input id="backup-restore-password" v-model="restorePassword" type="password" autocomplete="current-password" class="input w-full" @keydown.enter.prevent="confirmBackupAction" />
+      </div>
+    </ConfirmDialog>
     <TotpStepUpDialog :controller="backupStepUp" />
 </template>
 
@@ -429,6 +415,9 @@ import type {
 import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import BackupArchiveSettings from '@/components/admin/BackupArchiveSettings.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import Toggle from '@/components/common/Toggle.vue'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -854,10 +843,50 @@ function closeDownloadParts() {
   downloadParts.value = []
 }
 
-async function restoreBackup(id: string) {
-  if (!window.confirm(t('admin.backup.actions.restoreConfirm'))) return
-  const password = window.prompt(t('admin.backup.actions.restorePasswordPrompt'))
-  if (!password) return
+const backupAction = ref<{ kind: 'restore' | 'delete'; id: string; fileName: string; archived: boolean } | null>(null)
+const restorePassword = ref('')
+const deletingBackup = ref(false)
+const backupActionMessage = computed(() => {
+  const action = backupAction.value
+  if (!action) return ''
+  const warning = action.kind === 'restore' ? 'admin.backup.actions.restoreConfirm'
+    : action.archived ? 'admin.backup.archive.deleteConfirm' : 'admin.backup.actions.deleteConfirm'
+  return `${action.fileName}\n\n${t(warning)}`
+})
+
+function requestBackupAction(kind: 'restore' | 'delete', record: BackupRecord) {
+  if (backupAction.value || restoringId.value || deletingBackup.value) return
+  backupAction.value = { kind, id: record.id, fileName: record.file_name, archived: !!record.monthly_archive }
+  restorePassword.value = ''
+}
+
+function cancelBackupAction() {
+  if (deletingBackup.value) return
+  backupAction.value = null
+  restorePassword.value = ''
+}
+
+async function confirmBackupAction() {
+  const action = backupAction.value
+  if (!action || deletingBackup.value || restoringId.value) return
+  if (action.kind === 'restore') {
+    const password = restorePassword.value
+    if (!password) return
+    // Close this dialog before the existing step-up dialog opens.
+    cancelBackupAction()
+    await restoreBackup(action.id, password)
+  } else {
+    deletingBackup.value = true
+    try {
+      await removeBackup(action.id, action.archived)
+    } finally {
+      deletingBackup.value = false
+      cancelBackupAction()
+    }
+  }
+}
+
+async function restoreBackup(id: string, password: string) {
   restoringId.value = id
   try {
     const record = await backupStepUp.run(() => adminAPI.backup.restoreBackup(id, password))
@@ -876,9 +905,7 @@ async function restoreBackup(id: string) {
   }
 }
 
-async function removeBackup(id: string) {
-  const archived = !!backups.value.find(record => record.id === id)?.monthly_archive
-  if (!window.confirm(t(archived ? 'admin.backup.archive.deleteConfirm' : 'admin.backup.actions.deleteConfirm'))) return
+async function removeBackup(id: string, archived: boolean) {
   try {
     await adminAPI.backup.deleteBackup(id, archived)
     appStore.showSuccess(t('admin.backup.actions.deleted'))

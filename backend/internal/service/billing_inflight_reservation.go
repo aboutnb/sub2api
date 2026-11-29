@@ -488,7 +488,7 @@ func inflightBillingModelCandidates(ctx context.Context, deps inflightEstimateDe
 	return primary, fallbacks, upstreamInput
 }
 
-func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey) (text, image float64) {
+func (d inflightEstimateDeps) baseRate(ctx context.Context, apiKey *APIKey) float64 {
 	rate := 1.0
 	if d.cfg != nil && d.cfg.Default.RateMultiplier > 0 {
 		rate = d.cfg.Default.RateMultiplier
@@ -499,7 +499,24 @@ func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey) (text, 
 			rate = d.userGroupRate(ctx, apiKey.User.ID, *apiKey.GroupID, rate)
 		}
 	}
-	return computePeakAwareMultipliers(apiKey, rate, timezone.Now())
+	return rate
+}
+
+func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey) (text, image float64) {
+	return computePeakAwareMultipliers(apiKey, d.baseRate(ctx, apiKey), inflightPricingAt(ctx))
+}
+
+func inflightPricingAt(ctx context.Context) time.Time {
+	if ctx == nil {
+		return timezone.Now()
+	}
+	if at, ok := openAIPricingAtFromContext(ctx); ok {
+		return at
+	}
+	if at, ok := gatewayTokenRequestPricingAtFromContext(ctx); ok {
+		return at
+	}
+	return timezone.Now()
 }
 
 func tokenCounts(cfg config.InflightReservationConfig, bodyBytes, maxTokens int) (int, int) {
@@ -549,6 +566,7 @@ func (d inflightEstimateDeps) estimateOne(ctx context.Context, apiKey *APIKey, m
 	if d.resolver != nil {
 		in := PricingInput{Model: model}
 		if apiKey != nil {
+			in.User = apiKey.User
 			in.GroupID = apiKey.GroupID
 			in.Group = apiKey.Group
 		}
@@ -567,7 +585,7 @@ func (d inflightEstimateDeps) estimateOne(ctx context.Context, apiKey *APIKey, m
 		if pricing == nil {
 			return 0
 		}
-		return (float64(inputTokens)*pricing.InputPricePerToken + float64(outputTokens)*pricing.OutputPricePerToken) * textRate
+		return (float64(inputTokens)*pricing.InputPricePerToken + float64(outputTokens)*pricing.OutputPricePerToken) * textRate * resolvedChannelTimeMultiplier(resolved, inflightPricingAt(ctx))
 	}
 
 	var cost float64
@@ -647,6 +665,32 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 	if textRate <= 0 && imageRate <= 0 {
 		// 免费分组：不计费，也无需预留。
 		return 0, true
+	}
+	// Tool labels have fixed, heterogeneous units. Do not map them to token
+	// models or treat an explicitly free price as an unknown price.
+	if IsDeepSeekToolLabel(req.Model) {
+		group := apiKey.Group
+		if apiKey.User.DefaultModelPricing {
+			group = nil
+		}
+		units := float64(req.Units)
+		if req.Kind == InflightEstimateAudio {
+			units = req.AudioUnits
+		} else if units <= 0 {
+			units = 1
+		}
+		return CalculateDeepSeekToolCost(ctx, d.resolver, group, req.Model, units, d.baseRate(ctx, apiKey)).ActualCost, true
+	}
+	if strings.EqualFold(req.Model, MiniMaxH3PriceFamily) && req.Kind == InflightEstimateVideo {
+		if apiKey.Group == nil {
+			return 0, false
+		}
+		quote, err := quoteMiniMaxH3ForAPIKey(d.resolver, apiKey, req.VideoDurationSeconds)
+		if err != nil {
+			return 0, false
+		}
+		// Video uses the base/independent video rate, never the token peak rate.
+		return quote * resolveVideoRateMultiplier(apiKey, d.baseRate(ctx, apiKey)), true
 	}
 	primary, fallbacks, upstreamInput := inflightBillingModelCandidates(ctx, d, apiKey, req.Model)
 	bestOf := func(models []string) float64 {

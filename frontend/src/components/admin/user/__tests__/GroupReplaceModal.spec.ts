@@ -24,6 +24,9 @@ async function selectGroup() {
       BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' }, Icon: true
     } }
   })
+  expect(wrapper.get('[role="radiogroup"]').attributes('aria-label')).toBe('admin.users.replaceGroupTitle')
+  expect(wrapper.get('button.btn-primary').attributes('disabled')).toBeDefined()
+  expect(wrapper.get('input[type="radio"]').attributes('name')).toBe('replacement-group')
   await wrapper.get('input[type="radio"]').setValue()
   return wrapper
 }

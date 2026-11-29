@@ -53,6 +53,10 @@ type UpstreamModelMetadataSnapshot struct {
 }
 
 type UpstreamModelCatalog struct {
+	NextSyncAt           *time.Time                       `json:"next_sync_at,omitempty"`
+	Skipped              string                           `json:"skipped,omitempty"`
+	Applied              bool                             `json:"applied,omitempty"`
+	Changed              bool                             `json:"changed,omitempty"`
 	Models               []string                         `json:"models"`
 	Metadata             map[string]UpstreamModelMetadata `json:"metadata,omitempty"`
 	Warnings             []UpstreamModelSyncWarning       `json:"warnings,omitempty"`

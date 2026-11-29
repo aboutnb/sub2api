@@ -495,6 +495,8 @@ export default {
     // Users Management
     users: {
       rechargeBonusEnabled: '是否参与充值优惠',
+      defaultModelPricing: '使用默认模型价格（保留用户倍率）',
+      defaultModelPricingHint: '有默认价时跳过分组和渠道模型加价；无默认价时沿用原定价，避免按零价结算。',
       rechargeBonusHint: '关闭后，新充值订单不享受赠金或折扣优惠，已创建订单不受影响。',
       bonusWriteoff: {
         previous: '上一页', next: '下一页',
@@ -870,7 +872,7 @@ export default {
       duplicateFailed: '复制分组失败',
       sortOrder: '排序',
       columnSettings: '列设置',
-      sortOrderHint: '拖拽分组调整显示顺序，排在前面的分组会优先显示',
+      sortOrderHint: '拖动左侧手柄或使用上移、下移调整顺序，保存后生效',
       sortOrderUpdated: '排序已更新',
       failedToUpdateSortOrder: '更新排序失败',
       deleteConfirm: "确定要删除分组 '{name}' 吗？所有关联的 API 密钥将不再属于任何分组。",
@@ -1102,6 +1104,16 @@ export default {
         notConfigured: '未配置'
       },
       videoPricing: {
+        h3Enable: '开启 MiniMax-H3 视频模型',
+        h3Mode: '计费方式',
+        h3PerSecond: '按秒',
+        h3PerRequest: '按次',
+        h3Seconds: '每次视频时长（1–15 秒）',
+        h3SecondPrice: '每秒单价（USD/秒）',
+        h3RequestPrice: '每次价格（USD/次）',
+        h3Hint: '统一美元定价，不区分分辨率。最终费用 = 基础费用 × 当前分组倍率。成功任务在查询结果时结算，失败任务不扣费。',
+        h3DurationHint: '按次计费仅接受这里配置的时长，其他时长会在提交上游前被拒绝。',
+        h3Preview: '当前分组倍率 {multiplier}，最终价格 {price}',
         title: '视频生成计费',
         description:
           '配置 Grok 视频生成的每秒单价（USD/秒），留空则使用默认每秒价（grok-imagine-video：480p $0.05/s、720p $0.07/s；video-1.5：480p $0.08/s、720p $0.14/s、1080p $0.25/s）',
@@ -1141,6 +1153,19 @@ export default {
         pricePerCallHint:
           '留空使用默认价 $0.01/次（官方定价 $10/1000 次）；填 0 表示免费。实际扣费会叠加分组费率倍数。',
         finalPricePreview: '应用当前倍率后的单次价格：{price}'
+      },
+      antiDistillation: {
+        title: '低缓存与低 token 探测保护',
+        description: '统计成功且可确认用量的 OpenAI 文本请求，覆盖同步、流式和 WebSocket 回合。低流请求在配置窗口内达到数量门槛后，仅暂时拦截该用户此分组的新请求，到期自动解除；不禁用或修改 API Key 状态。单次探活不触发。可指定专用探活 Key ID，使探活不受暂停且不计入风控。',
+        enabled: '启用保护',
+        pauseMinutes: '异常冷却时长（分钟，默认 120）',
+        lowTokenEnabled: '启用低流探测检测',
+        lowTokenThreshold: '单请求输入或输出低于此 token 数即计为低流',
+        probeAPIKeyID: '探活专用 API Key ID（0 表示关闭）',
+        lowTokenSampleCount: '统计最近请求数',
+        lowTokenMinSamples: '触发拦截所需低流请求数',
+        lowTokenWindowMinutes: '统计时间窗（分钟）',
+        saved: '保护设置已保存'
       },
       peakRate: {
         enable: '启用高峰倍率',

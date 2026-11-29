@@ -45,6 +45,7 @@ type AdminUser struct {
 
 	Notes                 string     `json:"notes"`
 	RechargeBonusDisabled bool       `json:"recharge_bonus_disabled"`
+	DefaultModelPricing   bool       `json:"default_model_pricing"`
 	LastUsedAt            *time.Time `json:"last_used_at"`
 	// GroupRates 用户专属分组倍率配置
 	// map[groupID]rateMultiplier

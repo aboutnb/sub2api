@@ -2,6 +2,7 @@ import { studioText } from '../lib/studioLocale'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useStore, reuseConfig, editOutputs, removeTask, showCodexCliPrompt, getCodexCliPromptKey, retryTask } from '../store'
 import { useCloseOnEscape } from '../hooks/useCloseOnEscape'
+import { useModalFocus } from '../hooks/useModalFocus'
 import { usePreventBackgroundScroll } from '../hooks/usePreventBackgroundScroll'
 import { useTooltip } from '../hooks/useTooltip'
 import { ensureImageCached, getCachedImage } from '../lib/imageCache'
@@ -100,6 +101,10 @@ export default function DetailModal() {
   }, [imageIndex, streamPreviewItems.length, task, task?.status])
 
   useCloseOnEscape(Boolean(task), () => setDetailTaskId(null))
+  useCloseOnEscape(Boolean(task) && showRawUrlsModal, () => setShowRawUrlsModal(false))
+  useCloseOnEscape(Boolean(task) && showRawResponseModal, () => setShowRawResponseModal(false))
+  useModalFocus(Boolean(task) && showRawUrlsModal, rawUrlsModalRef)
+  useModalFocus(Boolean(task) && showRawResponseModal, rawResponseModalRef)
   usePreventBackgroundScroll(Boolean(task), [modalRef, rawUrlsModalRef, rawResponseModalRef])
 
   // Reset index when task changes
@@ -455,7 +460,7 @@ export default function DetailModal() {
         <div className="flex h-14 items-center justify-end px-4 md:hidden">
           <button
             onClick={() => setDetailTaskId(null)}
-            className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/[0.06] transition text-gray-400"
+            className="studio-quiet-action studio-icon-action"
             aria-label={studioText("关闭")}
           >
             <CloseIcon className="w-6 h-6" />
@@ -475,7 +480,7 @@ export default function DetailModal() {
                       downloadImageTooltip.handlers.onClick()
                       handleDownloadCurrentOutput(e)
                     }}
-                      className="flex items-center justify-center px-1.5 py-0.5 bg-black/50 text-white rounded backdrop-blur-sm hover:bg-black/70 transition focus:outline-none focus:ring-1 focus:ring-white/50"
+                    className="studio-quiet-action studio-icon-action studio-overlay-action"
                     aria-label={studioText("下载图片")}
                   >
                     <DownloadIcon className="h-4 w-4" />
@@ -492,7 +497,7 @@ export default function DetailModal() {
                       downloadAllTooltip.handlers.onClick()
                       handleDownloadAllOutputs(e)
                     }}
-                    className="flex items-center justify-center pl-1.5 pr-2 py-0.5 gap-0.5 bg-black/50 text-white rounded backdrop-blur-sm hover:bg-black/70 transition focus:outline-none focus:ring-1 focus:ring-white/50"
+                    className="studio-quiet-action studio-overlay-action"
                     aria-label={studioText("下载全部")}
                   >
                     <DownloadIcon className="h-4 w-4" />
@@ -556,7 +561,8 @@ export default function DetailModal() {
                         (imageIndex - 1 + outputLen) % outputLen,
                       )
                     }
-                    className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/30 text-white hover:bg-black/50 transition"
+                    className="studio-quiet-action studio-icon-action studio-overlay-action absolute left-2 top-1/2 -translate-y-1/2"
+                    aria-label={studioText("上一张")}
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -566,7 +572,8 @@ export default function DetailModal() {
                     onClick={() =>
                       setImageIndex((imageIndex + 1) % outputLen)
                     }
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/30 text-white hover:bg-black/50 transition"
+                    className="studio-quiet-action studio-icon-action studio-overlay-action absolute right-2 top-1/2 -translate-y-1/2"
+                    aria-label={studioText("下一张")}
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -586,7 +593,7 @@ export default function DetailModal() {
                       downloadOriginalImageTooltip.handlers.onClick()
                       handleDownloadCurrentOriginalOutput(e)
                     }}
-                    className="flex items-center justify-center gap-0.5 rounded bg-black/50 py-0.5 pl-1.5 pr-2 text-white backdrop-blur-sm transition hover:bg-black/70 focus:outline-none focus:ring-1 focus:ring-white/50"
+                    className="studio-quiet-action studio-overlay-action"
                     aria-label={studioText("下载原图")}
                   >
                     <DownloadIcon className="h-4 w-4" />
@@ -617,7 +624,8 @@ export default function DetailModal() {
                 <>
                   <button
                     onClick={() => setImageIndex((imageIndex - 1 + outputLen) % outputLen)}
-                    className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/30 text-white hover:bg-black/50 transition"
+                    className="studio-quiet-action studio-icon-action studio-overlay-action absolute left-2 top-1/2 -translate-y-1/2"
+                    aria-label={studioText("上一张")}
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -625,7 +633,8 @@ export default function DetailModal() {
                   </button>
                   <button
                     onClick={() => setImageIndex((imageIndex + 1) % outputLen)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/30 text-white hover:bg-black/50 transition"
+                    className="studio-quiet-action studio-icon-action studio-overlay-action absolute right-2 top-1/2 -translate-y-1/2"
+                    aria-label={studioText("下一张")}
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -672,7 +681,8 @@ export default function DetailModal() {
                     <>
                       <button
                         onClick={() => setImageIndex((imageIndex - 1 + streamPreviewLen) % streamPreviewLen)}
-                        className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/30 text-white hover:bg-black/50 transition"
+                        className="studio-quiet-action studio-icon-action studio-overlay-action absolute left-2 top-1/2 -translate-y-1/2"
+                        aria-label={studioText("上一张")}
                       >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -680,7 +690,8 @@ export default function DetailModal() {
                       </button>
                       <button
                         onClick={() => setImageIndex((imageIndex + 1) % streamPreviewLen)}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/30 text-white hover:bg-black/50 transition"
+                        className="studio-quiet-action studio-icon-action studio-overlay-action absolute right-2 top-1/2 -translate-y-1/2"
+                        aria-label={studioText("下一张")}
                       >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -724,7 +735,7 @@ export default function DetailModal() {
               >
                 {task.error || studioText('生成失败')}
               </p>
-              <div className="mt-3 flex items-center justify-center gap-2">
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 <div className="relative group">
                   <button
                     type="button"
@@ -733,7 +744,7 @@ export default function DetailModal() {
                       copyErrorTooltip.handlers.onClick()
                       handleCopyError()
                     }}
-                    className="inline-flex items-center justify-center rounded-full border border-red-200/80 bg-white/80 px-3 py-1.5 text-red-500 transition hover:bg-red-50 dark:border-red-400/20 dark:bg-white/[0.04] dark:hover:bg-red-500/10"
+                    className="studio-quiet-action studio-icon-action"
                     aria-label={studioText("复制完整报错")}
                   >
                     <CopyIcon className="h-4 w-4" />
@@ -749,7 +760,7 @@ export default function DetailModal() {
                         dismissAllTooltips()
                         setShowRawResponseModal(true)
                       }}
-                      className="inline-flex items-center justify-center rounded-full border border-purple-200/80 bg-purple-50 px-3 py-1.5 text-purple-600 transition hover:bg-purple-100 dark:border-purple-500/20 dark:bg-purple-500/10 dark:text-purple-400 dark:hover:bg-purple-500/20"
+                      className="studio-quiet-action studio-icon-action"
                       aria-label={studioText("查看原始响应")}
                     >
                       <CodeIcon className="h-4 w-4" />
@@ -776,7 +787,7 @@ export default function DetailModal() {
                           setShowRawUrlsModal(true)
                         }
                       }}
-                      className="inline-flex items-center justify-center rounded-full border border-green-200/80 bg-green-50 px-3 py-1.5 text-green-600 transition hover:bg-green-100 dark:border-green-500/20 dark:bg-green-500/10 dark:text-green-400 dark:hover:bg-green-500/20"
+                      className="studio-quiet-action studio-icon-action"
                       aria-label={studioText("复制图片链接")}
                     >
                       <LinkIcon className="h-4 w-4" />
@@ -793,7 +804,7 @@ export default function DetailModal() {
                         downloadPartialImagesTooltip.handlers.onClick()
                         void handleDownloadPartialImages()
                       }}
-                      className="inline-flex items-center justify-center rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1.5 text-amber-600 transition hover:bg-amber-100 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/20"
+                      className="studio-quiet-action studio-icon-action"
                       aria-label={studioText("下载中间步骤图")}
                     >
                       <DownloadIcon className="h-4 w-4" />
@@ -809,7 +820,7 @@ export default function DetailModal() {
                       retryTooltip.handlers.onClick()
                       handleRetry()
                     }}
-                    className="inline-flex items-center justify-center rounded-full border border-blue-200/80 bg-white/80 px-3 py-1.5 text-blue-500 transition hover:bg-blue-50 dark:border-blue-400/20 dark:bg-white/[0.04] dark:hover:bg-blue-500/10"
+                    className="studio-quiet-action studio-icon-action"
                     aria-label={studioText("重试任务")}
                   >
                     <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
@@ -827,7 +838,7 @@ export default function DetailModal() {
         <div className="md:w-1/2 w-full p-5 overflow-y-auto overscroll-contain flex flex-col">
           <button
             onClick={() => setDetailTaskId(null)}
-            className="absolute top-3 right-3 hidden p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/[0.06] transition text-gray-400 z-10 md:block"
+            className="studio-quiet-action studio-icon-action absolute top-3 right-3 max-md:!hidden z-10"
             aria-label={studioText("关闭")}
           >
             <CloseIcon className="w-5 h-5" />
@@ -839,7 +850,7 @@ export default function DetailModal() {
               {task.prompt && !showPendingPrompt && (
                 <button
                   onClick={handleCopyPrompt}
-                  className="p-1 rounded text-gray-400 hover:bg-gray-100 dark:text-gray-500 dark:hover:bg-white/[0.06] transition"
+                  className="studio-quiet-action studio-icon-action"
                   title={studioText(showOptimizedPrompt ? "复制优化后提示词" : "复制提示词")}
                 >
                   <CopyIcon className="h-4 w-4" />
@@ -849,7 +860,7 @@ export default function DetailModal() {
                 <span className="relative inline-flex">
                   <button
                     type="button"
-                    className="p-1 rounded text-amber-500 hover:bg-amber-50 dark:text-yellow-300 dark:hover:bg-yellow-500/10 transition"
+                    className="studio-quiet-action studio-icon-action studio-warning-action"
                     onClick={handleShowPromptWarning}
                     aria-label="提示词已被改写"
                   >
@@ -907,7 +918,7 @@ export default function DetailModal() {
                   {allInputImageIds.length > 0 && (
                     <button
                       onClick={handleCopyInputImage}
-                      className="p-1 rounded text-gray-400 hover:bg-gray-100 dark:text-gray-500 dark:hover:bg-white/[0.06] transition"
+                      className="studio-quiet-action studio-icon-action"
                       title={studioText("复制参考图")}
                     >
                       <CopyIcon className="h-4 w-4" />
@@ -1040,7 +1051,7 @@ export default function DetailModal() {
           <div className="grid grid-cols-4 sm:flex sm:flex-wrap gap-2 pt-4 border-t border-gray-100 dark:border-white/[0.08]">
             <button
               onClick={handleReuse}
-              className="col-span-2 sm:flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20 transition text-sm font-medium whitespace-nowrap"
+              className="studio-quiet-action col-span-2 sm:flex-1"
             >
               <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
@@ -1048,21 +1059,19 @@ export default function DetailModal() {
             <button
               onClick={handleEdit}
               disabled={!outputLen}
-              className="col-span-2 sm:flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition text-sm font-medium whitespace-nowrap"
+              className="studio-quiet-action col-span-2 sm:flex-1"
             >
               <EditIcon className="w-4 h-4 flex-shrink-0" />{studioText("编辑输出")}</button>
             <button
               onClick={handleDelete}
-              className="col-span-3 sm:flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 transition text-sm font-medium whitespace-nowrap"
+              className="studio-quiet-action studio-danger-action col-span-3 sm:flex-1"
             >
               <TrashIcon className="w-4 h-4 flex-shrink-0" />{studioText("删除任务")}</button>
             <button
               onClick={handleToggleFavorite}
-              className={`col-span-1 sm:flex-none sm:w-11 w-full min-h-10 flex items-center justify-center rounded-xl transition ${
-                task.isFavorite
-                  ? 'bg-yellow-50 text-yellow-500 hover:bg-yellow-100 dark:bg-yellow-500/10 dark:hover:bg-yellow-500/20'
-                  : 'bg-gray-50 text-gray-400 hover:bg-yellow-50 hover:text-yellow-500 dark:bg-white/[0.04] dark:hover:bg-yellow-500/10'
-              }`}
+              className="studio-quiet-action col-span-1 sm:flex-none"
+              aria-pressed={task.isFavorite}
+              aria-label={task.isFavorite ? studioText('编辑收藏夹') : studioText('收藏任务')}
               title={task.isFavorite ? studioText('编辑收藏夹') : studioText('收藏任务')}
             >
               <svg className="w-5 h-5" fill={task.isFavorite ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
@@ -1085,8 +1094,8 @@ export default function DetailModal() {
             rawUrlsBackdropPointerDownRef.current = false
           }}
         >
-          <div ref={rawUrlsModalRef} className="flex w-full max-w-2xl max-h-[90vh] flex-col overflow-hidden rounded-2xl bg-white shadow-xl dark:bg-[#1c1c1e]" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-white/[0.08] shrink-0">
+          <div ref={rawUrlsModalRef} role="dialog" aria-modal="true" tabIndex={-1} aria-label={studioText('原始图片链接')} className="studio-dialog-surface flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3 dark:border-white/[0.08] shrink-0">
               <h3 className="text-base font-semibold text-gray-900 dark:text-white">原始图片链接 ({rawImageUrls.length})</h3>
               <div className="flex items-center gap-2">
                 <button
@@ -1099,22 +1108,23 @@ export default function DetailModal() {
                       showToast(getClipboardFailureMessage(studioText('复制失败'), err), 'error')
                     }
                   }}
-                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-50 dark:bg-white/[0.04] text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.08] transition-colors text-xs font-medium"
+                  className="studio-quiet-action text-xs"
                 >
                   <CopyIcon className="w-3.5 h-3.5" />{studioText("全部复制")}</button>
                 <button
                   type="button"
                   onClick={() => setShowRawUrlsModal(false)}
-                  className="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-500 dark:hover:bg-white/[0.08] dark:hover:text-gray-300 transition-colors"
+                  aria-label={studioText('关闭')}
+                  className="studio-quiet-action"
                 >
                   <CloseIcon className="w-5 h-5" />
                 </button>
               </div>
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 bg-gray-50/50 dark:bg-black/20 overscroll-contain">
-              <div className="space-y-2.5">
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 overscroll-contain">
+              <div className="divide-y divide-gray-100 dark:divide-white/[0.08]">
                 {rawImageUrls.map((url, i) => (
-                  <div key={i} className="group flex items-center gap-3 p-3 sm:p-4 rounded-xl bg-white dark:bg-[#1c1c1e] border border-gray-100 dark:border-white/[0.06] shadow-sm hover:shadow-md transition-all">
+                  <div key={i} className="flex items-center gap-3 py-4">
                     <div className="flex-1 min-w-0 flex flex-col gap-1">
                       <div className="text-xs font-medium text-gray-400 dark:text-gray-500">
                         图片 {i + 1}
@@ -1133,8 +1143,9 @@ export default function DetailModal() {
                           showToast(getClipboardFailureMessage(studioText('复制失败'), err), 'error')
                         }
                       }}
-                      className="flex-shrink-0 p-2 sm:px-3 sm:py-1.5 flex items-center justify-center gap-1.5 rounded-lg bg-gray-50 dark:bg-white/[0.04] text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.08] transition-colors text-xs font-medium border border-transparent dark:border-white/[0.04]"
+                      className="studio-quiet-action shrink-0 text-xs"
                       title={studioText("复制链接")}
+                      aria-label={studioText('复制链接')}
                     >
                       <CopyIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                       <span className="hidden sm:inline">{studioText("复制")}</span>
@@ -1161,13 +1172,17 @@ export default function DetailModal() {
         >
           <div
             ref={rawResponseModalRef}
-            className="flex w-full max-w-3xl max-h-[90vh] flex-col overflow-hidden rounded-2xl bg-white shadow-xl dark:bg-[#1c1c1e]"
+            role="dialog"
+            aria-modal="true"
+            tabIndex={-1}
+            aria-label={studioText('原始响应数据')}
+            className="studio-dialog-surface flex w-full max-w-3xl max-h-[90dvh] flex-col overflow-hidden"
             onPointerDown={(e) => {
               if (!(e.target as Element).closest('[data-selectable-text]')) clearTextSelection()
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-white/[0.08] shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3 dark:border-white/[0.08] shrink-0">
               <h3 className="text-base font-semibold text-gray-900 dark:text-white">{studioText("原始响应数据")}</h3>
               <div className="flex items-center gap-2">
                 <button
@@ -1180,13 +1195,14 @@ export default function DetailModal() {
                       showToast(getClipboardFailureMessage(studioText('复制失败'), err), 'error')
                     }
                   }}
-                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-50 dark:bg-white/[0.04] text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.08] transition-colors text-xs font-medium"
+                  className="studio-quiet-action text-xs"
                 >
                   <CopyIcon className="w-3.5 h-3.5" />{studioText("全部复制")}</button>
                 <button
                   type="button"
                   onClick={() => setShowRawResponseModal(false)}
-                  className="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-500 dark:hover:bg-white/[0.08] dark:hover:text-gray-300 transition-colors"
+                  aria-label={studioText('关闭')}
+                  className="studio-quiet-action"
                 >
                   <CloseIcon className="w-5 h-5" />
                 </button>

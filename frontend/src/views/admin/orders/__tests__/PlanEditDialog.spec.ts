@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import { adminPaymentAPI } from '@/api/admin/payment'
 
 import PlanEditDialog from '../PlanEditDialog.vue'
 import type { AdminGroup } from '@/types'
@@ -139,6 +140,41 @@ function mountDialog({
 }
 
 describe('PlanEditDialog', () => {
+  it('prevents repeated saves and cancellation while a plan is saving', async () => {
+    let finish!: () => void
+    vi.mocked(adminPaymentAPI.createPlan).mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve({} as Awaited<ReturnType<typeof adminPaymentAPI.createPlan>>)
+    }))
+    const wrapper = mountDialog({ groups: [groupFixture({})] })
+    await wrapper.get('#plan-name').setValue('Monthly')
+    await wrapper.get('#plan-description').setValue('Monthly access')
+    await wrapper.get('select').setValue('1')
+    await wrapper.get('#plan-price').setValue('10')
+    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form').trigger('submit')
+    expect(adminPaymentAPI.createPlan).toHaveBeenCalledTimes(1)
+    const cancel = wrapper.findAll('button').find(button => button.text() === 'common.cancel')!
+    expect(cancel.attributes('disabled')).toBeDefined()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    finish()
+    await flushPromises()
+    expect(wrapper.emitted('saved')).toHaveLength(1)
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('changes the sale setting through the shared switch without submitting the form', async () => {
+    const wrapper = mountDialog()
+    const toggle = wrapper.get('button[role="switch"]')
+    const previous = toggle.attributes('aria-checked')
+    expect(toggle.attributes('aria-label')).toBe('payment.admin.forSale')
+    expect(toggle.attributes('type')).toBe('button')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-checked')).toBe(previous === 'true' ? 'false' : 'true')
+    expect(wrapper.emitted('saved')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('shows CNY channel charge using the configured subscription rate and fee', async () => {
     const wrapper = mountDialog({
       paymentConfig: {

@@ -1,10 +1,10 @@
 <template>
-  <div class="flex items-start gap-4">
+  <div class="flex flex-wrap items-start gap-3">
     <!-- Preview Box -->
     <div class="flex-shrink-0">
       <div
-        class="flex items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-line-strong bg-surface-muted dark:border-line-strong dark:bg-surface"
-        :class="[previewSizeClass, { 'border-solid': !!modelValue }]"
+        class="flex items-center justify-center overflow-hidden rounded-lg border bg-surface-muted"
+        :class="[previewSizeClass, modelValue ? 'border-transparent' : 'border-dashed border-line']"
       >
         <!-- SVG mode: render inline -->
         <span
@@ -40,13 +40,15 @@
     </div>
 
     <!-- Controls -->
-    <div class="flex-1 space-y-2">
-      <div class="flex items-center gap-2">
-        <label class="btn btn-secondary btn-sm cursor-pointer">
+    <div class="min-w-0 flex-1 basis-48 space-y-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="btn btn-secondary btn-sm relative cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-primary-500 focus-within:outline-offset-2">
           <input
             type="file"
             :accept="acceptTypes"
-            class="hidden"
+            class="sr-only"
+            :aria-label="resolvedUploadLabel"
+            :aria-invalid="Boolean(error) || undefined"
             @change="handleUpload"
           />
           <Icon name="upload" size="sm" class="mr-1.5" :stroke-width="2" />
@@ -55,15 +57,15 @@
         <button
           v-if="modelValue"
           type="button"
-          class="btn btn-secondary btn-sm text-red-600 hover:text-red-700 dark:text-red-400"
+          class="btn btn-ghost text-danger"
           @click="removeImage"
         >
           <Icon name="trash" size="sm" class="mr-1.5" :stroke-width="2" />
           {{ resolvedRemoveLabel }}
         </button>
       </div>
-      <p v-if="hint" class="text-xs text-ink-muted dark:text-ink-muted">{{ hint }}</p>
-      <p v-if="error" class="text-xs text-red-500">{{ error }}</p>
+      <p v-if="hint" class="text-xs text-ink-muted [overflow-wrap:anywhere]">{{ hint }}</p>
+      <p v-if="error" role="alert" class="text-xs text-red-500 [overflow-wrap:anywhere]">{{ error }}</p>
     </div>
   </div>
 </template>

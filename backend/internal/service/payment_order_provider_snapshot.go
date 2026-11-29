@@ -146,6 +146,10 @@ func validateProviderSnapshotMetadata(order *dbent.PaymentOrder, providerKey str
 	}
 
 	switch providerKey {
+	case payment.TypeBEpusdt:
+		if metadata["currency"] != snapshot.Currency || metadata["order_id"] != order.OutTradeNo || metadata["trade_type"] != order.PaymentType {
+			return fmt.Errorf("embedded crypto payment identity mismatch")
+		}
 	case payment.TypeWxpay:
 		if expected := strings.TrimSpace(snapshot.MerchantAppID); expected != "" {
 			actual := strings.TrimSpace(metadata["appid"])

@@ -50,6 +50,85 @@ function button(view: VueWrapper, text: string) {
 }
 
 describe('TicketsPage', () => {
+  it('separates conversation days and keeps message metadata outside the body', async () => {
+    mocks.get.mockResolvedValue({ ...ticket, messages: [
+      ticket.messages![0],
+      { ...ticket.messages![0], id: 2, created_at: '2026-10-14T00:01:00Z' },
+      { ...ticket.messages![0], id: 3, created_at: '2026-10-16T00:01:00Z' },
+    ] })
+    const { view } = await render()
+    expect(view.findAll('.message-date')).toHaveLength(2)
+    expect(view.findAll('.message-meta time')).toHaveLength(3)
+    expect(view.find('.message-bubble time').exists()).toBe(false)
+    expect(view.get('.composer-heading').text()).toContain('发送给客服')
+    await view.get('#ticket-reply').setValue('长'.repeat(4001))
+    expect(button(view, '发送回复').attributes('disabled')).toBeDefined()
+    expect(view.get('#ticket-reply-count').text()).toBe('4001/4000')
+    await view.get('#ticket-reply-form').trigger('submit')
+    expect(mocks.reply).not.toHaveBeenCalled()
+  })
+
+  it.each([false, true])('positions the current operator replies on the outgoing side in admin=%s', async (admin) => {
+    const detail = { ...ticket, messages: [ticket.messages![0], {
+      ...ticket.messages![0], id: 2, author_role: 'admin' as const, body: '已收到，正在核查。',
+    }] }
+    mocks.get.mockResolvedValue(detail)
+    mocks.adminGet.mockResolvedValue(detail)
+    const { view } = await render(admin)
+    await view.get('[data-ticket-id="1"]').trigger('click')
+    await flushPromises()
+    const messages = view.findAll('.ticket-message')
+    expect(messages[0].classes().includes('from-self')).toBe(!admin)
+    expect(messages[1].classes().includes('from-self')).toBe(admin)
+    expect(view.get('label[for="ticket-reply"]').classes()).not.toContain('sr-only')
+    expect(mocks.reply).not.toHaveBeenCalled()
+    expect(mocks.adminReply).not.toHaveBeenCalled()
+  })
+
+  it.each([false, true])('shares search and back button styles in admin=%s', async (admin) => {
+    const { view } = await render(admin)
+    const search = view.get('form[role="search"] button[type="submit"]')
+    expect(search.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon']))
+    expect(view.get('form[role="search"] input').classes()).toContain('!pr-14')
+    expect(view.get('.ticket-back').classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    await view.get('.ticket-back').trigger('click')
+    expect(view.find('.show-conversation').exists()).toBe(false)
+    expect(mocks.close).not.toHaveBeenCalled()
+    expect(mocks.updateStatus).not.toHaveBeenCalled()
+  })
+
+  it('measures the workspace with a header outside app-workspace and updates on resize', async () => {
+    const shell = document.createElement('div')
+    shell.className = 'app-shell'
+    shell.innerHTML = '<header class="app-header"></header><div class="app-workspace"><main style="padding-bottom:16px"><div id="ticket-test-host"></div></main></div>'
+    document.body.appendChild(shell)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    let top = 120
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({
+      top, bottom: top + 600, left: 0, right: 800, width: 800, height: 600, x: 0, y: top, toJSON: () => ({})
+    }))
+    try {
+      wrapper = mount(TicketsPage, { attachTo: shell.querySelector('#ticket-test-host')!, global: {
+        plugins: [pinia, createTicketI18n()], stubs: { Icon: true, teleport: true }
+      } })
+      await flushPromises()
+      const workspace = wrapper.get('.tickets-workspace').element as HTMLElement
+      expect(workspace.style.getPropertyValue('--ticket-workspace-offset')).toBe('136px')
+      top = 180
+      window.dispatchEvent(new Event('resize'))
+      expect(workspace.style.getPropertyValue('--ticket-workspace-offset')).toBe('196px')
+      wrapper.unmount()
+      wrapper = undefined
+      top = 200
+      window.dispatchEvent(new Event('resize'))
+      expect(workspace.style.getPropertyValue('--ticket-workspace-offset')).toBe('196px')
+    } finally {
+      bounds.mockRestore()
+      shell.remove()
+    }
+  })
+
   it('closes an admin ticket directly, preserves a draft on failure, and permits retry', async () => {
     mocks.updateStatus.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ ...ticket, status: 'closed' })
     const { view, error, success } = await render(true)

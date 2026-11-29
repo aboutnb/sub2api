@@ -125,8 +125,16 @@ func parseChannelTimePeriods(periods []ChannelTimePricingPeriod) ([]parsedChanne
 		if err != nil {
 			return nil, err
 		}
-		if period.StartTime == period.EndTime || start >= end {
-			return nil, fmt.Errorf("start time must be before end time")
+		if start == end%(24*60*60) {
+			return nil, fmt.Errorf("start time and end time must differ")
+		}
+		// Split overnight windows before overlap checks and lookup. Endpoints remain
+		// start-inclusive/end-exclusive, including at midnight.
+		if start > end {
+			parsed = append(parsed,
+				parsedChannelTimePeriod{start: start, end: 24 * 60 * 60, multiplier: period.Multiplier},
+				parsedChannelTimePeriod{start: 0, end: end, multiplier: period.Multiplier})
+			continue
 		}
 		parsed = append(parsed, parsedChannelTimePeriod{start: start, end: end, multiplier: period.Multiplier})
 	}

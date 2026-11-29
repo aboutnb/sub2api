@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 
 import UsageStatsCards from '../UsageStatsCards.vue'
+
+enableAutoUnmount(afterEach)
 
 const messages: Record<string, string> = {
   'usage.totalRequests': 'Total Requests',
@@ -44,7 +46,7 @@ const stats = {
 }
 
 describe('UsageStatsCards', () => {
-  it('shows cache token breakdown values', () => {
+  it('opens cache token breakdown by click and closes with Escape', async () => {
     const wrapper = mount(UsageStatsCards, {
       props: {
         stats,
@@ -58,14 +60,24 @@ describe('UsageStatsCards', () => {
 
     const text = wrapper.text()
     expect(text).toContain('Cache: 34')
-    expect(text).toContain('Cache Token Breakdown')
-    expect(text).toContain('Cache Creation')
-    expect(text).toContain('12')
-    expect(text).toContain('Cache Read')
-    expect(text).toContain('22')
+    const trigger = wrapper.get('[role="button"][aria-label="Cache Token Breakdown"]')
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    await trigger.trigger('click')
+    const tooltip = document.getElementById(trigger.attributes('aria-describedby'))!
+    expect(tooltip.textContent).toContain('Cache Token Breakdown')
+    expect(tooltip.textContent).toContain('Cache Creation')
+    expect(tooltip.textContent).toContain('12')
+    expect(tooltip.textContent).toContain('Cache Read')
+    expect(tooltip.textContent).toContain('22')
+    expect(tooltip.style.display).not.toBe('none')
+    await trigger.trigger('keydown', { key: 'Escape' })
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await wrapper.vm.$nextTick()
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(tooltip.style.display).toBe('none')
   })
 
-  it('keeps the cache tooltip out of the layout while it is hidden', () => {
+  it('opens the cache detail with a keyboard outside the summary layout', async () => {
     const wrapper = mount(UsageStatsCards, {
       props: {
         stats,
@@ -77,13 +89,11 @@ describe('UsageStatsCards', () => {
       },
     })
 
-    const tooltip = wrapper.findAll('span').find((el) => el.classes().includes('group-hover:block'))
-
-    expect(tooltip).toBeDefined()
-    // `opacity-0` hides the tooltip visually but keeps it in the layout, so its
-    // fixed width still widens the document and causes horizontal scrolling on
-    // narrow screens. `hidden` (display: none) takes it out of the flow.
-    expect(tooltip?.classes()).toContain('hidden')
-    expect(tooltip?.classes()).not.toContain('opacity-0')
+    const trigger = wrapper.get('[role="button"][aria-label="Cache Token Breakdown"]')
+    await trigger.trigger('keydown', { key: 'Enter' })
+    const tooltip = document.getElementById(trigger.attributes('aria-describedby'))!
+    expect(tooltip).not.toBeNull()
+    expect(wrapper.element.contains(tooltip)).toBe(false)
+    expect(tooltip.classList.contains('fixed')).toBe(true)
   })
 })

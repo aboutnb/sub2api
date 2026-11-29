@@ -50,6 +50,11 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
   const opsQueryModeDefault = ref(readCachedString('ops_query_mode_default_cached', 'auto'))
   const paymentEnabled = ref(readCachedBool('payment_enabled_cached', false))
   const customMenuItems = ref<CustomMenuItem[]>([])
+  const requestCaptureEnabled = ref(false)
+
+  function setRequestCaptureEnabledLocal(value: boolean) {
+    requestCaptureEnabled.value = value
+  }
 
   async function fetch(force = false): Promise<void> {
     if (loaded.value && !force) return
@@ -133,6 +138,8 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
   }
 
   return {
+    requestCaptureEnabled,
+    setRequestCaptureEnabledLocal,
     loaded,
     loading,
     opsMonitoringEnabled,

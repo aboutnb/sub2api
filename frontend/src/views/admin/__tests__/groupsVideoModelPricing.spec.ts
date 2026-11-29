@@ -6,6 +6,15 @@ import {
   videoModelPriceFamilyRows
 } from '../groupsVideoModelPricing'
 
+it('round trips H3 tariffs without adding resolution fields', () => {
+  for (const tariff of [{ per_second: 0 }, { request_6s: 0.2 }]) {
+    const form = createVideoModelPricesForm({ 'minimax-h3': tariff })
+    expect(form['minimax-h3']).toEqual(tariff)
+    expect(serializeVideoModelPrices(form)['minimax-h3']).toEqual(tariff)
+    expect(videoModelPriceFamilyRows(form).map(row => row.key)).not.toContain('minimax-h3')
+  }
+})
+
 describe('Grok video model pricing form', () => {
   it('provides editable rows for both canonical Grok video families', () => {
     const form = createVideoModelPricesForm()

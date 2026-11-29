@@ -38,7 +38,7 @@ export default function SupportPromptModal() {
           <button
             type="button"
             onClick={dismissSupportPrompt}
-            className="rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-600 dark:hover:bg-white/[0.08] dark:hover:text-gray-200"
+            className="studio-quiet-action studio-icon-action"
             aria-label="关闭"
           >
             <CloseIcon className="h-5 w-5" />

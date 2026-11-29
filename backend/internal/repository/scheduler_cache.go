@@ -34,6 +34,8 @@ const (
 	schedulerEpochPrefix           = "sched:epoch:"
 	schedulerRetiredPrefix         = "sched:retired:"
 	schedulerSnapshotPrefix        = "sched:"
+	schedulerPublishedPrefix       = "sched:published:"
+	schedulerEmptySnapshotMember   = "__empty__"
 	schedulerLockPrefix            = "sched:lock:"
 	// 账号精简记录（sched:meta:<id>）的修订号：全局修订号与按平台划分的修订号（前缀后接平台名）。
 	// 改写精简记录后写入所涉平台的修订号；删除记录、改写平台为空或平台发生变化的记录、写入出错时写入全局修订号。

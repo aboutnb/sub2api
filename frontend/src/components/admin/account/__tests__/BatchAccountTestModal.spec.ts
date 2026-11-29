@@ -117,6 +117,19 @@ describe('BatchAccountTestModal', () => {
 
     expect(wrapper.text()).toContain('401-1')
     expect(wrapper.text()).toContain('429-1')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('3')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuemax')).toBe('3')
+    const filters = wrapper.get('[role="group"]')
+    const unauthorized = filters.findAll('button').find(button => button.text() === '401-1')!
+    await unauthorized.trigger('click')
+    expect(unauthorized.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('[data-testid="batch-test-row-2"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="batch-test-row-1"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="batch-test-row-3"]').exists()).toBe(false)
+    await filters.findAll('button').find(button => button.text() === 'all-3')!.trigger('click')
+    expect(wrapper.findAll('[data-testid^="batch-test-row-"]')).toHaveLength(3)
+    expect(wrapper.findAll('select')).toHaveLength(1)
+    wrapper.unmount()
   })
 
 })

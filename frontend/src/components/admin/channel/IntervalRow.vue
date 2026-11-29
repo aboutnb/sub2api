@@ -1,68 +1,68 @@
 <template>
-  <div class="flex items-start gap-2 rounded border p-2"
-       :class="isEmpty ? 'border-red-400 bg-red-50 dark:border-red-500 dark:bg-red-950/20' : 'border-line bg-white dark:border-line-strong dark:bg-surface-muted'">
+  <div class="flex min-w-0 items-start gap-2 border-t py-3"
+       :class="isEmpty ? 'border-red-400 dark:border-red-500' : 'border-line'">
     <!-- Token mode: context range + prices ($/MTok) -->
     <template v-if="mode === 'token'">
       <div class="pricing-interval-grid grid min-w-0 flex-1 gap-2">
         <div>
-          <label class="text-xs text-ink-muted">{{ t('admin.channels.form.minTokens') }}</label>
-          <input :value="interval.min_tokens" @input="emitField('min_tokens', toInt(($event.target as HTMLInputElement).value))"
+          <label :for="fieldId('min_tokens')" class="text-xs text-ink-muted">{{ t('admin.channels.form.minTokens') }}</label>
+          <input :id="fieldId('min_tokens')" :value="interval.min_tokens" @input="emitField('min_tokens', toInt(($event.target as HTMLInputElement).value))"
             type="number" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div>
-          <label class="text-xs text-ink-muted">{{ t('admin.channels.form.maxTokens') }} <span class="text-ink-muted">{{ t('admin.channels.form.inclusive') }}</span></label>
-          <input :value="interval.max_tokens ?? ''" @input="emitField('max_tokens', toIntOrNull(($event.target as HTMLInputElement).value))"
+          <label :for="fieldId('max_tokens')" class="text-xs text-ink-muted">{{ t('admin.channels.form.maxTokens') }} <span class="text-ink-muted">{{ t('admin.channels.form.inclusive') }}</span></label>
+          <input :id="fieldId('max_tokens')" :value="interval.max_tokens ?? ''" @input="emitField('max_tokens', toIntOrNull(($event.target as HTMLInputElement).value))"
             type="number" min="0" class="input mt-0.5 text-xs" :placeholder="'∞'" />
         </div>
         <div>
-          <label class="text-xs text-ink-muted">{{ t('admin.channels.form.inputPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-ink-muted">$/M</span></label>
-          <input :value="interval.input_price" @input="emitField('input_price', ($event.target as HTMLInputElement).value)"
+          <label :for="fieldId('input_price')" class="text-xs text-ink-muted">{{ t('admin.channels.form.inputPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-ink-muted">{{ currency === 'CNY' ? '¥' : '$' }} / 1M token</span></label>
+          <input :id="fieldId('input_price')" :value="interval.input_price" @input="emitField('input_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div>
-          <label class="text-xs text-ink-muted">{{ t('admin.channels.form.outputPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-ink-muted">$/M</span></label>
-          <input :value="interval.output_price" @input="emitField('output_price', ($event.target as HTMLInputElement).value)"
+          <label :for="fieldId('output_price')" class="text-xs text-ink-muted">{{ t('admin.channels.form.outputPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-ink-muted">{{ currency === 'CNY' ? '¥' : '$' }} / 1M token</span></label>
+          <input :id="fieldId('output_price')" :value="interval.output_price" @input="emitField('output_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div>
-          <label class="text-xs text-ink-muted">{{ t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPrice' : 'admin.channels.form.cacheWrite5mPriceShort') }} <span class="text-ink-muted">$/M</span></label>
-          <input :value="interval.cache_write_price" @input="emitField('cache_write_price', ($event.target as HTMLInputElement).value)"
+          <label :for="fieldId('cache_write_price')" class="text-xs text-ink-muted">{{ t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPrice' : 'admin.channels.form.cacheWrite5mPriceShort') }} <span class="text-ink-muted">{{ currency === 'CNY' ? '¥' : '$' }} / 1M token</span></label>
+          <input :id="fieldId('cache_write_price')" :value="interval.cache_write_price" @input="emitField('cache_write_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div v-if="props.platform !== 'openai'">
-          <label class="text-xs text-ink-muted">{{ t('admin.channels.form.cacheWrite1hPriceShort') }} <span class="text-ink-muted">$/M</span></label>
-          <input :value="interval.cache_write_1h_price" @input="emitField('cache_write_1h_price', ($event.target as HTMLInputElement).value)"
+          <label :for="fieldId('cache_write_1h_price')" class="text-xs text-ink-muted">{{ t('admin.channels.form.cacheWrite1hPriceShort') }} <span class="text-ink-muted">{{ currency === 'CNY' ? '¥' : '$' }} / 1M token</span></label>
+          <input :id="fieldId('cache_write_1h_price')" :value="interval.cache_write_1h_price" @input="emitField('cache_write_1h_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div v-if="props.platform === 'openai'">
-          <label class="text-xs text-gray-400">{{ t('admin.channels.form.cacheWrite12hPriceShort') }} <span class="text-gray-300">$/M</span></label>
-          <input :value="interval.cache_write_12h_price" @input="emitField('cache_write_12h_price', ($event.target as HTMLInputElement).value)"
+          <label :for="fieldId('cache_write_12h_price')" class="text-xs text-ink-muted">{{ t('admin.channels.form.cacheWrite12hPriceShort') }} <span>{{ currency === 'CNY' ? '¥' : '$' }} / 1M token</span></label>
+          <input :id="fieldId('cache_write_12h_price')" :value="interval.cache_write_12h_price" @input="emitField('cache_write_12h_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div>
-          <label class="text-xs text-ink-muted">{{ t('admin.channels.form.cacheReadPriceShort') }} <span class="text-ink-muted">$/M</span></label>
-          <input :value="interval.cache_read_price" @input="emitField('cache_read_price', ($event.target as HTMLInputElement).value)"
+          <label :for="fieldId('cache_read_price')" class="text-xs text-ink-muted">{{ t('admin.channels.form.cacheReadPriceShort') }} <span class="text-ink-muted">{{ currency === 'CNY' ? '¥' : '$' }} / 1M token</span></label>
+          <input :id="fieldId('cache_read_price')" :value="interval.cache_read_price" @input="emitField('cache_read_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>
         <template v-if="enableMultipliers">
           <div>
-            <label class="text-xs text-ink-muted">{{ t('admin.channels.form.inputMultiplier') }}</label>
-            <input :value="interval.input_multiplier" @input="emitField('input_multiplier', ($event.target as HTMLInputElement).value)"
+            <label :for="fieldId('input_multiplier')" class="text-xs text-ink-muted">{{ t('admin.channels.form.inputMultiplier') }}</label>
+            <input :id="fieldId('input_multiplier')" :value="interval.input_multiplier" @input="emitField('input_multiplier', ($event.target as HTMLInputElement).value)"
               type="number" step="any" min="0.000001" class="input mt-0.5 text-xs" />
           </div>
           <div>
-            <label class="text-xs text-ink-muted">{{ t('admin.channels.form.outputMultiplier') }}</label>
-            <input :value="interval.output_multiplier" @input="emitField('output_multiplier', ($event.target as HTMLInputElement).value)"
+            <label :for="fieldId('output_multiplier')" class="text-xs text-ink-muted">{{ t('admin.channels.form.outputMultiplier') }}</label>
+            <input :id="fieldId('output_multiplier')" :value="interval.output_multiplier" @input="emitField('output_multiplier', ($event.target as HTMLInputElement).value)"
               type="number" step="any" min="0.000001" class="input mt-0.5 text-xs" />
           </div>
           <div>
-            <label class="text-xs text-ink-muted">{{ t('admin.channels.form.cacheWriteMultiplier') }}</label>
-            <input :value="interval.cache_write_multiplier" @input="emitField('cache_write_multiplier', ($event.target as HTMLInputElement).value)"
+            <label :for="fieldId('cache_write_multiplier')" class="text-xs text-ink-muted">{{ t('admin.channels.form.cacheWriteMultiplier') }}</label>
+            <input :id="fieldId('cache_write_multiplier')" :value="interval.cache_write_multiplier" @input="emitField('cache_write_multiplier', ($event.target as HTMLInputElement).value)"
               type="number" step="any" min="0.000001" class="input mt-0.5 text-xs" />
           </div>
           <div>
-            <label class="text-xs text-ink-muted">{{ t('admin.channels.form.cacheReadMultiplier') }}</label>
-            <input :value="interval.cache_read_multiplier" @input="emitField('cache_read_multiplier', ($event.target as HTMLInputElement).value)"
+            <label :for="fieldId('cache_read_multiplier')" class="text-xs text-ink-muted">{{ t('admin.channels.form.cacheReadMultiplier') }}</label>
+            <input :id="fieldId('cache_read_multiplier')" :value="interval.cache_read_multiplier" @input="emitField('cache_read_multiplier', ($event.target as HTMLInputElement).value)"
               type="number" step="any" min="0.000001" class="input mt-0.5 text-xs" />
           </div>
         </template>
@@ -70,51 +70,56 @@
     </template>
 
     <!-- Per-request / Image mode: tier label + context range + price -->
-    <template v-else>
-      <div class="w-24">
-        <label class="text-xs text-ink-muted">
+    <div v-else class="pricing-interval-grid grid min-w-0 flex-1 gap-2">
+      <div class="min-w-0">
+        <label :for="fieldId('tier_label')" class="text-xs text-ink-muted">
           {{ mode === 'image' ? t('admin.channels.form.resolution') : t('admin.channels.form.tierLabel') }}
         </label>
-        <input :value="interval.tier_label" @input="emitField('tier_label', ($event.target as HTMLInputElement).value)"
+        <input :id="fieldId('tier_label')" :value="interval.tier_label" @input="emitField('tier_label', ($event.target as HTMLInputElement).value)"
           type="text" class="input mt-0.5 text-xs" :placeholder="mode === 'image' ? '1K / 2K / 4K' : ''" />
       </div>
-      <div class="w-20">
-        <label class="text-xs text-ink-muted">{{ t('admin.channels.form.minTokens') }}</label>
-        <input :value="interval.min_tokens" @input="emitField('min_tokens', toInt(($event.target as HTMLInputElement).value))"
+      <div class="min-w-0">
+        <label :for="fieldId('min_tokens')" class="text-xs text-ink-muted">{{ t('admin.channels.form.minTokens') }}</label>
+        <input :id="fieldId('min_tokens')" :value="interval.min_tokens" @input="emitField('min_tokens', toInt(($event.target as HTMLInputElement).value))"
           type="number" min="0" class="input mt-0.5 text-xs" />
       </div>
-      <div class="w-20">
-        <label class="text-xs text-ink-muted">{{ t('admin.channels.form.maxTokens') }} <span class="text-ink-muted">{{ t('admin.channels.form.inclusive') }}</span></label>
-        <input :value="interval.max_tokens ?? ''" @input="emitField('max_tokens', toIntOrNull(($event.target as HTMLInputElement).value))"
+      <div class="min-w-0">
+        <label :for="fieldId('max_tokens')" class="text-xs text-ink-muted">{{ t('admin.channels.form.maxTokens') }} <span class="text-ink-muted">{{ t('admin.channels.form.inclusive') }}</span></label>
+        <input :id="fieldId('max_tokens')" :value="interval.max_tokens ?? ''" @input="emitField('max_tokens', toIntOrNull(($event.target as HTMLInputElement).value))"
           type="number" min="0" class="input mt-0.5 text-xs" :placeholder="'∞'" />
       </div>
-      <div class="flex-1">
-        <label class="text-xs text-ink-muted">{{ t('admin.channels.form.perRequestPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-ink-muted">$</span></label>
-        <input :value="interval.per_request_price" @input="emitField('per_request_price', ($event.target as HTMLInputElement).value)"
+      <div class="min-w-0">
+        <label :for="fieldId('per_request_price')" class="text-xs text-ink-muted">{{ t('admin.channels.form.perRequestPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-ink-muted">$</span></label>
+        <input :id="fieldId('per_request_price')" :value="interval.per_request_price" @input="emitField('per_request_price', ($event.target as HTMLInputElement).value)"
           type="number" step="any" min="0" class="input mt-0.5 text-xs" />
       </div>
-    </template>
+    </div>
 
-    <button type="button" @click="emit('remove')" class="mt-4 rounded p-0.5 text-ink-muted hover:text-red-500">
+    <button type="button" @click="emit('remove')"
+      :aria-label="t('common.delete')" :title="t('common.delete')"
+      class="btn btn-ghost btn-icon mt-4 text-danger">
       <Icon name="x" size="sm" />
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import type { IntervalFormEntry } from './types'
 import type { BillingMode } from '@/api/admin/channels'
 
 const { t } = useI18n()
+const rowId = useId()
+const fieldId = (field: keyof IntervalFormEntry) => `${rowId}-${field}`
 
 const props = defineProps<{
   interval: IntervalFormEntry
   mode: BillingMode
   platform?: string
   enableMultipliers?: boolean
+  currency?: 'USD' | 'CNY'
 }>()
 
 const emit = defineEmits<{
@@ -156,6 +161,6 @@ function toIntOrNull(val: string): number | null {
 
 <style scoped>
 .pricing-interval-grid {
-  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
 }
 </style>

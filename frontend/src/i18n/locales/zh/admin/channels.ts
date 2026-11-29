@@ -48,6 +48,20 @@ export default {
 
     // Channel Management
     channels: {
+      pricingTransfer: { platformMismatch: '文件属于 {platform} 平台，请切换到对应平台后导入' },
+      globalPricing: {
+        title: '全局默认价格',
+        hint: '同一模型只配置一次，所有分组通用。普通用户：分组特殊价 > 渠道特殊价 > 全局默认价 > 系统价；默认价用户跳过分组和渠道特殊价。模型广场展示默认参考价。删除配置后恢复系统价，其他实例最多 3 秒生效。',
+        empty: '尚未设置全局自定义价，当前使用系统默认价。',
+        model: '模型名称（精确匹配）',
+        invalidPrices: '请填写完整的输入、输出价格或单次价格，价格必须为不小于零的有效数字。',
+        input_price: '输入', output_price: '输出', cache_write_price: '缓存写入',
+        cache_write_1h_price: '缓存写入 1h', cache_write_12h_price: '缓存写入 12h', cache_read_price: '缓存读取',
+        image_input_price: '图片输入', image_output_price: '图片输出',
+        perUnit: '单次 / 单张价格 ($)', perSecond: '每秒价格 ($)',
+        invalidModels: '请填写不重复的完整模型名称，不支持通配符。',
+        saved: '全局默认价格已保存', error: '无法读取或保存价格，请重试。'
+      },
       status: '状态',
       title: '渠道管理',
       description: '管理渠道和自定义模型定价',
@@ -96,7 +110,7 @@ export default {
       timePricingValidation: {
         timezone: '请选择有效的 IANA 时区',
         format: '开始时间和结束时间必须使用 HH:mm:ss 格式',
-        range: '开始时间必须早于结束时间；跨午夜请拆分为两个时间段',
+        range: '开始和结束时间不能相同；结束早于开始表示跨午夜',
         overlap: '时间段不能重叠',
         multiplier: '倍率必须大于 0，且最多保留两位小数'
       },
@@ -166,7 +180,22 @@ export default {
         cacheWriteMultiplier: '缓存写倍率',
         cacheReadMultiplier: '缓存读倍率',
         intervals: '上下文区间定价（可选）',
-        timePricing: '时间段定价（可选）',
+        timePricing: '峰谷 / 分时计费（可选）',
+        billingCurrency: '官方价格币种',
+        billingCurrencyHint: 'USD 使用美元价格数值，CNY 使用人民币价格数值；均按相同数值扣平台余额 $，再乘适用倍率，不做汇率换算。切换币种不会自动转换已有数字，请核对价格后保存。',
+        cnyPriceHint: 'CNY 请填写官方人民币价格。输入、输出、缓存写入和缓存读取必须明确填写，不计费填 0；其他留空字段沿用本人民币价卡，不读取美元默认价格。',
+        cnyPriceRequired: 'CNY 模型必须填写输入、输出、缓存写入和缓存读取价格；不计费请填 0。',
+        timePricingHint: '按请求开始时刻及所选时区计费，流式与同步一致。仅作用于使用本渠道 Token 定价的请求，覆盖输入、输出和缓存费用；与分组、用户及其他倍率叠加。使用默认价或分组价卡时不叠加本配置。',
+        peakValleySetup: '峰谷快捷设置',
+        peakValleyHint: '设置一个高峰时段，其余时间自动作为低谷。支持跨午夜。1 为原价，1.20 为加价 20%，0.80 为八折；仅工作日生效时，周末按原价。',
+        peakValleyReplaceHint: '应用后将替换当前模型已有的分时时段，保存渠道后生效。',
+        peakStart: '高峰开始',
+        peakEnd: '高峰结束',
+        peakMultiplier: '高峰倍率',
+        valleyMultiplier: '低谷倍率',
+        applyPeakValley: '应用峰谷设置',
+        clearTimePricing: '关闭分时计费（恢复原价）',
+        nextDay: '次日',
         timezone: '时区',
         timePricingDayScope: '生效日',
         timePricingEveryDay: '每日生效（周一至周日，含周末）',

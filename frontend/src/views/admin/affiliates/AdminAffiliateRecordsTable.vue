@@ -2,14 +2,23 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="relative w-full md:w-80">
+        <div class="filter-toolbar">
+          <div class="filter-grid affiliate-record-filters">
+          <div class="relative min-w-0">
             <Icon name="search" size="md" class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
-            <input v-model="filters.search" type="text" class="input pl-10" :placeholder="t('admin.affiliates.records.searchPlaceholder')" @input="debounceLoad" />
+            <input v-model="filters.search" type="text" class="input pl-10" :aria-label="t('admin.affiliates.records.searchPlaceholder')" :placeholder="t('admin.affiliates.records.searchPlaceholder')" @input="debounceLoad" />
           </div>
-          <input v-model="filters.start_at" type="date" class="input w-full sm:w-44" :title="t('admin.affiliates.records.startAt')" @change="reloadFromFirstPage" />
-          <input v-model="filters.end_at" type="date" class="input w-full sm:w-44" :title="t('admin.affiliates.records.endAt')" @change="reloadFromFirstPage" />
-          <button class="btn btn-secondary px-2 md:px-3" :disabled="loading" :title="t('common.refresh')" @click="loadRecords">
+          <label class="min-w-0">
+            <span class="input-label">{{ t('admin.affiliates.records.startAt') }}</span>
+            <input v-model="filters.start_at" type="date" class="input min-w-0" @change="reloadFromFirstPage" />
+          </label>
+          <label class="min-w-0">
+            <span class="input-label">{{ t('admin.affiliates.records.endAt') }}</span>
+            <input v-model="filters.end_at" type="date" class="input min-w-0" @change="reloadFromFirstPage" />
+          </label>
+          </div>
+          <div class="filter-actions">
+          <button class="btn btn-ghost btn-icon" :disabled="loading" :aria-label="t('common.refresh')" :title="t('common.refresh')" @click="loadRecords">
             <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
           </button>
           <button
@@ -21,6 +30,7 @@
           >
             {{ t('admin.affiliates.withdraw.button') }}
           </button>
+          </div>
         </div>
       </template>
 
@@ -150,12 +160,12 @@
         <div class="h-6 w-6 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"></div>
       </div>
       <div v-else-if="selectedOverview" class="space-y-4">
-        <div class="rounded-lg border border-line bg-surface-muted p-4 dark:border-line dark:bg-surface">
+        <div class="border-b border-line pb-4 [overflow-wrap:anywhere]">
           <div class="font-mono text-sm text-ink-strong dark:text-white">#{{ selectedOverview.user_id }}</div>
           <div class="mt-1 text-sm font-medium text-ink-strong dark:text-white">{{ selectedOverview.email || '-' }}</div>
           <div class="mt-0.5 text-sm text-ink-muted dark:text-ink-muted">{{ selectedOverview.username || '-' }}</div>
         </div>
-        <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid grid-cols-2 gap-x-6 gap-y-5">
           <OverviewStat :label="t('admin.affiliates.overview.affCode')" :value="selectedOverview.aff_code || '-'" mono />
           <OverviewStat :label="t('admin.affiliates.overview.rebateRate')" :value="formatPercent(selectedOverview.rebate_rate_percent)" />
           <OverviewStat :label="t('admin.affiliates.overview.invitedCount')" :value="String(selectedOverview.invited_count)" />
@@ -431,12 +441,12 @@ const OverviewStat = defineComponent({
     mono: { type: Boolean, default: false },
   },
   setup(statProps) {
-    return () => h('div', { class: 'rounded-lg border border-line bg-white p-3 dark:border-line dark:bg-canvas' }, [
+    return () => h('div', { class: 'min-w-0 py-1 [overflow-wrap:anywhere]' }, [
       h('div', { class: 'text-sm text-ink-muted dark:text-ink-muted' }, statProps.label),
       h('div', {
         class: statProps.mono
           ? 'mt-1 font-mono text-base font-semibold text-ink-strong dark:text-white'
-          : 'mt-1 text-base font-semibold text-ink-strong dark:text-white',
+          : 'mt-1 text-base font-semibold tabular-nums text-ink-strong dark:text-white',
       }, statProps.value),
     ])
   },
@@ -446,3 +456,12 @@ onMounted(() => {
   void loadRecords()
 })
 </script>
+
+<style scoped>
+@media (max-width: 767px) {
+  .filter-toolbar > .affiliate-record-filters > :first-child {
+    flex-basis: 100%;
+    width: 100%;
+  }
+}
+</style>

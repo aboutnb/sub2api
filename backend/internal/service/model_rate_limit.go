@@ -268,3 +268,25 @@ func clearAccountModelRateLimitSnapshot(account *Account, scope string) {
 	extra[modelRateLimitsKey] = limits
 	account.Extra = extra
 }
+
+func (a *Account) modelCapabilityRejected(scope string) bool {
+	if !a.isRateLimitActiveForKey(scope) {
+		return false
+	}
+	switch a.modelRateLimitReason(scope) {
+	case upstreamModelNotFoundReason, upstreamModelNotFound401Reason, upstreamCodexPlanGatedModelReason:
+		return true
+	default:
+		return false
+	}
+}
+
+func (a *Account) modelCapabilityRejectedForRequest(ctx context.Context, model string) bool {
+	scope := a.GetMappedModel(model)
+	if a.IsOpenAICompatible() {
+		scope = resolveOpenAIAccountUpstreamModelForRequest(a, model, false)
+	} else if a.Platform == PlatformAntigravity {
+		scope = resolveFinalAntigravityModelKey(ctx, a, model)
+	}
+	return a.modelCapabilityRejected(scope)
+}

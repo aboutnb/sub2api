@@ -12,7 +12,9 @@ import (
 )
 
 type ContentModerationHandler struct {
-	service *service.ContentModerationService
+	safetyPromptStore  *service.SafetyPromptStore
+	safetyPromptConfig *service.SettingService
+	service            *service.ContentModerationService
 }
 
 func NewContentModerationHandler(svc *service.ContentModerationService) *ContentModerationHandler {

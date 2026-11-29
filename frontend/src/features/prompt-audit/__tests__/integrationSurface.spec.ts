@@ -35,6 +35,7 @@ describe('Prompt Audit integration surface', () => {
     expect(endpoint).toContain('aria-label')
     expect(events).toContain('aria-label')
     expect(events).toContain('overflow-x-auto')
-    expect(events).toContain('sm:grid-cols-2')
+    expect(events).toContain('grid-cols-2')
+    expect(events).toContain('lg:grid-cols-4')
   })
 })

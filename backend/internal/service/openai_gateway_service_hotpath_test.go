@@ -607,13 +607,20 @@ func TestOpenAIGatewayService_Forward_HTTPRetryRecoveryDoesNotDecodeBeforeError(
 }
 
 func TestOpenAIGatewayService_Forward_HTTPRetryRecoveryDropsCompaction(t *testing.T) {
+	for _, status := range []int{http.StatusBadRequest, http.StatusConflict} {
+		t.Run(http.StatusText(status), func(t *testing.T) { testHTTPRetryRecoveryDropsCompaction(t, status, "invalid_encrypted_content") })
+	}
+	t.Run("unrelated conflict", func(t *testing.T) { testHTTPRetryRecoveryDropsCompaction(t, http.StatusConflict, "conflict") })
+}
+
+func testHTTPRetryRecoveryDropsCompaction(t *testing.T, status int, code string) {
 	gin.SetMode(gin.TestMode)
 	upstream := &httpUpstreamRecorder{
 		responses: []*http.Response{
 			{
-				StatusCode: http.StatusBadRequest,
+				StatusCode: status,
 				Header:     http.Header{"Content-Type": []string{"application/json"}},
-				Body:       io.NopCloser(strings.NewReader(`{"error":{"code":"invalid_encrypted_content","type":"invalid_request_error","message":"bad encrypted content"}}`)),
+				Body:       io.NopCloser(strings.NewReader(`{"error":{"code":"` + code + `","type":"invalid_request_error","message":"bad request"}}`)),
 			},
 			{
 				StatusCode: http.StatusOK,
@@ -644,6 +651,11 @@ func TestOpenAIGatewayService_Forward_HTTPRetryRecoveryDropsCompaction(t *testin
 
 	body := []byte(`{"model":"gpt-5.6-sol","stream":false,"input":[{"id":"cmp_stale","type":"compaction","encrypted_content":"gAAA"},{"type":"message","content":[{"type":"input_text","text":"hi"}]}]}`)
 	result, err := svc.Forward(context.Background(), c, account, body)
+	if code == "conflict" {
+		require.Error(t, err)
+		require.Len(t, upstream.bodies, 1)
+		return
+	}
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.Len(t, upstream.bodies, 2)

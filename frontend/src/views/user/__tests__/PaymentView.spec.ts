@@ -25,6 +25,8 @@ const showError = vi.hoisted(() => vi.fn())
 const showInfo = vi.hoisted(() => vi.fn())
 const showWarning = vi.hoisted(() => vi.fn())
 const getCheckoutInfo = vi.hoisted(() => vi.fn())
+const getMyCoupons = vi.hoisted(() => vi.fn())
+const quoteCoupon = vi.hoisted(() => vi.fn())
 const bridgeInvoke = vi.hoisted(() => vi.fn())
 const translate = vi.hoisted(() => vi.fn((key: string) => key))
 const mobileDevice = vi.hoisted(() => vi.fn(() => true))
@@ -101,6 +103,8 @@ vi.mock('@/stores', async () => {
 vi.mock('@/api/payment', () => ({
   paymentAPI: {
     getCheckoutInfo,
+    getMyCoupons,
+    quoteCoupon,
   },
 }))
 
@@ -110,6 +114,8 @@ vi.mock('@/utils/device', () => ({
 
 beforeEach(() => {
   mobileDevice.mockReturnValue(true)
+  getMyCoupons.mockReset().mockResolvedValue({ data: [] })
+  quoteCoupon.mockReset()
 })
 
 function checkoutInfoFixture(overrides: Partial<CheckoutInfoResponse> = {}) {
@@ -146,7 +152,7 @@ function checkoutInfoFixture(overrides: Partial<CheckoutInfoResponse> = {}) {
   }
 }
 
-async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}) {
+async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}, embeddedUsdtOnly = false) {
   vi.useRealTimers()
   routeState.path = '/purchase'
   routeState.query = { tab: 'recharge' }
@@ -154,6 +160,7 @@ async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}) {
   window.localStorage.clear()
 
   const wrapper = shallowMount(PaymentView, {
+    props: { embeddedUsdtOnly },
     global: {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
@@ -170,11 +177,62 @@ async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}) {
 }
 
 describe('PaymentView balance recharge credited fee', () => {
+  it('only offers embedded USDT networks in the dedicated recharge menu', async () => {
+    const method = checkoutInfoFixture().data.methods.wxpay
+    const wrapper = await mountRecharge({ methods: { wxpay: method, usdt_trc20: method, 'usdt.trc20': method } }, true)
+    const selector = wrapper.findComponent({ name: 'PaymentMethodSelector' })
+    expect(selector.props('methods').map((option: { type: string }) => option.type)).toEqual(['usdt.trc20'])
+    expect(selector.props('selected')).toBe('usdt.trc20')
+  })
   it('limits recharge quick amounts to 500', async () => {
     const wrapper = await mountRecharge()
     const amountInput = wrapper.findComponent({ name: 'AmountInput' })
 
     expect(amountInput.props('amounts')).toEqual([10, 20, 50, 100, 200, 500])
+  })
+
+  it('quotes an owned coupon and includes it only on recharge orders', async () => {
+    getMyCoupons.mockResolvedValue({ data: [{
+      id: 9,
+      template_id: 2,
+      user_id: 1,
+      snapshot: { name: 'Recharge discount', kind: 'fixed', value: 10, currency: 'CNY', min_amount: 20 },
+      status: 'available',
+      expires_at: '2099-01-01T00:00:00.000Z',
+    }] })
+    quoteCoupon.mockResolvedValue({ data: {
+      coupon_id: 9,
+      name: 'Recharge discount',
+      currency: 'CNY',
+      original_amount: 100,
+      pay_base: 90,
+      pay_amount: 90,
+      credited: 90,
+      bonus_amount: 0,
+      discount_amount: 10,
+      coupon_bonus: 0,
+    } })
+    createOrder.mockResolvedValue({
+      order_id: 909,
+      amount: 90,
+      pay_amount: 90,
+      fee_rate: 0,
+      expires_at: '2099-01-01T00:10:00.000Z',
+      payment_type: 'wxpay',
+      out_trade_no: 'coupon-order-909',
+      qr_code: 'https://pay.example.invalid/909.png',
+    })
+
+    const wrapper = await mountRecharge()
+    wrapper.findComponent({ name: 'Select' }).vm.$emit('update:modelValue', 9)
+    await flushPromises()
+    expect(quoteCoupon).toHaveBeenCalledWith({ coupon_id: 9, amount: 100, payment_type: 'wxpay' })
+    expect(wrapper.text()).toContain('payment.coupon.applied')
+
+    const submit = wrapper.findAll('button').find(button => button.text().includes('payment.createOrder'))
+    await submit!.trigger('click')
+    await flushPromises()
+    expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ order_type: 'balance', coupon_id: 9 }))
   })
 
   it('shows configured bonus badges and previews the highest matching tier', async () => {
@@ -551,11 +609,37 @@ describe('PaymentView recharge rate preview', () => {
     await flushPromises()
 
     expect(translate).toHaveBeenCalledWith('payment.rechargeRatePreview', {
-      currency: 'USD',
+      currency: '$',
       usd: '0.50',
     })
-    expect(en.payment.rechargeRatePreview).toBe('Current rate: 1 {currency} = {usd} USD')
-    expect(zh.payment.rechargeRatePreview).toBe('当前倍率：1 {currency} = {usd} USD')
+    expect(en.payment.rechargeRatePreview).toBe('Balance credit rate: 1 {currency} = {usd} $ balance')
+    expect(zh.payment.rechargeRatePreview).toBe('充值到账比例：1 {currency} = {usd} $ 余额')
+  })
+
+  it('shows the default one-to-one CNY to balance rate', async () => {
+    translate.mockClear()
+    routeState.path = '/purchase'
+    routeState.query = {}
+    getCheckoutInfo.mockReset().mockResolvedValue(checkoutInfoFixture())
+
+    const wrapper = shallowMount(PaymentView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          Teleport: true,
+          Transition: false,
+        },
+      },
+    })
+    await flushPromises()
+    wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 10)
+    await flushPromises()
+
+    expect(translate).toHaveBeenCalledWith('payment.rechargeRatePreview', {
+      currency: '¥',
+      usd: '1.00',
+    })
+    expect(wrapper.get('[data-testid="recharge-rate-preview"]').exists()).toBe(true)
   })
 })
 

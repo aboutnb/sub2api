@@ -9,18 +9,18 @@
         <!-- Status Icon -->
         <div class="text-center">
           <div v-if="isSuccess"
-            class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-green-600 bg-green-100 shadow-pixel dark:border-green-400 dark:bg-green-900/30">
+            class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-50 dark:bg-green-900/20">
             <svg class="h-10 w-10 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"
               stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
             </svg>
           </div>
           <div v-else-if="isPending"
-            class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-yellow-600 bg-yellow-100 shadow-pixel dark:border-yellow-400 dark:bg-yellow-900/30">
+            class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-yellow-50 dark:bg-yellow-900/20">
             <div class="h-10 w-10 animate-spin rounded-full border-4 border-yellow-500 border-t-transparent"></div>
           </div>
           <div v-else
-            class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-red-600 bg-red-100 shadow-pixel dark:border-red-400 dark:bg-red-900/30">
+            class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-50 dark:bg-red-900/20">
             <svg class="h-10 w-10 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -33,7 +33,7 @@
           </p>
         </div>
         <!-- Order Info -->
-        <div v-if="order" class="rounded-xl border-2 border-line bg-surface-muted p-5 dark:border-line dark:bg-canvas/50">
+        <div v-if="order" class="payment-result-details border-y border-line py-5">
           <div class="space-y-3 text-sm">
             <div v-if="hasOrderId(order)" class="flex justify-between">
               <span class="text-ink-muted dark:text-ink-muted">{{ t('payment.orders.orderId') }}</span>
@@ -74,7 +74,7 @@
           </div>
         </div>
         <!-- EasyPay return info (when no order loaded) -->
-        <div v-else-if="returnInfo" class="rounded-xl border-2 border-line bg-surface-muted p-5 dark:border-line dark:bg-canvas/50">
+        <div v-else-if="returnInfo" class="payment-result-details border-y border-line py-5">
           <div class="space-y-3 text-sm">
             <div v-if="returnInfo.outTradeNo" class="flex justify-between">
               <span class="text-ink-muted dark:text-ink-muted">{{ t('payment.orders.orderId') }}</span>

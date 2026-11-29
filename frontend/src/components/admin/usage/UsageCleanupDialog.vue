@@ -2,6 +2,8 @@
   <BaseDialog :show="show" :title="t('admin.usage.cleanup.title')" width="wide" @close="handleClose">
     <div class="space-y-4">
       <UsageFilters
+        class="cleanup-filters"
+        flat
         v-model="localFilters"
         v-model:startDate="localStartDate"
         v-model:endDate="localEndDate"
@@ -10,11 +12,11 @@
         @change="noop"
       />
 
-      <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+      <div class="border-l-2 border-amber-400 pl-3 text-sm leading-6 text-amber-700 dark:text-amber-200">
         {{ t('admin.usage.cleanup.warning') }}
       </div>
 
-      <div class="rounded-xl border border-line p-4 dark:border-line">
+      <div class="min-w-0 border-t border-line pt-4">
         <div class="flex items-center justify-between">
           <h4 class="text-sm font-semibold text-ink dark:text-gray-200">
             {{ t('admin.usage.cleanup.recentTasks') }}
@@ -31,14 +33,14 @@
           <div v-else-if="tasks.length === 0" class="text-sm text-ink-muted dark:text-ink-muted">
             {{ t('admin.usage.cleanup.noTasks') }}
           </div>
-          <div v-else class="space-y-2">
+          <div v-else class="divide-y divide-line">
             <div
               v-for="task in tasks"
               :key="task.id"
-              class="flex flex-col gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink dark:border-line dark:text-ink-muted"
+              class="flex min-w-0 flex-col gap-2 py-3 text-sm text-ink dark:text-ink-muted"
             >
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <span :class="statusClass(task.status)" class="rounded-full px-2 py-0.5 text-xs font-semibold">
                     {{ statusLabel(task.status) }}
                   </span>
@@ -46,7 +48,7 @@
                   <button
                     v-if="canCancel(task)"
                     type="button"
-                    class="btn btn-ghost btn-xs text-rose-600 hover:text-rose-700 dark:text-rose-300"
+                    class="btn btn-ghost text-danger"
                     @click="openCancelConfirm(task)"
                   >
                     {{ t('admin.usage.cleanup.cancel') }}
@@ -60,7 +62,7 @@
                 <span>{{ t('admin.usage.cleanup.range') }}: {{ formatRange(task) }}</span>
                 <span>{{ t('admin.usage.cleanup.deletedRows') }}: {{ task.deleted_rows.toLocaleString() }}</span>
               </div>
-              <div v-if="task.error_message" class="text-xs text-rose-500">
+              <div v-if="task.error_message" class="break-all text-xs text-rose-600 dark:text-rose-300">
                 {{ task.error_message }}
               </div>
             </div>
@@ -392,3 +394,17 @@ onUnmounted(() => {
   stopPolling()
 })
 </script>
+
+<style scoped>
+.cleanup-filters { padding: 0; }
+.cleanup-filters :deep(.filter-grid) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  gap: 12px;
+}
+.cleanup-filters :deep(.filter-grid > *) { min-width: 0; width: auto; }
+@media (min-width: 768px) {
+  .cleanup-filters :deep(.filter-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+</style>

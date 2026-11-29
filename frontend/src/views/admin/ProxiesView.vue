@@ -3,7 +3,7 @@
     <TablePageLayout>
       <template #filters>
         <div class="space-y-4">
-          <div class="rounded-lg border border-line bg-white px-4 py-3 dark:border-line dark:bg-surface">
+          <div class="border-b border-line pb-4">
             <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div class="min-w-0">
                 <div class="flex items-center gap-2 text-sm font-medium text-ink-strong dark:text-white">
@@ -20,20 +20,20 @@
                   <span v-if="projectMihomoConfigPath" class="truncate">{{ t('admin.proxies.projectMihomo.configPath', { path: projectMihomoConfigPath }) }}</span>
                 </div>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button @click="showProjectMihomoModal = true" class="btn btn-secondary">
-                  <Icon name="cog" size="sm" class="mr-2" />
+              <div class="filter-actions">
+                <button type="button" @click="showProjectMihomoModal = true" class="btn btn-ghost">
+                  <Icon name="cog" size="sm" />
                   {{ t('admin.proxies.projectMihomo.manage') }}
                 </button>
                 <button @click="syncProjectMihomoConfig" :disabled="projectMihomoSubmitting || !projectMihomoHasSubscriptionSources" class="btn btn-primary">
-                  <Icon name="sync" size="sm" class="mr-2" />
+                  <Icon name="sync" size="sm" />
                   {{ t('admin.proxies.projectMihomo.sync') }}
                 </button>
               </div>
             </div>
           </div>
 
-          <div class="filter-grid">
+          <div class="filter-grid proxy-filter-grid">
           <!-- Left: Search + Filters -->
           <div class="relative min-w-0">
             <Icon
@@ -45,6 +45,7 @@
               v-model="searchQuery"
               type="text"
               :placeholder="t('admin.proxies.searchProxies')"
+              :aria-label="t('admin.proxies.searchProxies')"
               class="input pl-10"
               @input="handleSearch"
             />
@@ -55,6 +56,7 @@
               v-model="filters.protocol"
               :options="protocolOptions"
               :placeholder="t('admin.proxies.allProtocols')"
+              :aria-label="t('admin.proxies.allProtocols')"
               @change="handleFilterChange"
             />
           </div>
@@ -63,55 +65,61 @@
               v-model="filters.status"
               :options="statusOptions"
               :placeholder="t('admin.proxies.allStatus')"
+              :aria-label="t('admin.proxies.allStatus')"
               @change="handleFilterChange"
             />
           </div>
 
-          <!-- Right: All action buttons -->
-          <div class="filter-actions col-span-full">
+          </div>
+          <div class="proxy-list-actions table-page-actions">
+            <div class="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               @click="loadProxies"
               :disabled="loading"
-              class="btn btn-secondary"
+              class="btn btn-ghost btn-icon"
+              :aria-label="t('common.refresh')"
               :title="t('common.refresh')"
             >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
+              <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
             </button>
             <button
               @click="handleBatchTest"
               :disabled="batchTesting || loading"
-              class="btn btn-secondary"
+              class="btn btn-ghost"
               :title="t('admin.proxies.testConnection')"
             >
-              <Icon name="play" size="md" class="mr-2" />
+              <Icon name="play" size="sm" />
               {{ t('admin.proxies.testConnection') }}
             </button>
             <button
               @click="handleBatchQualityCheck"
               :disabled="batchQualityChecking || loading"
-              class="btn btn-secondary"
+              class="btn btn-ghost"
               :title="t('admin.proxies.batchQualityCheck')"
             >
-              <Icon name="shield" size="md" class="mr-2" :class="batchQualityChecking ? 'animate-pulse' : ''" />
+              <Icon name="shield" size="sm" :class="batchQualityChecking ? 'animate-pulse' : ''" />
               {{ t('admin.proxies.batchQualityCheck') }}
             </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
             <button
               @click="openBatchDelete"
               :disabled="selectedCount === 0"
               class="btn btn-danger"
               :title="t('admin.proxies.batchDeleteAction')"
             >
-              <Icon name="trash" size="md" class="mr-2" />
+              <Icon name="trash" size="sm" />
               {{ t('admin.proxies.batchDeleteAction') }}
             </button>
-            <button @click="showImportData = true" class="btn btn-secondary">
+            <button @click="showImportData = true" class="btn btn-ghost">
               {{ t('admin.proxies.dataImport') }}
             </button>
-            <button @click="showExportDataDialog = true" class="btn btn-secondary">
+            <button @click="showExportDataDialog = true" class="btn btn-ghost">
               {{ selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}
             </button>
             <button @click="showCreateModal = true" class="btn btn-primary">
-              <Icon name="plus" size="md" class="mr-2" />
+              <Icon name="plus" size="sm" />
               {{ t('admin.proxies.createProxy') }}
             </button>
           </div>
@@ -170,27 +178,47 @@
               <div class="relative">
                 <button
                   type="button"
-                  class="rounded p-0.5 text-ink-muted hover:text-primary-600 dark:hover:text-primary-400"
+                  class="btn btn-ghost btn-icon"
+                  :aria-label="t('admin.proxies.copyProxyUrl')"
                   :title="t('admin.proxies.copyProxyUrl')"
                   @click.stop="copyProxyUrl(row)"
-                  @contextmenu.prevent="toggleCopyMenu(row.id)"
+                  @contextmenu.prevent="toggleCopyMenu(row.id, $event)"
                 >
                   <Icon name="copy" size="sm" />
                 </button>
-                <!-- 右键展开格式选择菜单 -->
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-icon"
+                  :aria-label="t('admin.proxies.copyProxyUrl')"
+                  aria-haspopup="dialog"
+                  :aria-expanded="copyMenuProxyId === row.id"
+                  :aria-controls="copyMenuProxyId === row.id ? copyMenuId : undefined"
+                  @click.stop="toggleCopyMenu(row.id, $event)"
+                >
+                  <Icon name="chevronDown" size="sm" />
+                </button>
+                <Teleport to="body">
                 <div
                   v-if="copyMenuProxyId === row.id"
-                  class="absolute left-0 top-full z-50 mt-1 w-auto min-w-[180px] rounded-lg border border-line bg-white py-1 shadow-lg dark:border-line-strong dark:bg-surface-muted"
+                  :id="copyMenuId"
+                  :ref="setCopyMenuElement"
+                  role="dialog"
+                  :aria-label="t('admin.proxies.copyProxyUrl')"
+                  class="workspace-options fixed z-[9999] overflow-y-auto text-ink"
+                  :style="copyMenuStyle"
+                  @click.stop
                 >
                   <button
                     v-for="fmt in getCopyFormats(row)"
                     :key="fmt.label"
-                    class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-surface-muted dark:hover:bg-dark-600"
+                    type="button"
+                    class="workspace-option flex w-full items-center text-left"
                     @click.stop="copyFormat(fmt.value)"
                   >
-                    <span class="truncate font-mono text-ink dark:text-ink-muted">{{ fmt.label }}</span>
+                    <span class="min-w-0 break-all font-mono">{{ fmt.label }}</span>
                   </button>
                 </div>
+                </Teleport>
               </div>
             </div>
           </template>
@@ -206,7 +234,9 @@
               <button
                 v-if="row.password"
                 type="button"
-                class="ml-1 rounded p-0.5 text-ink-muted hover:text-ink dark:hover:text-ink-muted"
+                class="btn btn-ghost btn-icon ml-1"
+                :aria-label="t(visiblePasswordIds.has(row.id) ? 'auth.hidePassword' : 'auth.showPassword')"
+                :aria-pressed="visiblePasswordIds.has(row.id)"
                 @click.stop="visiblePasswordIds.has(row.id) ? visiblePasswordIds.delete(row.id) : visiblePasswordIds.add(row.id)"
               >
                 <Icon :name="visiblePasswordIds.has(row.id) ? 'eyeOff' : 'eye'" size="sm" />
@@ -234,7 +264,7 @@
             <button
               v-if="(value || 0) > 0"
               type="button"
-              class="inline-flex items-center rounded bg-surface-muted px-2 py-0.5 text-xs font-medium text-primary-700 hover:bg-line dark:bg-line-strong dark:text-primary-300 dark:hover:bg-dark-500"
+              class="btn btn-ghost"
               @click="openAccountsModal(row)"
             >
               {{ t('admin.groups.accountsCount', { count: value || 0 }) }}
@@ -304,7 +334,7 @@
               <button
                 @click="handleTestConnection(row)"
                 :disabled="testingProxyIds.has(row.id)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-emerald-50 hover:text-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-emerald-900/20 dark:hover:text-emerald-400"
+                class="btn btn-ghost btn-sm"
               >
                 <svg
                   v-if="testingProxyIds.has(row.id)"
@@ -332,7 +362,7 @@
               <button
                 @click="handleQualityCheck(row)"
                 :disabled="qualityCheckingProxyIds.has(row.id)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+                class="btn btn-ghost btn-sm"
               >
                 <svg
                   v-if="qualityCheckingProxyIds.has(row.id)"
@@ -359,14 +389,14 @@
               </button>
               <button
                 @click="handleEdit(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="btn btn-ghost btn-sm"
               >
                 <Icon name="edit" size="sm" />
                 <span class="text-xs">{{ t('common.edit') }}</span>
               </button>
               <button
                 @click="handleDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                class="btn btn-ghost text-danger"
               >
                 <Icon name="trash" size="sm" />
                 <span class="text-xs">{{ t('common.delete') }}</span>
@@ -447,7 +477,7 @@
                 <div class="project-mihomo-add-actions">
                   <button
                     type="button"
-                    class="btn btn-primary h-9 whitespace-nowrap px-3 text-xs"
+                    class="btn btn-primary"
                     :disabled="!projectMihomoNewSubscriptionUrl.trim() && !projectMihomoNewSubscriptionName.trim()"
                     :title="t('common.create')"
                     @click="addProjectMihomoSubscriptionUrl"
@@ -455,7 +485,7 @@
                     <Icon name="plus" size="xs" class="mr-1" />
                     {{ t('common.create') }}
                   </button>
-                  <label class="btn btn-secondary h-9 cursor-pointer whitespace-nowrap px-3 text-xs">
+                  <label class="btn btn-secondary cursor-pointer">
                     <input
                       type="file"
                       class="sr-only"
@@ -471,32 +501,28 @@
                 <div
                   v-for="source in projectMihomoSubscriptionSources"
                   :key="source.provider"
-                  :class="[
-                    'project-mihomo-source-card',
-                    projectMihomoSelectedProvider === source.provider
-                      ? 'project-mihomo-source-card-active'
-                      : 'project-mihomo-source-card-idle'
-                  ]"
+                  class="project-mihomo-source-card"
                 >
                   <button
                     type="button"
-                    class="project-mihomo-source-main"
+                    class="btn btn-ghost project-mihomo-source-main"
+                    :aria-pressed="projectMihomoSelectedProvider === source.provider"
                     @click="selectProjectMihomoProvider(source.provider)"
                   >
-                    <span class="flex min-w-0 items-center gap-2 pr-16">
-                      <span class="truncate text-sm font-semibold text-gray-950 dark:text-white">{{ source.label }}</span>
+                    <span class="flex min-w-0 flex-wrap items-center gap-2">
+                      <span class="truncate">{{ source.label }}</span>
                       <span class="project-mihomo-mode-pill shrink-0">{{ source.fetchModeLabel }}</span>
                     </span>
-                    <span class="mt-2 flex min-w-0 items-center gap-2 pr-16 text-[11px] text-ink-muted dark:text-ink-muted">
+                    <span class="flex min-w-0 max-w-full items-center gap-2 text-ink-muted">
                       <span class="project-mihomo-node-pill shrink-0">{{ source.nodeCount }}</span>
                       <span class="truncate font-mono">{{ source.provider }}</span>
                     </span>
-                    <span class="mt-2 block truncate rounded-lg bg-white/70 px-2.5 py-1.5 font-mono text-[11px] text-ink-muted ring-1 ring-line/70 dark:bg-canvas/40 dark:text-ink-muted dark:ring-line-strong">{{ source.url }}</span>
+                    <span class="block max-w-full truncate font-mono text-ink-muted">{{ source.url }}</span>
                   </button>
                   <div class="project-mihomo-source-actions">
                     <button
                       type="button"
-                      class="project-mihomo-source-action"
+                      class="btn btn-ghost btn-icon"
                       :disabled="projectMihomoSubmitting || !source.url.trim() || isProjectMihomoProviderTesting(source.provider)"
                       :title="isProjectMihomoProviderTesting(source.provider)
                         ? t('admin.proxies.projectMihomo.testingNodeLatency')
@@ -511,7 +537,7 @@
                     </button>
                     <button
                       type="button"
-                      class="project-mihomo-source-action text-red-500 hover:text-red-600 dark:text-red-400"
+                      class="btn btn-ghost btn-icon text-danger"
                       :disabled="projectMihomoSubmitting"
                       :title="t('admin.proxies.projectMihomo.deleteSource')"
                       @click="removeProjectMihomoSubscriptionUrl(source.index)"
@@ -548,7 +574,7 @@
                 </label>
                 <button
                   type="button"
-                  class="project-mihomo-icon-btn project-mihomo-editor-delete text-red-600 hover:border-red-200 hover:text-red-600 dark:text-red-400 dark:hover:border-red-800 dark:hover:text-red-400"
+                  class="btn btn-ghost btn-icon self-end text-danger"
                   :title="t('common.delete')"
                   @click="removeProjectMihomoSubscriptionUrl(projectMihomoActiveSubscriptionSource.index)"
                 >
@@ -614,7 +640,7 @@
                 <input v-model.number="projectMihomoForm.listener_count" type="number" min="0" max="32" class="input" />
               </div>
             </div>
-            <div class="rounded-lg border border-line p-4 dark:border-line">
+            <div class="border-t border-line pt-4">
               <div class="flex items-start justify-between gap-4">
                 <div>
                   <div class="text-sm font-medium text-ink-strong dark:text-white">
@@ -643,7 +669,7 @@
                 </div>
               </div>
             </div>
-            <div class="rounded-lg border border-line p-4 dark:border-line">
+            <div class="border-t border-line pt-4">
               <div class="flex items-start justify-between gap-4">
                 <div>
                   <div class="text-sm font-medium text-ink-strong dark:text-white">
@@ -682,7 +708,7 @@
                 </div>
                 <button
                   type="button"
-                  class="project-mihomo-icon-btn shrink-0"
+                  class="btn btn-ghost btn-icon"
                   :disabled="projectMihomoSubmitting || projectMihomoForm.listener_count >= 32"
                   :title="t('admin.proxies.projectMihomo.addListener')"
                   @click="appendProjectMihomoListener"
@@ -708,7 +734,7 @@
                     </div>
                       <button
                         type="button"
-                        class="project-mihomo-row-btn text-red-500 hover:text-red-600 dark:text-red-400"
+                        class="btn btn-ghost btn-icon text-danger"
                         :title="t('admin.proxies.projectMihomo.removeListener')"
                         @click="removeProjectMihomoListener(listener.index)"
                       >
@@ -757,7 +783,7 @@
                       </div>
                       <button
                         type="button"
-                        class="project-mihomo-listener-action"
+                        class="btn btn-ghost btn-icon self-center"
                         :title="isProjectMihomoNodeTestingByKey(findProjectMihomoSelectedNode(listener.index)?.key || '')
                           ? t('admin.proxies.projectMihomo.testingSingleNodeLatency')
                           : t('admin.proxies.projectMihomo.testSingleNodeLatency')"
@@ -799,18 +825,14 @@
     >
       <!-- Tab Switch -->
       <div
-        class="mb-6 flex items-center justify-between gap-3 border-b border-line dark:border-line-strong"
+        class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line dark:border-line-strong"
       >
-        <div class="flex min-w-0 shrink-0">
+        <div class="flex min-w-0 flex-wrap gap-2">
           <button
             type="button"
             @click="createMode = 'standard'"
-            :class="[
-              '-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors',
-              createMode === 'standard'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-ink-muted hover:text-ink dark:text-ink-muted dark:hover:text-ink-muted'
-            ]"
+            :aria-pressed="createMode === 'standard'"
+            class="btn btn-ghost"
           >
             <Icon name="plus" size="sm" class="mr-1.5 inline" />
             {{ t('admin.proxies.standardAdd') }}
@@ -818,26 +840,10 @@
           <button
             type="button"
             @click="createMode = 'batch'"
-            :class="[
-              '-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors',
-              createMode === 'batch'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-ink-muted hover:text-ink dark:text-ink-muted dark:hover:text-ink-muted'
-            ]"
+            :aria-pressed="createMode === 'batch'"
+            class="btn btn-ghost"
           >
-            <svg
-              class="mr-1.5 inline h-4 w-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"
-              />
-            </svg>
+            <Icon name="copy" size="sm" class="mr-1.5 inline" />
             {{ t('admin.proxies.batchAdd') }}
           </button>
         </div>
@@ -852,8 +858,9 @@
         class="space-y-5"
       >
         <div>
-          <label class="input-label">{{ t('admin.proxies.name') }}</label>
+          <label for="create-proxy-name" class="input-label">{{ t('admin.proxies.name') }}</label>
           <input
+            id="create-proxy-name"
             v-model="createForm.name"
             type="text"
             required
@@ -863,12 +870,13 @@
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.protocol') }}</label>
-          <Select v-model="createForm.protocol" :options="protocolSelectOptions" />
+          <Select v-model="createForm.protocol" :aria-label="t('admin.proxies.protocol')" :options="protocolSelectOptions" />
         </div>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
           <div>
-            <label class="input-label">{{ t('admin.proxies.host') }}</label>
+            <label for="create-proxy-host" class="input-label">{{ t('admin.proxies.host') }}</label>
             <input
+              id="create-proxy-host"
               v-model="createForm.host"
               type="text"
               required
@@ -877,8 +885,9 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.proxies.port') }}</label>
+            <label for="create-proxy-port" class="input-label">{{ t('admin.proxies.port') }}</label>
             <input
+              id="create-proxy-port"
               v-model.number="createForm.port"
               type="number"
               required
@@ -889,9 +898,11 @@
             />
           </div>
         </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label class="input-label">{{ t('admin.proxies.username') }}</label>
+          <label for="create-proxy-username" class="input-label">{{ t('admin.proxies.username') }}</label>
           <input
+            id="create-proxy-username"
             v-model="createForm.username"
             type="text"
             class="input"
@@ -899,22 +910,28 @@
           />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.password') }}</label>
+          <label for="create-proxy-password" class="input-label">{{ t('admin.proxies.password') }}</label>
           <div class="relative">
             <input
               v-model="createForm.password"
+              id="create-proxy-password"
               :type="createPasswordVisible ? 'text' : 'password'"
-              class="input pr-10"
+              class="input pr-11"
               :placeholder="t('admin.proxies.optionalAuth')"
             />
+            <div class="absolute inset-y-0 right-0 flex items-center">
             <button
               type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink dark:hover:text-ink-muted"
+              class="btn btn-ghost btn-icon"
+              :aria-label="t(createPasswordVisible ? 'auth.hidePassword' : 'auth.showPassword')"
+              :aria-pressed="createPasswordVisible"
               @click="createPasswordVisible = !createPasswordVisible"
             >
               <Icon :name="createPasswordVisible ? 'eyeOff' : 'eye'" size="md" />
             </button>
+            </div>
           </div>
+        </div>
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.expiresAt') }}</label>
@@ -923,8 +940,8 @@
               v-for="d in EXPIRY_PRESETS"
               :key="d"
               type="button"
-              class="btn btn-sm"
-              :class="createForm.expires_at === addDaysToBase('', d) ? 'btn-primary' : 'btn-secondary'"
+              class="btn btn-ghost"
+              :aria-pressed="createForm.expires_at === addDaysToBase('', d)"
               @click="createExpiresDays = d"
             >
               {{ t('admin.proxies.nDays', { days: d }) }}
@@ -932,16 +949,17 @@
           </div>
           <input
             v-model.number="createExpiresDays"
+            :aria-label="t('admin.proxies.expiryDaysPlaceholder')"
             type="number"
             min="0"
             class="input mb-2"
             :placeholder="t('admin.proxies.expiryDaysPlaceholder')"
           />
-          <input v-model="createForm.expires_at" type="date" max="9999-12-31" class="input" />
+          <input v-model="createForm.expires_at" :aria-label="t('admin.proxies.expiresAt')" type="date" max="9999-12-31" class="input" />
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
-          <Select v-model="createForm.fallback_mode" :options="[
+          <Select v-model="createForm.fallback_mode" :aria-label="t('admin.proxies.fallbackMode')" :options="[
             { label: t('admin.proxies.fallbackNone'), value: 'none' },
             { label: t('admin.proxies.fallbackProxy'), value: 'proxy' },
             { label: t('admin.proxies.fallbackDirect'), value: 'direct' },
@@ -949,7 +967,7 @@
         </div>
         <div v-if="createForm.fallback_mode === 'proxy'">
           <label class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
-          <Select v-model="createForm.backup_proxy_id" :options="backupProxyOptions()" />
+          <Select v-model="createForm.backup_proxy_id" :aria-label="t('admin.proxies.backupProxy')" :options="backupProxyOptions()" />
         </div>
 
       </form>
@@ -957,8 +975,9 @@
       <!-- Batch Add Form -->
       <div v-else class="space-y-5">
         <div>
-          <label class="input-label">{{ t('admin.proxies.batchInput') }}</label>
+          <label for="proxy-batch-input" class="input-label">{{ t('admin.proxies.batchInput') }}</label>
           <textarea
+            id="proxy-batch-input"
             v-model="batchInput"
             rows="10"
             class="input font-mono text-sm"
@@ -971,8 +990,8 @@
         </div>
 
         <!-- Parse Result -->
-        <div v-if="batchParseResult.total > 0" class="rounded-lg bg-surface-muted p-4 dark:bg-surface-muted">
-            <div class="flex items-center gap-4 text-sm">
+        <div v-if="batchParseResult.total > 0" role="status" class="border-t border-line pt-4">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm tabular-nums">
               <div class="flex items-center gap-1.5">
               <Icon name="checkCircle" size="sm" :stroke-width="2" class="text-primary-500" />
               <span class="text-ink dark:text-ink-muted">
@@ -991,19 +1010,7 @@
               </span>
             </div>
             <div v-if="batchParseResult.duplicate > 0" class="flex items-center gap-1.5">
-              <svg
-                class="h-4 w-4 text-ink-muted"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75"
-                />
-              </svg>
+              <Icon name="copy" size="sm" class="text-ink-muted" />
               <span class="text-ink-muted dark:text-ink-muted">
                 {{ t('admin.proxies.duplicateCount', { count: batchParseResult.duplicate }) }}
               </span>
@@ -1014,8 +1021,8 @@
       </div>
 
       <template #footer>
-        <div class="flex justify-end gap-3">
-          <button @click="closeCreateModal" type="button" class="btn btn-secondary">
+        <div class="flex flex-wrap justify-end gap-3">
+          <button @click="closeCreateModal" type="button" class="btn btn-ghost">
             {{ t('common.cancel') }}
           </button>
           <button
@@ -1098,21 +1105,22 @@
         class="space-y-5"
       >
         <div>
-          <label class="input-label">{{ t('admin.proxies.name') }}</label>
-          <input v-model="editForm.name" type="text" required class="input" />
+          <label for="edit-proxy-name" class="input-label">{{ t('admin.proxies.name') }}</label>
+          <input id="edit-proxy-name" v-model="editForm.name" type="text" required class="input" />
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.protocol') }}</label>
-          <Select v-model="editForm.protocol" :options="protocolSelectOptions" />
+          <Select v-model="editForm.protocol" :aria-label="t('admin.proxies.protocol')" :options="protocolSelectOptions" />
         </div>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
           <div>
-            <label class="input-label">{{ t('admin.proxies.host') }}</label>
-            <input v-model="editForm.host" type="text" required class="input" />
+            <label for="edit-proxy-host" class="input-label">{{ t('admin.proxies.host') }}</label>
+            <input id="edit-proxy-host" v-model="editForm.host" type="text" required class="input" />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.proxies.port') }}</label>
+            <label for="edit-proxy-port" class="input-label">{{ t('admin.proxies.port') }}</label>
             <input
+              id="edit-proxy-port"
               v-model.number="editForm.port"
               type="number"
               required
@@ -1122,32 +1130,39 @@
             />
           </div>
         </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label class="input-label">{{ t('admin.proxies.username') }}</label>
-          <input v-model="editForm.username" type="text" class="input" />
+          <label for="edit-proxy-username" class="input-label">{{ t('admin.proxies.username') }}</label>
+          <input id="edit-proxy-username" v-model="editForm.username" type="text" class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.password') }}</label>
+          <label for="edit-proxy-password" class="input-label">{{ t('admin.proxies.password') }}</label>
           <div class="relative">
             <input
               v-model="editForm.password"
+              id="edit-proxy-password"
               :type="editPasswordVisible ? 'text' : 'password'"
               :placeholder="t('admin.proxies.leaveEmptyToKeep')"
-              class="input pr-10"
+              class="input pr-11"
               @input="editPasswordDirty = true"
             />
+            <div class="absolute inset-y-0 right-0 flex items-center">
             <button
               type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink dark:hover:text-ink-muted"
+              class="btn btn-ghost btn-icon"
+              :aria-label="t(editPasswordVisible ? 'auth.hidePassword' : 'auth.showPassword')"
+              :aria-pressed="editPasswordVisible"
               @click="editPasswordVisible = !editPasswordVisible"
             >
               <Icon :name="editPasswordVisible ? 'eyeOff' : 'eye'" size="md" />
             </button>
+            </div>
           </div>
+        </div>
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.status') }}</label>
-          <Select v-model="editForm.status" :options="editStatusOptions" />
+          <Select v-model="editForm.status" :aria-label="t('admin.proxies.status')" :options="editStatusOptions" />
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.expiresAt') }}</label>
@@ -1156,8 +1171,8 @@
               v-for="d in EXPIRY_PRESETS"
               :key="d"
               type="button"
-              class="btn btn-sm"
-              :class="editForm.expires_at === addDaysToBase(editBaseDate, d) ? 'btn-primary' : 'btn-secondary'"
+              class="btn btn-ghost"
+              :aria-pressed="editForm.expires_at === addDaysToBase(editBaseDate, d)"
               @click="editExpiresDays = d"
             >
               {{ t('admin.proxies.nDays', { days: d }) }}
@@ -1165,16 +1180,17 @@
           </div>
           <input
             v-model.number="editExpiresDays"
+            :aria-label="t('admin.proxies.expiryDaysPlaceholder')"
             type="number"
             min="0"
             class="input mb-2"
             :placeholder="t('admin.proxies.expiryDaysPlaceholder')"
           />
-          <input v-model="editForm.expires_at" type="date" max="9999-12-31" class="input" />
+          <input v-model="editForm.expires_at" :aria-label="t('admin.proxies.expiresAt')" type="date" max="9999-12-31" class="input" />
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
-          <Select v-model="editForm.fallback_mode" :options="[
+          <Select v-model="editForm.fallback_mode" :aria-label="t('admin.proxies.fallbackMode')" :options="[
             { label: t('admin.proxies.fallbackNone'), value: 'none' },
             { label: t('admin.proxies.fallbackProxy'), value: 'proxy' },
             { label: t('admin.proxies.fallbackDirect'), value: 'direct' },
@@ -1182,14 +1198,14 @@
         </div>
         <div v-if="editForm.fallback_mode === 'proxy'">
           <label class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
-          <Select v-model="editForm.backup_proxy_id" :options="backupProxyOptions(editingProxy?.id)" />
+          <Select v-model="editForm.backup_proxy_id" :aria-label="t('admin.proxies.backupProxy')" :options="backupProxyOptions(editingProxy?.id)" />
         </div>
 
       </form>
 
       <template #footer>
-        <div class="flex justify-end gap-3">
-          <button @click="closeEditModal" type="button" class="btn btn-secondary">
+        <div class="flex flex-wrap justify-end gap-3">
+          <button @click="closeEditModal" type="button" class="btn btn-ghost">
             {{ t('common.cancel') }}
           </button>
           <button
@@ -1271,18 +1287,18 @@
       @close="closeQualityReportDialog"
     >
       <div v-if="qualityReport" class="space-y-4">
-        <div class="rounded-lg border border-line bg-surface-muted p-4 dark:border-line-strong dark:bg-surface-muted">
-          <div class="flex items-center justify-between gap-4">
-            <div>
-              <div class="text-sm text-ink-muted dark:text-ink-muted">
+        <section class="border-b border-line pb-4">
+          <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0 break-words">
+              <div class="text-sm font-medium text-ink-strong">
                 {{ qualityReportProxy?.name || '-' }}
               </div>
-              <div class="mt-1 text-sm text-ink dark:text-gray-200">
+              <div class="mt-1 text-sm leading-6 text-ink-muted">
                 {{ qualityReport.summary }}
               </div>
             </div>
-            <div class="text-right">
-              <div class="text-2xl font-semibold text-ink-strong dark:text-white">
+            <div class="shrink-0 text-right">
+              <div class="text-xl font-semibold tabular-nums text-ink-strong">
                 {{ qualityReport.score }}
               </div>
               <div class="text-xs text-ink-muted dark:text-ink-muted">
@@ -1290,7 +1306,7 @@
               </div>
             </div>
           </div>
-          <div class="mt-3 grid grid-cols-2 gap-2 text-xs text-ink dark:text-ink-muted">
+          <div class="mt-4 grid grid-cols-1 gap-x-4 gap-y-2 break-words text-xs leading-5 text-ink-muted sm:grid-cols-2">
             <div>{{ t('admin.proxies.qualityExitIP') }}: {{ qualityReport.exit_ip || '-' }}</div>
             <div>{{ t('admin.proxies.qualityCountry') }}: {{ qualityReport.country || '-' }}</div>
             <div>
@@ -1299,9 +1315,9 @@
             </div>
             <div>{{ t('admin.proxies.qualityCheckedAt') }}: {{ new Date(qualityReport.checked_at * 1000).toLocaleString() }}</div>
           </div>
-        </div>
+        </section>
 
-        <div class="max-h-80 overflow-auto rounded-lg border border-line dark:border-line-strong">
+        <div class="max-h-80 overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500" tabindex="0" role="region" :aria-label="t('admin.proxies.qualityReportTitle')">
           <table class="min-w-full divide-y divide-line text-sm dark:divide-line">
             <thead class="bg-surface-muted text-xs uppercase text-ink-muted dark:bg-surface dark:text-ink-muted">
               <tr>
@@ -1312,7 +1328,7 @@
                 <th class="px-3 py-2 text-left">{{ t('admin.proxies.qualityTableMessage') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-line bg-white dark:divide-line dark:bg-canvas">
+            <tbody class="divide-y divide-line bg-transparent">
               <tr v-for="item in qualityReport.items" :key="item.target">
                 <td class="whitespace-nowrap px-3 py-2 text-ink-strong dark:text-white">{{ qualityTargetLabel(item.target) }}</td>
                 <td class="whitespace-nowrap px-3 py-2">
@@ -1333,7 +1349,7 @@
       </div>
       <template #footer>
         <div class="flex justify-end">
-          <button @click="closeQualityReportDialog" class="btn btn-secondary">
+          <button type="button" @click="closeQualityReportDialog" class="btn btn-ghost">
             {{ t('common.close') }}
           </button>
         </div>
@@ -1354,7 +1370,7 @@
       <div v-else-if="proxyAccounts.length === 0" class="py-6 text-center text-sm text-ink-muted">
         {{ t('admin.proxies.accountsEmpty') }}
       </div>
-      <div v-else class="max-h-80 overflow-auto">
+      <div v-else class="max-h-80 overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500" tabindex="0" role="region" :aria-label="t('admin.proxies.accountsTitle', { name: accountsProxy?.name || '' })">
         <table class="min-w-full divide-y divide-line text-sm dark:divide-line">
           <thead class="bg-surface-muted text-xs uppercase text-ink-muted dark:bg-surface dark:text-ink-muted">
             <tr>
@@ -1363,7 +1379,7 @@
               <th class="px-4 py-2 text-left">{{ t('admin.proxies.accountNotes') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-line bg-white dark:divide-line dark:bg-canvas">
+          <tbody class="divide-y divide-line bg-transparent">
             <tr v-for="account in proxyAccounts" :key="account.id">
               <td class="px-4 py-2 font-medium text-ink-strong dark:text-white">{{ account.name }}</td>
               <td class="px-4 py-2">
@@ -1378,7 +1394,7 @@
       </div>
       <template #footer>
         <div class="flex justify-end">
-          <button @click="closeAccountsModal" class="btn btn-secondary">
+          <button type="button" @click="closeAccountsModal" class="btn btn-ghost">
             {{ t('common.close') }}
           </button>
         </div>
@@ -1388,7 +1404,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, reactive, computed, nextTick, useId, onMounted, onUnmounted, watch } from 'vue'
+import { getFloatingPanelPosition } from '@/utils/floatingPanel'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -1575,6 +1592,41 @@ const ensureProjectMihomoSelectedProvider = () => {
 const proxies = ref<Proxy[]>([])
 const visiblePasswordIds = reactive(new Set<number>())
 const copyMenuProxyId = ref<number | null>(null)
+const copyMenuId = useId()
+let copyMenuElement: HTMLElement | null = null
+let copyMenuTrigger: HTMLElement | null = null
+const copyMenuStyle = ref<Record<string, string>>({})
+
+function setCopyMenuElement(element: unknown) {
+  copyMenuElement = element instanceof HTMLElement ? element : null
+}
+
+function positionCopyMenu(event?: Event) {
+  if (copyMenuProxyId.value === null) return
+  if (event?.target instanceof Node && copyMenuElement?.contains(event.target)) return
+  if (!copyMenuTrigger?.isConnected) return closeCopyMenu()
+  const position = getFloatingPanelPosition(copyMenuTrigger.getBoundingClientRect(), window.innerWidth, window.innerHeight)
+  copyMenuStyle.value = {
+    top: position.top === null ? 'auto' : `${position.top}px`,
+    bottom: position.bottom === null ? 'auto' : `${position.bottom}px`,
+    left: `${position.left}px`,
+    width: `${position.width}px`,
+    maxHeight: `${position.maxHeight}px`,
+  }
+}
+
+function outsideCopyMenu(event: Event) {
+  if (!(event.target instanceof Node)) return
+  if (!copyMenuElement?.contains(event.target) && !copyMenuTrigger?.contains(event.target)) closeCopyMenu()
+}
+
+function copyMenuKeydown(event: KeyboardEvent) {
+  if (copyMenuProxyId.value !== null && event.key === 'Escape') {
+    event.preventDefault()
+    closeCopyMenu()
+    copyMenuTrigger?.focus()
+  }
+}
 const loading = ref(false)
 const searchQuery = ref('')
 const filters = reactive({
@@ -3460,13 +3512,20 @@ function copyProxyUrl(row: any) {
   copyMenuProxyId.value = null
 }
 
-function toggleCopyMenu(id: number) {
-  copyMenuProxyId.value = copyMenuProxyId.value === id ? null : id
+async function toggleCopyMenu(id: number, event: Event) {
+  if (copyMenuProxyId.value === id) return closeCopyMenu()
+  if (!(event.currentTarget instanceof HTMLElement)) return
+  copyMenuTrigger = event.currentTarget
+  copyMenuProxyId.value = id
+  positionCopyMenu()
+  await nextTick()
+  if (copyMenuProxyId.value === id) copyMenuElement?.querySelector<HTMLButtonElement>('button')?.focus()
 }
 
 function copyFormat(value: string) {
   copyToClipboard(value, t('admin.proxies.urlCopied'))
-  copyMenuProxyId.value = null
+  closeCopyMenu()
+  copyMenuTrigger?.focus()
 }
 
 function closeCopyMenu() {
@@ -3477,24 +3536,59 @@ onMounted(() => {
   loadProxies()
   loadProjectMihomo()
   loadBackupProxyOptions()
-  document.addEventListener('click', closeCopyMenu)
+  document.addEventListener('pointerdown', outsideCopyMenu)
+  document.addEventListener('focusin', outsideCopyMenu)
+  document.addEventListener('keydown', copyMenuKeydown)
+  window.addEventListener('resize', positionCopyMenu)
+  window.addEventListener('scroll', positionCopyMenu, true)
 })
 
 onUnmounted(() => {
   clearTimeout(searchTimeout)
   abortController?.abort()
-  document.removeEventListener('click', closeCopyMenu)
+  document.removeEventListener('pointerdown', outsideCopyMenu)
+  document.removeEventListener('focusin', outsideCopyMenu)
+  document.removeEventListener('keydown', copyMenuKeydown)
+  window.removeEventListener('resize', positionCopyMenu)
+  window.removeEventListener('scroll', positionCopyMenu, true)
 })
 </script>
 
 <style scoped>
+.proxy-filter-grid.filter-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  max-width: 60rem;
+}
+
+.proxy-filter-grid.filter-grid > * {
+  width: auto;
+}
+
+.proxy-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+@media (max-width: 639px) {
+  .proxy-filter-grid.filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .proxy-filter-grid.filter-grid > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
 .project-mihomo-panel {
-  @apply rounded-2xl border border-line bg-white p-4 shadow-sm;
-  @apply dark:border-line dark:bg-surface;
+  @apply min-w-0;
 }
 
 .project-mihomo-panel-header {
-  @apply flex items-start justify-between gap-3;
+  @apply flex flex-wrap items-start justify-between gap-3;
 }
 
 .project-mihomo-section-title {
@@ -3511,9 +3605,8 @@ onUnmounted(() => {
 }
 
 .project-mihomo-add-source {
-  @apply mt-4 grid items-end gap-3 rounded-2xl border border-dashed border-line bg-surface-muted/70 p-3;
-  @apply dark:border-line-strong dark:bg-canvas/30;
-  grid-template-columns: minmax(140px, 0.7fr) minmax(240px, 1.4fr);
+  @apply mt-4 grid items-end gap-3 border-b border-line pb-4;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
 }
 
 .project-mihomo-field {
@@ -3521,7 +3614,7 @@ onUnmounted(() => {
 }
 
 .project-mihomo-field > span {
-  @apply block text-[11px] font-semibold tracking-wide text-ink-muted dark:text-ink-muted;
+  @apply block text-xs font-medium text-ink-muted;
 }
 
 .project-mihomo-add-actions {
@@ -3529,55 +3622,30 @@ onUnmounted(() => {
   grid-column: 1 / -1;
 }
 
-.project-mihomo-icon-btn {
-  @apply inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-ink shadow-sm;
-  @apply transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700;
-  @apply dark:border-line-strong dark:bg-surface dark:text-ink dark:hover:border-primary-700 dark:hover:bg-dark-700 dark:hover:text-primary-300;
-}
 
-.project-mihomo-icon-btn:disabled {
-  @apply cursor-not-allowed opacity-60;
-}
 
 .project-mihomo-source-grid {
   @apply mt-4 grid gap-3;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
 }
 
 .project-mihomo-source-card {
-  @apply relative min-w-0 overflow-hidden rounded-2xl border shadow-sm transition-all;
-}
-
-.project-mihomo-source-card-active {
-  @apply border-primary-300 bg-primary-50/70 text-primary-700 shadow-primary-100 ring-1 ring-primary-200/70;
-  @apply dark:border-primary-700 dark:bg-primary-900/20 dark:text-primary-300 dark:shadow-none dark:ring-primary-900/50;
-}
-
-.project-mihomo-source-card-idle {
-  @apply border-line bg-white text-ink hover:border-primary-200 hover:bg-surface-muted;
-  @apply dark:border-line dark:bg-surface dark:text-ink-strong dark:hover:border-primary-800 dark:hover:bg-dark-700;
+  @apply grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-1;
 }
 
 .project-mihomo-source-main {
-  @apply block min-w-0 w-full px-3.5 py-3 text-left;
+  @apply min-w-0 w-full flex-col items-start text-left;
 }
 
 .project-mihomo-source-actions {
-  @apply absolute right-2 top-2 flex items-center gap-1;
+  @apply flex items-start gap-1;
 }
 
-.project-mihomo-source-action {
-  @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/80 text-current shadow-sm ring-1 ring-line/80;
-  @apply transition-colors hover:bg-white hover:text-primary-700 dark:bg-canvas/70 dark:ring-line-strong dark:hover:bg-dark-700 dark:hover:text-primary-300;
-}
 
-.project-mihomo-source-action:disabled {
-  @apply cursor-not-allowed opacity-60;
-}
 
 .project-mihomo-mode-pill {
-  @apply rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-primary-700 ring-1 ring-primary-200;
-  @apply dark:bg-primary-950/40 dark:text-primary-300 dark:ring-primary-800;
+  @apply rounded-full bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700;
+  @apply dark:bg-primary-950/40 dark:text-primary-300;
 }
 
 .project-mihomo-node-pill {
@@ -3586,14 +3654,10 @@ onUnmounted(() => {
 }
 
 .project-mihomo-source-editor {
-  @apply mt-4 grid items-end gap-3 rounded-2xl border border-line bg-surface-muted/70 p-3;
-  @apply dark:border-line-strong dark:bg-canvas/30;
-  grid-template-columns: minmax(150px, 0.75fr) minmax(200px, 1fr) auto;
+  @apply mt-4 grid items-end gap-3 border-t border-line pt-4;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1fr) auto;
 }
 
-.project-mihomo-editor-delete {
-  @apply self-end;
-}
 
 .project-mihomo-editor-url,
 .project-mihomo-editor-hint,
@@ -3603,17 +3667,15 @@ onUnmounted(() => {
 }
 
 .project-mihomo-editor-hint {
-  @apply rounded-xl border border-primary-100 bg-primary-50/60 px-3 py-2 text-xs leading-5 text-primary-900;
-  @apply dark:border-primary-900/60 dark:bg-primary-950/30 dark:text-primary-200;
+  @apply text-xs leading-5 text-ink-muted;
 }
 
 .project-mihomo-provider-key {
-  @apply rounded-xl bg-white px-3 py-2 font-mono text-xs text-ink-muted ring-1 ring-line;
-  @apply dark:bg-surface dark:text-ink-muted dark:ring-line-strong;
+  @apply break-all font-mono text-xs text-ink-muted;
 }
 
 .project-mihomo-listener-panel {
-  @apply bg-surface-muted/80 dark:bg-canvas/20;
+  @apply border-t border-line pt-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0;
 }
 
 .project-mihomo-listener-list {
@@ -3621,8 +3683,7 @@ onUnmounted(() => {
 }
 
 .project-mihomo-listener-card {
-  @apply rounded-xl border border-line bg-white p-3 shadow-sm transition-colors;
-  @apply hover:border-primary-200 dark:border-line dark:bg-surface dark:hover:border-primary-800;
+  @apply border-b border-line py-3 last:border-b-0;
 }
 
 .project-mihomo-listener-card-head {
@@ -3638,12 +3699,7 @@ onUnmounted(() => {
 }
 
 .project-mihomo-listener-picker {
-  @apply flex items-stretch overflow-hidden rounded-xl border border-line bg-white transition-colors;
-  @apply dark:border-line-strong dark:bg-surface;
-}
-
-.project-mihomo-listener-picker:focus-within {
-  @apply border-primary-500 ring-2 ring-primary-500/20;
+  @apply flex min-w-0 items-stretch gap-2;
 }
 
 .project-mihomo-listener-select {
@@ -3655,32 +3711,18 @@ onUnmounted(() => {
 }
 
 .project-mihomo-listener-select :deep(.select-trigger) {
-  @apply h-full min-h-[50px] rounded-none border-0 bg-transparent px-3 py-2 shadow-none hover:border-0;
-  @apply focus:border-0 focus:ring-0;
-}
-
-.project-mihomo-listener-select :deep(.select-trigger-open) {
-  @apply border-0 ring-0;
+  @apply h-full min-h-[50px] px-3 py-2;
 }
 
 .project-mihomo-listener-select :deep(.select-value) {
   @apply pr-2;
 }
 
-.project-mihomo-listener-action {
-  @apply inline-flex w-10 shrink-0 items-center justify-center border-l border-line bg-surface-muted text-ink-muted transition-colors;
-  @apply hover:bg-surface-muted hover:text-primary-700 dark:border-line-strong dark:text-ink dark:hover:bg-dark-700 dark:hover:text-primary-300;
-}
 
-.project-mihomo-listener-action:disabled {
-  @apply cursor-not-allowed opacity-60;
-}
 
-.project-mihomo-row-btn {
-  @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-red-50 dark:hover:bg-red-950/30;
-}
 
 @media (max-width: 768px) {
+
   .project-mihomo-add-source,
   .project-mihomo-source-editor {
     grid-template-columns: 1fr;

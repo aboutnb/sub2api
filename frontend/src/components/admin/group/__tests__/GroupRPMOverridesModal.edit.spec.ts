@@ -30,6 +30,18 @@ async function openEditor() {
 }
 
 describe('existing RPM override edits', () => {
+  it('uses shared footer actions and reverts staged changes without saving', async () => {
+    const wrapper = await openEditor()
+    expect(wrapper.findAll('button').find(button => button.text() === 'common.close')!.classes()).toContain('btn-secondary')
+    await wrapper.get('tbody input[type="number"]').setValue('200')
+    const revert = wrapper.findAll('button').find(button => button.text() === 'admin.groups.revertChanges')!
+    expect(revert.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    await revert.trigger('click')
+    expect((wrapper.get('tbody input[type="number"]').element as HTMLInputElement).value).toBe('100')
+    expect(wrapper.findAll('button').some(button => button.text() === 'common.save')).toBe(false)
+    expect(mocks.batchSetGroupRPMOverrides).not.toHaveBeenCalled()
+  })
+
   it.each(['', '1.5', '-1'])('does not save invalid RPM %j', async (value) => {
     const wrapper = await openEditor()
     await wrapper.get('tbody input[type="number"]').setValue(value)

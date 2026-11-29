@@ -1,17 +1,16 @@
 <template>
   <div
-    class="group/priority inline-flex h-7 items-center rounded-lg border transition-colors duration-150"
+    class="inline-flex items-stretch rounded-lg"
     :class="[
       editing || dirty
-        ? 'border-primary-300 bg-primary-50/70 dark:border-primary-700 dark:bg-primary-900/20'
-        : 'border-transparent hover:border-gray-200 hover:bg-gray-50 dark:hover:border-dark-600 dark:hover:bg-dark-700/60'
+        ? 'bg-brand-soft'
+        : 'bg-transparent'
     ]"
     data-testid="account-priority-cell"
   >
     <button
       type="button"
-      class="flex h-full w-6 items-center justify-center rounded-l-lg text-gray-500 opacity-0 transition hover:bg-gray-200/70 hover:text-primary-600 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-transparent disabled:hover:text-gray-300 dark:disabled:text-dark-600 dark:disabled:hover:text-dark-600 group-hover/priority:opacity-100 group-focus-within/priority:opacity-100 dark:text-gray-400 dark:hover:bg-dark-600 dark:hover:text-primary-400 [@media(hover:none)]:opacity-100"
-      :class="{ '!opacity-100': editing || dirty }"
+      class="btn btn-ghost btn-inline btn-icon"
       :disabled="saving || draft <= MIN_PRIORITY"
       :title="t('admin.accounts.priorityQuick.raise')"
       :aria-label="t('admin.accounts.priorityQuick.raise')"
@@ -29,7 +28,7 @@
       v-model="inputValue"
       type="text"
       inputmode="numeric"
-      class="h-full w-10 border-0 bg-transparent p-0 text-center font-mono text-sm tabular-nums text-gray-900 focus:outline-none focus:ring-0 dark:text-white"
+      class="w-10 min-w-0 border-0 bg-transparent p-0 text-center font-mono text-sm tabular-nums text-ink focus:outline-none focus:ring-2 focus:ring-primary-500"
       :aria-label="t('admin.accounts.columns.priority')"
       data-testid="account-priority-input"
       @keydown.enter.prevent="commitInput"
@@ -41,8 +40,8 @@
     <button
       v-else
       type="button"
-      class="relative flex h-full min-w-[2rem] items-center justify-center px-1 font-mono text-sm tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-      :class="dirty ? 'font-semibold text-primary-600 dark:text-primary-400' : 'text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'"
+      class="btn btn-ghost btn-inline relative font-mono tabular-nums"
+      :class="{ 'text-brand': dirty }"
       :disabled="saving"
       :title="t('admin.accounts.priorityQuick.editHint')"
       data-testid="account-priority-value"
@@ -58,8 +57,7 @@
 
     <button
       type="button"
-      class="flex h-full w-6 items-center justify-center rounded-r-lg text-gray-500 opacity-0 transition hover:bg-gray-200/70 hover:text-primary-600 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-transparent disabled:hover:text-gray-300 dark:disabled:text-dark-600 dark:disabled:hover:text-dark-600 group-hover/priority:opacity-100 group-focus-within/priority:opacity-100 dark:text-gray-400 dark:hover:bg-dark-600 dark:hover:text-primary-400 [@media(hover:none)]:opacity-100"
-      :class="{ '!opacity-100': editing || dirty }"
+      class="btn btn-ghost btn-inline btn-icon"
       :disabled="saving || draft >= MAX_PRIORITY"
       :title="t('admin.accounts.priorityQuick.lower')"
       :aria-label="t('admin.accounts.priorityQuick.lower')"

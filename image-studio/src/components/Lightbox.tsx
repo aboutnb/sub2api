@@ -685,7 +685,7 @@ function LightboxInner({ src, imageId, maskPreviewSrc, onClose, showNav, current
   const zoomPercent = Math.round(s * 100)
 
   const navBtnClass =
-    'absolute top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/80 text-gray-800 hover:bg-white dark:bg-black/40 dark:text-white dark:hover:bg-black/60 transition-all z-10 backdrop-blur-sm shadow-md border border-gray-200/50 dark:border-transparent'
+    'studio-quiet-action studio-icon-action studio-overlay-action absolute top-1/2 -translate-y-1/2 z-10'
 
   return (
     <div
@@ -728,6 +728,8 @@ function LightboxInner({ src, imageId, maskPreviewSrc, onClose, showNav, current
         <>
           <button
             className={`${navBtnClass} left-3 sm:left-5`}
+            type="button"
+            aria-label={studioText("上一张")}
             onClick={(e) => { e.stopPropagation(); goPrev() }}
           >
             <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -736,6 +738,8 @@ function LightboxInner({ src, imageId, maskPreviewSrc, onClose, showNav, current
           </button>
           <button
             className={`${navBtnClass} right-3 sm:right-5`}
+            type="button"
+            aria-label={studioText("下一张")}
             onClick={(e) => { e.stopPropagation(); goNext() }}
           >
             <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -747,10 +751,10 @@ function LightboxInner({ src, imageId, maskPreviewSrc, onClose, showNav, current
 
       {/* 参考图操作 */}
       {showInputActions && !isZoomed && (
-        <div className="absolute bottom-8 left-1/2 z-10 flex w-max -translate-x-1/2 items-center gap-2 rounded-2xl bg-white/90 dark:bg-black/60 p-2 backdrop-blur-xl border border-gray-200/80 dark:border-white/15 shadow-2xl transition-colors" onClick={(e) => e.stopPropagation()}>
+        <div className="studio-menu-surface absolute bottom-8 left-1/2 z-10 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 p-1" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
-            className="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-white/90 dark:hover:bg-white/15 transition active:scale-95"
+            className="studio-quiet-action"
             onClick={onReplace}
           >
             <RefreshIcon className="w-4 h-4" />
@@ -768,7 +772,7 @@ function LightboxInner({ src, imageId, maskPreviewSrc, onClose, showNav, current
             <button
               type="button"
               disabled={editDisabled}
-              className={`flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-medium shadow-md transition active:scale-95 ${editDisabled ? 'cursor-not-allowed bg-gray-100 text-gray-400 dark:bg-white/10 dark:text-white/40 shadow-none' : 'bg-blue-500 text-white hover:bg-blue-600 hover:shadow-blue-500/25'}`}
+              className="studio-quiet-action studio-primary-action"
               onClick={onEdit}
             >
               <EditIcon className="w-4 h-4" />

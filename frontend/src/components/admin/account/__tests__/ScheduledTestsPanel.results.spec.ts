@@ -42,7 +42,7 @@ describe('scheduled test result selection', () => {
     const old = deferred<ReturnType<typeof result>[]>()
     listResults.mockReturnValueOnce(old.promise).mockResolvedValueOnce([result(22)])
     const wrapper = await openPanel()
-    const headers = wrapper.findAll('.cursor-pointer')
+    const headers = wrapper.findAll('button[aria-controls^="scheduled-results-"]')
     await headers[0].trigger('click')
     await headers[1].trigger('click')
     await flushPromises()
@@ -54,13 +54,28 @@ describe('scheduled test result selection', () => {
     expect(showError).not.toHaveBeenCalled()
   })
 
+  it.each([
+    [20, 20, 'success', 'withinBudget'],
+    [21, 20, 'success', 'overBudget'],
+    [21, 0, 'success', ''],
+    [21, 20, 'failed', ''],
+  ] as const)('evaluates latency %i with historical limit %i and status %s', async (latency, budget, status, label) => {
+    listResults.mockResolvedValue([{ ...result(latency), latency_budget_ms: budget, status }])
+    const wrapper = await openPanel()
+    await wrapper.get('button[aria-controls="scheduled-results-1"]').trigger('click')
+    await flushPromises()
+    for (const verdict of ['withinBudget', 'overBudget']) {
+      expect(wrapper.text().includes('admin.scheduledTests.' + verdict)).toBe(verdict === label)
+    }
+  })
+
   it('keeps loading the current plan when the previous request completes', async () => {
     const old = deferred<ReturnType<typeof result>[]>()
     const current = deferred<ReturnType<typeof result>[]>()
     listResults.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
     const wrapper = await openPanel()
-    await wrapper.findAll('.cursor-pointer')[0].trigger('click')
-    await wrapper.findAll('.cursor-pointer')[1].trigger('click')
+    await wrapper.get('button[aria-controls="scheduled-results-1"]').trigger('click')
+    await wrapper.get('button[aria-controls="scheduled-results-2"]').trigger('click')
     old.resolve([result(11)])
     await flushPromises()
     expect(wrapper.text()).toContain('common.loading')
@@ -69,11 +84,21 @@ describe('scheduled test result selection', () => {
     expect(wrapper.text()).not.toContain('common.loading')
   })
 
+  it.each(['correct', 'incorrect', 'unknown'])('shows the %s judgment separately from connection status', async verdict => {
+    listResults.mockResolvedValue([{ ...result(1), quality_judgment: { verdict, reason: 'Independent grading reason' } }])
+    const wrapper = await openPanel()
+    await wrapper.get('button[aria-controls="scheduled-results-1"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('admin.scheduledTests.quality' + verdict[0].toUpperCase() + verdict.slice(1))
+    expect(wrapper.text()).toContain('Independent grading reason')
+  })
+
   it('invalidates a request when the same plan is collapsed and reopened', async () => {
     const old = deferred<ReturnType<typeof result>[]>()
     listResults.mockReturnValueOnce(old.promise).mockResolvedValueOnce([result(22)])
     const wrapper = await openPanel()
-    const header = wrapper.findAll('.cursor-pointer')[0]
+    const header = wrapper.get('button[aria-controls="scheduled-results-1"]')
+    expect(header.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
     await header.trigger('click')
     await header.trigger('click')
     await header.trigger('click')

@@ -1,5 +1,9 @@
 package service
 
+func usesDefaultModelPricing(apiKey *APIKey) bool {
+	return apiKey != nil && apiKey.User != nil && apiKey.User.DefaultModelPricing
+}
+
 // imageCountBillingEnabled 表示该分组强制按实际出图张数计费，即使渠道是 token 计费。
 func imageCountBillingEnabled(apiKey *APIKey) bool {
 	return apiKey != nil && apiKey.Group != nil && apiKey.Group.ImageCountBilling
@@ -13,7 +17,7 @@ func imageCountBillingApplies(apiKey *APIKey, imageEndpoint bool) bool {
 }
 
 func imagePriceConfigFromAPIKey(apiKey *APIKey) *ImagePriceConfig {
-	if apiKey == nil || apiKey.Group == nil {
+	if apiKey == nil || apiKey.Group == nil || usesDefaultModelPricing(apiKey) {
 		return nil
 	}
 	return &ImagePriceConfig{
@@ -24,11 +28,11 @@ func imagePriceConfigFromAPIKey(apiKey *APIKey) *ImagePriceConfig {
 }
 
 func apiKeyHasConfiguredImagePrice(apiKey *APIKey, imageSize string) bool {
-	return apiKey != nil && apiKey.Group != nil && apiKey.Group.GetImagePrice(imageSize) != nil
+	return apiKey != nil && apiKey.Group != nil && !usesDefaultModelPricing(apiKey) && apiKey.Group.GetImagePrice(imageSize) != nil
 }
 
 func videoPriceConfigFromAPIKey(apiKey *APIKey) *VideoPriceConfig {
-	if apiKey == nil || apiKey.Group == nil {
+	if apiKey == nil || apiKey.Group == nil || usesDefaultModelPricing(apiKey) {
 		return nil
 	}
 	return &VideoPriceConfig{
@@ -40,25 +44,25 @@ func videoPriceConfigFromAPIKey(apiKey *APIKey) *VideoPriceConfig {
 }
 
 func apiKeyHasConfiguredVideoPrice(apiKey *APIKey, model, resolution string) bool {
-	return apiKey != nil && apiKey.Group != nil && apiKey.Group.GetVideoPriceForModel(model, resolution) != nil
+	return apiKey != nil && apiKey.Group != nil && !usesDefaultModelPricing(apiKey) && apiKey.Group.GetVideoPriceForModel(model, resolution) != nil
 }
 
 func webSearchPricePerCallFromAPIKey(apiKey *APIKey) *float64 {
-	if apiKey == nil || apiKey.Group == nil {
+	if apiKey == nil || apiKey.Group == nil || usesDefaultModelPricing(apiKey) {
 		return nil
 	}
 	return apiKey.Group.WebSearchPricePerCall
 }
 
 func groupSearchPricePer1kFromAPIKey(apiKey *APIKey) *float64 {
-	if apiKey == nil || apiKey.Group == nil {
+	if apiKey == nil || apiKey.Group == nil || usesDefaultModelPricing(apiKey) {
 		return nil
 	}
 	return apiKey.Group.GetSearchPricePer1k()
 }
 
 func groupAudioPriceConfigFromAPIKey(apiKey *APIKey) *audioPriceConfig {
-	if apiKey == nil || apiKey.Group == nil {
+	if apiKey == nil || apiKey.Group == nil || usesDefaultModelPricing(apiKey) {
 		return nil
 	}
 	g := apiKey.Group

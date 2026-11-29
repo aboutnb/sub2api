@@ -45,6 +45,22 @@ function mountTable(row: Partial<OpsErrorLog>) {
 }
 
 describe('OpsErrorLogTable user/api-key/account columns', () => {
+  it('keeps shared user and detail actions separate from row activation', async () => {
+    const wrapper = mountTable({ id: 42, user_id: 2, user_email: 'alice@test.com' })
+    await wrapper.setProps({ userClickable: true })
+    const user = wrapper.get('button[title="admin.usage.clickToViewBalance"]')
+    expect(user.classes()).toContain('btn-ghost')
+    await user.trigger('click')
+    expect(wrapper.emitted('userClick')).toEqual([[2, 'alice@test.com']])
+    expect(wrapper.emitted('openErrorDetail')).toBeUndefined()
+
+    const detail = wrapper.get('button[aria-label="admin.ops.errorLog.details"]')
+    expect(detail.classes()).toContain('btn-icon')
+    await detail.trigger('click')
+    expect(wrapper.emitted('openErrorDetail')).toEqual([[42]])
+    wrapper.unmount()
+  })
+
   // 回归:上游错误行(phase=upstream, owner=provider)以前在单一「用户」列里只显示账号、
   // 丢失用户;现在用户/API Key/账号各占独立列,三者同时可见。
   it('renders user, api key and account in separate columns for an upstream row', () => {
@@ -76,6 +92,24 @@ describe('OpsErrorLogTable user/api-key/account columns', () => {
 })
 
 describe('OpsErrorLogTable column order', () => {
+  it('keeps the empty state outside the scrolling table and restores loading and rows', async () => {
+    const wrapper = mountTable({})
+    const rows = wrapper.props('rows')
+    await wrapper.setProps({ rows: [], total: 0 })
+
+    expect(wrapper.find('table').exists()).toBe(false)
+    expect(wrapper.get('[role="status"]').text()).toContain('admin.ops.errorLog.noErrors')
+
+    await wrapper.setProps({ loading: true })
+    expect(wrapper.find('table').exists()).toBe(true)
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+
+    await wrapper.setProps({ loading: false, rows, total: 1 })
+    expect(wrapper.find('table').exists()).toBe(true)
+    expect(wrapper.text()).toContain('boom')
+    wrapper.unmount()
+  })
+
   it('puts time and response content first for ops without changing time sorting', async () => {
     const wrapper = mountTable({})
     await wrapper.setProps({ summaryFirst: true })

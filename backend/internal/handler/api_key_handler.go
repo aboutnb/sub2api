@@ -266,7 +266,9 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 		svcReq.RateLimit7d = *req.RateLimit7d
 	}
 
-	executeUserIdempotentJSON(c, "user.api_keys.create", req, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
+	c.Header("Cache-Control", "no-store")
+	var first *dto.APIKey
+	executeUserIdempotentResponse(c, "user.api_keys.create.once", req, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
 		var key *service.APIKey
 		var routing *service.SmartRouteConfig
 		var err error
@@ -282,7 +284,47 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 		if routingErr != nil {
 			return nil, routingErr
 		}
-		return out.Localized(c.GetHeader("Accept-Language")), nil
+		fresh := *out
+		fresh.Key = key.Key
+		first = &fresh
+		return out, nil
+	}, func(data any) any {
+		if first != nil {
+			return first
+		}
+		return data
+	})
+}
+
+// Rotate replaces the credential while preserving configuration and usage.
+func (h *APIKeyHandler) Rotate(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "Unauthorized")
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.BadRequest(c, "Invalid key ID")
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	var first *dto.APIKey
+	executeUserIdempotentResponse(c, "user.api_keys.rotate.once", gin.H{"id": id}, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
+		key, err := h.apiKeyService.Rotate(ctx, id, subject.UserID)
+		if err != nil {
+			return nil, err
+		}
+		out := dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language"))
+		fresh := *out
+		fresh.Key = key.Key
+		first = &fresh
+		return out, nil
+	}, func(data any) any {
+		if first != nil {
+			return first
+		}
+		return data
 	})
 }
 

@@ -23,6 +23,8 @@ const (
 	FieldDeletedAt = "deleted_at"
 	// FieldRechargeBonusDisabled holds the string denoting the recharge_bonus_disabled field in the database.
 	FieldRechargeBonusDisabled = "recharge_bonus_disabled"
+	// FieldDefaultModelPricing holds the string denoting the default_model_pricing field in the database.
+	FieldDefaultModelPricing = "default_model_pricing"
 	// FieldEmail holds the string denoting the email field in the database.
 	FieldEmail = "email"
 	// FieldPasswordHash holds the string denoting the password_hash field in the database.
@@ -202,6 +204,7 @@ var Columns = []string{
 	FieldUpdatedAt,
 	FieldDeletedAt,
 	FieldRechargeBonusDisabled,
+	FieldDefaultModelPricing,
 	FieldEmail,
 	FieldPasswordHash,
 	FieldRole,
@@ -258,6 +261,8 @@ var (
 	UpdateDefaultUpdatedAt func() time.Time
 	// DefaultRechargeBonusDisabled holds the default value on creation for the "recharge_bonus_disabled" field.
 	DefaultRechargeBonusDisabled bool
+	// DefaultDefaultModelPricing holds the default value on creation for the "default_model_pricing" field.
+	DefaultDefaultModelPricing bool
 	// EmailValidator is a validator for the "email" field. It is called by the builders before save.
 	EmailValidator func(string) error
 	// PasswordHashValidator is a validator for the "password_hash" field. It is called by the builders before save.
@@ -328,6 +333,11 @@ func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByRechargeBonusDisabled orders the results by the recharge_bonus_disabled field.
 func ByRechargeBonusDisabled(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRechargeBonusDisabled, opts...).ToFunc()
+}
+
+// ByDefaultModelPricing orders the results by the default_model_pricing field.
+func ByDefaultModelPricing(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDefaultModelPricing, opts...).ToFunc()
 }
 
 // ByEmail orders the results by the email field.

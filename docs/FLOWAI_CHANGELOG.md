@@ -1,5 +1,37 @@
 # FlowAI 分支变更台账
 
+### 2026-11-29 渠道 USD/CNY 与峰谷价格展示（功能分支，未发布）
+
+- 渠道基础设置新增官方价格币种：USD 显示 `$ / 1M token`，CNY 显示 `¥ / 1M token`。沿用 features_config，旧渠道默认 USD，无数据库迁移。币种仅决定报价单位，不做汇率换算；相同数值按适用倍率扣平台余额。
+- CNY Token 价卡要求明确填写输入、输出、缓存写入和读取价格（不计费填 0），不自动填入或继承美元目录价格；切换币种不修改已填数字。保留默认价格用户及分组价卡优先级。
+- 模型广场按生效渠道标记 CNY 官方报价，平台余额价格继续用 $；峰谷行显示时间区间、时区、倍率和当前生效状态。流式、同步与在途余额预留使用同一请求时刻计价。
+- 验证：全量后端单元测试、前端 541 文件/4,289 测试通过；补充组件回归通过，真实 PostgreSQL 币种与峰谷配置保存回读通过；前后端构建通过，Chrome 验证币种及峰谷表单。严格契约检查唯一失败为现有工作区未提交，其他项目通过；未部署，未重启现有本地后端。
+
+### 2026-11-29 渠道模型峰谷计费（功能分支，未发布）
+
+- 渠道定价的 Token 模型新增峰谷快捷设置：高峰开始/结束、高峰倍率、低谷倍率；其余时段自动作为低谷，可选择时区及每日/仅工作日。支持自定义多时段和一键恢复原价，应用后保存渠道才生效。
+- 复用 `time_pricing` 存储与已有渠道计费链路，无新增数据库迁移。跨午夜区间按日拆分校验，拒绝重叠、零长度及非法倍率；工作日按配置时区的自然日判断，周末恢复原价。
+- 模型广场标示跨日时间；并发余额预留补齐渠道分时倍率，并使用请求固定定价时刻，与流式/同步实扣一致。保留默认定价用户、分组价卡覆盖及非 Token 计费原有规则。
+- 未配置时不改变价格；未启用线上配置、未发布。现有订阅分组高峰倍率仍可叠加，渠道表单已明确披露。
+- 验证：后端 `go test -tags=unit ./...` 85 个测试包通过；前端 541 个测试文件、4,285 项测试通过；类型检查、本次修改 lint、前后端构建通过。Chrome 验证跨午夜峰谷生成与清空；契约检查 0 失败，仅保留未提交工作区提示。
+
+### 2026-11-29 模型广场与特殊计费接入（功能分支，未发布）
+
+- 在用户指定的 `feature/community-payments-channel-guard` 接入模型枚举补充、能力元数据、视频分辨率与特殊工具计费单位展示；无默认价模型保留展示，不伪造免费价格。
+- DeepSeek search/fetch/OCR/TTS/ASR 接入鉴权、工具账号筛选、安全审计、并发释放、余额预留和实际用量结算；展示、预留和实扣共用精确工具价格规则，保留全局自定义价、默认价用户和显式零价。
+- MiniMax-H3 接入分组定价表单及数据库回显，支持按秒/固定时长；创建时冻结报价，查询按任务归属和持久化去重结算。报价缺失时先拒绝结果获取，避免无报价放行；未配置价目时不向上游提交。
+- 特殊模型规则按本分支语义适配：Codex 已知别名回落；Claude 保留选中分组的显式价格和倍率，不照搬参考分支按名称强制改组的逻辑。相关回归包含默认价用户与跨平台账号场景。
+- 参考源码固定为 `kiss-kedaya/sub2api@43382e5`。没有修改历史迁移；没有切换、合并或推送 main。验收范围、配置方式及发布前剩余门禁见 `docs/MODEL_PLAZA_BILLING_ACCEPTANCE_20261129.md`。
+
+### 2026-11-21 内置收款功能开发中（未提交、未发布）
+
+- 用户授权功能分支 `feature/community-payments-channel-guard`，新增内置 BEpusdt，与现有 GM/EasyPay 并存。
+- 已移植独立引擎、钱包/节点/汇率管理、管理员授权路由、用户收银台和支付适配器；保留来源声明及第三方许可证。新增依赖使用本地引擎源码，不替换主仓库支付文件。
+- 补充订单币种/模式快照、扫描器二次确认、用户归属和金额校验；修复本地过期误取消链上补查及确认中订单误取消。历史 SQL 迁移未改动。
+- 已通过引擎单元测试、支付相关回归、到账恢复与幂等测试、前端相关测试、类型检查和后端构建。完整发布验收、真实链上支付、充值抽奖、QQ/渠道运维和 Mihomo 优化尚未完成；不得视为整项需求交付。
+- 新增 OpenAI 分组低缓存探测保护：仅采纳成功文本请求中明确返回的缓存读取统计，Redis Lua 原子维护去重 20 请求窗口，18 条零缓存时短暂停止该用户在启用分组的新请求；增加 HTTP/流式及 WebSocket turn 检查、独立分组配置 API/UI。未记录请求正文，不改变账号健康状态或调度排序。
+- 该保护复用 settings 与 Redis，不新增/改写数据库迁移。服务、解析器已知零值判定、Redis 状态与窗口、handler/WebSocket 回归和设置面板测试通过；更广的渠道运维等范围仍在开发中。
+
 ### 2026-11-21 v0.2.24 已发布至服务器 23
 
 - 发布源码及标签 `9d9cab133ab8043f0625aa93f8cc242a25395cee` / v0.2.24；CI 44878503368、安全扫描 44878503314、镜像 44879444520 全部成功。
@@ -838,10 +870,26 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 重复，必须以完整文件名识别，不能因为编号相同而覆盖或删除。
 
 <!-- FLOWAI_MIGRATION_LEDGER_BEGIN -->
+| `backend/migrations/270_mature_providers.sql` | 供应商目录 | 新增迁移 |
+| `backend/migrations/271_mature_providers_credentials.sql` | 管理凭据 | 新增迁移 |
+| `backend/migrations/272_mature_providers_key_operations.sql` | 远端建 Key 幂等记录 | 新增迁移 |
+| `backend/migrations/273_mature_providers_refresh.sql` | 余额刷新与告警 | 新增迁移 |
+| `backend/migrations/274_supplier_cost_snapshots.sql` | 采购成本和钱包快照 | 新增迁移 |
+| `backend/migrations/275_qq_ranking_settlements.sql` | QQ 日榜发奖和通知状态 | 新增迁移 |
+| `backend/migrations/262_recharge_lottery_core.sql` | 充值抽奖、奖池与流水 | 功能分支新增迁移 |
+| `backend/migrations/263_qq_community_finance.sql` | 群绑定、发奖和转账流水 | 功能分支新增迁移 |
+| `backend/migrations/264_qq_community_event_ingress.sql` | 加密应用配置、回调去重与成员事件 | 功能分支新增迁移 |
+| `backend/migrations/265_qq_community_binding_requests.sql` | 一次性绑定申请 | 功能分支新增迁移 |
+| `backend/migrations/266_qq_community_group_rewards.sql` | 群签到设置 | 功能分支新增迁移 |
+| `backend/migrations/267_channel_operations.sql` | 人工上游分类、映射与版本检查 | 功能分支新增迁移 |
+| `backend/migrations/268_qq_group_activity_rewards.sql` | 每日群活跃计数和奖励配置 | 功能分支新增迁移 |
+| `backend/migrations/269_group_probe_decisions.sql` | 分组保护触发原因、策略快照和暂停期限 | 功能分支新增迁移 |
 
 | `backend/migrations/252_channel_pricing_ultrafast_multiplier.sql` | v0.2.23 渠道 Ultra Fast 倍率 | 新增可空倍率及正数约束；默认沿用模型价格，旧版本兼容新增列 |
 
 | `backend/migrations/260_recharge_bonus_writeoff.sql` | 指定用户新充值赠金核销 | 新增配置、批次、冻结归属及独立审计；零历史回填、默认关闭，回滚保留新增对象，启用前必须完成新版切流 |
+
+| `backend/migrations/261_recharge_coupon_core.sql` | 充值优惠券核心 | 新增券模板、用户券、订单预留与幂等发放记录；不修改充值赠送/核销历史迁移，已接入订单报价、预留、取消释放与到账核销 |
 
 | `backend/migrations/258_affiliate_risk_pairs.sql` | 邀请返利同浏览器/自邀风控对记录 | 新增完整文件名表，保留同编号邮箱拦截迁移；仅拦截返利发放，不影响注册或充值入账 |
 

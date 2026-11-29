@@ -101,6 +101,23 @@ describe('LoginView registration entry', () => {
     getPublicSettingsMock.mockResolvedValue(publicSettings)
   })
 
+  it('names the password visibility control and preserves input when toggled', async () => {
+    const wrapper = mountLogin()
+    await flushPromises()
+    const password = wrapper.get<HTMLInputElement>('#password')
+    await password.setValue('local-test-value')
+    const reveal = wrapper.get('button[aria-label="auth.showPassword"]')
+    expect(reveal.attributes('type')).toBe('button')
+    expect(reveal.attributes('aria-controls')).toBe('password')
+    await reveal.trigger('click')
+    expect(password.attributes('type')).toBe('text')
+    expect(password.element.value).toBe('local-test-value')
+    await wrapper.get('button[aria-label="auth.hidePassword"]').trigger('click')
+    expect(password.attributes('type')).toBe('password')
+    expect(password.element.value).toBe('local-test-value')
+    wrapper.unmount()
+  })
+
   it('starts third-party login without requiring Turnstile', async () => {
     getPublicSettingsMock.mockResolvedValueOnce({
       ...publicSettings, github_oauth_enabled: true,

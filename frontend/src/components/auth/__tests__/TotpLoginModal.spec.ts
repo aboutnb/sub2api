@@ -19,6 +19,18 @@ vi.mock('@/stores', () => ({
 }))
 
 describe('TotpLoginModal', () => {
+  it('labels six responsive code fields and submits a pasted code once', async () => {
+    const wrapper = mount(TotpLoginModal, { props: { tempToken: 'temp-token' } })
+    const inputs = wrapper.findAll('input[maxlength="1"]')
+    expect(inputs).toHaveLength(6)
+    expect(inputs.map(input => input.attributes('aria-label'))).toEqual(
+      Array.from({ length: 6 }, (_, i) => `profile.totp.loginTitle ${i + 1}/6`)
+    )
+    await inputs[0].trigger('paste', { clipboardData: { getData: () => '123456' } })
+    expect(wrapper.emitted('verify')).toEqual([['123456']])
+    expect(inputs.map(input => (input.element as HTMLInputElement).value).join('')).toBe('123456')
+    wrapper.unmount()
+  })
   beforeEach(() => {
     showErrorMock.mockReset()
   })

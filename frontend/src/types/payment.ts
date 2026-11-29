@@ -294,6 +294,7 @@ export interface CreateOrderRequest {
   payment_type: string
   order_type: string
   plan_id?: number
+  coupon_id?: number
   return_url?: string
   payment_source?: string
   openid?: string

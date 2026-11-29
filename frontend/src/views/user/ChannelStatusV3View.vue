@@ -14,10 +14,10 @@
               <span v-if="snapshot && !snapshot.coverage.coverage_complete" class="badge badge-warning">{{ t('channelMonitorV3.partialCoverage') }}</span>
             </div>
           </div>
-          <button class="btn btn-secondary btn-icon h-8 w-8 rounded-lg" type="button" :disabled="loading || refreshing" :title="t('common.refresh')" @click="reload(false)"><Icon name="refresh" size="sm" :class="refreshing ? 'animate-spin' : ''" /></button>
+          <button class="btn btn-ghost btn-icon" type="button" :disabled="loading || refreshing" :title="t('common.refresh')" @click="reload(false)"><Icon name="refresh" size="sm" :class="refreshing ? 'animate-spin' : ''" /></button>
         </header>
         <div class="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
-          <button v-for="option in ranges" :key="option.value" type="button" class="tab !px-2.5 !py-1 text-xs" :class="filter.range === option.value ? 'tab-active' : ''" @click="setRange(option.value)">{{ option.label }}</button>
+          <button v-for="option in ranges" :key="option.value" type="button" class="btn btn-ghost" :aria-pressed="filter.range === option.value" @click="setRange(option.value)">{{ option.label }}</button>
           <span class="mx-1 hidden h-5 w-px bg-line dark:bg-surface-muted sm:block" />
           <span class="text-xs text-ink-muted dark:text-ink-muted">{{ t('channelMonitorV3.description') }}</span>
           <span v-if="snapshot" class="ml-auto text-xs font-medium tabular-nums text-ink-muted dark:text-ink-muted">{{ t('channelMonitorV3.summary', { success: formatPercent(1 - (latestSnapshotMetrics?.error_rate ?? 0)), cache: formatPercent(latestSnapshotMetrics?.cache_rate ?? 0) }) }}</span>

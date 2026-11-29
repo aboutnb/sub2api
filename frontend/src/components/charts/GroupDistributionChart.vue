@@ -1,16 +1,18 @@
 <template>
-  <div class="card p-4">
+  <div class="usage-analysis-panel">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-sm font-semibold text-ink-strong dark:text-white">
         {{ t('admin.dashboard.groupDistribution') }}
       </h3>
       <div
         v-if="showMetricToggle"
-        class="tabs"
+        class="flex flex-wrap items-center gap-1"
+        role="group"
+        :aria-label="t('admin.dashboard.groupDistribution')"
       >
         <button
           type="button"
-          class="tab px-2.5 text-xs"
+          class="btn btn-ghost"
           :aria-pressed="metric === 'tokens'"
           @click="emit('update:metric', 'tokens')"
         >
@@ -18,7 +20,7 @@
         </button>
         <button
           type="button"
-          class="tab px-2.5 text-xs"
+          class="btn btn-ghost"
           :aria-pressed="metric === 'actual_cost'"
           @click="emit('update:metric', 'actual_cost')"
         >
@@ -33,8 +35,14 @@
       <div class="h-48 w-48 shrink-0">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
+      <div
+        class="max-h-48 w-full min-w-0 flex-1 overflow-auto rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+        role="region"
+        tabindex="0"
+        :aria-label="t('admin.dashboard.groupDistribution')"
+      >
         <table class="w-full text-xs">
+          <caption class="sr-only">{{ t('admin.dashboard.groupDistribution') }}</caption>
           <thead>
             <tr class="text-ink-muted dark:text-ink-muted">
               <th class="pb-2 text-left">{{ t('admin.dashboard.group') }}</th>
@@ -54,14 +62,20 @@
               >
                 <td
                   class="max-w-[100px] truncate py-1.5 font-medium"
-                  :class="enableBreakdown && group.group_id > 0 ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-ink-strong dark:text-white'"
                   :title="group.group_name || String(group.group_id)"
                 >
-                  <span class="inline-flex items-center gap-1">
+                  <button
+                    v-if="enableBreakdown && group.group_id > 0"
+                    type="button"
+                    class="btn btn-ghost justify-start text-left"
+                    :aria-expanded="expandedKey === `group-${group.group_id}`"
+                    @click.stop="toggleBreakdown('group', group.group_id)"
+                  >
                     <svg v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown && group.group_id > 0" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                     {{ group.group_name || t('admin.dashboard.noGroup') }}
-                  </span>
+                  </button>
+                  <span v-else>{{ group.group_name || t('admin.dashboard.noGroup') }}</span>
                 </td>
                 <td class="py-1.5 text-right text-ink dark:text-ink-muted">
                   {{ formatNumber(group.requests) }}
@@ -146,10 +160,12 @@ const emit = defineEmits<{
 const expandedKey = ref<string | null>(null)
 const breakdownItems = ref<UserBreakdownItem[]>([])
 const breakdownLoading = ref(false)
+let breakdownRequest = 0
 const showAccountCost = computed(() => props.showAccountCost)
 const distributionColspan = computed(() => showAccountCost.value ? 6 : 5)
 
 const toggleBreakdown = async (type: string, id: number | string) => {
+  const request = ++breakdownRequest
   const key = `${type}-${id}`
   if (expandedKey.value === key) {
     expandedKey.value = null
@@ -165,11 +181,11 @@ const toggleBreakdown = async (type: string, id: number | string) => {
       end_date: props.endDate,
       group_id: Number(id),
     })
-    breakdownItems.value = res.users || []
+    if (request === breakdownRequest) breakdownItems.value = res.users || []
   } catch {
-    breakdownItems.value = []
+    if (request === breakdownRequest) breakdownItems.value = []
   } finally {
-    breakdownLoading.value = false
+    if (request === breakdownRequest) breakdownLoading.value = false
   }
 }
 

@@ -1,18 +1,18 @@
 <template>
   <div class="table-page-layout" :class="{ 'mobile-mode': isMobile }">
     <!-- 固定区域：操作按钮 -->
-    <div v-if="$slots.actions" class="layout-section-fixed">
+    <div v-if="$slots.actions" class="layout-section-fixed table-page-actions">
       <slot name="actions" />
     </div>
 
     <!-- 固定区域：搜索和过滤器 -->
-    <div v-if="$slots.filters" class="layout-section-fixed">
+    <div v-if="$slots.filters" class="layout-section-fixed table-page-filters">
       <slot name="filters" />
     </div>
 
     <!-- 滚动区域：表格 -->
     <div class="layout-section-scrollable">
-      <div class="card table-scroll-container">
+      <div class="table-scroll-container">
         <slot name="table" />
       </div>
     </div>
@@ -61,9 +61,9 @@ onUnmounted(() => {
 <style scoped>
 /* 桌面端：Flexbox 布局 */
 .table-page-layout {
-  @apply flex min-w-0 flex-col gap-5;
-  height: calc(100vh - 64px - 4rem); /* 减去 header + lg:p-8 的上下padding */
-  height: calc(100dvh - 64px - 4rem);
+  @apply flex min-w-0 flex-col gap-3;
+  height: calc(100vh - var(--rose-header-height, 64px) - var(--rose-main-vertical-space, 4rem));
+  height: calc(100dvh - var(--rose-header-height, 64px) - var(--rose-main-vertical-space, 4rem));
 }
 
 .layout-section-fixed {
@@ -76,7 +76,7 @@ onUnmounted(() => {
 
 /* 表格滚动容器 - 增强版表体滚动方案 */
 .table-scroll-container {
-  @apply flex h-full flex-col overflow-hidden rounded-2xl border-2 border-line bg-white shadow-card dark:border-line dark:bg-surface;
+  @apply flex h-full flex-col overflow-hidden rounded-none border-0 bg-transparent shadow-none;
 }
 
 .table-scroll-container :deep(.table-wrapper) {
@@ -92,7 +92,7 @@ onUnmounted(() => {
 }
 
 .table-scroll-container :deep(thead) {
-  @apply bg-primary-50/80 backdrop-blur-sm dark:bg-surface/90;
+  @apply bg-surface-muted;
 }
 
 .table-scroll-container :deep(tbody) {
@@ -100,11 +100,11 @@ onUnmounted(() => {
 }
 
 .table-scroll-container :deep(th) {
-  @apply border-b-2 border-line px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-ink dark:border-line dark:text-ink;
+  @apply border-b border-line px-4 py-3 text-left text-xs font-medium text-ink;
 }
 
 .table-scroll-container :deep(td) {
-  @apply px-5 py-4 text-sm text-ink dark:text-ink-muted border-b border-line dark:border-line;
+  @apply px-4 py-3 text-sm text-ink border-b border-line;
 }
 
 /* 移动端：恢复正常滚动 */

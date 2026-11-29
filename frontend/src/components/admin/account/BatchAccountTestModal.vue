@@ -6,7 +6,7 @@
     @close="handleClose"
   >
     <div class="space-y-5">
-      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div class="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-line pb-4 lg:grid-cols-4">
         <div class="batch-test-stat">
           <span>{{ t('admin.accounts.batchTest.total') }}</span>
           <strong data-testid="batch-test-total-count">{{ totalCount }}</strong>
@@ -37,9 +37,9 @@
         </div>
       </div>
 
-      <div class="h-2 overflow-hidden rounded-full bg-surface-muted dark:bg-surface-muted">
+      <div role="progressbar" :aria-label="t('admin.accounts.batchTest.progress')" :aria-valuenow="doneCount" :aria-valuemin="0" :aria-valuemax="totalCount || 1" class="h-1 overflow-hidden rounded-full bg-surface-muted">
         <div
-          class="h-full rounded-full bg-sky-500 transition-all duration-300"
+          class="h-full rounded-full bg-primary-500 transition-all duration-300 motion-reduce:transition-none"
           :style="{ width: `${progressPercent}%` }"
         ></div>
       </div>
@@ -52,7 +52,7 @@
           <select
             v-model="modelMode"
             :disabled="isRunning"
-            class="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink-strong shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-muted dark:border-line-strong dark:bg-surface-muted dark:text-gray-100 dark:disabled:bg-dark-800"
+            class="input"
           >
             <option value="default">{{ t('admin.accounts.batchTest.defaultModel') }}</option>
             <option value="custom">{{ t('admin.accounts.batchTest.customModel') }}</option>
@@ -62,7 +62,8 @@
             v-model.trim="customModelId"
             :disabled="isRunning"
             type="text"
-            class="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink-strong shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-muted dark:border-line-strong dark:bg-surface-muted dark:text-gray-100 dark:disabled:bg-dark-800"
+            class="input"
+            :aria-label="t('admin.accounts.batchTest.customModel')"
             :placeholder="t('admin.accounts.batchTest.customModelPlaceholder')"
           />
         </label>
@@ -78,7 +79,7 @@
             min="1"
             max="50"
             data-testid="batch-test-concurrency"
-            class="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink-strong shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-muted dark:border-line-strong dark:bg-surface-muted dark:text-gray-100 dark:disabled:bg-dark-800"
+            class="input"
           />
           <p class="text-xs text-ink-muted dark:text-ink-muted">
             {{ t('admin.accounts.batchTest.concurrencyHint') }}
@@ -87,31 +88,18 @@
       </div>
 
       <div class="space-y-3">
-        <div class="grid gap-3 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-end">
-          <label class="space-y-1.5">
-            <span class="text-sm font-medium text-ink dark:text-ink-muted">
-              {{ t('admin.accounts.batchTest.resultFilter') }}
-            </span>
-            <select
-              v-model="resultFilter"
-              class="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink-strong shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-line-strong dark:bg-surface-muted dark:text-gray-100"
-            >
-              <option v-for="filter in resultFilters" :key="filter.value" :value="filter.value">
-                {{ filter.label }}
-              </option>
-            </select>
-          </label>
-
-          <div class="flex flex-wrap gap-2">
+        <div>
+          <div role="group" :aria-label="t('admin.accounts.batchTest.resultFilter')" class="flex flex-wrap gap-1">
             <button
               v-for="filter in resultFilters"
               :key="filter.value"
               type="button"
+              :aria-pressed="resultFilter === filter.value"
               :class="[
-                'rounded-full border px-3 py-1.5 text-sm transition-colors',
+                'btn btn-ghost btn-sm',
                 resultFilter === filter.value
-                  ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-500/15 dark:text-primary-200'
-                  : 'border-line bg-white text-ink hover:border-line-strong hover:bg-surface-muted dark:border-line-strong dark:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-600'
+                  ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-200'
+                  : 'text-ink-muted'
               ]"
               @click="resultFilter = filter.value"
             >
@@ -120,7 +108,7 @@
           </div>
         </div>
 
-        <div class="overflow-hidden rounded-lg border border-line bg-white dark:border-line-strong dark:bg-surface">
+        <div class="overflow-hidden">
           <div class="max-h-[52vh] overflow-auto">
             <table class="min-w-full divide-y divide-line dark:divide-line-strong">
               <thead class="sticky top-0 z-10 bg-surface-muted dark:bg-surface-muted">
@@ -162,7 +150,7 @@
                         v-if="row.status === 'running'"
                         name="refresh"
                         size="xs"
-                        class="animate-spin"
+                        class="animate-spin motion-reduce:animate-none"
                       />
                       <span v-else-if="row.status === 'failed'" aria-hidden="true">x</span>
                       <span>{{ t(`admin.accounts.batchTest.status.${row.status}`) }}</span>
@@ -187,7 +175,7 @@
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
+      <div class="flex flex-wrap justify-end gap-3">
         <button
           type="button"
           class="btn btn-secondary"
@@ -622,7 +610,7 @@ const statusBadgeClass = (status: BatchTestStatus) => {
 
 <style scoped>
 .batch-test-stat {
-  @apply rounded-lg border border-line bg-white p-4 shadow-sm dark:border-line-strong dark:bg-surface;
+  @apply min-w-0;
 }
 
 .batch-test-stat span {
@@ -630,7 +618,7 @@ const statusBadgeClass = (status: BatchTestStatus) => {
 }
 
 .batch-test-stat strong {
-  @apply mt-2 block text-3xl font-semibold leading-none text-ink-strong dark:text-gray-100;
+  @apply mt-2 block text-xl font-semibold leading-none tabular-nums;
 }
 
 .batch-test-th {

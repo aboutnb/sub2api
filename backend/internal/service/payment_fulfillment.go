@@ -159,6 +159,9 @@ func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo 
 		})
 		return err
 	}
+	if pk == payment.TypeBEpusdt && (o.PaymentTradeNo == "" || o.PaymentTradeNo != tradeNo) {
+		return fmt.Errorf("crypto transaction identity mismatch")
+	}
 	if !isValidProviderAmount(paid) {
 		s.writeAuditLog(ctx, o.ID, "PAYMENT_INVALID_AMOUNT", pk, map[string]any{
 			"expected": o.PayAmount,
@@ -206,9 +209,15 @@ func expectedNotificationProviderKey(registry *payment.Registry, orderPaymentTyp
 }
 
 func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, tradeNo string, paid float64, pk string) error {
+	if orderHasCoupon(o) {
+		return s.toPaidWithCoupon(ctx, o, tradeNo, paid, pk)
+	}
 	previousStatus := o.Status
 	now := time.Now()
 	grace := now.Add(-paymentGraceMinutes * time.Minute)
+	if pk == payment.TypeBEpusdt {
+		grace = now.Add(-3 * time.Hour)
+	}
 	c, err := s.entClient.PaymentOrder.Update().Where(
 		paymentorder.IDEQ(o.ID),
 		paymentorder.Or(
@@ -247,6 +256,9 @@ func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, trad
 func (s *PaymentService) alreadyProcessed(ctx context.Context, o *dbent.PaymentOrder) error {
 	cur, err := s.entClient.PaymentOrder.Get(ctx, o.ID)
 	if err != nil {
+		return nil
+	}
+	if review, _ := cur.ProviderSnapshot["coupon_review_required"].(bool); review {
 		return nil
 	}
 	switch cur.Status {
@@ -481,6 +493,7 @@ func (s *PaymentService) doBalance(ctx context.Context, o *dbent.PaymentOrder, l
 	if o.BonusAmount > 0 && o.ProviderSnapshot["recharge_bonus_mode"] == RechargeBonusModeBonus {
 		ctx = context.WithValue(ctx, paymentBonusBatchContextKey{}, true)
 	}
+	ctx = contextWithLotteryPaymentOrder(ctx, o.ID)
 	if _, err := s.redeemService.redeemForPaymentFulfillment(ctx, o.UserID, o.RechargeCode); err != nil {
 		return fmt.Errorf("redeem balance: %w", err)
 	}

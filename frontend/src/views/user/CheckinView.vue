@@ -9,7 +9,7 @@
         <section data-testid="checkin-summary" class="card px-5 py-4 sm:px-6 sm:py-5">
           <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex min-w-0 items-center gap-3.5">
-              <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+              <div class="flex h-11 w-11 shrink-0 items-center justify-center text-brand">
                 <CheckinCenterIcon class="h-5 w-5" />
               </div>
               <div class="min-w-0">
@@ -44,7 +44,7 @@
                   v-if="status.normal_enabled"
                   type="button"
                   data-testid="checkin-mode-normal"
-                  class="group flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:bg-emerald-600 dark:hover:bg-emerald-500 sm:min-w-36"
+                  class="btn btn-primary sm:min-w-36"
                   :disabled="submitting || !status.can_check_in"
                   :class="{ 'cursor-not-allowed opacity-50': submitting || !status.can_check_in }"
                   @click="requestCheckin('normal')"
@@ -52,22 +52,22 @@
                   <Icon v-if="submittingMode === 'normal'" name="refresh" size="sm" class="shrink-0 animate-spin" />
                   <Icon v-else name="gift" size="sm" class="shrink-0" />
                   <span class="truncate">{{ submittingMode === 'normal' ? t('checkin.submitting') : t('checkin.normal') }}</span>
-                  <Icon v-if="!submitting && status.can_check_in" name="chevronRight" size="xs" class="hidden shrink-0 opacity-70 transition group-hover:translate-x-0.5 sm:block" />
+                  <Icon v-if="!submitting && status.can_check_in" name="chevronRight" size="xs" class="hidden shrink-0 opacity-70 sm:block" />
                 </button>
 
                 <button
                   v-if="status.lucky_enabled"
                   type="button"
                   data-testid="checkin-mode-lucky"
-                  class="group flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3.5 py-2 text-sm font-semibold text-ink-strong transition hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 dark:border-line-strong dark:bg-surface dark:text-ink-strong dark:hover:border-cyan-700 dark:hover:bg-cyan-900/20 dark:hover:text-cyan-200 sm:min-w-36"
+                  class="btn btn-secondary sm:min-w-36"
                   :disabled="submitting || !status.can_check_in"
                   :class="{ 'cursor-not-allowed opacity-50': submitting || !status.can_check_in }"
                   @click="requestCheckin('lucky')"
                 >
                   <Icon v-if="submittingMode === 'lucky'" name="refresh" size="sm" class="shrink-0 animate-spin" />
-                  <Icon v-else name="sparkles" size="sm" class="shrink-0 text-cyan-600 dark:text-cyan-400" />
+                  <Icon v-else name="sparkles" size="sm" class="shrink-0" />
                   <span class="truncate">{{ submittingMode === 'lucky' ? t('checkin.submitting') : t('checkin.lucky') }}</span>
-                  <Icon v-if="!submitting && status.can_check_in" name="chevronRight" size="xs" class="hidden shrink-0 text-ink-muted transition group-hover:translate-x-0.5 group-hover:text-cyan-600 sm:block" />
+                  <Icon v-if="!submitting && status.can_check_in" name="chevronRight" size="xs" class="hidden shrink-0 opacity-70 sm:block" />
                 </button>
               </div>
 

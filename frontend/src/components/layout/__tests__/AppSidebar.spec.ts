@@ -8,6 +8,10 @@ const componentPath = resolve(dirname(fileURLToPath(import.meta.url)), '../AppSi
 const componentSource = readFileSync(componentPath, 'utf8')
 const stylePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../style.css')
 const styleSource = readFileSync(stylePath, 'utf8')
+const workspaceStylePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../styles/workspaces.css')
+const workspaceStyleSource = readFileSync(workspaceStylePath, 'utf8')
+const roseShellStylePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../styles/rose-shell.css')
+const roseShellStyleSource = readFileSync(roseShellStylePath, 'utf8')
 
 describe('AppSidebar custom SVG styles', () => {
   it('does not override uploaded SVG fill or stroke colors', () => {
@@ -77,6 +81,20 @@ describe('AppSidebar header styles', () => {
     expect(componentSource).toContain('min-width: 2.75rem;')
     expect(componentSource).toContain('padding-left: 0.875rem;')
     expect(componentSource).toContain('padding-right: 0.875rem;')
+  })
+})
+
+describe('AppSidebar edge collapse control', () => {
+  it('anchors a visible, labeled handle to the sidebar edge', () => {
+    expect(componentSource).toContain('class="sidebar-edge-toggle-label"')
+    expect(componentSource).toContain("{{ t('nav.collapse') }}")
+    expect(workspaceStyleSource).toContain('left: 234px;')
+    expect(workspaceStyleSource).toContain('top: calc(var(--rose-header-height, 65px) + 10px)')
+    expect(workspaceStyleSource).toContain('width: 44px; height: 44px;')
+    expect(workspaceStyleSource).toContain('padding-bottom: max(16px, env(safe-area-inset-bottom))')
+    expect(workspaceStyleSource).toContain('.sidebar-edge-toggle-collapsed { left: 50px; }')
+    expect(roseShellStyleSource).toContain('--rose-tab:#f9e8ee;')
+    expect(roseShellStyleSource).toContain('--rose-tab:#3b2933;')
   })
 })
 

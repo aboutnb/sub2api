@@ -2297,7 +2297,7 @@ func (s *ProjectMihomoService) ensureProviderFiles(ctx context.Context, previous
 			if err != nil {
 				return err
 			}
-			if err := os.WriteFile(targetPath, content, 0o644); err != nil {
+			if err := replaceMihomoProvider(targetPath, bytes.NewReader(content)); err != nil {
 				return fmt.Errorf("write mihomo provider file: %w", err)
 			}
 			continue
@@ -2328,7 +2328,7 @@ func (s *ProjectMihomoService) ensureProviderFiles(ctx context.Context, previous
 			}
 			return err
 		}
-		if err := os.WriteFile(targetPath, content, 0o644); err != nil {
+		if err := replaceMihomoProvider(targetPath, bytes.NewReader(content)); err != nil {
 			return fmt.Errorf("write mihomo provider file: %w", err)
 		}
 	}
@@ -2401,7 +2401,7 @@ func (s *ProjectMihomoService) restoreProviderFileFromPrevious(previousRefs []pr
 			}
 			return false, fmt.Errorf("read cached mihomo provider file: %w", err)
 		}
-		if err := os.WriteFile(targetPath, content, 0o644); err != nil { //nolint:gosec // targetPath originates from providerCachePathFor, which strips directory components.
+		if err := replaceMihomoProvider(targetPath, bytes.NewReader(content)); err != nil {
 			return false, fmt.Errorf("write mihomo provider file: %w", err)
 		}
 		return true, nil

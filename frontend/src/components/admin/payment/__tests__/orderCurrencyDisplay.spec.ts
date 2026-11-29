@@ -52,6 +52,37 @@ function orderFactory(overrides: Partial<PaymentOrder> = {}): PaymentOrder {
 }
 
 describe('admin order currency display', () => {
+  it.each([
+    ['PENDING', 'cancel'],
+    ['FAILED', 'retry'],
+    ['COMPLETED', 'refund'],
+    ['PARTIALLY_REFUNDED', 'refund'],
+    ['REFUND_REQUESTED', 'refund'],
+    ['REFUND_FAILED', 'refund'],
+  ] as const)('preserves the %s action without submitting a surrounding form', async (status, action) => {
+    const order = orderFactory({ status })
+    const wrapper = mount(AdminOrderDetail, {
+      props: { show: true, order },
+      global: { stubs: { BaseDialog: BaseDialogStub } },
+    })
+    const buttons = wrapper.findAll('button')
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0].attributes('type')).toBe('button')
+    await buttons[0].trigger('click')
+    expect(wrapper.emitted(action)).toEqual([[order]])
+  })
+
+  it.each(['CANCELLED', 'EXPIRED', 'REFUNDED', 'REFUNDING'] as const)(
+    'does not leave an empty action divider for %s orders', (status) => {
+      const wrapper = mount(AdminOrderDetail, {
+        props: { show: true, order: orderFactory({ status, refund_amount: 0 }) },
+        global: { stubs: { BaseDialog: BaseDialogStub } },
+      })
+      expect(wrapper.find('button').exists()).toBe(false)
+      expect(wrapper.find('.border-t').exists()).toBe(false)
+    },
+  )
+
   it('uses order currency for paid/base/fee amounts and USD for credited/refund amounts', () => {
     const wrapper = mount(AdminOrderDetail, {
       props: {

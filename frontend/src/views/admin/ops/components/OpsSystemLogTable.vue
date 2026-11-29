@@ -5,6 +5,7 @@ import LogRetentionSelect from './LogRetentionSelect.vue'
 import { opsAPI, type OpsRuntimeLogConfig, type OpsSystemLog, type OpsSystemLogSinkHealth } from '@/api/admin/ops'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -37,6 +38,21 @@ const health = ref<OpsSystemLogSinkHealth>({
 const runtimeLoading = ref(false)
 const runtimeConfigLoaded = ref(false)
 const runtimeSaving = ref(false)
+const confirming = ref<'cleanup' | 'reset' | null>(null)
+const cleanupSaving = ref(false)
+const actionPending = computed(() => runtimeSaving.value || cleanupSaving.value)
+function requestConfirmation(action: 'cleanup' | 'reset') {
+  if (actionPending.value || confirming.value) return
+  confirming.value = action
+}
+function cancelConfirmation() { if (!actionPending.value) confirming.value = null }
+async function confirmAction() {
+  if (!confirming.value || actionPending.value) return
+  try {
+    if (confirming.value === 'cleanup') await cleanupCurrentFilter()
+    else await resetRuntimeConfig()
+  } finally { confirming.value = null }
+}
 const runtimeConfig = reactive<OpsRuntimeLogConfig>({
   level: 'info',
   persist_access_logs: false,
@@ -250,7 +266,7 @@ const loadRuntimeConfig = async () => {
 }
 
 const saveRuntimeConfig = async () => {
-  if (!runtimeConfigLoaded.value || runtimeLoading.value) return
+  if (!runtimeConfigLoaded.value || runtimeLoading.value || actionPending.value || confirming.value) return
   if (!Number.isInteger(runtimeConfig.retention_days) || runtimeConfig.retention_days < 1 || runtimeConfig.retention_days > 3650 ||
       !Number.isInteger(runtimeConfig.request_retention_days) || runtimeConfig.request_retention_days < 0 || runtimeConfig.request_retention_days > 3650) {
     appStore.showError(t('admin.ops.systemLogs.retentionDaysInvalid'))
@@ -278,9 +294,6 @@ const saveRuntimeConfig = async () => {
 }
 
 const resetRuntimeConfig = async () => {
-  const ok = window.confirm(t('admin.ops.systemLogs.resetRuntimeConfigConfirm'))
-  if (!ok) return
-
   runtimeSaving.value = true
   try {
     const saved = await opsAPI.resetRuntimeLogConfig()
@@ -304,8 +317,7 @@ const resetRuntimeConfig = async () => {
 }
 
 const cleanupCurrentFilter = async () => {
-  const ok = window.confirm(t('admin.ops.systemLogs.cleanupConfirm'))
-  if (!ok) return
+  cleanupSaving.value = true
   try {
     const payload = {
       start_time: toRFC3339(filters.start_time),
@@ -333,7 +345,7 @@ const cleanupCurrentFilter = async () => {
         OPS_SYSTEM_LOG_CLEANUP_FILTER_REQUIRED: t('admin.ops.systemLogs.cleanupFilterRequired')
       })
     )
-  }
+  } finally { cleanupSaving.value = false }
 }
 
 const resetFilters = () => {
@@ -395,99 +407,32 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="card p-4">
+  <section class="system-log-workspace min-w-0 border-t border-line pt-5">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 class="text-sm font-bold text-ink-strong dark:text-white">{{ t('admin.ops.systemLogs.title') }}</h3>
         <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.ops.systemLogs.description') }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span class="rounded-md bg-surface-muted px-2 py-1 text-ink dark:bg-surface-muted dark:text-gray-200">{{ t('admin.ops.systemLogs.queue') }} {{ health.queue_depth }}/{{ health.queue_capacity }}</span>
-        <span class="rounded-md bg-surface-muted px-2 py-1 text-ink dark:bg-surface-muted dark:text-gray-200">{{ t('admin.ops.systemLogs.written') }} {{ health.written_count }}</span>
-        <span class="rounded-md bg-amber-100 px-2 py-1 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{{ t('admin.ops.systemLogs.dropped') }} {{ health.dropped_count }}</span>
-        <span class="rounded-md bg-red-100 px-2 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-300">{{ t('admin.ops.systemLogs.failed') }} {{ health.write_failed_count }}</span>
+        <span class="text-ink-muted tabular-nums">{{ t('admin.ops.systemLogs.queue') }} {{ health.queue_depth }}/{{ health.queue_capacity }}</span>
+        <span class="text-ink-muted tabular-nums">{{ t('admin.ops.systemLogs.written') }} {{ health.written_count }}</span>
+        <span class="tabular-nums" :class="health.dropped_count > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-ink-muted'">{{ t('admin.ops.systemLogs.dropped') }} {{ health.dropped_count }}</span>
+        <span class="tabular-nums" :class="health.write_failed_count > 0 ? 'text-red-700 dark:text-red-300' : 'text-ink-muted'">{{ t('admin.ops.systemLogs.failed') }} {{ health.write_failed_count }}</span>
       </div>
     </div>
 
-    <div class="mb-4 rounded-xl border border-line bg-surface-muted p-3 dark:border-line dark:bg-surface/70">
-      <div class="mb-2 flex items-center justify-between">
-        <div class="text-xs font-semibold text-ink dark:text-gray-200">{{ t('admin.ops.systemLogs.runtimeConfig') }}</div>
-        <span v-if="runtimeLoading" class="text-xs text-ink-muted">{{ t('common.loading') }}</span>
-      </div>
-      <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
-        <label class="text-xs text-ink dark:text-ink-muted">
-          {{ t('admin.ops.systemLogs.level') }}
-          <Select v-model="runtimeConfig.level" class="mt-1" :options="runtimeLevelOptions" />
-        </label>
-        <label class="text-xs text-ink dark:text-ink-muted">
-          {{ t('admin.ops.systemLogs.stacktraceThreshold') }}
-          <Select v-model="runtimeConfig.stacktrace_level" class="mt-1" :options="stacktraceLevelOptions" />
-        </label>
-        <label class="text-xs text-ink dark:text-ink-muted">
-          {{ t('admin.ops.systemLogs.samplingInitial') }}
-          <input v-model.number="runtimeConfig.sampling_initial" type="number" min="1" class="input mt-1" />
-        </label>
-        <label class="text-xs text-ink dark:text-ink-muted">
-          {{ t('admin.ops.systemLogs.samplingThereafter') }}
-          <input v-model.number="runtimeConfig.sampling_thereafter" type="number" min="1" class="input mt-1" />
-        </label>
-        <label class="text-xs text-ink dark:text-ink-muted">
-          {{ t('admin.ops.systemLogs.retentionDays') }}
-          <LogRetentionSelect v-model="runtimeConfig.retention_days" :label="t('admin.ops.systemLogs.retentionDays')" class="mt-1" />
-          <span class="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.retentionDaysHint') }}</span>
-        </label>
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.requestRetentionDays') }}
-          <LogRetentionSelect v-model="runtimeConfig.request_retention_days" :label="t('admin.ops.systemLogs.requestRetentionDays')" allow-forever class="mt-1" />
-          <span class="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.requestRetentionDaysHint') }}</span>
-        </label>
-        <div class="md:col-span-2 xl:col-span-6">
-          <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <label class="inline-flex items-center gap-2 text-xs text-ink dark:text-ink-muted">
-                <input v-model="runtimeConfig.caller" type="checkbox" />
-                {{ t('admin.ops.systemLogs.caller') }}
-              </label>
-              <label class="inline-flex items-center gap-2 text-xs text-ink dark:text-ink-muted">
-                <input v-model="runtimeConfig.enable_sampling" type="checkbox" />
-                {{ t('admin.ops.systemLogs.sampling') }}
-              </label>
-              <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                <input v-model="runtimeConfig.persist_access_logs" type="checkbox" />
-                {{ t('admin.ops.systemLogs.persistAccessLogs') }}
-              </label>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 lg:justify-end">
-              <button type="button" class="btn btn-primary btn-sm" :disabled="runtimeSaving || runtimeLoading || !runtimeConfigLoaded" @click="saveRuntimeConfig">
-                {{ runtimeSaving ? t('common.saving') : t('admin.ops.systemLogs.saveAndApply') }}
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" :disabled="runtimeSaving" @click="resetRuntimeConfig">
-                {{ t('admin.ops.systemLogs.resetDefaults') }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.persistAccessLogsHint') }}</p>
-      <p v-if="health.last_error" class="mt-2 text-xs text-red-600 dark:text-red-400">{{ t('admin.ops.systemLogs.latestWriteError') }} {{ health.last_error }}</p>
-    </div>
-
-    <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-5">
+    <form id="system-log-query" class="query-controls mb-4 grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3 xl:grid-cols-5" @submit.prevent="applyFilters">
       <label class="text-xs text-ink dark:text-ink-muted">
         {{ t('admin.ops.systemLogs.timeRange') }}
-        <Select v-model="filters.time_range" class="mt-1" :options="timeRangeOptions" />
-      </label>
-      <label class="text-xs text-ink dark:text-ink-muted">
-        {{ t('admin.ops.systemLogs.startTime') }}
-        <input v-model="filters.start_time" type="datetime-local" class="input mt-1" />
-      </label>
-      <label class="text-xs text-ink dark:text-ink-muted">
-        {{ t('admin.ops.systemLogs.endTime') }}
-        <input v-model="filters.end_time" type="datetime-local" class="input mt-1" />
+        <Select v-model="filters.time_range" class="mt-1" :options="timeRangeOptions" :aria-label="t('admin.ops.systemLogs.timeRange')" />
       </label>
       <label class="text-xs text-ink dark:text-ink-muted">
         {{ t('admin.ops.systemLogs.level') }}
-        <Select v-model="filters.level" class="mt-1" :options="filterLevelOptions" />
+        <Select v-model="filters.level" class="mt-1" :options="filterLevelOptions" :aria-label="t('admin.ops.systemLogs.level')" />
+      </label>
+      <label class="col-span-2 text-xs text-ink dark:text-ink-muted md:col-span-1">
+        {{ t('admin.ops.systemLogs.keyword') }}
+        <input v-model="filters.q" type="search" class="input mt-1" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" />
       </label>
       <label class="text-xs text-ink dark:text-ink-muted">
         {{ t('admin.ops.systemLogs.component') }}
@@ -525,20 +470,24 @@ onMounted(async () => {
         {{ t('admin.ops.systemLogs.model') }}
         <input v-model="filters.model" type="text" class="input mt-1" />
       </label>
-      <label class="text-xs text-ink dark:text-ink-muted">
-        {{ t('admin.ops.systemLogs.keyword') }}
-        <input v-model="filters.q" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" />
+      <label class="col-span-2 text-xs text-ink dark:text-ink-muted md:col-span-1">
+        {{ t('admin.ops.systemLogs.startTime') }}
+        <input v-model="filters.start_time" type="datetime-local" class="input mt-1" />
       </label>
+      <label class="col-span-2 text-xs text-ink dark:text-ink-muted md:col-span-1">
+        {{ t('admin.ops.systemLogs.endTime') }}
+        <input v-model="filters.end_time" type="datetime-local" class="input mt-1" />
+      </label>
+    </form>
+
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      <button type="submit" form="system-log-query" class="btn btn-primary btn-sm">{{ t('admin.ops.systemLogs.search') }}</button>
+      <button type="button" class="btn btn-ghost btn-sm" @click="resetFilters">{{ t('common.reset') }}</button>
+      <button type="button" class="btn btn-ghost ml-auto text-danger" :disabled="actionPending" @click="requestConfirmation('cleanup')">{{ t('admin.ops.systemLogs.cleanCurrentFilters') }}</button>
+      <button type="button" class="btn btn-ghost btn-sm" @click="fetchHealth">{{ t('admin.ops.systemLogs.refreshHealth') }}</button>
     </div>
 
-    <div class="mb-3 flex flex-wrap gap-2">
-      <button type="button" class="btn btn-primary btn-sm" @click="applyFilters">{{ t('admin.ops.systemLogs.search') }}</button>
-      <button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">{{ t('common.reset') }}</button>
-      <button type="button" class="btn btn-danger btn-sm" @click="cleanupCurrentFilter">{{ t('admin.ops.systemLogs.cleanCurrentFilters') }}</button>
-      <button type="button" class="btn btn-secondary btn-sm" @click="fetchHealth">{{ t('admin.ops.systemLogs.refreshHealth') }}</button>
-    </div>
-
-    <div class="overflow-hidden rounded-xl border border-line dark:border-line">
+    <div class="min-w-0 overflow-hidden">
       <div v-if="loading" class="px-4 py-8 text-center text-sm text-ink-muted">{{ t('common.loading') }}</div>
       <div v-else-if="!hasData" class="px-4 py-8 text-center text-sm text-ink-muted">{{ t('admin.ops.systemLogs.empty') }}</div>
       <div
@@ -548,9 +497,9 @@ onMounted(async () => {
         :aria-label="t('admin.ops.systemLogs.title')"
         tabindex="0"
       >
-        <table class="w-full min-w-[760px] table-fixed divide-y divide-line dark:divide-line">
+        <table class="system-log-table w-full min-w-[760px] table-fixed divide-y divide-line dark:divide-line">
           <caption class="sr-only">{{ t('admin.ops.systemLogs.title') }}</caption>
-          <thead class="bg-surface-muted dark:bg-canvas">
+          <thead class="text-ink-muted">
             <tr>
               <th class="w-[170px] px-3 py-2 text-left text-[11px] font-semibold text-ink-muted">{{ t('admin.ops.systemLogs.time') }}</th>
               <th class="w-[160px] px-3 py-2 text-left text-[11px] font-semibold text-ink-muted">{{ t('admin.ops.systemLogs.host') }}</th>
@@ -560,16 +509,19 @@ onMounted(async () => {
           </thead>
           <tbody class="divide-y divide-line dark:divide-line">
             <tr v-for="row in logs" :key="row.id" class="align-top">
-              <td class="px-3 py-2 text-xs text-ink dark:text-ink-muted">{{ formatTime(row.created_at) }}</td>
+              <td class="px-3 py-2 text-xs tabular-nums text-ink dark:text-ink-muted"><span class="log-field-label">{{ t('admin.ops.systemLogs.time') }}</span>{{ formatTime(row.created_at) }}</td>
               <td class="px-3 py-2 text-xs text-ink dark:text-ink-muted">
-                <span class="block truncate" :title="row.host || '-'">{{ row.host || '-' }}</span>
+                <span class="log-field-label">{{ t('admin.ops.systemLogs.host') }}</span>
+                <span class="log-host block truncate" :title="row.host || '-'">{{ row.host || '-' }}</span>
               </td>
               <td class="px-3 py-2 text-xs">
+                <span class="log-field-label">{{ t('admin.ops.systemLogs.level') }}</span>
                 <span class="inline-flex rounded-full px-2 py-0.5 font-semibold" :class="levelBadgeClass(row.level)">
                   {{ row.level }}
                 </span>
               </td>
               <td class="whitespace-normal px-3 py-2 text-xs text-ink [overflow-wrap:anywhere] dark:text-ink-muted">
+                <span class="log-field-label">{{ t('admin.ops.systemLogs.logDetails') }}</span>
                 {{ formatSystemLogDetail(row) }}
               </td>
             </tr>
@@ -584,5 +536,100 @@ onMounted(async () => {
         @update:page-size="onPageSizeChange"
       />
     </div>
+    <div class="mt-6 border-t border-line pt-5">
+      <div class="mb-2 flex items-center justify-between">
+        <div class="text-xs font-semibold text-ink dark:text-gray-200">{{ t('admin.ops.systemLogs.runtimeConfig') }}</div>
+        <span v-if="runtimeLoading" class="text-xs text-ink-muted">{{ t('common.loading') }}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-x-4 gap-y-3 xl:grid-cols-6">
+        <label class="text-xs text-ink dark:text-ink-muted">
+          {{ t('admin.ops.systemLogs.level') }}
+          <Select v-model="runtimeConfig.level" class="mt-1" :options="runtimeLevelOptions" :aria-label="t('admin.ops.systemLogs.level')" />
+        </label>
+        <label class="text-xs text-ink dark:text-ink-muted">
+          {{ t('admin.ops.systemLogs.stacktraceThreshold') }}
+          <Select v-model="runtimeConfig.stacktrace_level" class="mt-1" :options="stacktraceLevelOptions" :aria-label="t('admin.ops.systemLogs.stacktraceThreshold')" />
+        </label>
+        <label class="text-xs text-ink dark:text-ink-muted">
+          {{ t('admin.ops.systemLogs.samplingInitial') }}
+          <input v-model.number="runtimeConfig.sampling_initial" type="number" min="1" class="input mt-1" />
+        </label>
+        <label class="text-xs text-ink dark:text-ink-muted">
+          {{ t('admin.ops.systemLogs.samplingThereafter') }}
+          <input v-model.number="runtimeConfig.sampling_thereafter" type="number" min="1" class="input mt-1" />
+        </label>
+        <label class="text-xs text-ink dark:text-ink-muted">
+          {{ t('admin.ops.systemLogs.retentionDays') }}
+          <LogRetentionSelect v-model="runtimeConfig.retention_days" :label="t('admin.ops.systemLogs.retentionDays')" class="mt-1" />
+          <span class="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.retentionDaysHint') }}</span>
+        </label>
+        <label class="text-xs text-gray-600 dark:text-gray-300">
+          {{ t('admin.ops.systemLogs.requestRetentionDays') }}
+          <LogRetentionSelect v-model="runtimeConfig.request_retention_days" :label="t('admin.ops.systemLogs.requestRetentionDays')" allow-forever class="mt-1" />
+          <span class="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.requestRetentionDaysHint') }}</span>
+        </label>
+        <div class="col-span-2 xl:col-span-6">
+          <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <label class="inline-flex items-center gap-2 text-xs text-ink dark:text-ink-muted">
+                <input v-model="runtimeConfig.caller" type="checkbox" />
+                {{ t('admin.ops.systemLogs.caller') }}
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs text-ink dark:text-ink-muted">
+                <input v-model="runtimeConfig.enable_sampling" type="checkbox" />
+                {{ t('admin.ops.systemLogs.sampling') }}
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                <input v-model="runtimeConfig.persist_access_logs" type="checkbox" />
+                {{ t('admin.ops.systemLogs.persistAccessLogs') }}
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 lg:justify-end">
+              <button type="button" class="btn btn-primary btn-sm" :disabled="runtimeSaving || runtimeLoading || !runtimeConfigLoaded" @click="saveRuntimeConfig">
+                {{ runtimeSaving ? t('common.saving') : t('admin.ops.systemLogs.saveAndApply') }}
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="actionPending" @click="requestConfirmation('reset')">
+                {{ t('admin.ops.systemLogs.resetDefaults') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.persistAccessLogsHint') }}</p>
+      <p v-if="health.last_error" class="mt-2 text-xs text-red-600 dark:text-red-400">{{ t('admin.ops.systemLogs.latestWriteError') }} {{ health.last_error }}</p>
+    </div>
+
+    <ConfirmDialog
+      :show="!!confirming"
+      :title="t(confirming === 'cleanup' ? 'admin.ops.systemLogs.cleanCurrentFilters' : 'admin.ops.systemLogs.resetDefaults')"
+      :message="t(confirming === 'cleanup' ? 'admin.ops.systemLogs.cleanupConfirm' : 'admin.ops.systemLogs.resetRuntimeConfigConfirm')"
+      :pending="actionPending"
+      danger
+      @confirm="confirmAction"
+      @cancel="cancelConfirmation"
+    />
   </section>
 </template>
+
+<style scoped>
+.system-log-workspace .grid > label { min-width: 0; }
+.system-log-workspace input { min-width: 0; max-width: 100%; }
+.log-field-label { display: none; }
+@media (max-width: 767px) {
+  .system-log-table,
+  .system-log-table tbody { display: block; min-width: 0; }
+  .system-log-table thead { display: none; }
+  .system-log-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 16px;
+    padding-block: 16px;
+  }
+  .system-log-table td { min-width: 0; padding: 0; overflow-wrap: anywhere; }
+  .system-log-table td:nth-child(2),
+  .system-log-table td:last-child { grid-column: 1 / -1; }
+  .system-log-table td:nth-child(3) { grid-column: 2; grid-row: 1; }
+  .system-log-table .log-host { white-space: normal; }
+  .log-field-label { display: block; margin-bottom: 4px; color: var(--av-color-text-muted); font-size: 11px; }
+}
+</style>

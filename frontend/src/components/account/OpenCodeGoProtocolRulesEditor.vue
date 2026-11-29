@@ -1,10 +1,10 @@
 <template>
   <div>
-    <div class="mb-2 flex items-center justify-between gap-2">
-      <label class="input-label mb-0">{{ t('admin.accounts.opencodeGo.protocolRules.title') }}</label>
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="input-label mb-0">{{ t('admin.accounts.opencodeGo.protocolRules.title') }}</div>
       <button
         type="button"
-        class="text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400"
+        class="btn btn-ghost"
         @click="restoreDefaults"
       >
         {{ t('admin.accounts.opencodeGo.protocolRules.restoreDefaults') }}
@@ -13,27 +13,26 @@
     <p class="input-hint mb-2">{{ t('admin.accounts.opencodeGo.protocolRules.hint') }}</p>
     <div v-if="rows.length > 0" class="mb-2 space-y-2">
       <div v-for="(row, index) in rows" :key="getRowKey(row)">
-        <div class="flex items-center gap-2">
+        <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_auto]">
           <input
             v-model="row.pattern"
             type="text"
-            class="input flex-1 font-mono text-sm"
+            class="input min-w-0 font-mono text-sm"
+            :aria-label="t('admin.accounts.opencodeGo.protocolRules.patternPlaceholder')"
             :placeholder="t('admin.accounts.opencodeGo.protocolRules.patternPlaceholder')"
             :data-testid="`opencode-go-protocol-pattern-${index}`"
           />
-          <select
-            :value="row.protocol"
-            class="input w-44 shrink-0"
+          <Select
+            :model-value="row.protocol"
+            :options="protocolSelectOptions"
+            class="col-start-1 row-start-2 min-w-0 sm:col-start-auto sm:row-start-auto"
+            :aria-label="t('admin.accounts.cnProviders.apiProtocol.title')"
             :data-testid="`opencode-go-protocol-select-${index}`"
-            @change="setPrimaryProtocol(row, ($event.target as HTMLSelectElement).value as CnNativeApiProtocol)"
-          >
-            <option v-for="option in protocolOptions" :key="option.value" :value="option.value">
-              {{ t(`admin.accounts.cnProviders.apiProtocol.${option.labelKey}`) }}
-            </option>
-          </select>
+            @update:model-value="setPrimaryProtocol(row, $event as CnNativeApiProtocol)"
+          />
           <button
             type="button"
-            class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+            class="btn btn-ghost btn-icon col-start-2 row-span-2 row-start-1 sm:col-start-auto sm:row-span-1 sm:row-start-auto text-danger"
             :aria-label="t('admin.accounts.opencodeGo.protocolRules.remove')"
             @click="removeRow(index)"
           >
@@ -50,10 +49,7 @@
             v-for="option in protocolOptions.filter(item => item.value !== row.protocol)"
             :key="option.value"
             type="button"
-            class="rounded-full border px-2 py-0.5 transition-colors"
-            :class="hasExtraProtocol(row, option.value)
-              ? 'border-primary-300 bg-primary-50 text-primary-700 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-              : 'border-gray-200 text-gray-500 hover:border-gray-300 dark:border-dark-600 dark:text-gray-400 dark:hover:border-dark-500'"
+            class="btn btn-ghost"
             :aria-pressed="hasExtraProtocol(row, option.value)"
             :data-testid="`opencode-go-protocol-extra-${index}-${option.value}`"
             @click="toggleExtraProtocol(row, option.value)"
@@ -64,15 +60,15 @@
       </div>
     </div>
     <div
-      class="mb-2 flex items-center gap-2 rounded-lg border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:border-dark-600 dark:bg-dark-800/60 dark:text-gray-400"
+      class="mb-2 flex items-start gap-3 border-l-2 border-line px-3 py-2 text-xs leading-5 text-ink-muted"
       data-testid="opencode-go-protocol-fallback"
     >
-      <span class="flex-1 font-mono">*</span>
+      <span class="shrink-0 font-mono">*</span>
       <span>{{ t(`admin.accounts.opencodeGo.protocolRules.${hasModelCatalog ? 'catalogFallback' : 'fallback'}`) }}</span>
     </div>
     <button
       type="button"
-      class="w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
+      class="btn btn-ghost btn-sm"
       data-testid="opencode-go-protocol-add-rule"
       @click="addRow"
     >
@@ -85,6 +81,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import Select from '@/components/common/Select.vue'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 import {
   cloneOpenCodeGoProtocolRules,
@@ -139,6 +136,10 @@ const protocolOptions = computed(() => {
 })
 
 const hasModelCatalog = computed(() => providerHasModelCatalog(props.platform))
+const protocolSelectOptions = computed(() => protocolOptions.value.map(option => ({
+  value: option.value,
+  label: t(`admin.accounts.cnProviders.apiProtocol.${option.labelKey}`),
+})))
 
 // 规则的协议集合：首选协议 + 也支持的协议；入站协议在集合中时同协议直通。
 const hasExtraProtocol = (row: OpenCodeGoProtocolRule, protocol: CnNativeApiProtocol) =>

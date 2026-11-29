@@ -2,9 +2,11 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
 import UsageFilters from '../UsageFilters.vue'
+import Select from '@/components/common/Select.vue'
 
 // --- i18n messages (only what UsageFilters needs) ---
 const messages: Record<string, string> = {
+  'common.clear': 'Clear',
   'admin.usage.userDeletedBadge': 'deleted',
   'admin.usage.userFilter': 'User',
   'admin.usage.searchUserPlaceholder': 'Search user...',
@@ -168,6 +170,9 @@ describe('UsageFilters — user search dropdown', () => {
     // active user's button does NOT show the badge text
     const activeButton = buttons[activeIdx]
     expect(activeButton.text()).not.toContain('deleted')
+    expect(activeButton.classes()).toContain('workspace-option')
+    expect(wrapper.get('.workspace-options').classes()).not.toContain('shadow-lg')
+    expect(input.attributes('aria-label')).toBe('User')
 
     // --- (c) Selection: clicking active user button sets filters.user_id ---
     await activeButton.trigger('click')
@@ -182,6 +187,32 @@ describe('UsageFilters — user search dropdown', () => {
     // Also confirm user_id was set by checking the emitted change came through
     // (the component uses toRef so modelValue is mutated in place and 'change' is emitted)
     expect(wrapper.props('modelValue').user_id).toBe(1)
+  })
+
+  it.each([
+    { label: 'API Key', key: 'api_key_id', result: { id: 8, name: 'long-key-name' }, index: 1 },
+    { label: 'Account', key: 'account_id', result: { id: 9, name: 'long-account-name' }, index: 2 },
+  ])('selects and clears $label through the flat search menu', async ({ label, key, result, index }) => {
+    mockSearchApiKeys.mockResolvedValue([result])
+    mockAccountsList.mockResolvedValue({ items: [result] })
+    const wrapper = mountFilters()
+    const input = wrapper.findAll('input[type="text"]')[index]
+    expect(input.attributes('aria-label')).toBe(label)
+    await input.trigger('focus')
+    await input.setValue('long')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    const option = wrapper.get('.workspace-option')
+    expect(option.text()).toContain(result.name)
+    expect(option.get('span').classes()).toContain('break-all')
+    await option.trigger('click')
+    expect(wrapper.props('modelValue')[key]).toBe(result.id)
+    const clearButton = wrapper.get(`button[aria-label="Clear ${label}"]`)
+    expect(clearButton.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon']))
+    await clearButton.trigger('click')
+    expect(wrapper.props('modelValue')[key]).toBeUndefined()
+    expect((input.element as HTMLInputElement).value).toBe('')
+    wrapper.unmount()
   })
 
   it('keeps results from the latest user search when responses arrive out of order', async () => {
@@ -265,6 +296,29 @@ describe('UsageFilters — model options come from prop (no dup request)', () =>
 })
 
 describe('UsageFilters — native compaction filter', () => {
+  it.each(['usage', 'errors', 'ranking'] as const)('shows all choices for missing %s filters without mutating query state', async (mode) => {
+    const filters: Record<string, unknown> = { start_date: '', end_date: '' }
+    const wrapper = mount(UsageFilters, {
+      props: { modelValue: filters, mode, exporting: false, startDate: '', endDate: '', modelOptions: [] },
+      global: { stubs: { Teleport: true } },
+    })
+    await flushPromises()
+    const selects = wrapper.findAllComponents(Select)
+    expect(selects.length).toBeGreaterThan(0)
+    for (const select of selects) {
+      expect(select.props('modelValue')).toBeNull()
+      expect(select.get('.select-value').text()).toBe(select.props('options')[0].label)
+    }
+    expect(filters).toEqual({ start_date: '', end_date: '' })
+    const first = selects[0]
+    first.vm.$emit('update:modelValue', 'test-model')
+    first.vm.$emit('change')
+    await wrapper.vm.$nextTick()
+    expect(filters.model).toBe('test-model')
+    expect(wrapper.emitted('change')).toBeTruthy()
+    wrapper.unmount()
+  })
+
   it('offers only All/Compaction and emits the independent boolean filter', async () => {
     const SelectStub = {
       name: 'Select',

@@ -1,51 +1,49 @@
 <template>
-  <div class="group/usage relative text-sm">
+  <div class="text-sm tabular-nums">
     <div class="flex items-center gap-1.5">
       <span class="text-ink-muted dark:text-ink-muted">{{ t('admin.users.today') }}:</span>
       <span class="font-medium text-ink-strong dark:text-white">${{ today.toFixed(4) }}</span>
-      <Icon
+      <HelpTooltip
         v-if="hasBreakdown"
-        name="infoCircle"
-        size="xs"
-        class="text-ink-muted dark:text-ink-muted"
-      />
+        :content="t('admin.users.platformBreakdown')"
+        width-class="w-80"
+        class="!ml-0"
+      >
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2 text-xs text-ink-muted">
+          <span>{{ t('admin.users.platformBreakdown') }}</span>
+          <span>{{ t('admin.users.today') }} / {{ t('admin.users.total') }}</span>
+        </div>
+        <dl class="space-y-2 tabular-nums">
+          <div
+            v-for="item in sortedBreakdown"
+            :key="item.platform"
+            class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
+            :class="{ 'text-ink-muted': item.isOther }"
+          >
+            <dt class="min-w-0 break-words capitalize">
+              {{ item.isOther ? t('admin.users.platformOther') : platformLabel(item.platform) }}
+            </dt>
+            <dd class="ml-auto break-all text-right">
+              ${{ item.today_actual_cost.toFixed(4) }}
+              <span class="mx-1 text-ink-muted">/</span>
+              ${{ item.total_actual_cost.toFixed(4) }}
+            </dd>
+          </div>
+        </dl>
+      </HelpTooltip>
     </div>
     <div class="mt-0.5 flex items-center gap-1.5">
       <span class="text-ink-muted dark:text-ink-muted">{{ t('admin.users.total') }}:</span>
       <span class="font-medium text-ink-strong dark:text-white">${{ total.toFixed(4) }}</span>
     </div>
 
-    <div
-      v-if="hasBreakdown"
-      class="pointer-events-none absolute left-full top-0 z-50 ml-2 min-w-[220px] whitespace-nowrap rounded-md bg-gray-900 px-3 py-2 text-xs text-white opacity-0 shadow-xl transition-opacity duration-100 group-hover/usage:opacity-100 dark:bg-line-strong"
-    >
-      <div class="mb-1.5 flex items-center justify-between gap-3 border-b border-white/10 pb-1 text-[11px] opacity-80">
-        <span>{{ t('admin.users.platformBreakdown') }}</span>
-        <span class="font-mono">{{ t('admin.users.today') }} / {{ t('admin.users.total') }}</span>
-      </div>
-      <div
-        v-for="item in sortedBreakdown"
-        :key="item.platform"
-        class="flex items-center justify-between gap-3 py-0.5"
-        :class="{ 'opacity-70 italic': item.isOther }"
-      >
-        <span class="capitalize">
-          {{ item.isOther ? t('admin.users.platformOther') : platformLabel(item.platform) }}
-        </span>
-        <span class="font-mono">
-          ${{ item.today_actual_cost.toFixed(4) }}
-          <span class="opacity-50">/</span>
-          ${{ item.total_actual_cost.toFixed(4) }}
-        </span>
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/icons/Icon.vue'
+import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import type { PlatformUsage } from '@/api/admin/dashboard'
 
 const props = defineProps<{

@@ -12,14 +12,14 @@
           <span v-if="loading" class="text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</span>
           <span v-else-if="loadError" class="text-red-600 dark:text-red-400">
             {{ t('admin.settings.registration.emailBlacklist.loadFailed') }}
-            <button type="button" class="ml-2 underline" @click="load">{{ t('admin.settings.registration.emailBlacklist.retry') }}</button>
+            <button type="button" class="btn btn-ghost ml-2" @click="load">{{ t('admin.settings.registration.emailBlacklist.retry') }}</button>
           </span>
           <span v-else class="text-gray-700 dark:text-gray-300">
             {{ t('admin.settings.registration.emailBlacklist.count', { count: formatCount(savedEmails.length) }) }}
           </span>
         </p>
       </div>
-      <div class="flex shrink-0 gap-2">
+      <div class="flex shrink-0 flex-wrap gap-2">
         <button
           type="button"
           class="btn btn-secondary btn-sm"
@@ -119,6 +119,7 @@
                 type="search"
                 class="input w-full text-sm sm:w-64"
                 :placeholder="t('admin.settings.registration.emailBlacklist.searchPlaceholder')"
+                :aria-label="t('admin.settings.registration.emailBlacklist.searchPlaceholder')"
                 data-testid="email-blacklist-search"
               />
               <button
@@ -133,7 +134,7 @@
             </div>
           </div>
 
-          <div class="mt-2 max-h-80 overflow-y-auto rounded-lg border border-gray-200 dark:border-dark-600">
+          <div tabindex="0" role="region" :aria-label="t('admin.settings.registration.emailBlacklist.listLabel', { count: formatCount(draft.length) })" class="blacklist-scroll mt-2 max-h-80 overflow-y-auto overscroll-contain border-y border-line">
             <p v-if="draft.length === 0" class="p-4 text-sm text-gray-500 dark:text-gray-400">
               {{ t('admin.settings.registration.emailBlacklist.empty') }}
             </p>
@@ -144,10 +145,10 @@
               <li
                 v-for="email in visible"
                 :key="email"
-                class="flex items-center justify-between gap-3 px-3 py-1.5"
+                class="flex items-center justify-between gap-3 py-1.5"
                 data-testid="email-blacklist-row"
               >
-                <span class="min-w-0 truncate font-mono text-sm text-gray-800 dark:text-gray-200" :title="email">
+                <span class="min-w-0 break-all font-mono text-sm text-ink" :title="email">
                   {{ email }}
                   <span
                     v-if="!savedSet.has(email)"
@@ -158,9 +159,9 @@
                 </span>
                 <button
                   type="button"
-                  class="shrink-0 rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-dark-700 dark:hover:text-red-400"
+                  class="btn btn-ghost btn-icon shrink-0 text-danger"
                   :title="t('admin.settings.registration.emailBlacklist.remove')"
-                  :aria-label="t('admin.settings.registration.emailBlacklist.remove')"
+                  :aria-label="`${t('admin.settings.registration.emailBlacklist.remove')}: ${email}`"
                   @click="removeEmail(email)"
                 >
                   <Icon name="x" size="sm" />
@@ -223,12 +224,14 @@
           {{ t('admin.settings.registration.emailBlacklist.disableMessage', { count: formatCount(matchedUsers.length) }) }}
         </p>
         <ul
-          class="max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 dark:divide-dark-700 dark:border-dark-600"
+          class="blacklist-scroll max-h-72 divide-y divide-line overflow-y-auto overscroll-contain border-y border-line"
+          tabindex="0"
+          :aria-label="t('admin.settings.registration.emailBlacklist.disableTitle')"
           data-testid="email-blacklist-matched-users"
         >
-          <li v-for="user in matchedUsers" :key="user.id" class="flex items-center justify-between gap-3 px-3 py-1.5 text-sm">
-            <span class="min-w-0 truncate font-mono text-gray-800 dark:text-gray-200" :title="user.email">{{ user.email }}</span>
-            <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">
+          <li v-for="user in matchedUsers" :key="user.id" class="grid gap-1 py-3 text-sm sm:grid-cols-2 sm:gap-3">
+            <span class="min-w-0 break-all font-mono text-ink" :title="user.email">{{ user.email }}</span>
+            <span class="min-w-0 break-words text-xs text-ink-muted sm:text-right">
               <template v-if="user.username">{{ user.username }} · </template>#{{ user.id }}
             </span>
           </li>
@@ -451,3 +454,10 @@ async function disableMatchedUsers() {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.blacklist-scroll:focus-visible {
+  outline: 2px solid var(--av-color-focus-ring);
+  outline-offset: -2px;
+}
+</style>

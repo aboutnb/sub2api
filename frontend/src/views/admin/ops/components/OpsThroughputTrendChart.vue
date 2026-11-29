@@ -9,6 +9,7 @@ import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { formatNumber } from '@/utils/format'
 import { useChartTheme } from '@/composables/useChartTheme'
 
@@ -97,12 +98,13 @@ const options = computed(() => {
   return {
     responsive: true,
     maintainAspectRatio: false,
+    animation: false as const,
     interaction: { intersect: false, mode: 'index' as const },
     plugins: {
       legend: {
         position: 'top' as const,
         align: 'end' as const,
-        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 10 } }
+        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 12 } }
       },
       tooltip: {
         backgroundColor: chartTheme.value.tooltipBackground,
@@ -133,7 +135,8 @@ const options = computed(() => {
         grid: { display: false },
         ticks: {
           color: c.text,
-          font: { size: 10 },
+          font: { size: 12 },
+          maxRotation: 0,
           maxTicksLimit: 8,
           autoSkip: true,
           autoSkipPadding: 10
@@ -144,14 +147,14 @@ const options = computed(() => {
         display: true,
         position: 'left' as const,
         grid: { color: c.grid, borderDash: [4, 4] },
-        ticks: { color: c.text, font: { size: 10 } }
+        ticks: { color: c.text, font: { size: 12 } }
       },
       y1: {
         type: 'linear' as const,
         display: true,
         position: 'right' as const,
         grid: { display: false },
-        ticks: { color: c.green, font: { size: 10 } }
+        ticks: { color: c.green, font: { size: 12 } }
       }
     }
   }
@@ -174,28 +177,26 @@ function downloadChart() {
 </script>
 
 <template>
-  <div class="flex h-full min-w-0 flex-col rounded-2xl border-2 border-line bg-white p-6 shadow-card dark:border-line dark:bg-surface">
+  <div class="flex h-full min-w-0 flex-col rounded-xl bg-surface p-4 sm:p-5">
     <div
       data-testid="throughput-chart-header"
       class="mb-4 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
     >
-      <h3 class="flex min-w-0 items-center gap-2 text-sm font-bold text-ink-strong dark:text-white">
-        <svg class="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-        </svg>
-        {{ t('admin.ops.throughputTrend') }}
+      <h3 class="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink-strong">
+        <Icon name="trendingUp" size="sm" class="shrink-0 text-primary-500" aria-hidden="true" />
+        <span class="min-w-0 break-words">{{ t('admin.ops.throughputTrend') }}</span>
         <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.throughputTrend')" />
       </h3>
       <div
         data-testid="throughput-chart-toolbar"
         class="flex w-full min-w-0 flex-wrap items-center gap-2 text-xs text-ink-muted dark:text-ink-muted sm:w-auto sm:justify-end"
       >
-        <span class="flex shrink-0 items-center gap-1"><span class="h-2 w-2 rounded-full bg-blue-500"></span>QPS</span>
-        <span class="flex shrink-0 items-center gap-1"><span class="h-2 w-2 rounded-full bg-green-500"></span>{{ t('admin.ops.tpsK') }}</span>
+        <span class="flex shrink-0 items-center gap-1"><span data-testid="qps-legend-dot" class="h-2 w-2 rounded-full" :style="{ backgroundColor: colors.blue }" aria-hidden="true"></span>QPS</span>
+        <span class="flex shrink-0 items-center gap-1"><span data-testid="tps-legend-dot" class="h-2 w-2 rounded-full" :style="{ backgroundColor: colors.green }" aria-hidden="true"></span>{{ t('admin.ops.tpsK') }}</span>
         <template v-if="!props.fullscreen">
           <button
             type="button"
-            class="inline-flex shrink-0 items-center rounded-lg border border-line bg-white px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted disabled:opacity-50 dark:border-line dark:bg-canvas dark:text-ink-muted dark:hover:bg-dark-800"
+            class="btn btn-ghost btn-sm shrink-0"
             :disabled="state !== 'ready'"
             :title="t('admin.ops.requestDetails.title')"
             @click="emit('openDetails')"
@@ -204,7 +205,7 @@ function downloadChart() {
           </button>
           <button
             type="button"
-            class="inline-flex shrink-0 items-center rounded-lg border border-line bg-white px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted disabled:opacity-50 dark:border-line dark:bg-canvas dark:text-ink-muted dark:hover:bg-dark-800"
+            class="btn btn-ghost btn-sm shrink-0"
             :disabled="state !== 'ready'"
             :title="t('admin.ops.charts.resetZoomHint')"
             @click="resetZoom"
@@ -213,7 +214,7 @@ function downloadChart() {
           </button>
           <button
             type="button"
-            class="inline-flex shrink-0 items-center rounded-lg border border-line bg-white px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted disabled:opacity-50 dark:border-line dark:bg-canvas dark:text-ink-muted dark:hover:bg-dark-800"
+            class="btn btn-ghost btn-sm shrink-0"
             :disabled="state !== 'ready'"
             :title="t('admin.ops.charts.downloadChartHint')"
             @click="downloadChart"
@@ -230,11 +231,11 @@ function downloadChart() {
         v-for="g in props.topGroups"
         :key="g.group_id"
         type="button"
-        class="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted dark:border-line dark:bg-canvas dark:text-gray-200 dark:hover:bg-dark-800"
+        class="btn btn-ghost btn-sm max-w-full gap-2 bg-surface-muted"
         @click="emit('selectGroup', g.group_id)"
       >
-        <span class="max-w-[180px] truncate">{{ g.group_name || `#${g.group_id}` }}</span>
-        <span class="text-ink-muted dark:text-ink-muted">{{ formatNumber(g.request_count) }}</span>
+        <span class="min-w-0 whitespace-normal break-all text-left">{{ g.group_name || `#${g.group_id}` }}</span>
+        <span class="shrink-0 tabular-nums text-ink-muted">{{ formatNumber(g.request_count) }}</span>
       </button>
     </div>
 
@@ -243,11 +244,11 @@ function downloadChart() {
         v-for="p in props.byPlatform"
         :key="p.platform"
         type="button"
-        class="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted dark:border-line dark:bg-canvas dark:text-gray-200 dark:hover:bg-dark-800"
+        class="btn btn-ghost btn-sm max-w-full gap-2 bg-surface-muted"
         @click="emit('selectPlatform', p.platform)"
       >
-        <span class="uppercase">{{ p.platform }}</span>
-        <span class="text-ink-muted dark:text-ink-muted">{{ formatNumber(p.request_count) }}</span>
+        <span class="min-w-0 whitespace-normal break-all text-left uppercase">{{ p.platform }}</span>
+        <span class="shrink-0 tabular-nums text-ink-muted">{{ formatNumber(p.request_count) }}</span>
       </button>
     </div>
 

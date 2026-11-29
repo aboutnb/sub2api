@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import TimePricingSection from '../TimePricingSection.vue'
-import { createDefaultTimePricingForm } from '../types'
+import { apiTimePricingToForm, createDefaultTimePricingForm, formTimePricingToAPI, validateTimePricing, type TimePricingFormEntry } from '../types'
 
 vi.mock('vue-i18n', async importOriginal => ({
   ...await importOriginal<typeof import('vue-i18n')>(),
@@ -16,6 +16,63 @@ const SelectStub = {
 }
 
 describe('TimePricingSection', () => {
+  it('creates complementary peak/off-peak periods only after explicit apply, preserving scope', async () => {
+    const value = { ...createDefaultTimePricingForm(), timezone: 'Europe/London', weekdays_only: true }
+    const wrapper = mount(TimePricingSection, {
+      props: { modelValue: value }, global: { stubs: { Select: SelectStub, Icon: true } },
+    })
+    await wrapper.get('[data-testid="peak-valley-setup"]').trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    await wrapper.get('[data-testid="peak-valley-start"]').setValue('22:00')
+    await wrapper.get('[data-testid="peak-valley-end"]').setValue('02:00')
+    await wrapper.get('[data-testid="peak-valley-peak"]').setValue('1.50')
+    await wrapper.get('[data-testid="peak-valley-valley"]').setValue('0.60')
+    await wrapper.get('[data-testid="apply-peak-valley"]').trigger('click')
+    const result = wrapper.emitted('update:modelValue')![0][0] as TimePricingFormEntry
+    expect(result).toEqual({ ...value, periods: [
+      { start_time: '22:00:00', end_time: '02:00:00', multiplier: '1.50' },
+      { start_time: '02:00:00', end_time: '22:00:00', multiplier: '0.60' },
+    ] })
+    expect(validateTimePricing(result, key => key)).toBeNull()
+    expect(apiTimePricingToForm(formTimePricingToAPI(result))).toEqual(result)
+    expect(value.periods).toEqual([])
+    await wrapper.setProps({ modelValue: result })
+    await wrapper.get('[data-testid="peak-valley-setup"]').trigger('click')
+    expect((wrapper.get('[data-testid="peak-valley-peak"]').element as HTMLInputElement).value).toBe('1.50')
+    expect((wrapper.get('[data-testid="peak-valley-start"]').element as HTMLInputElement).value).toBe('22:00:00')
+  })
+
+  it('blocks equal times and invalid rates, and permits midnight endpoints', async () => {
+    const wrapper = mount(TimePricingSection, {
+      props: { modelValue: createDefaultTimePricingForm() }, global: { stubs: { Select: SelectStub, Icon: true } },
+    })
+    await wrapper.get('[data-testid="peak-valley-setup"]').trigger('click')
+    await wrapper.get('[data-testid="peak-valley-end"]').setValue('09:00')
+    expect(wrapper.get('[data-testid="apply-peak-valley"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[role="alert"]').text()).toContain('range')
+    await wrapper.get('[data-testid="peak-valley-end"]').setValue('00:00')
+    expect(wrapper.get('[data-testid="apply-peak-valley"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-testid="peak-valley-valley"]').setValue('0')
+    expect(wrapper.get('[data-testid="apply-peak-valley"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[role="alert"]').text()).toContain('multiplier')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('does not replace custom schedules on cancel and clears pricing explicitly', async () => {
+    const value = { ...createDefaultTimePricingForm(), periods: [{ start_time: '12:00:00', end_time: '14:00:00', multiplier: '1.10' }] }
+    const wrapper = mount(TimePricingSection, {
+      props: { modelValue: value }, global: { stubs: { Select: SelectStub, Icon: true } },
+    })
+    await wrapper.get('[data-testid="peak-valley-setup"]').trigger('click')
+    expect(wrapper.text()).toContain('peakValleyReplaceHint')
+    await wrapper.findAll('button').find(button => button.text() === 'common.cancel')!.trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    await wrapper.get('[data-testid="clear-time-pricing"]').trigger('click')
+    const cleared = wrapper.emitted('update:modelValue')![0][0] as TimePricingFormEntry
+    expect(formTimePricingToAPI(cleared)).toBeNull()
+    expect(value.periods).toHaveLength(1)
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -49,7 +106,9 @@ describe('TimePricingSection', () => {
       global: { stubs: { Select: SelectStub, Icon: true } },
     })
 
-    await wrapper.get('[data-testid="add-time-period"]').trigger('click')
+    const addButton = wrapper.get('[data-testid="add-time-period"]')
+    expect(addButton.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    await addButton.trigger('click')
 
     expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual({
       timezone: 'Asia/Shanghai',
@@ -70,6 +129,7 @@ describe('TimePricingSection', () => {
     })
 
     const removeButton = wrapper.get('[data-testid="remove-time-period-0"]')
+    expect(removeButton.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon', 'text-danger']))
     expect(removeButton.attributes('title')).toBe('admin.channels.form.removeTimePeriod')
     expect(removeButton.attributes('aria-label')).toBe('admin.channels.form.removeTimePeriod')
     await removeButton.trigger('click')

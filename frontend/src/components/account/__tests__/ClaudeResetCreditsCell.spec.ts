@@ -46,6 +46,8 @@ describe('Claude reset credit status', () => {
     getCredits.mockResolvedValue(snapshot)
     const wrapper = mount(ClaudeResetCreditsCell, { props: { account } })
     expect(getCredits).not.toHaveBeenCalled()
+    expect(countButton(wrapper).classes()).toEqual(['btn', 'btn-ghost'])
+    expect(redeemButton(wrapper).classes()).toEqual(['btn', 'btn-ghost', 'text-warning'])
     expect(countButton(wrapper).text()).toBe('admin.accounts.claudeResetCredits.count')
     await countButton(wrapper).trigger('click')
     await flushPromises()

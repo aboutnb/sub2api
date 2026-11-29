@@ -1,5 +1,5 @@
 <template>
-  <div class="rounded-2xl border border-line bg-surface-muted p-4 dark:border-line dark:bg-surface/50">
+  <div class="border-t border-line pt-4">
     <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <div class="text-sm font-medium text-ink-strong dark:text-white">
@@ -10,26 +10,26 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-3">
-        <label class="flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink dark:text-ink-muted">
           <input
             type="radio"
             name="announcement-targeting-mode"
             value="all"
             :checked="mode === 'all'"
             @change="setMode('all')"
-            class="h-4 w-4"
+            class="h-4 w-4 accent-primary-600"
           />
           {{ t('admin.announcements.form.targetingAll') }}
         </label>
-        <label class="flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
+        <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink dark:text-ink-muted">
           <input
             type="radio"
             name="announcement-targeting-mode"
             value="custom"
             :checked="mode === 'custom'"
             @change="setMode('custom')"
-            class="h-4 w-4"
+            class="h-4 w-4 accent-primary-600"
           />
           {{ t('admin.announcements.form.targetingCustom') }}
         </label>
@@ -37,7 +37,7 @@
     </div>
 
     <div v-if="mode === 'custom'" class="mt-4 space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="text-sm font-medium text-ink-strong dark:text-white">
           OR
           <span class="ml-1 text-xs font-normal text-ink-muted dark:text-ink-muted">
@@ -46,7 +46,7 @@
         </div>
         <button
           type="button"
-          class="btn btn-secondary"
+          class="btn btn-ghost"
           :disabled="anyOf.length >= 50"
           @click="addOrGroup"
         >
@@ -55,14 +55,14 @@
         </button>
       </div>
 
-      <div v-if="anyOf.length === 0" class="rounded-xl border border-dashed border-line-strong p-4 text-sm text-ink-muted dark:border-line-strong dark:text-ink-muted">
+      <div v-if="anyOf.length === 0" class="py-4 text-sm text-ink-muted">
         {{ t('admin.announcements.form.targetingCustom') }}: {{ t('admin.announcements.form.addOrGroup') }}
       </div>
 
       <div
         v-for="(group, groupIndex) in anyOf"
         :key="groupIndex"
-        class="rounded-2xl border border-line bg-white p-4 shadow-sm dark:border-line dark:bg-surface"
+        class="border-t border-line py-4"
       >
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
@@ -77,11 +77,11 @@
 
           <button
             type="button"
-            class="btn btn-secondary"
+            class="btn btn-ghost btn-icon shrink-0 text-danger"
+            :aria-label="`${t('common.delete')} ${t('admin.announcements.form.targetingCustom')} #${groupIndex + 1}`"
             @click="removeOrGroup(groupIndex)"
           >
-            <Icon name="trash" size="sm" class="mr-1" />
-            {{ t('common.delete') }}
+            <Icon name="trash" size="sm" />
           </button>
         </div>
 
@@ -89,19 +89,20 @@
           <div
             v-for="(cond, condIndex) in (group.all_of || [])"
             :key="condIndex"
-            class="rounded-xl border border-line bg-surface-muted p-3 dark:border-line dark:bg-canvas/30"
+            class="border-l-2 border-line pl-3"
           >
-            <div class="flex flex-col gap-3 md:flex-row md:items-end">
-              <div class="w-full md:w-52">
+            <div class="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]">
+              <div class="min-w-0">
                 <label class="input-label">{{ t('admin.announcements.form.conditionType') }}</label>
                 <Select
                   :model-value="cond.type"
                   :options="conditionTypeOptions"
+                  :aria-label="`${t('admin.announcements.form.conditionType')} ${groupIndex + 1}.${condIndex + 1}`"
                   @update:model-value="(v) => setConditionType(groupIndex, condIndex, v as any)"
                 />
               </div>
 
-              <div v-if="cond.type === 'subscription'" class="flex-1">
+              <div v-if="cond.type === 'subscription'" class="min-w-0">
                 <label class="input-label">{{ t('admin.announcements.form.selectPackages') }}</label>
                 <GroupSelector
                   v-model="subscriptionSelections[groupIndex][condIndex]"
@@ -109,31 +110,33 @@
                 />
               </div>
 
-              <div v-else class="flex flex-1 flex-col gap-3 sm:flex-row">
-                <div class="w-full sm:w-44">
+              <div v-else class="grid min-w-0 grid-cols-2 gap-3">
+                <div class="min-w-0">
                   <label class="input-label">{{ t('admin.announcements.form.operator') }}</label>
                   <Select
                     :model-value="cond.operator"
                     :options="balanceOperatorOptions"
+                    :aria-label="`${t('admin.announcements.form.operator')} ${groupIndex + 1}.${condIndex + 1}`"
                     @update:model-value="(v) => setOperator(groupIndex, condIndex, v as any)"
                   />
                 </div>
-                <div class="w-full sm:flex-1">
+                <div class="min-w-0">
                   <label class="input-label">{{ t('admin.announcements.form.balanceValue') }}</label>
                   <input
                     :value="String(cond.value ?? '')"
                     type="number"
                     step="any"
                     class="input"
+                    :aria-label="`${t('admin.announcements.form.balanceValue')} ${groupIndex + 1}.${condIndex + 1}`"
                     @input="(e) => setBalanceValue(groupIndex, condIndex, (e.target as HTMLInputElement).value)"
                   />
                 </div>
               </div>
 
-              <div class="flex justify-end">
+              <div class="flex justify-end md:pt-6">
                 <button
                   type="button"
-                  class="btn btn-secondary"
+                  class="btn btn-ghost text-danger"
                   @click="removeAndCondition(groupIndex, condIndex)"
                 >
                   <Icon name="trash" size="sm" class="mr-1" />
@@ -143,10 +146,10 @@
             </div>
           </div>
 
-          <div class="flex justify-end">
+          <div class="flex justify-start">
             <button
               type="button"
-              class="btn btn-secondary"
+              class="btn btn-ghost"
               :disabled="(group.all_of?.length || 0) >= 50"
               @click="addAndCondition(groupIndex)"
             >
@@ -157,7 +160,7 @@
         </div>
       </div>
 
-      <div v-if="validationError" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-300">
+      <div v-if="validationError" role="alert" class="border-l-2 border-red-400 pl-3 text-sm text-red-700 dark:text-red-300">
         {{ validationError }}
       </div>
     </div>

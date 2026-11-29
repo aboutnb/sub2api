@@ -8,9 +8,9 @@ const componentPath = resolve(dirname(fileURLToPath(import.meta.url)), '../Versi
 const componentSource = readFileSync(componentPath, 'utf8')
 
 describe('VersionBadge compact trigger', () => {
-  it('keeps a 44px target around a visually compact 24px badge', () => {
-    expect(componentSource).toContain('min-h-11 min-w-11')
+  it('uses the shared compact trigger and exposes its expanded state', () => {
+    expect(componentSource).toContain('class="btn btn-ghost btn-inline"')
     expect(componentSource).toContain('data-version-chip')
-    expect(componentSource).toContain('class="flex h-6 items-center')
+    expect(componentSource).toContain(':aria-expanded="dropdownOpen"')
   })
 })

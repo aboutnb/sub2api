@@ -105,15 +105,16 @@ type UpstreamBillingProbeSettings struct {
 // UpstreamBillingProbeSnapshot is persisted in accounts.extra. Data is kept as
 // a sanitized map so future response fields do not require a database change.
 type UpstreamBillingProbeSnapshot struct {
-	Status        string         `json:"status"`
-	Data          map[string]any `json:"data,omitempty"`
-	ReceivedAt    *time.Time     `json:"received_at,omitempty"`
-	FreshUntil    *time.Time     `json:"fresh_until,omitempty"`
-	LastAttemptAt time.Time      `json:"last_attempt_at"`
-	NextProbeAt   time.Time      `json:"next_probe_at"`
-	FailureCount  int            `json:"failure_count,omitempty"`
-	HTTPStatus    int            `json:"http_status,omitempty"`
-	LastError     string         `json:"last_error,omitempty"`
+	Balance       *UpstreamBalanceSnapshot `json:"balance,omitempty"`
+	Status        string                   `json:"status"`
+	Data          map[string]any           `json:"data,omitempty"`
+	ReceivedAt    *time.Time               `json:"received_at,omitempty"`
+	FreshUntil    *time.Time               `json:"fresh_until,omitempty"`
+	LastAttemptAt time.Time                `json:"last_attempt_at"`
+	NextProbeAt   time.Time                `json:"next_probe_at"`
+	FailureCount  int                      `json:"failure_count,omitempty"`
+	HTTPStatus    int                      `json:"http_status,omitempty"`
+	LastError     string                   `json:"last_error,omitempty"`
 	// SyncedRateMultiplier records the value this probe wrote into
 	// accounts.rate_multiplier. It is only set when the account opted into rate
 	// sync and the declared value passed the write-back range check, so the
@@ -239,6 +240,9 @@ func normalizeUpstreamBillingProbeSettings(settings *UpstreamBillingProbeSetting
 
 // UpstreamBillingProbeService discovers a remote Sub2API billing snapshot.
 type UpstreamBillingProbeService struct {
+	newAPIRepo         NewAPIAuthorizationRepository
+	newAPIEncryptor    SecretEncryptor
+	newAPIFixedKey     bool
 	accountRepo        AccountRepository
 	accountTestService *AccountTestService
 	settingService     *SettingService
@@ -1176,4 +1180,11 @@ func safeProbeError(err error) string {
 		return ErrUpstreamBillingProbeUnavailable.Error()
 	}
 	return "probe_failed"
+}
+
+type upstreamBillingProbeHTTPResult struct {
+	statusCode int
+	header     http.Header
+	body       []byte
+	failure    string
 }

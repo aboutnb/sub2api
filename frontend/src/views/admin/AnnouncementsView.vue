@@ -2,13 +2,15 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="filter-grid">
+        <div class="announcement-toolbar table-page-actions">
+          <div class="announcement-filters query-controls">
           <!-- Left: Search + Filters -->
           <div class="min-w-0">
             <input
               v-model="searchQuery"
               type="text"
               :placeholder="t('admin.announcements.searchAnnouncements')"
+              :aria-label="t('admin.announcements.searchAnnouncements')"
               class="input"
               @input="handleSearch"
             />
@@ -16,22 +18,25 @@
           <Select
             v-model="filters.status"
             :options="statusFilterOptions"
+            :aria-label="t('admin.announcements.allStatus')"
             class="min-w-0"
             @change="handleStatusChange"
           />
+          </div>
 
           <!-- Right: Action buttons -->
-          <div class="filter-actions col-span-full">
+          <div class="announcement-actions">
             <button
               @click="loadAnnouncements"
               :disabled="loading"
-              class="btn btn-secondary"
+              class="btn btn-ghost btn-icon"
               :title="t('common.refresh')"
+              :aria-label="t('common.refresh')"
             >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
+              <Icon name="refresh" size="md" :class="loading ? 'animate-spin motion-reduce:animate-none' : ''" />
             </button>
             <button @click="openCreateDialog" class="btn btn-primary">
-              <Icon name="plus" size="md" class="mr-1" />
+              <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.announcements.createAnnouncement') }}
             </button>
           </div>
@@ -40,6 +45,7 @@
 
       <template #table>
         <DataTable
+          :aria-label="t('admin.announcements.title')"
           :columns="columns"
           :data="announcements"
           :loading="loading"
@@ -113,31 +119,38 @@
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="flex items-center space-x-1">
+            <div class="flex items-center gap-1" data-testid="announcement-row-actions">
+              <button
+                @click="openEditDialog(row)"
+                type="button"
+                class="btn btn-ghost btn-icon"
+                :aria-label="`${t('common.edit')} · ${row.title}`"
+              >
+                <Icon name="edit" size="sm" />
+              </button>
               <button
                 @click="openPreview(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+                type="button"
+                class="btn btn-ghost btn-icon"
+                :aria-label="t('admin.announcements.preview')"
                 :title="t('admin.announcements.preview')"
               >
                 <Icon name="eye" size="sm" />
               </button>
               <button
                 @click="openReadStatus(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+                type="button"
+                class="btn btn-ghost btn-icon"
+                :aria-label="t('admin.announcements.readStatus')"
                 :title="t('admin.announcements.readStatus')"
               >
                 <Icon name="chartBar" size="sm" />
               </button>
               <button
-                @click="openEditDialog(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink dark:hover:bg-dark-600 dark:hover:text-ink-muted"
-                :title="t('common.edit')"
-              >
-                <Icon name="edit" size="sm" />
-              </button>
-              <button
                 @click="handleDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                type="button"
+                class="btn btn-ghost btn-icon text-danger"
+                :aria-label="t('common.delete')"
                 :title="t('common.delete')"
               >
                 <Icon name="trash" size="sm" />
@@ -175,40 +188,46 @@
       width="wide"
       @close="closeEdit"
     >
-      <form id="announcement-form" @submit.prevent="handleSave" class="space-y-4">
+      <form id="announcement-form" @submit.prevent="handleSave" class="space-y-5">
+        <div class="announcement-editor-layout">
+        <div class="min-w-0 space-y-4">
         <div>
-          <label class="input-label">{{ t('admin.announcements.form.title') }}</label>
-          <input v-model="form.title" type="text" class="input" required />
+          <label for="announcement-title" class="input-label">{{ t('admin.announcements.form.title') }}</label>
+          <input id="announcement-title" v-model="form.title" type="text" class="input" required />
         </div>
 
         <div>
-          <label class="input-label">{{ t('admin.announcements.form.content') }}</label>
-          <textarea v-model="form.content" rows="6" class="input" required></textarea>
+          <label for="announcement-content" class="input-label">{{ t('admin.announcements.form.content') }}</label>
+          <textarea id="announcement-content" v-model="form.content" rows="10" class="input announcement-content" required></textarea>
+        </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div class="announcement-publishing min-w-0 space-y-5">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
           <div>
             <label class="input-label">{{ t('admin.announcements.form.status') }}</label>
-            <Select v-model="form.status" :options="statusOptions" />
+            <Select v-model="form.status" :options="statusOptions" :aria-label="t('admin.announcements.form.status')" />
           </div>
           <div>
             <label class="input-label">{{ t('admin.announcements.form.notifyMode') }}</label>
-            <Select v-model="form.notify_mode" :options="notifyModeOptions" />
+            <Select v-model="form.notify_mode" :options="notifyModeOptions" :aria-label="t('admin.announcements.form.notifyMode')" />
             <p class="input-hint">{{ t('admin.announcements.form.notifyModeHint') }}</p>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-1">
           <div>
-            <label class="input-label">{{ t('admin.announcements.form.startsAt') }}</label>
-            <input v-model="form.starts_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
+            <label for="announcement-starts-at" class="input-label">{{ t('admin.announcements.form.startsAt') }}</label>
+            <input id="announcement-starts-at" v-model="form.starts_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
             <p class="input-hint">{{ t('admin.announcements.form.startsAtHint') }}</p>
           </div>
           <div>
-            <label class="input-label">{{ t('admin.announcements.form.endsAt') }}</label>
-            <input v-model="form.ends_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
+            <label for="announcement-ends-at" class="input-label">{{ t('admin.announcements.form.endsAt') }}</label>
+            <input id="announcement-ends-at" v-model="form.ends_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
             <p class="input-hint">{{ t('admin.announcements.form.endsAtHint') }}</p>
           </div>
+        </div>
+        </div>
         </div>
 
         <AnnouncementTargetingEditor
@@ -218,8 +237,12 @@
       </form>
 
       <template #footer>
-        <div class="flex justify-end gap-3">
-          <button type="button" @click="closeEdit" class="btn btn-secondary">
+        <div class="flex flex-wrap justify-end gap-3">
+          <button type="button" @click="previewDraft" :disabled="!form.title.trim() || !form.content.trim()" class="btn btn-ghost mr-auto">
+            <Icon name="eye" size="sm" />
+            {{ t('admin.announcements.preview') }}
+          </button>
+          <button type="button" @click="closeEdit" class="btn btn-ghost">
             {{ t('common.cancel') }}
           </button>
           <button type="submit" form="announcement-form" :disabled="saving" class="btn btn-primary">
@@ -602,7 +625,16 @@ async function confirmDelete() {
 // ===== Read status =====
 const showReadStatusDialog = ref(false)
 const readStatusAnnouncementId = ref<number | null>(null)
-const previewAnnouncement = ref<Announcement | null>(null)
+const previewAnnouncement = ref<Pick<Announcement, 'title' | 'content' | 'created_at'> | null>(null)
+
+function previewDraft() {
+  if (!form.title.trim() || !form.content.trim()) return
+  previewAnnouncement.value = {
+    title: form.title,
+    content: form.content,
+    created_at: editingAnnouncement.value?.created_at || new Date().toISOString(),
+  }
+}
 
 function openPreview(row: Announcement) {
   previewAnnouncement.value = row
@@ -623,3 +655,64 @@ onUnmounted(() => {
   currentController?.abort()
 })
 </script>
+
+<style scoped>
+.announcement-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.announcement-filters {
+  display: contents;
+}
+
+.announcement-actions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (min-width: 375px) {
+  .announcement-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .announcement-filters > :first-child { grid-column: 1 / -1; }
+}
+
+@media (min-width: 768px) {
+  .announcement-toolbar {
+    grid-template-columns: minmax(12rem, 24rem) minmax(9rem, 12rem) minmax(0, 1fr);
+  }
+  .announcement-filters > :first-child { grid-column: auto; }
+}
+
+.announcement-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.announcement-content {
+  min-height: 15rem;
+  resize: vertical;
+  line-height: 1.7;
+}
+
+@media (min-width: 1024px) {
+  .announcement-editor-layout {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+
+  .announcement-publishing {
+    border-left: 1px solid var(--av-color-border-default);
+    padding-left: 1.5rem;
+  }
+
+  .announcement-content {
+    min-height: 22rem;
+  }
+}
+</style>

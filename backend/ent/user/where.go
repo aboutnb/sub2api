@@ -75,6 +75,11 @@ func RechargeBonusDisabled(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldRechargeBonusDisabled, v))
 }
 
+// DefaultModelPricing applies equality check predicate on the "default_model_pricing" field. It's identical to DefaultModelPricingEQ.
+func DefaultModelPricing(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldDefaultModelPricing, v))
+}
+
 // Email applies equality check predicate on the "email" field. It's identical to EmailEQ.
 func Email(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldEmail, v))
@@ -323,6 +328,16 @@ func RechargeBonusDisabledEQ(v bool) predicate.User {
 // RechargeBonusDisabledNEQ applies the NEQ predicate on the "recharge_bonus_disabled" field.
 func RechargeBonusDisabledNEQ(v bool) predicate.User {
 	return predicate.User(sql.FieldNEQ(FieldRechargeBonusDisabled, v))
+}
+
+// DefaultModelPricingEQ applies the EQ predicate on the "default_model_pricing" field.
+func DefaultModelPricingEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldDefaultModelPricing, v))
+}
+
+// DefaultModelPricingNEQ applies the NEQ predicate on the "default_model_pricing" field.
+func DefaultModelPricingNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldDefaultModelPricing, v))
 }
 
 // EmailEQ applies the EQ predicate on the "email" field.

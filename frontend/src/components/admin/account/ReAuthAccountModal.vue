@@ -8,12 +8,12 @@
     <div v-if="account" class="space-y-4">
       <!-- Account Info -->
       <div
-        class="rounded-lg border border-line bg-surface-muted p-4 dark:border-line-strong dark:bg-surface-muted"
+        class="border-b border-line pb-4"
       >
         <div class="flex items-center gap-3">
           <div
             :class="[
-              'flex h-10 w-10 items-center justify-center rounded-lg border-2 border-ink-strong shadow-pixel-sm dark:border-line',
+              'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
               isOpenAILike
                 ? 'bg-green-600'
                 : isGemini
@@ -27,8 +27,8 @@
           >
             <Icon name="sparkles" size="md" class="text-white" />
           </div>
-          <div>
-            <span class="block font-semibold text-ink-strong dark:text-white">{{
+          <div class="min-w-0">
+            <span class="block break-words font-semibold text-ink-strong dark:text-white">{{
               account.name
             }}</span>
             <span class="text-sm text-ink-muted dark:text-ink-muted">
@@ -51,7 +51,7 @@
       <!-- Add Method Selection (Claude only) -->
       <fieldset v-if="isAnthropic" class="border-0 p-0">
         <legend class="input-label">{{ t('admin.accounts.oauth.authMethod') }}</legend>
-        <div class="mt-2 flex gap-4">
+        <div class="mt-2 flex flex-wrap gap-x-4 gap-y-2">
           <label class="flex cursor-pointer items-center">
             <input
               v-model="addMethod"
@@ -78,7 +78,7 @@
       </fieldset>
 
       <!-- Gemini OAuth Type Display (read-only) -->
-      <div v-if="isGemini" class="rounded-lg border border-line bg-surface-muted p-4 dark:border-line-strong dark:bg-surface-muted">
+      <div v-if="isGemini" class="border-b border-line pb-4">
         <div class="mb-2 text-sm font-medium text-ink dark:text-ink-muted">
           {{ t('admin.accounts.oauth.gemini.oauthTypeLabel') }}
         </div>
@@ -147,7 +147,7 @@
     </div>
 
     <template #footer>
-      <div v-if="account" class="flex justify-between gap-3">
+      <div v-if="account" class="flex flex-wrap justify-between gap-3">
         <button type="button" class="btn btn-secondary" @click="handleClose">
           {{ t('common.cancel') }}
         </button>
@@ -160,7 +160,7 @@
         >
           <svg
             v-if="currentLoading"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin"
+            class="-ml-1 mr-2 h-4 w-4 animate-spin motion-reduce:animate-none"
             fill="none"
             viewBox="0 0 24 24"
           >

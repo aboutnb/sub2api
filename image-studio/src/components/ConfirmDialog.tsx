@@ -1,8 +1,9 @@
 import { studioText } from '../lib/studioLocale'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { useCloseOnEscape } from '../hooks/useCloseOnEscape'
 import { usePreventBackgroundScroll } from '../hooks/usePreventBackgroundScroll'
+import { useModalFocus } from '../hooks/useModalFocus'
 import { Checkbox } from './Checkbox'
 import { CopyIcon } from './icons'
 
@@ -38,11 +39,11 @@ function renderMessage(message: string) {
 
 function getActionButtonClass(tone: 'primary' | 'secondary' | 'danger' | 'warning' = 'primary') {
   if (tone === 'secondary') {
-    return 'border border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-white/[0.08] dark:text-gray-400 dark:hover:bg-white/[0.06]'
+    return ''
   }
-  if (tone === 'warning') return 'bg-orange-500 text-white hover:bg-orange-600'
-  if (tone === 'danger') return 'bg-red-500 text-white hover:bg-red-600'
-  return 'bg-blue-500 text-white hover:bg-blue-600'
+  if (tone === 'warning') return 'studio-warning-action'
+  if (tone === 'danger') return 'studio-danger-action'
+  return 'studio-primary-action'
 }
 
 export default function ConfirmDialog() {
@@ -51,6 +52,7 @@ export default function ConfirmDialog() {
   const [canConfirm, setCanConfirm] = useState(true)
   const [checkboxChecked, setCheckboxChecked] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const modalRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const delay = confirmDialog?.minConfirmDelayMs ?? 0
@@ -79,7 +81,8 @@ export default function ConfirmDialog() {
   }
 
   useCloseOnEscape(Boolean(confirmDialog) && canConfirm, handleClose)
-  usePreventBackgroundScroll(Boolean(confirmDialog))
+  usePreventBackgroundScroll(Boolean(confirmDialog), modalRef)
+  useModalFocus(Boolean(confirmDialog), modalRef)
 
   if (!confirmDialog) return null
   const isDestructive = confirmDialog.title.includes('删除') || confirmDialog.title.includes(studioText('清空'))
@@ -95,9 +98,14 @@ export default function ConfirmDialog() {
       className="fixed inset-0 z-[110] flex items-center justify-center p-4"
       onClick={handleClose}
     >
-      <div className="absolute inset-0 bg-black/20 dark:bg-black/40 backdrop-blur-md animate-overlay-in" />
+      <div className="absolute inset-0 bg-black/20 dark:bg-black/40 animate-overlay-in" />
       <div
-        className="relative bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border border-white/50 dark:border-white/[0.08] rounded-3xl shadow-[0_8px_40px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_40px_rgb(0,0,0,0.4)] max-w-sm w-full p-6 z-10 ring-1 ring-black/5 dark:ring-white/10 animate-confirm-in"
+        ref={modalRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={confirmDialog.title}
+        tabIndex={-1}
+        className="studio-dialog-surface relative max-w-sm w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 z-10 animate-confirm-in"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="mb-2 flex items-center gap-2 text-base font-bold text-gray-800 dark:text-gray-100">
@@ -127,17 +135,18 @@ export default function ConfirmDialog() {
           />
         )}
         {customButtons.length > 0 ? (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {customButtons.map((button) => (
               <button
                 key={button.label}
+                type="button"
                 onClick={() => {
                   if (!canConfirm) return
                   button.action(checkboxChecked)
                   setConfirmDialog(null)
                 }}
                 disabled={!canConfirm}
-                className={`flex-1 py-2 rounded-xl text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${getActionButtonClass(button.tone)}`}
+                className={`studio-quiet-action flex-1 ${getActionButtonClass(button.tone)}`}
               >
                 {button.label}
               </button>
@@ -147,14 +156,16 @@ export default function ConfirmDialog() {
           <div className="flex gap-2">
             {confirmDialog.showCancel !== false && (
               <button
+                type="button"
                 onClick={handleCancel}
                 disabled={isSubmitting}
-                className="flex-1 py-2 rounded-xl border border-gray-200 dark:border-white/[0.08] text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] transition disabled:cursor-not-allowed disabled:opacity-60"
+                className="studio-quiet-action flex-1"
               >
                 {cancelText}
               </button>
             )}
             <button
+              type="button"
               onClick={() => {
                 if (!canConfirm || isSubmitting) return
                 if (!confirmDialog.awaitAction) {
@@ -173,7 +184,7 @@ export default function ConfirmDialog() {
                 })()
               }}
               disabled={!canConfirm || isSubmitting}
-              className={`flex-1 py-2 rounded-xl text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${confirmClassName}`}
+              className={`studio-quiet-action flex-1 ${confirmClassName}`}
             >
               {confirmText}
             </button>

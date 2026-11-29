@@ -1,63 +1,71 @@
 <template>
   <div>
     <!-- Multi-select Dropdown -->
-    <div class="relative mb-3">
-      <div
-        @click="toggleDropdown"
-        class="cursor-pointer rounded-lg border border-line-strong bg-white px-3 py-2 dark:border-line-strong dark:bg-surface-muted"
-      >
-        <div class="grid grid-cols-2 gap-1.5">
+    <div ref="pickerRef" class="relative mb-3" @keydown.esc.stop="closeDropdown(true)">
+      <div>
+        <div v-if="modelValue.length" class="mb-2 flex flex-wrap gap-1.5">
           <span
             v-for="model in modelValue"
             :key="model"
-            class="inline-flex min-h-0 items-center justify-between gap-1 rounded bg-surface-muted px-2 py-0.5 text-xs leading-5 text-ink dark:bg-line-strong dark:text-ink-muted"
+            class="inline-flex max-w-full items-center justify-between gap-1 rounded bg-surface-muted pl-2 text-xs leading-5 text-ink"
           >
-            <span class="flex items-center gap-1 truncate">
+            <span class="flex min-w-0 items-center gap-1">
               <ModelIcon :model="model" size="14px" />
-              <span class="truncate" :title="model">{{ model }}</span>
+              <span class="min-w-0 break-all">{{ model }}</span>
             </span>
             <button
               type="button"
               @click.stop="removeModel(model)"
               :aria-label="`${t('common.remove')} ${model}`"
-              class="model-remove flex h-6 min-h-0 w-6 min-w-0 shrink-0 items-center justify-center rounded hover:bg-line dark:hover:bg-dark-500"
+              class="model-remove btn btn-ghost btn-icon btn-sm shrink-0"
             >
               <Icon name="x" size="xs" class="h-3.5 w-3.5" :stroke-width="2" />
             </button>
           </span>
         </div>
-        <div class="mt-2 flex items-center justify-between border-t border-line pt-2 dark:border-line-strong">
+        <button
+          ref="triggerRef"
+          type="button"
+          data-testid="model-picker-trigger"
+          class="btn btn-secondary flex w-full items-center justify-between gap-2 text-left"
+          :aria-label="t('admin.accounts.searchModels')"
+          :aria-expanded="showDropdown"
+          :aria-controls="pickerId"
+          @click="toggleDropdown"
+        >
           <span class="text-xs text-ink-muted">{{ t('admin.accounts.modelCount', { count: modelValue.length }) }}</span>
-          <svg class="h-5 w-5 text-ink-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
+          <Icon name="chevronDown" size="sm" class="shrink-0" :class="{ 'rotate-180': showDropdown }" />
+        </button>
       </div>
       <!-- Dropdown List -->
       <div
         v-if="showDropdown"
-        class="absolute left-0 right-0 top-full z-50 mt-1 rounded-lg border border-line bg-white shadow-lg dark:border-line-strong dark:bg-surface-muted"
+        :id="pickerId"
+        class="workspace-options absolute left-0 right-0 top-full z-50 mt-1"
       >
-        <div class="sticky top-0 border-b border-line bg-white p-2 dark:border-line-strong dark:bg-surface-muted">
+        <div class="border-b border-line p-2">
           <input
+            ref="searchRef"
             v-model="searchQuery"
             type="text"
             class="input w-full text-sm"
             :placeholder="t('admin.accounts.searchModels')"
+            :aria-label="t('admin.accounts.searchModels')"
             @click.stop
           />
         </div>
-        <div class="max-h-52 overflow-auto">
+        <div class="max-h-52 overflow-auto overscroll-contain">
           <div
             v-for="model in filteredModels"
             :key="model.value"
             data-testid="model-option"
-            class="group flex items-center hover:bg-surface-muted dark:hover:bg-dark-600"
+            class="group flex items-center rounded hover:bg-surface-muted"
           >
             <button
               type="button"
               data-testid="select-model"
-              class="model-select flex min-h-0 min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left text-sm leading-5"
+              class="model-select workspace-option flex min-w-0 flex-1 items-center text-left text-sm leading-5"
+              :aria-pressed="modelValue.includes(model.value)"
               @click="toggleModel(model.value)"
             >
               <span
@@ -73,12 +81,12 @@
                 </svg>
               </span>
               <ModelIcon :model="model.value" size="18px" />
-              <span class="truncate text-ink-strong dark:text-white">{{ model.value }}</span>
+              <span class="min-w-0 break-all text-ink-strong">{{ model.value }}</span>
             </button>
             <button
               type="button"
               data-testid="copy-model-id"
-              class="model-remove mr-2 h-7 min-h-0 w-7 min-w-0 rounded p-1.5 text-ink-muted opacity-70 transition-colors hover:bg-line hover:text-primary-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group-hover:opacity-100 dark:text-ink-muted dark:hover:bg-dark-500 dark:hover:text-primary-400"
+              class="model-remove btn btn-ghost btn-icon btn-sm shrink-0 text-ink-muted"
               :title="`${t('common.copy')} ${model.value}`"
               :aria-label="`${t('common.copy')} ${model.value}`"
               @click="copyModelId(model.value)"
@@ -98,7 +106,7 @@
       <button
         type="button"
         @click="fillRelated"
-        class="rounded-lg border border-blue-200 px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-900/30"
+        class="btn btn-ghost btn-sm"
       >
         {{ t('admin.accounts.fillRelatedModels') }}
       </button>
@@ -108,14 +116,14 @@
         data-testid="sync-upstream-models"
         @click="syncUpstreamModels"
         :disabled="isSyncingUpstream"
-        class="rounded-lg border border-emerald-200 px-3 py-1.5 text-sm text-emerald-600 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
+        class="btn btn-ghost btn-sm"
       >
         {{ isSyncingUpstream ? t('admin.accounts.syncUpstreamModelsLoading') : t('admin.accounts.syncUpstreamModels') }}
       </button>
       <button
         type="button"
         @click="clearAll"
-        class="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/30"
+        class="btn btn-ghost text-danger"
       >
         {{ t('admin.accounts.clearAllModels') }}
       </button>
@@ -128,7 +136,8 @@
         <input
           v-model="customModel"
           type="text"
-          class="input flex-1"
+          class="input min-w-0 flex-1"
+          :aria-label="t('admin.accounts.customModelName')"
           :placeholder="t('admin.accounts.enterCustomModelName')"
           @keydown.enter.prevent="handleEnter"
           @compositionstart="isComposing = true"
@@ -137,7 +146,7 @@
         <button
           type="button"
           @click="addCustom"
-          class="rounded-lg bg-primary-50 px-4 py-2 text-sm font-medium text-primary-600 hover:bg-primary-100 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50"
+          class="btn btn-secondary shrink-0"
         >
           {{ t('admin.accounts.addModel') }}
         </button>
@@ -147,7 +156,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, watch, onUnmounted, nextTick, useId } from 'vue'
+import { onClickOutside } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { accountsAPI } from '@/api/admin/accounts'
@@ -186,6 +196,10 @@ const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 
 const showDropdown = ref(false)
+const pickerRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
+const searchRef = ref<HTMLInputElement | null>(null)
+const pickerId = `model-picker-${useId()}`
 const searchQuery = ref('')
 const customModel = ref('')
 const isComposing = ref(false)
@@ -255,9 +269,21 @@ const filteredModels = computed(() => {
   )
 })
 
-const toggleDropdown = () => {
+const closeDropdown = (restoreFocus = false) => {
+  showDropdown.value = false
+  searchQuery.value = ''
+  if (restoreFocus) triggerRef.value?.focus()
+}
+
+onClickOutside(pickerRef, () => closeDropdown())
+
+const toggleDropdown = async () => {
   showDropdown.value = !showDropdown.value
   if (!showDropdown.value) searchQuery.value = ''
+  else {
+    await nextTick()
+    searchRef.value?.focus()
+  }
 }
 
 const removeModel = (model: string) => {

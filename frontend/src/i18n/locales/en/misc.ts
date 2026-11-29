@@ -95,6 +95,8 @@ export default {
 
   // Announcements Page
   announcements: {
+    latestFirst: 'Latest updates first',
+    viewFull: 'Read full announcement',
     title: 'Announcements',
     description: 'View system announcements',
     unreadOnly: 'Show unread only',
@@ -293,6 +295,17 @@ export default {
 
   // Payment System
   payment: {
+    cryptoCheckout: {
+      networkDelayed: 'Payment confirmation is delayed',
+      networkDelayHint: 'The payment network is unavailable. We are retrying and checking earlier transfers. Please wait before sending funds. If you have already paid, do not pay again; the order will update after confirmation.',
+      title: 'Crypto payment', back: 'Back to billing', address: 'Receiving address', addressQR: 'Receiving address QR code',
+      instruction: 'Send the exact amount below using {network}. Transfers on another network cannot pay this order.',
+      exactAmount: 'Exact transfer amount', copyAmount: 'Copy amount', copyAddress: 'Copy address', copied: 'Copied',
+      remaining: 'Time remaining: {time}', waiting: 'Waiting for transfer', confirming: 'Transfer detected, waiting for network confirmation',
+      paid: 'Payment completed', fulfillment: 'Payment received, completing your order', cancelled: 'Order cancelled', failed: 'Payment failed', expired: 'Order expired',
+      check: 'Check payment', viewResult: 'View result', cancelConfirm: 'Cancel this order? Do not cancel after sending a transfer.', keepWaiting: 'Keep waiting',
+      loadError: 'Unable to load payment details.', copyError: 'Copy failed. Select and copy the value manually.',
+    },
     title: 'Recharge / Subscription',
     amountLabel: 'Amount',
     paymentAmount: 'Payment Amount',
@@ -309,6 +322,12 @@ export default {
     customAmount: 'Custom Amount',
     enterAmount: 'Enter amount',
     paymentMethod: 'Payment Method',
+    paymentCategory: 'Payment category',
+    regularPayments: 'Other payments',
+    usdtPayments: 'USDT',
+    coupon: {
+      select: 'Recharge coupon', none: 'Do not use a coupon', applied: 'Discount {discount}; extra ${bonus} credited', discount: 'Coupon discount', bonus: 'Coupon bonus', invalid: 'This coupon is not available for this order. Select another coupon or clear the selection.',
+    },
     fee: 'Fee',
     actualPay: 'Actual Payment',
     checkoutSummary: 'Order Summary',
@@ -503,7 +522,7 @@ export default {
     amountTooLow: 'Minimum amount is {min}',
     amountTooHigh: 'Maximum amount is {max}',
     amountNoMethod: 'No payment method available for this amount',
-    rechargeRatePreview: 'Current rate: 1 {currency} = {usd} USD',
+    rechargeRatePreview: 'Balance credit rate: 1 {currency} = {usd} $ balance',
     refundReason: 'Refund Reason',
     refundReasonPlaceholder: 'Please describe your refund reason',
     stripeLoadFailed: 'Failed to load payment component. Please refresh and try again.',
@@ -624,6 +643,8 @@ export default {
       avgAmount: 'Average Amount',
       revenue: 'Revenue',
       dailyRevenue: 'Daily Revenue',
+      dailyDetails: 'View daily data',
+      revenueDate: 'Date',
       paymentDistribution: 'Payment Distribution',
       colUser: 'User',
       topUsers: 'Top Users',

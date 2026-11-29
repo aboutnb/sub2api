@@ -3,14 +3,14 @@
     <div class="flex min-h-full items-center justify-center p-4">
       <div class="fixed inset-0 bg-black/50 transition-opacity" @click="handleCancel"></div>
 
-      <div class="relative w-full max-w-md transform rounded-xl bg-white p-6 shadow-xl transition-all dark:bg-surface">
+      <div class="relative w-full max-w-md rounded-xl border border-line bg-surface p-5 sm:p-6">
         <div class="mb-6 text-center">
-          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
+          <div class="mx-auto flex h-8 w-8 items-center justify-center">
             <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
             </svg>
           </div>
-          <h3 class="mt-4 text-xl font-semibold text-ink-strong dark:text-white">
+          <h3 class="mt-3 text-lg font-semibold text-ink-strong">
             {{ t('stepUp.title') }}
           </h3>
           <p class="mt-2 text-sm text-ink-muted dark:text-ink-muted">
@@ -30,7 +30,7 @@
             tabindex="-1"
             @input="handleHiddenOtpInput"
           />
-          <div class="flex justify-center gap-2">
+          <div class="mx-auto grid w-full max-w-72 grid-cols-6 gap-2">
             <input
               v-for="(_, index) in 6"
               :key="index"
@@ -40,7 +40,8 @@
               inputmode="numeric"
               pattern="[0-9]"
               autocomplete="off"
-              class="h-12 w-10 rounded-lg border border-line-strong text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500 dark:border-line-strong dark:bg-surface-muted"
+              class="input h-12 min-w-0 px-0 text-center text-lg font-semibold tabular-nums"
+              :aria-label="`${t('stepUp.title')} ${index + 1}/6`"
               :disabled="verifying"
               @input="handleCodeInput($event, index)"
               @keydown="handleKeydown($event, index)"

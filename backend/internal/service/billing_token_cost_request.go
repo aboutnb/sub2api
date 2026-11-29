@@ -7,6 +7,7 @@ import (
 
 // TokenCostRequest 通用网关 token 计费请求。
 type TokenCostRequest struct {
+	User            *User
 	Ctx             context.Context
 	Model           string
 	Group           *Group
@@ -27,8 +28,11 @@ type TokenCostRequest struct {
 //
 // 模型广场的阶梯表查询与网关使用同一入口，保证展示与扣费同源。
 func (s *BillingService) CalculateTokenCostForRequest(req TokenCostRequest) (*CostBreakdown, error) {
+	if req.User != nil && req.User.DefaultModelPricing {
+		return s.CalculateCostUnified(s.tokenCostInput(req, nil))
+	}
 	resolved := req.Resolved
-	if resolved != nil && (resolved.Source == PricingSourceGroup || resolved.Source == PricingSourceChannel) {
+	if resolved != nil {
 		return s.CalculateCostUnified(s.tokenCostInput(req, resolved))
 	}
 	if req.Resolver != nil && req.Group != nil {
@@ -42,6 +46,7 @@ func (s *BillingService) CalculateTokenCostForRequest(req TokenCostRequest) (*Co
 
 func (s *BillingService) tokenCostInput(req TokenCostRequest, resolved *ResolvedPricing) CostInput {
 	input := CostInput{
+		User:            req.User,
 		Ctx:             req.Ctx,
 		Model:           req.Model,
 		Group:           req.Group,

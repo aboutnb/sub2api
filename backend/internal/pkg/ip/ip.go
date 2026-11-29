@@ -9,6 +9,22 @@ import (
 )
 
 const forwardedIPSettingsKey = "sub2api.forwarded_ip_settings"
+const verifiedForwardedIPKey = "sub2api.verified_forwarded_ip"
+
+// SetVerifiedForwardedIP is for authenticated internal forwarding middleware.
+// It must be called only after verifying the forwarding request signature.
+func SetVerifiedForwardedIP(c *gin.Context, address string) {
+	if c != nil {
+		c.Set(verifiedForwardedIPKey, normalizeValidIP(address))
+	}
+}
+
+func verifiedForwardedIP(c *gin.Context) string {
+	if c == nil {
+		return ""
+	}
+	return normalizeValidIP(c.GetString(verifiedForwardedIPKey))
+}
 
 type forwardedIPSettings struct {
 	trustForwarded bool
@@ -55,6 +71,9 @@ func requestUsesLegacyForwardedIPTrust(c *gin.Context) bool {
 // compatibility path for request metadata and usage/error logs; security-
 // sensitive callers must use GetTrustedClientIP or GetSecurityClientIP.
 func GetClientIP(c *gin.Context) string {
+	if address := verifiedForwardedIP(c); address != "" {
+		return address
+	}
 	if c == nil {
 		return ""
 	}
@@ -151,6 +170,9 @@ func resolveLegacyForwardedHeaderIP(c *gin.Context) (string, string) {
 // 该方法依赖 gin.Engine.SetTrustedProxies 配置，不会优先直接信任原始转发头值。
 // 适用于 ACL / 风控等安全敏感场景。
 func GetTrustedClientIP(c *gin.Context) string {
+	if address := verifiedForwardedIP(c); address != "" {
+		return address
+	}
 	if c == nil {
 		return ""
 	}

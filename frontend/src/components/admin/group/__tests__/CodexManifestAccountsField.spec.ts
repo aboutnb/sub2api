@@ -145,7 +145,7 @@ describe("CodexManifestAccountsField", () => {
     const removeButton = wrapper
       .find('[data-testid="codex-manifest-selected-tags"]')
       .findAll("button")
-      .find((b) => b.attributes("aria-label") === "remove account 5");
+      .find((b) => b.attributes("aria-label") === "common.remove oauth-five");
     await removeButton!.trigger("click");
     await flushPromises();
 
@@ -162,6 +162,14 @@ describe("CodexManifestAccountsField", () => {
     expect(
       wrapper.find('[data-testid="codex-manifest-validation-error"]').text(),
     ).toBe("admin.groups.codexModelsManifest.selectAtLeastOne");
+    const search = wrapper.get('[data-testid="codex-manifest-search"]');
+    expect(search.attributes('aria-invalid')).toBe('true');
+    expect(search.attributes('aria-describedby')).toBe(
+      wrapper.get('[role="alert"]').attributes('id'),
+    );
+    expect(wrapper.get(`label[for="${search.attributes('id')}"]`).text()).toBe(
+      'admin.groups.codexModelsManifest.accounts',
+    );
 
     // GroupsView 关闭对话框时通过可选链调用 resetValidation，必须真实存在且生效。
     expect(typeof wrapper.vm.resetValidation).toBe("function");
@@ -207,6 +215,25 @@ describe("CodexManifestAccountsField", () => {
     await search.trigger("click");
     await search.trigger("focus");
     expect(wrapper.find('[data-testid="codex-manifest-dropdown"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("dismisses results with Escape, reopens on typing and closes on focus leaving", async () => {
+    vi.mocked(adminAPI.accounts.list).mockResolvedValue({
+      items: [{ id: 5, name: 'oauth-five' }],
+    } as never);
+    const wrapper = mountField(enabledConfig());
+    const search = wrapper.get('[data-testid="codex-manifest-search"]');
+    await search.trigger('focus');
+    vi.advanceTimersByTime(300);
+    await flushPromises();
+    const option = wrapper.get('[data-testid="codex-manifest-dropdown"] button');
+    await option.trigger('keydown', { key: 'Escape' });
+    expect(wrapper.find('[data-testid="codex-manifest-dropdown"]').exists()).toBe(false);
+    await search.setValue('oauth');
+    expect(wrapper.find('[data-testid="codex-manifest-dropdown"]').exists()).toBe(true);
+    await search.trigger('focusout', { relatedTarget: document.body });
+    expect(wrapper.find('[data-testid="codex-manifest-dropdown"]').exists()).toBe(false);
     wrapper.unmount();
   });
 });

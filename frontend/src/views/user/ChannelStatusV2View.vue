@@ -44,7 +44,7 @@
             </div>
           </div>
           <button
-            class="btn btn-secondary btn-icon flex h-8 w-8 items-center justify-center rounded-lg bg-surface-muted text-ink-muted hover:bg-line dark:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-600"
+            class="btn btn-ghost btn-icon"
             type="button"
             :title="t('common.refresh')"
             :disabled="loading"
@@ -92,7 +92,7 @@
         <!-- Single compact toolbar row: range · filters · view controls -->
         <div class="monitor-toolbar flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 py-3 sm:gap-2 sm:px-5">
           <div
-            class="tabs inline-flex shrink-0"
+            class="inline-flex shrink-0 items-center gap-1"
             role="group"
             :aria-label="t('channelMonitorV2.timeRange')"
           >
@@ -100,8 +100,8 @@
               v-for="option in ranges"
               :key="option.value"
               type="button"
-              class="tab !px-2 !py-1 text-xs sm:!px-2.5"
-              :class="filter.range === option.value ? 'tab-active' : ''"
+              class="btn btn-ghost"
+              :aria-pressed="filter.range === option.value"
               @click="setRange(option.value)"
             >
               {{ option.label }}
@@ -133,7 +133,7 @@
           />
           <button
             type="button"
-            class="btn btn-ghost btn-sm shrink-0 !px-2 !py-1 text-xs"
+            class="btn btn-ghost shrink-0"
             :disabled="!hasDimensionFilter"
             :class="!hasDimensionFilter ? 'opacity-40' : ''"
             @click="clearDimensions"
@@ -151,22 +151,22 @@
           />
 
           <div
-            class="tabs inline-flex shrink-0"
+            class="inline-flex shrink-0 items-center gap-1"
             role="group"
             :aria-label="t('channelMonitorV2.trendView.label')"
           >
             <button
               type="button"
-              class="tab !px-2 !py-1 text-xs"
-              :class="trendView === 'pulse' ? 'tab-active' : ''"
+              class="btn btn-ghost"
+              :aria-pressed="trendView === 'pulse'"
               @click="trendView = 'pulse'"
             >
               {{ t('channelMonitorV2.trendView.pulse') }}
             </button>
             <button
               type="button"
-              class="tab !px-2 !py-1 text-xs"
-              :class="trendView === 'line' ? 'tab-active' : ''"
+              class="btn btn-ghost"
+              :aria-pressed="trendView === 'line'"
               @click="trendView = 'line'"
             >
               {{ t('channelMonitorV2.trendView.line') }}
@@ -175,7 +175,7 @@
 
           <div
             v-if="trendView === 'pulse'"
-            class="tabs inline-flex shrink-0"
+            class="inline-flex shrink-0 items-center gap-1"
             role="group"
             :aria-label="t('channelMonitorV2.healthMode.label')"
           >
@@ -183,8 +183,8 @@
               v-for="option in healthModeOptions"
               :key="option.value"
               type="button"
-              class="tab !px-2 !py-1 text-xs"
-              :class="healthMode === option.value ? 'tab-active' : ''"
+              class="btn btn-ghost"
+              :aria-pressed="healthMode === option.value"
               @click="healthMode = option.value"
             >
               {{ option.label }}
@@ -337,12 +337,13 @@
             <div
               v-for="row in errorRows"
               :key="row.category"
-              class="rounded-2xl bg-surface-muted p-4 text-sm dark:bg-canvas/30"
+              class="border-b border-line py-2 text-sm last:border-b-0"
               :class="row.ignored ? 'opacity-60' : ''"
             >
               <button
                 type="button"
-                class="grid w-full grid-cols-[minmax(100px,200px)_1fr_auto_auto] items-center gap-3 text-left"
+                class="workspace-option grid w-full grid-cols-[minmax(0,1fr)_minmax(32px,1fr)_auto_auto] items-center text-left"
+                :aria-expanded="expandedErrors.has(row.category)"
                 @click="toggleError(row.category)"
               >
                 <span class="flex min-w-0 items-center gap-1.5 truncate text-ink dark:text-gray-200">
@@ -362,7 +363,7 @@
                 >{{ formatPercent(row.rate) }}</small>
                 <Icon name="chevronDown" size="sm" :class="['text-ink-muted transition-transform', expandedErrors.has(row.category) ? 'rotate-180' : '']" />
               </button>
-              <div v-if="expandedErrors.has(row.category)" class="mt-3 space-y-2 border-t border-line pt-3 dark:border-line">
+              <div v-if="expandedErrors.has(row.category)" class="mt-2 space-y-2 px-3 pb-2">
                 <template v-if="isAdmin && (row.details || []).length">
                   <div
                     v-for="(detail, index) in row.details || []"

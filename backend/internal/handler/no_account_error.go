@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -58,6 +59,18 @@ func classifySelectionFailureError(err error, fallback noAccountErrorClassificat
 	// sites gate markOpsRoutingCapacityLimitedIfNoAvailable on ModelNotFound.
 	if fallback.ModelNotFound {
 		return fallback
+	}
+	if errors.Is(err, service.ErrOpenAIRPMExhausted) {
+		return noAccountErrorClassification{
+			Status: http.StatusTooManyRequests, ErrType: "rate_limit_error",
+			Message: "Eligible accounts are at their per-minute request limit. Please retry after the current minute resets.",
+		}
+	}
+	if errors.Is(err, service.ErrOpenAIRPMUnavailable) {
+		return noAccountErrorClassification{
+			Status: http.StatusServiceUnavailable, ErrType: "api_error",
+			Message: "Request capacity protection is temporarily unavailable. Please retry later.",
+		}
 	}
 	match := selectionModelRateLimitedPattern.FindStringSubmatch(strings.ToLower(err.Error()))
 	if len(match) != 2 {

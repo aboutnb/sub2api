@@ -11,8 +11,8 @@
     <template v-else-if="success">
       <div class="card p-6">
         <div class="flex flex-col items-center space-y-4 py-4">
-          <div class="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-green-600 bg-green-100 shadow-pixel dark:border-green-400 dark:bg-green-900/30">
-            <Icon name="check" size="lg" class="text-green-500" />
+          <div class="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">
+            <Icon name="check" size="lg" />
           </div>
           <p class="text-lg font-bold text-ink-strong dark:text-white">{{ t('payment.result.success') }}</p>
           <div class="w-full rounded-xl bg-surface-muted p-4 dark:bg-surface">
@@ -38,16 +38,16 @@
     <template v-else>
       <!-- Amount -->
       <div class="card overflow-hidden">
-        <div class="border-b-2 border-ink-strong bg-[#635bff] px-6 py-5 text-center dark:border-line">
-          <p class="text-sm font-medium text-indigo-200">{{ t('payment.actualPay') }}</p>
-          <p class="mt-1 text-3xl font-bold text-white">{{ paymentAmountSymbol }}{{ payAmount.toFixed(2) }}</p>
+        <div class="bg-surface-muted px-6 py-5 text-center">
+          <p class="text-sm font-medium text-ink-muted">{{ t('payment.actualPay') }}</p>
+          <p class="mt-1 text-2xl font-semibold tabular-nums text-ink-strong">{{ paymentAmountSymbol }}{{ payAmount.toFixed(2) }}</p>
         </div>
       </div>
       <!-- Stripe Payment Element -->
       <div class="card p-6">
         <div ref="stripeMount" class="min-h-[200px]"></div>
         <p v-if="error" class="mt-4 text-sm text-red-600 dark:text-red-400">{{ error }}</p>
-        <button class="btn btn-stripe mt-6 w-full py-3 text-base" :disabled="submitting || !ready" @click="handlePay">
+        <button class="btn btn-primary mt-6 w-full" :disabled="submitting || !ready" @click="handlePay">
           <span v-if="submitting" class="flex items-center justify-center gap-2">
             <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
             {{ t('common.processing') }}

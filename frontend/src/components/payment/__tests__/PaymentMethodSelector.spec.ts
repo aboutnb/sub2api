@@ -32,7 +32,7 @@ describe('PaymentMethodSelector', () => {
     expect(buttons).toHaveLength(methods.length)
     expect(buttons.every(button => button.classes().includes('min-w-0'))).toBe(true)
     expect(buttons.every((button, index) => button.attributes('title') === methods[index].display_name)).toBe(true)
-    expect(wrapper.findAll('[data-testid="payment-method-label"]').every(label => label.classes().includes('truncate'))).toBe(true)
+    expect(wrapper.findAll('[data-testid="payment-method-label"]').every(label => label.classes().includes('[overflow-wrap:anywhere]'))).toBe(true)
   })
 
   it('shows the configured display name for custom EasyPay methods', () => {
@@ -57,7 +57,54 @@ describe('PaymentMethodSelector', () => {
     })
 
     const button = wrapper.get('button')
-    expect(button.classes()).toContain('border-primary-500')
+    expect(button.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    expect(button.attributes('aria-pressed')).toBe('true')
     expect(button.classes()).not.toContain('border-[#02A9F1]')
+  })
+
+  it('announces selection and only emits available payment methods', async () => {
+    const wrapper = mount(PaymentMethodSelector, {
+      props: {
+        selected: 'alipay',
+        methods: [
+          { type: 'alipay', fee_rate: 0, available: true },
+          { type: 'wxpay', fee_rate: 1, available: false },
+          { type: 'stripe', fee_rate: 2, available: true },
+        ],
+      },
+    })
+    const selected = wrapper.get('button[title="alipay"]')
+    const unavailable = wrapper.get('button[title="wxpay"]')
+    expect(selected.attributes('aria-pressed')).toBe('true')
+    expect(unavailable.attributes('disabled')).toBeDefined()
+    await unavailable.trigger('click')
+    expect(wrapper.emitted('select')).toBeUndefined()
+    await wrapper.get('button[title="stripe"]').trigger('click')
+    expect(wrapper.emitted('select')).toEqual([['stripe']])
+    await wrapper.setProps({ selected: 'stripe' })
+    expect(selected.attributes('aria-pressed')).toBe('false')
+    expect(wrapper.get('button[title="stripe"]').attributes('aria-pressed')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('keeps USDT methods in a separate menu without changing regular payment options', async () => {
+    const wrapper = mount(PaymentMethodSelector, {
+      props: {
+        selected: 'alipay',
+        methods: [
+          { type: 'alipay', fee_rate: 0, available: true },
+          { type: 'usdt.trc20', fee_rate: 0, available: true },
+          { type: 'usdc.base', fee_rate: 0, available: true },
+        ],
+      },
+    })
+
+    expect(wrapper.findAll('[data-testid="payment-method-label"]')).toHaveLength(2)
+    expect(wrapper.text()).toContain('payment.usdtPayments')
+    await wrapper.get('[aria-label="payment.paymentCategory"] button:nth-child(2)').trigger('click')
+    expect(wrapper.findAll('[data-testid="payment-method-label"]')).toHaveLength(1)
+    expect(wrapper.text()).toContain('usdt.trc20')
+    await wrapper.get('[aria-label="payment.paymentCategory"] button:nth-child(1)').trigger('click')
+    expect(wrapper.findAll('[data-testid="payment-method-label"]')).toHaveLength(2)
   })
 })

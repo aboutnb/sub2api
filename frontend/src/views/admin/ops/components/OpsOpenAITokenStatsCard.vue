@@ -158,12 +158,12 @@ function onNextPage() {
 </script>
 
 <template>
-  <section class="card p-4 md:p-5">
+  <section class="min-w-0 border-t border-line pt-5">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-sm font-bold text-ink-strong dark:text-white">
         {{ t('admin.ops.openaiTokenStats.title') }}
       </h3>
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="query-controls flex flex-wrap items-center gap-2">
         <div class="w-36">
           <Select v-model="timeRange" :options="timeRangeOptions" />
         </div>
@@ -173,32 +173,10 @@ function onNextPage() {
         <div v-if="viewMode === 'topn'" class="w-28">
           <Select v-model="topN" :options="topNOptions" />
         </div>
-        <template v-else>
-          <div class="w-24">
-            <Select v-model="pageSize" :options="pageSizeOptions" />
-          </div>
-          <button
-            class="btn btn-secondary btn-sm"
-            :disabled="loading || page <= 1"
-            @click="onPrevPage"
-          >
-            {{ t('admin.ops.openaiTokenStats.prevPage') }}
-          </button>
-          <button
-            class="btn btn-secondary btn-sm"
-            :disabled="loading || page >= totalPages"
-            @click="onNextPage"
-          >
-            {{ t('admin.ops.openaiTokenStats.nextPage') }}
-          </button>
-          <span class="text-xs text-ink-muted dark:text-ink-muted">
-            {{ t('admin.ops.openaiTokenStats.pageInfo', { page, total: totalPages }) }}
-          </span>
-        </template>
       </div>
     </div>
 
-    <div v-if="errorMessage" class="mb-4 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">
+    <div v-if="errorMessage" role="alert" class="mb-4 border-l-2 border-red-400 pl-3 text-xs text-red-600 dark:text-red-300">
       {{ errorMessage }}
     </div>
 
@@ -213,8 +191,8 @@ function onNextPage() {
     />
 
     <div v-else class="space-y-3">
-      <div class="overflow-hidden rounded-xl border border-line dark:border-line">
-        <div class="max-h-[420px] overflow-auto">
+      <div class="border-y border-line">
+        <div class="token-stats-scroll max-h-[420px] overflow-auto" tabindex="0" role="region" :aria-label="t('admin.ops.openaiTokenStats.title')">
           <div v-if="!isDesktopViewport" class="divide-y divide-line dark:divide-line">
             <div v-for="row in items" :key="row.model" class="space-y-2 p-3">
               <div class="break-all text-xs font-medium text-ink-strong dark:text-gray-100">{{ row.model }}</div>
@@ -246,7 +224,7 @@ function onNextPage() {
               </div>
             </div>
           </div>
-          <table v-else class="min-w-full text-left text-xs md:text-sm">
+          <table v-else class="min-w-full text-left text-xs md:text-sm" :aria-label="t('admin.ops.openaiTokenStats.title')">
             <thead class="sticky top-0 z-10 bg-white dark:bg-surface">
               <tr class="border-b border-line text-ink-muted dark:border-line dark:text-ink-muted">
                 <th class="px-2 py-2 font-semibold">{{ t('admin.ops.openaiTokenStats.table.model') }}</th>
@@ -264,7 +242,7 @@ function onNextPage() {
                 :key="row.model"
                 class="border-b border-line text-ink last:border-b-0 dark:border-line dark:text-gray-200"
               >
-                <td class="px-2 py-2 font-medium">{{ row.model }}</td>
+                <td class="max-w-64 break-words px-2 py-2 font-medium">{{ row.model }}</td>
                 <td class="px-2 py-2">{{ formatInt(row.request_count) }}</td>
                 <td class="px-2 py-2">{{ formatRate(row.avg_tokens_per_sec) }}</td>
                 <td class="px-2 py-2">{{ formatRate(row.avg_first_token_ms) }}</td>
@@ -280,5 +258,41 @@ function onNextPage() {
         {{ t('admin.ops.openaiTokenStats.totalModels', { total }) }}
       </div>
     </div>
+    <div v-if="viewMode === 'pagination'" class="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="text-xs text-ink-muted">{{ t('pagination.perPage') }}</span>
+        <div class="w-24">
+          <Select v-model="pageSize" :options="pageSizeOptions" :aria-label="t('pagination.perPage')" />
+        </div>
+        <span class="text-xs text-ink-muted">
+          {{ t('admin.ops.openaiTokenStats.pageInfo', { page, total: totalPages }) }}
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-ghost"
+          :disabled="loading || page <= 1"
+          @click="onPrevPage"
+        >
+          {{ t('admin.ops.openaiTokenStats.prevPage') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost"
+          :disabled="loading || page >= totalPages"
+          @click="onNextPage"
+        >
+          {{ t('admin.ops.openaiTokenStats.nextPage') }}
+        </button>
+      </div>
+    </div>
   </section>
 </template>
+
+<style scoped>
+.token-stats-scroll:focus-visible {
+  outline: 2px solid var(--av-color-action);
+  outline-offset: 3px;
+}
+</style>

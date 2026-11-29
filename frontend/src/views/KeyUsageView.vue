@@ -16,7 +16,7 @@
             :href="docUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="btn btn-secondary btn-icon"
+            class="btn btn-ghost btn-icon"
             :title="t('home.viewDocs')"
           >
             <Icon name="book" size="md" />
@@ -24,7 +24,7 @@
           <button
             type="button"
             @click="toggleTheme"
-            class="btn btn-secondary btn-icon"
+            class="btn btn-ghost btn-icon"
             :aria-label="isDark ? t('home.switchToLight') : t('home.switchToDark')"
             :title="isDark ? t('home.switchToLight') : t('home.switchToDark')"
           >
@@ -49,7 +49,7 @@
       </div>
 
       <!-- Input Section -->
-      <div class="public-panel mx-auto mb-14 max-w-xl p-4 sm:p-6">
+      <div class="mx-auto mb-8 max-w-xl">
         <div class="flex flex-col gap-3 sm:flex-row">
           <div class="flex-1 relative">
             <div class="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted dark:text-ink-muted">
@@ -65,26 +65,28 @@
               class="input h-12 pl-12 pr-12"
               @keydown.enter="queryKey"
             />
-            <button
-              type="button"
-              @click="keyVisible = !keyVisible"
-              class="absolute right-1 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink dark:text-ink-muted dark:hover:bg-dark-700 dark:hover:text-white"
-              :aria-label="keyVisible ? t('keyUsage.hideKey') : t('keyUsage.showKey')"
-            >
-              <svg v-if="!keyVisible" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-                <line x1="1" y1="1" x2="23" y2="23"/>
-              </svg>
-              <svg v-else class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
-              </svg>
-            </button>
+            <div class="absolute inset-y-0 right-1 flex items-center">
+              <button
+                type="button"
+                @click="keyVisible = !keyVisible"
+                class="btn btn-ghost btn-icon"
+                :aria-label="keyVisible ? t('keyUsage.hideKey') : t('keyUsage.showKey')"
+              >
+                <svg v-if="!keyVisible" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                  <line x1="1" y1="1" x2="23" y2="23"/>
+                </svg>
+                <svg v-else class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
           </div>
           <button
             type="button"
             @click="queryKey"
             :disabled="isQuerying"
-            class="btn btn-primary h-12 whitespace-nowrap px-7"
+            class="btn btn-primary"
           >
             <svg v-if="isQuerying" class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity="0.25"/>
@@ -110,10 +112,7 @@
               type="button"
               @click="setDateRange(range.key)"
               :aria-pressed="currentRange === range.key"
-          class="min-h-11 rounded-lg border-2 px-3 py-1.5 text-xs font-semibold transition-all"
-              :class="currentRange === range.key
-                ? 'border-primary-700 bg-primary-100 text-primary-800 shadow-pixel-sm dark:border-primary-500 dark:bg-primary-900/30 dark:text-primary-200'
-                : 'border-line-strong bg-white text-ink dark:border-line-strong dark:bg-canvas dark:text-ink-strong hover:border-primary-400'"
+              class="btn btn-ghost"
             >{{ range.label }}</button>
             <div v-if="currentRange === 'custom'" class="ml-1 flex w-full flex-wrap items-center justify-center gap-2 sm:w-auto sm:flex-nowrap">
               <input
@@ -168,7 +167,7 @@
         <div v-else-if="resultData" class="space-y-6">
           <!-- Status Badge -->
           <div v-if="statusInfo" class="fade-up flex items-center justify-center mb-2">
-            <div class="inline-flex items-center gap-2 rounded-xl border-2 border-line-strong bg-white/90 px-5 py-2.5 shadow-pixel-sm backdrop-blur-sm dark:border-line-strong dark:bg-canvas/90">
+            <div class="inline-flex flex-wrap items-center justify-center gap-2 px-3 py-2" role="status">
               <span
                 class="w-2.5 h-2.5 rounded-full pulse-dot"
                 :class="statusInfo.isActive ? 'bg-emerald-500' : 'bg-rose-500'"
@@ -184,7 +183,7 @@
             <div
               v-for="(ring, i) in ringItems"
               :key="i"
-              class="card card-hover fade-up p-8 backdrop-blur-sm"
+              class="card fade-up p-5"
               :class="`fade-up-delay-${Math.min(i + 1, 4)}`"
             >
               <div class="flex items-center justify-between mb-6">
@@ -253,17 +252,17 @@
             v-if="detailRows.length > 0"
             class="card fade-up fade-up-delay-3 overflow-hidden backdrop-blur-sm"
           >
-            <div class="px-8 py-5 border-b border-line dark:border-line">
+            <div class="px-4 py-4 sm:px-5">
               <h3 class="text-sm font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted">{{ t('keyUsage.detailInfo') }}</h3>
             </div>
             <div class="divide-y divide-line dark:divide-line">
               <div
                 v-for="(row, i) in detailRows"
                 :key="i"
-                class="px-8 py-4 flex items-center justify-between"
+                class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5"
               >
                 <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="row.iconBg">
+                  <div class="flex h-8 w-8 shrink-0 items-center justify-center">
                     <svg
                       class="w-4 h-4"
                       :class="row.iconColor"
@@ -274,7 +273,7 @@
                   </div>
                   <span class="text-sm text-ink dark:text-ink-strong">{{ row.label }}</span>
                 </div>
-                <span class="text-sm font-semibold tabular-nums" :class="row.valueClass || 'text-ink-strong dark:text-white'">
+                <span class="min-w-0 break-words text-sm font-semibold tabular-nums [overflow-wrap:anywhere]" :class="row.valueClass || 'text-ink-strong dark:text-white'">
                   {{ row.value }}
                 </span>
               </div>
@@ -286,14 +285,14 @@
             v-if="usageStatCells.length > 0"
             class="card fade-up fade-up-delay-3 overflow-hidden backdrop-blur-sm"
           >
-            <div class="px-8 py-5 border-b border-line dark:border-line">
+            <div class="px-4 py-4 sm:px-5">
               <h3 class="text-sm font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted">{{ t('keyUsage.tokenStats') }}</h3>
             </div>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-px bg-surface-muted dark:bg-surface">
+            <div class="grid grid-cols-2 gap-x-4 gap-y-5 px-4 pb-5 sm:px-5 md:grid-cols-4">
               <div
                 v-for="(cell, i) in usageStatCells"
                 :key="i"
-                class="bg-white px-6 py-4 dark:bg-canvas"
+                class="min-w-0"
               >
                 <div class="text-xs text-ink-muted dark:text-ink-muted mb-1">{{ cell.label }}</div>
                 <div class="text-sm font-semibold tabular-nums text-ink-strong dark:text-white">{{ cell.value }}</div>
@@ -306,23 +305,22 @@
             v-if="showDailyUsage"
             class="card fade-up fade-up-delay-4 overflow-hidden backdrop-blur-sm"
           >
-            <div class="flex flex-col gap-3 px-8 py-5 border-b border-line dark:border-line sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
               <h3 class="text-sm font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted">{{ t('keyUsage.dailyDetail') }}</h3>
-              <div class="inline-flex rounded-xl border-2 border-line-strong bg-white p-1 dark:border-line-strong dark:bg-canvas">
+              <div class="flex flex-wrap items-center gap-1" role="group" :aria-label="t('keyUsage.dateRange')">
                 <button
                   v-for="option in dailyUsageOptions"
                   :key="option.value"
+                  type="button"
+                  :aria-pressed="dailyUsageDays === option.value"
                   @click="setDailyUsageDays(option.value)"
-                      class="min-h-11 min-w-12 rounded-lg border border-transparent px-3 py-1.5 text-xs font-bold transition-colors"
-                  :class="dailyUsageDays === option.value
-                    ? 'border-primary-700 bg-primary-100 text-primary-800 shadow-pixel-sm dark:border-primary-500 dark:bg-primary-900/30 dark:text-primary-200'
-                    : 'text-ink hover:bg-surface-muted dark:text-ink dark:hover:bg-dark-800'"
+                  class="btn btn-ghost"
                 >
                   {{ option.label }}
                 </button>
               </div>
             </div>
-            <div v-if="dailyUsageRows.length > 0" class="overflow-x-auto">
+            <div v-if="dailyUsageRows.length > 0" class="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500" role="region" tabindex="0" :aria-label="t('keyUsage.dailyDetail')">
               <table class="w-full">
                 <thead>
                   <tr class="border-b border-line bg-surface-muted dark:border-line dark:bg-canvas">
@@ -957,9 +955,10 @@ onUnmounted(() => {
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 .input-ring:focus {
-  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.2);
-  border-color: #14b8a6;
-  outline: none;
+  box-shadow: none;
+  border-color: var(--av-color-focus-ring);
+  outline: 2px solid var(--av-color-focus-ring);
+  outline-offset: 2px;
 }
 
 /* Ring animation */

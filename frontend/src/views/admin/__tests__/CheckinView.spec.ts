@@ -112,6 +112,21 @@ describe('CheckinView configuration errors', () => {
     fetchPublicSettings.mockResolvedValue(undefined)
   })
 
+  it('uses shared reward mode buttons without saving draft selection', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const modes = wrapper.findAll('button').filter(button =>
+      ['admin.checkin.luckyMultiplier', 'admin.checkin.luckyAmount'].includes(button.text()))
+    expect(modes).toHaveLength(2)
+    for (const mode of modes) expect(mode.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    expect(modes[0].attributes('aria-pressed')).toBe('true')
+    await modes[1].trigger('click')
+    expect(modes[0].attributes('aria-pressed')).toBe('false')
+    expect(modes[1].attributes('aria-pressed')).toBe('true')
+    expect(updateConfig).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('serializes edited decimal inputs before saving', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -157,6 +172,9 @@ describe('CheckinView configuration errors', () => {
     expect(wrapper.get('[data-testid="positive-tier-probability-1"]').text()).toBe('13%')
     expect(wrapper.get('[data-testid="positive-tier-probability-2"]').text()).toBe('6.5%')
     expect(wrapper.get('[data-testid="positive-tier-total"]').text()).toBe('65%')
+    expect(wrapper.get('[data-testid="positive-tier-0"] button').classes()).toEqual(
+      expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon']),
+    )
     wrapper.unmount()
   })
 

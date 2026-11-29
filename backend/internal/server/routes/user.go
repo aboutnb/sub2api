@@ -28,9 +28,23 @@ func RegisterUserRoutes(
 		authenticated.GET("/help-docs", h.HelpDocument.List)
 		authenticated.GET("/help-docs/*slug", h.HelpDocument.Get)
 		// 用户接口
+		if h.QQBot != nil {
+			bot := authenticated.Group("/user/qqbot")
+			bot.GET("/binding", h.QQBot.Binding)
+			bot.POST("/binding-code", panelRateLimiter.Heavy(), h.QQBot.CreateBindingCode)
+			bot.POST("/binding-confirm", panelRateLimiter.Heavy(), h.QQBot.ConfirmBinding)
+		}
 		user := authenticated.Group("/user")
 		{
 			user.GET("/profile", h.User.GetProfile)
+			if h.QQCommunity != nil {
+				qqCommunity := user.Group("/qq-community")
+				qqCommunity.POST("/bind-code", h.QQCommunity.CreateBindCode)
+				qqCommunity.POST("/binding/confirm", h.QQCommunity.ConfirmBinding)
+				qqCommunity.POST("/transfers", h.QQCommunity.CreateTransfer)
+				qqCommunity.POST("/transfers/review", h.QQCommunity.ReviewTransfer)
+				qqCommunity.POST("/transfers/confirm", h.QQCommunity.ConfirmTransfer)
+			}
 			if h.MCPOAuth != nil {
 				user.GET("/mcp/config", h.MCPOAuth.ConnectionConfig)
 				user.GET("/mcp/grants", h.MCPOAuth.ListGrants)
@@ -85,6 +99,10 @@ func RegisterUserRoutes(
 				passkeys.DELETE("/:id", h.Passkey.Delete)
 			}
 		}
+		lottery := authenticated.Group("/lottery")
+		lottery.GET("/pools", h.Lottery.Pools)
+		lottery.POST("/pools/:id/draw", h.Lottery.Draw)
+		lottery.GET("/records", h.Lottery.Records)
 
 		// API Key管理
 		keys := authenticated.Group("/keys")
@@ -93,6 +111,7 @@ func RegisterUserRoutes(
 			keys.GET("/smart-routing/status", h.APIKey.GetSmartRoutingStatus)
 			keys.GET("/:id", h.APIKey.GetByID)
 			keys.POST("", h.APIKey.Create)
+			keys.POST("/:id/rotate", h.APIKey.RequireRotationVerification(h.User, h.Totp), h.APIKey.Rotate)
 			keys.PUT("/:id", h.APIKey.Update)
 			keys.DELETE("/:id", h.APIKey.Delete)
 		}

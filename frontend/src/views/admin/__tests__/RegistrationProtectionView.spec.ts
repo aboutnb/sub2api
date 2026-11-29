@@ -2,6 +2,7 @@ import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import RegistrationProtectionView from '../RegistrationProtectionView.vue'
+import Select from '@/components/common/Select.vue'
 
 const api = vi.hoisted(() => ({ settings: vi.fn(), updateSettings: vi.fn(), list: vi.fn(), review: vi.fn(), releaseBlock: vi.fn() }))
 vi.mock('@/api/admin/registrationProtection', () => ({ registrationProtectionAPI: api }))
@@ -24,11 +25,30 @@ beforeEach(() => {
   api.review.mockResolvedValue(undefined)
 })
 describe('RegistrationProtectionView', () => {
+  it('queries selected statuses and resets them when record type changes', async () => {
+    const wrapper = create(); await flushPromises()
+    await button(wrapper, 'tabs.sources').trigger('click'); await flushPromises()
+    wrapper.findComponent(Select).vm.$emit('update:modelValue', 'blocks'); await flushPromises()
+    const status = wrapper.findAllComponents(Select)[1]
+    expect(status.props('ariaLabel')).toBe('admin.registrationProtection.status')
+    status.vm.$emit('update:modelValue', 'expired')
+    status.vm.$emit('change', 'expired'); await flushPromises()
+    expect(api.list).toHaveBeenLastCalledWith('blocks', expect.objectContaining({ page: 1, status: 'expired' }))
+    wrapper.findComponent(Select).vm.$emit('update:modelValue', 'events'); await flushPromises()
+    expect(api.list).toHaveBeenLastCalledWith('events', expect.objectContaining({ page: 1, status: '' }))
+    expect(wrapper.findAllComponents(Select)).toHaveLength(1)
+    expect(api.updateSettings).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
   it('releases a source restriction without changing an account', async () => {
     api.list.mockResolvedValue({ items: [{ ...record, status: 'active' }], total: 1, page: 1, page_size: 20 })
     const wrapper = create(); await flushPromises()
-    await button(wrapper, 'tabs.sources').trigger('click'); await flushPromises()
-    await wrapper.find('select').setValue('blocks'); await flushPromises()
+    const sources = button(wrapper, 'tabs.sources')
+    expect(sources.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    expect(sources.attributes('aria-pressed')).toBe('false')
+    await sources.trigger('click'); await flushPromises()
+    expect(sources.attributes('aria-pressed')).toBe('true')
+    wrapper.findComponent(Select).vm.$emit('update:modelValue', 'blocks'); await flushPromises()
     await button(wrapper, 'release').trigger('click')
     await wrapper.get('textarea').setValue('shared network verified')
     await button(wrapper, 'confirm').trigger('click'); await flushPromises()
@@ -38,7 +58,11 @@ describe('RegistrationProtectionView', () => {
   })
   it('saves the edited quotas and preserves disabled protection', async () => {
     const wrapper = create(); await flushPromises()
-    await wrapper.find('input[type="checkbox"]').setValue(false)
+    const toggle = wrapper.get('[role="switch"]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(api.updateSettings).not.toHaveBeenCalled()
     await wrapper.findAll('input[type="number"]')[2].setValue('48')
     await wrapper.findAll('input[type="number"]')[8].setValue('4')
     api.updateSettings.mockResolvedValue({ ...defaults, enabled: false, success_window_hours: 48, browser_success_limit: 4 })

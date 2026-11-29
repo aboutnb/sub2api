@@ -1,40 +1,40 @@
 <template>
-  <section class="space-y-3 rounded-xl border border-default p-4">
+  <section class="bonus-writeoff min-w-0 space-y-3 border-t border-default pt-5">
     <h3 class="font-medium">{{ t('admin.users.bonusWriteoff.title') }}</h3>
     <p class="input-hint">{{ t('admin.users.bonusWriteoff.hint') }}</p>
     <p v-if="error" role="alert" class="text-red-600">{{ error }}</p>
-    <fieldset :disabled="loading || saving" class="space-y-3">
-      <label class="flex items-center gap-3">
+    <fieldset :disabled="loading || saving" class="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+      <label class="flex min-h-11 items-center gap-3 sm:col-span-2">
         <input v-model="form.enabled" type="checkbox" role="switch" />
         <span>{{ t('admin.users.bonusWriteoff.enabled') }}</span>
       </label>
-      <label class="block">
+      <label class="block min-w-0">
         <span class="input-label">{{ t('admin.users.bonusWriteoff.effectiveAt') }}</span>
         <input v-model="form.effectiveAt" class="input" type="datetime-local" />
       </label>
-      <label class="block">
+      <label class="block min-w-0">
         <span class="input-label">{{ t('admin.users.bonusWriteoff.limit') }}</span>
         <input v-model.number="form.amount_limit" class="input" type="number" min="0" max="1000000000" step="0.00000001" />
       </label>
-      <label class="block">
+      <label class="block min-w-0 sm:col-span-2">
         <span class="input-label">{{ t('admin.users.bonusWriteoff.consent') }}</span>
         <textarea v-model="form.consent_note" class="input" maxlength="2000" rows="2" />
       </label>
-      <p class="input-hint">{{ t('admin.users.bonusWriteoff.revisionHint') }}</p>
-      <button type="button" class="btn btn-secondary" :disabled="!loaded || saving" @click="save">
+      <p class="input-hint sm:col-span-2">{{ t('admin.users.bonusWriteoff.revisionHint') }}</p>
+      <button type="button" class="btn btn-secondary justify-self-start" :disabled="!loaded || saving" @click="save">
         {{ t('admin.users.bonusWriteoff.save') }}
       </button>
     </fieldset>
-    <details>
-      <summary class="cursor-pointer">{{ t('admin.users.bonusWriteoff.history') }} ({{ total }})</summary>
+    <details class="border-t border-default pt-3">
+      <summary class="min-h-11 cursor-pointer py-2 text-sm font-medium">{{ t('admin.users.bonusWriteoff.history') }} ({{ total }})</summary>
       <div class="mt-3 max-h-64 overflow-auto">
-        <table class="w-full text-sm">
+        <table class="bonus-audit-table w-full text-left text-sm">
           <thead><tr><th>{{ t('admin.users.bonusWriteoff.time') }}</th><th>{{ t('admin.users.bonusWriteoff.action') }}</th><th>{{ t('admin.users.bonusWriteoff.amount') }}</th><th>{{ t('admin.users.bonusWriteoff.details') }}</th></tr></thead>
           <tbody><tr v-for="item in items" :key="item.id">
-            <td>{{ new Date(item.created_at).toLocaleString() }}</td>
-            <td>{{ t(`admin.users.bonusWriteoff.actions.${item.action}`) }}</td>
-            <td>{{ item.amount }}</td>
-            <td class="min-w-48 break-all p-2">
+            <td :data-label="t('admin.users.bonusWriteoff.time')">{{ new Date(item.created_at).toLocaleString() }}</td>
+            <td :data-label="t('admin.users.bonusWriteoff.action')">{{ t(`admin.users.bonusWriteoff.actions.${item.action}`) }}</td>
+            <td :data-label="t('admin.users.bonusWriteoff.amount')" class="tabular-nums">{{ item.amount }}</td>
+            <td :data-label="t('admin.users.bonusWriteoff.details')" class="break-all">
               <details><summary>{{ t('admin.users.bonusWriteoff.details') }}</summary>
                 <div>{{ t('admin.users.bonusWriteoff.batch') }}: {{ item.batch_id ?? '-' }}</div>
                 <div>{{ t('admin.users.bonusWriteoff.request') }}: {{ item.request_id || '-' }}</div>
@@ -47,8 +47,8 @@
         </table>
       </div>
       <div class="mt-2 flex justify-between">
-        <button type="button" class="btn btn-secondary" :disabled="page === 1 || loading" @click="load(page - 1)">{{ t('admin.users.bonusWriteoff.previous') }}</button>
-        <button type="button" class="btn btn-secondary" :disabled="page * 50 >= total || loading" @click="load(page + 1)">{{ t('admin.users.bonusWriteoff.next') }}</button>
+        <button type="button" class="btn btn-ghost btn-sm" :disabled="page === 1 || loading" @click="load(page - 1)">{{ t('admin.users.bonusWriteoff.previous') }}</button>
+        <button type="button" class="btn btn-ghost btn-sm" :disabled="page * 50 >= total || loading" @click="load(page + 1)">{{ t('admin.users.bonusWriteoff.next') }}</button>
       </div>
     </details>
   </section>
@@ -110,3 +110,18 @@ async function save() {
 }
 watch(() => props.userId, () => { loaded.value = false; items.value = []; void load(1, true) }, { immediate: true })
 </script>
+
+<style scoped>
+.bonus-writeoff .input { min-width: 0; max-width: 100%; }
+.bonus-audit-table :is(th, td) { padding: 12px 8px; vertical-align: top; }
+.bonus-audit-table th { font-weight: 500; color: var(--av-color-text-muted); }
+.bonus-audit-table tbody tr { border-top: 1px solid var(--av-color-border-default); }
+@media (max-width: 639px) {
+  .bonus-audit-table, .bonus-audit-table tbody, .bonus-audit-table tr { display: block; }
+  .bonus-audit-table thead { display: none; }
+  .bonus-audit-table tbody tr { padding: 8px 0; }
+  .bonus-audit-table td { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 12px; padding: 6px 0; overflow-wrap: anywhere; }
+  .bonus-audit-table td::before { content: attr(data-label); color: var(--av-color-text-muted); }
+  .bonus-audit-table td > details { min-width: 0; }
+}
+</style>

@@ -16,6 +16,7 @@
           type="text"
           class="input pl-9"
           :placeholder="t('keys.searchPlaceholder')"
+          :aria-label="t('keys.searchPlaceholder')"
         />
         <svg class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
@@ -28,8 +29,8 @@
       <div v-else-if="filteredKeys.length === 0" class="py-6 text-center text-sm text-ink-muted">
         {{ t('admin.channelMonitor.form.noActiveKey') }}
       </div>
-      <div v-else class="max-h-96 overflow-auto rounded-lg border border-line dark:border-line-strong">
-        <table class="w-full text-sm">
+      <div v-else class="key-picker-scroll max-h-96 overflow-auto border-y border-line" tabindex="0" role="region" :aria-label="t('admin.channelMonitor.form.selectKeyTitle')">
+        <table class="w-full text-sm" :aria-label="t('admin.channelMonitor.form.selectKeyTitle')">
           <thead class="bg-surface-muted dark:bg-surface sticky top-0 z-10">
             <tr class="text-left text-xs font-medium uppercase tracking-wider text-ink-muted dark:text-ink-muted">
               <th class="px-3 py-2">{{ t('common.name') }}</th>
@@ -44,7 +45,9 @@
               class="cursor-pointer hover:bg-surface-muted dark:hover:bg-dark-700"
               @click="$emit('pick', k)"
             >
-              <td class="px-3 py-2 font-medium text-ink-strong dark:text-white">{{ k.name }}</td>
+              <td class="px-3 py-2 font-medium text-ink-strong dark:text-white">
+                <button type="button" class="key-choice btn btn-ghost text-left" @click.stop="$emit('pick', k)">{{ k.name }}</button>
+              </td>
               <td class="px-3 py-2 font-mono text-xs text-ink-muted dark:text-ink-muted">{{ maskApiKey(k.key) }}</td>
               <td class="px-3 py-2">
                 <GroupBadge
@@ -117,3 +120,11 @@ const filteredKeys = computed<ApiKey[]>(() => {
   })
 })
 </script>
+
+<style scoped>
+.key-choice { overflow-wrap: anywhere; }
+.key-picker-scroll:focus-visible {
+  outline: 2px solid var(--av-color-action);
+  outline-offset: 3px;
+}
+</style>

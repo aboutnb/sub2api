@@ -436,6 +436,8 @@ export default {
         }
       },
       alertEvents: {
+        range: 'Time range',
+        emailStatus: 'Email status',
         title: 'Alert Events',
         description: 'Recent alert firing/resolution records (email-only)',
         loading: 'Loading...',

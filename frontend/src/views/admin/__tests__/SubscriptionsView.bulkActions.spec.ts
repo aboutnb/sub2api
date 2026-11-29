@@ -62,6 +62,21 @@ async function select(ids: number[]) {
 }
 
 describe('subscription bulk operations', () => {
+  it('uses a flat bulk toolbar and exposes column-selection states', async () => {
+    await select([1])
+    expect(wrapper.get('[data-test="subscription-bulk-actions"]').classes()).toContain('border-t')
+    expect(wrapper.get('[data-test="subscription-bulk-actions"]').classes()).not.toContain('rounded-xl')
+    const trigger = wrapper.get('[aria-controls="subscription-column-options"]')
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    await trigger.trigger('click')
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    const options = wrapper.get('#subscription-column-options').findAll('button')
+    expect(options[0].attributes('aria-pressed')).toBe('true')
+    await options[1].trigger('click')
+    expect(options[1].attributes('aria-pressed')).toBe('true')
+    expect(options[0].attributes('aria-pressed')).toBe('false')
+  })
+
   it('uses eligible selected rows and retains failures and untouched selections after a partial result', async () => {
     bulkAction.mockResolvedValue({ success_count: 1, failed_count: 1, results: [
       { subscription_id: 1, success: true },
@@ -110,7 +125,7 @@ describe('subscription bulk operations', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await wrapper.findAll('button').find(button => button.text() === 'admin.subscriptions.assignSubscription')!.trigger('click')
     const form = wrapper.get('#assign-subscription-form')
-    await form.get('input[type="checkbox"]').setValue(true)
+    await form.get('[role="switch"]').trigger('click')
     form.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 7)
     const search = form.get('[data-assign-user-search] input')
     for (const id of [11, 22]) {

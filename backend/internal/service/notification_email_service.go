@@ -20,6 +20,7 @@ import (
 )
 
 const (
+	NotificationEmailEventAutoCreditSuccess = "balance.auto_credit_success"
 	NotificationEmailEventAuthVerifyCode              = "auth.verify_code"
 	NotificationEmailEventAuthPasswordReset           = "auth.password_reset"
 	NotificationEmailEventNotificationEmailVerifyCode = "notification_email.verify_code"

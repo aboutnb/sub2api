@@ -29,7 +29,54 @@ export interface PublicOrderVerifyResult {
   expires_at: string
 }
 
+export interface CryptoCheckout {
+  network_status?: 'healthy' | 'delayed' | 'checking'
+  order_id: number
+  out_trade_no: string
+  status: string
+  network: string
+  crypto: string
+  address: string
+  crypto_amount: string
+  fiat_amount: string
+  currency: string
+  expires_at: string
+  confirming: boolean
+  transaction_hash?: string
+}
+
+export interface RechargeCoupon {
+  id: number
+  template_id: number
+  user_id: number
+  snapshot: { name: string; kind: 'fixed' | 'percent' | 'bonus'; value: number; currency: string; min_amount: number }
+  status: 'available' | 'reserved' | 'used' | 'revoked'
+  expires_at: string
+}
+
+export interface RechargeCouponQuote {
+  coupon_id: number
+  name: string
+  currency: string
+  original_amount: number
+  pay_base: number
+  pay_amount: number
+  credited: number
+  bonus_amount: number
+  discount_amount: number
+  coupon_bonus: number
+}
+
 export const paymentAPI = {
+  getMyCoupons() {
+    return apiClient.get<RechargeCoupon[]>('/payment/coupons')
+  },
+  quoteCoupon(data: { coupon_id: number; amount: number; payment_type: string }) {
+    return apiClient.post<RechargeCouponQuote>('/payment/coupons/quote', data)
+  },
+  getCryptoCheckout(outTradeNo: string) {
+    return apiClient.get<CryptoCheckout>(`/payment/crypto/${encodeURIComponent(outTradeNo)}`)
+  },
   /** Get payment configuration (enabled types, limits, etc.) */
   getConfig() {
     return apiClient.get<PaymentConfig>('/payment/config')

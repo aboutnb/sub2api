@@ -43,6 +43,9 @@
           <VersionBadge :version="siteVersion" />
         </span>
       </div>
+      <button type="button" class="btn btn-ghost btn-icon ml-auto shrink-0 lg:hidden" :aria-label="t('common.close')" @click="closeMobile(true)">
+        <Icon name="x" size="md" />
+      </button>
     </div>
 
     <!-- Navigation -->
@@ -155,9 +158,10 @@
 
       <!-- Regular User View -->
       <template v-else-if="!appStore.backendModeEnabled">
-        <div class="sidebar-section">
+        <div v-for="group in userNavGroups" :key="group.label" class="sidebar-section">
+          <h2 v-if="!sidebarCollapsed && group.label && group.items.length" class="sidebar-group-title">{{ group.label }}</h2>
           <router-link
-            v-for="item in userNavItems"
+            v-for="item in group.items"
             :key="item.path"
             :to="item.path"
             class="sidebar-link mb-1"
@@ -176,38 +180,37 @@
     </nav>
 
     <!-- Bottom Section -->
-    <div class="sidebar-footer mt-auto border-t-2 border-line p-3 dark:border-line">
-      <!-- Theme Toggle -->
-      <button
-        type="button"
-        @click="toggleTheme"
-        class="sidebar-link mb-2 w-full"
-        :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
-        :title="sidebarCollapsed ? (isDark ? t('nav.lightMode') : t('nav.darkMode')) : undefined"
-        :aria-label="isDark ? t('nav.lightMode') : t('nav.darkMode')"
+    <div v-if="referenceNavItems.length" class="sidebar-footer mt-auto shrink-0 p-3">
+      <router-link
+        v-for="item in referenceNavItems"
+        :key="item.path"
+        :to="item.path"
+        class="sidebar-link"
+        :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
+        :title="sidebarCollapsed ? item.label : undefined"
+        :aria-label="item.label"
+        @click="handleMenuItemClick(item.path)"
       >
-        <SunIcon v-if="isDark" class="h-5 w-5 flex-shrink-0 text-amber-500" />
-        <MoonIcon v-else class="h-5 w-5 flex-shrink-0" />
-        <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{
-          isDark ? t('nav.lightMode') : t('nav.darkMode')
-        }}</span>
-      </button>
-
-      <!-- Collapse Button -->
-      <button
-        type="button"
-        @click="toggleSidebar"
-        class="sidebar-link w-full"
-        :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
-        :title="sidebarCollapsed ? t('nav.expand') : t('nav.collapse')"
-        :aria-label="sidebarCollapsed ? t('nav.expand') : t('nav.collapse')"
-      >
-        <ChevronDoubleLeftIcon v-if="!sidebarCollapsed" class="h-5 w-5 flex-shrink-0" />
-        <ChevronDoubleRightIcon v-else class="h-5 w-5 flex-shrink-0" />
-        <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ t('nav.collapse') }}</span>
-      </button>
+        <component :is="item.icon" class="h-5 w-5 shrink-0" />
+        <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : undefined">{{ item.label }}</span>
+      </router-link>
     </div>
   </aside>
+
+  <button
+    v-if="isDesktopViewport"
+    type="button"
+    class="sidebar-edge-toggle"
+    :class="{ 'sidebar-edge-toggle-collapsed': sidebarCollapsed }"
+    :title="sidebarCollapsed ? t('nav.expand') : t('nav.collapse')"
+    :aria-label="sidebarCollapsed ? t('nav.expand') : t('nav.collapse')"
+    :aria-expanded="!sidebarCollapsed"
+    aria-controls="app-sidebar"
+    @click="toggleSidebar"
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m14 7-5 5 5 5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    <span v-if="!sidebarCollapsed" class="sidebar-edge-toggle-label">{{ t('nav.collapse') }}</span>
+  </button>
 
   <!-- Mobile Overlay -->
   <transition name="fade">
@@ -283,10 +286,10 @@ const appStore = useAppStore()
 const authStore = useAuthStore()
 const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
-const { isDark, toggleTheme } = useThemeMode()
+const { isDark } = useThemeMode()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 
-const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
+const sidebarCollapsed = computed(() => isDesktopViewport.value && appStore.sidebarCollapsed)
 const mobileOpen = computed(() => appStore.mobileOpen)
 const isAdmin = computed(() => authStore.isAdmin)
 const sidebarRef = ref<HTMLElement | null>(null)
@@ -311,20 +314,7 @@ const siteVersion = computed(() => appStore.siteVersion)
 const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 
 // SVG Icon Components
-const DashboardIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z'
-        })
-      ]
-    )
-}
+const DashboardIcon = { render: () => h(Icon, { name: 'home', size: 'md' }) }
 
 const KeyIcon = {
   render: () =>
@@ -340,34 +330,9 @@ const KeyIcon = {
       ]
     )
 }
-const HelpIcon = {
-  render() {
-    return h('svg', { fill: 'none', stroke: 'currentColor', viewBox: '0 0 24 24', 'stroke-width': '1.8', class: 'w-5 h-5' }, [
-      h('circle', { cx: '12', cy: '12', r: '9' }),
-      h('path', { 'stroke-linecap': 'round', d: 'M9.75 9a2.25 2.25 0 1 1 3.56 1.83c-.82.58-1.31 1.03-1.31 2.17m.01 3h.01' })
-    ])
-  }
-}
+const HelpIcon = { render: () => h(Icon, { name: 'book', size: 'md' }) }
 
-const BatchImageIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.25 2.25 0 00-1.906-1.059H9.554a2.25 2.25 0 00-1.906 1.059l-.821 1.316z'
-        }),
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z'
-        })
-      ]
-    )
-}
+const BatchImageIcon = { render: () => h(Icon, { name: 'imageStack', size: 'md' }) }
 
 const ChartIcon = {
   render: () =>
@@ -474,30 +439,7 @@ const CreditCardIcon = {
     )
 }
 
-const RechargeSubscriptionIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'currentColor', viewBox: '0 0 1024 1024' },
-      [
-        h('path', {
-          d: 'M512 992C247.3 992 32 776.7 32 512S247.3 32 512 32s480 215.3 480 480c0 84.4-22.2 167.4-64.2 240-8.9 15.3-28.4 20.6-43.7 11.7-15.3-8.8-20.5-28.4-11.7-43.7 36.4-62.9 55.6-134.8 55.6-208 0-229.4-186.6-416-416-416S96 282.6 96 512s186.6 416 416 416c17.7 0 32 14.3 32 32s-14.3 32-32 32z'
-        }),
-        h('path', {
-          d: 'M640 512H384c-17.7 0-32-14.3-32-32s14.3-32 32-32h256c17.7 0 32 14.3 32 32s-14.3 32-32 32zM640 640H384c-17.7 0-32-14.3-32-32s14.3-32 32-32h256c17.7 0 32 14.3 32 32s-14.3 32-32 32z'
-        }),
-        h('path', {
-          d: 'M512 480c-8.2 0-16.4-3.1-22.6-9.4l-128-128c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l128 128c12.5 12.5 12.5 32.8 0 45.3-6.3 6.3-14.5 9.4-22.7 9.4z'
-        }),
-        h('path', {
-          d: 'M512 480c-8.2 0-16.4-3.1-22.6-9.4-12.5-12.5-12.5-32.8 0-45.3l128-128c12.5-12.5 32.8-12.5 45.3 0s12.5 32.8 0 45.3l-128 128c-6.3 6.3-14.5 9.4-22.7 9.4z'
-        }),
-        h('path', {
-          d: 'M512 736c-17.7 0-32-14.3-32-32V448c0-17.7 14.3-32 32-32s32 14.3 32 32v256c0 17.7-14.3 32-32 32zM896 992H512c-17.7 0-32-14.3-32-32s14.3-32 32-32h306.8l-73.4-73.4c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l128 128c9.2 9.2 11.9 22.9 6.9 34.9S908.9 992 896 992z'
-        })
-      ]
-    )
-}
+const RechargeSubscriptionIcon = { render: () => h(Icon, { name: 'wallet', size: 'md' }) }
 
 const GlobeIcon = {
   render: () =>
@@ -567,20 +509,7 @@ const MailIcon = {
     )
 }
 
-const TicketIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z'
-        })
-      ]
-    )
-}
+const TicketIcon = { render: () => h(Icon, { name: 'messages', size: 'md' }) }
 
 const CogIcon = {
   render: () =>
@@ -602,50 +531,7 @@ const CogIcon = {
     )
 }
 
-const SunIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z'
-        })
-      ]
-    )
-}
 
-const MoonIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z'
-        })
-      ]
-    )
-}
-
-const ChevronDoubleLeftIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'm18.75 4.5-7.5 7.5 7.5 7.5m-6-15L5.25 12l7.5 7.5'
-        })
-      ]
-    )
-}
 
 const OrderIcon = {
   render: () =>
@@ -662,50 +548,11 @@ const OrderIcon = {
     )
 }
 
-const OrderListIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z'
-        })
-      ]
-    )
-}
+const OrderListIcon = { render: () => h(Icon, { name: 'document', size: 'md' }) }
 
-const ChevronDoubleRightIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'm5.25 4.5 7.5 7.5-7.5 7.5m6-15 7.5 7.5-7.5 7.5'
-        })
-      ]
-    )
-}
-
-const SignalIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M9.348 14.651a3.75 3.75 0 010-5.303m5.304 0a3.75 3.75 0 010 5.303m-7.425 2.122a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.807-3.808-9.98 0-13.788m13.788 0c3.808 3.807 3.808 9.98 0 13.788M12 12h.008v.008H12V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z'
-        })
-      ]
-    )
-}
+const SignalIcon = { render: () => h(Icon, { name: 'activity', size: 'md' }) }
+const ModelPlazaIcon = { render: () => h(Icon, { name: 'grid', size: 'md' }) }
+const LotteryIcon = { render: () => h(Icon, { name: 'lotteryWheel', size: 'md' }) }
 
 const ShieldIcon = {
   render: () =>
@@ -798,15 +645,17 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   }
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
-    { path: '/image-studio', label: t('nav.imageStudio'), icon: BatchImageIcon, hideInSimpleMode: true },
+    { path: '/image-studio', label: t('nav.imageStudio'), icon: { render: () => h(Icon, { name: 'imageFrame', size: 'md' }) }, hideInSimpleMode: true },
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
-    { path: '/usage', label: t('nav.usage'), icon: ChartIcon, hideInSimpleMode: true },
+    { path: '/usage', label: t('nav.usage'), icon: { render: () => h(Icon, { name: 'history', size: 'md' }) }, hideInSimpleMode: true },
     { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels },
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelMonitor },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagUserSubscriptions },
     { path: '/purchase', label: purchaseNavLabel.value, icon: RechargeSubscriptionIcon, hideInSimpleMode: true, featureFlag: flagPayment },
+    { path: '/purchase/usdt', label: t('nav.usdtRecharge'), icon: { render: () => h(Icon, { name: 'coins', size: 'md' }) }, hideInSimpleMode: true, featureFlag: flagPayment },
     { path: '/orders', label: t('nav.myOrders'), icon: OrderListIcon, hideInSimpleMode: true, featureFlag: flagPayment },
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
+    { path: '/qq-community/transfer', label: t('nav.qqTransfer'), icon: { render: () => h(Icon, { name: 'transfer', size: 'md' }) }, hideInSimpleMode: true },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
     { path: '/profile', label: t('nav.profile'), icon: UserIcon },
     { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP },
@@ -827,7 +676,23 @@ function finalizeNav(items: NavItem[]): NavItem[] {
 }
 
 // User navigation items (for regular users)
-const userNavItems = computed((): NavItem[] => finalizeNav(buildSelfNavItems(true)))
+const userNavItems = computed((): NavItem[] => finalizeNav([
+  ...buildSelfNavItems(false).filter(item => !['/profile', '/settings/mcp'].includes(item.path)),
+  { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP },
+  { path: '/help', label: t('nav.helpDocuments'), icon: HelpIcon },
+  { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ModelPlazaIcon, featureFlag: makeSidebarFlag(FeatureFlags.modelPlaza) },
+]))
+const userNavGroups = computed(() => {
+  const accountPaths = new Set(['/purchase', '/purchase/usdt', '/subscriptions', '/orders', '/redeem', '/qq-community/transfer', '/affiliate'])
+  const referencePaths = new Set(['/help', '/model-plaza?embedded=1'])
+  return [
+    { label: t('nav.toolsSection'), items: userNavItems.value.filter(item => !accountPaths.has(item.path) && !referencePaths.has(item.path)) },
+    { label: t('nav.accountSection'), items: userNavItems.value.filter(item => accountPaths.has(item.path)) },
+  ]
+})
+const referenceNavItems = computed((): NavItem[] => appStore.backendModeEnabled || (isAdmin.value && authStore.isSimpleMode)
+  ? []
+  : userNavItems.value.filter(item => ['/help', '/model-plaza?embedded=1'].includes(item.path)))
 
 // Personal navigation items (for admin's "My Account" section, without Dashboard).
 // User-facing tools remain available here for administrators acting on their
@@ -872,9 +737,13 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, featureFlag: flagPluginManagement },
     { path: '/admin/announcements', label: t('nav.announcementManagement'), icon: BellIcon },
     { path: '/admin/tickets', label: t('nav.ticketManagement'), icon: TicketIcon },
-    { path: '/admin/help-docs', label: t('nav.helpDocuments'), icon: HelpIcon },
+    { path: '/admin/help-docs', label: t('nav.helpDocumentManagement'), icon: HelpIcon },
     { path: '/admin/email-broadcasts', label: t('nav.emailBroadcasts'), icon: MailIcon },
     { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon },
+    { path: '/admin/qq-community', label: t('nav.qqCommunity'), icon: UsersIcon, hideInSimpleMode: true },
+    { path: '/admin/channel-operations', label: t('nav.channelOperations'), icon: ChannelIcon, hideInSimpleMode: true },
+    { path: '/admin/priority-scheduling', label: t('priorityScheduling.title'), icon: ChartIcon, hideInSimpleMode: true },
+    { path: '/admin/profit-operations', label: t('profitOps.title'), icon: PriceTagIcon, hideInSimpleMode: true },
     {
       path: '/admin/security-audit',
       label: t('nav.securityAudit'),
@@ -897,6 +766,7 @@ const adminNavItems = computed((): NavItem[] => {
       children: [
         { path: '/admin/redeem', label: t('nav.redeemCodes'), icon: TicketIcon },
         { path: '/admin/promo-codes', label: t('nav.promoCodes'), icon: GiftIcon },
+        { path: '/admin/lottery', label: t('lottery.adminTitle'), icon: LotteryIcon },
       ],
     },
     { path: '/admin/checkin', label: t('admin.checkin.title'), icon: CheckinCenterIcon, hideInSimpleMode: true },
@@ -1050,6 +920,7 @@ function handleSidebarDocumentKeydown(event: KeyboardEvent) {
 }
 
 function isActive(path: string): boolean {
+  path = path.split('?')[0]
   return route.path === path || route.path.startsWith(path + '/')
 }
 
@@ -1160,13 +1031,13 @@ onBeforeUnmount(() => {
 .sidebar-logo {
   flex: 0 0 2.75rem;
   min-width: 2.75rem;
-  border: 2px solid var(--av-ink);
+  border: 0;
   background: var(--av-surface);
-  box-shadow: 3px 3px 0 rgba(255, 138, 92, 0.3);
+  box-shadow: none;
 }
 
 .sidebar-logo:hover {
-  box-shadow: 4px 4px 0 rgba(255, 138, 92, 0.36);
+  box-shadow: none;
 }
 
 .sidebar-header-collapsed {

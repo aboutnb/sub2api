@@ -4,6 +4,7 @@
       <IpGeoBatchToolbar :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
 
       <DataTable
+        v-if="loading || rows.length > 0"
         :columns="columns"
         :data="rows"
         :loading="loading"
@@ -71,7 +72,8 @@
           <div v-if="row.user_id" class="text-sm">
             <button
               v-if="userClickable && row.user_email"
-              class="inline-flex min-h-9 items-center rounded-lg px-2 font-medium text-primary-600 underline decoration-dashed underline-offset-2 transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-400 dark:hover:bg-primary-900/30 dark:hover:text-primary-300"
+              type="button"
+              class="btn btn-ghost text-left"
               :title="t('admin.usage.clickToViewBalance')"
               @click.stop="emit('userClick', row.user_id, row.user_email)"
             >
@@ -145,8 +147,11 @@
 
         <template #cell-client_ip="{ row }">
           <div @click.stop>
-            <div v-if="row.client_ip">
-              <span class="text-sm font-mono text-ink dark:text-ink-muted">{{ row.client_ip }}</span>
+            <div v-if="row.client_ip" class="flex flex-wrap items-center gap-x-2 xl:flex-nowrap">
+              <span class="inline-flex min-w-0 items-center gap-1.5">
+                <span class="min-w-0 break-all text-sm font-mono text-ink dark:text-ink-muted xl:whitespace-nowrap">{{ row.client_ip }}</span>
+                <BlockKeyIPButton :key-id="row.api_key_id" :ip="row.client_ip" :deleted="row.api_key_deleted" />
+              </span>
               <IpGeoCell :ip="row.client_ip" />
             </div>
             <span v-else class="text-sm text-ink-muted dark:text-ink-muted">-</span>
@@ -156,7 +161,7 @@
         <template #cell-actions="{ row }">
           <button
             type="button"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-muted hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-dark-600 dark:hover:text-primary-400"
+            class="btn btn-ghost btn-icon"
             :title="t('admin.ops.errorLog.details')"
             :aria-label="t('admin.ops.errorLog.details')"
             @click.stop="emit('openErrorDetail', row.id)"
@@ -165,8 +170,10 @@
           </button>
         </template>
 
-        <template #empty><EmptyState :message="t('admin.ops.errorLog.noErrors')" /></template>
       </DataTable>
+      <div v-else class="flex min-h-48 flex-1 items-center justify-center" role="status">
+        <EmptyState :title="t('admin.ops.errorLog.noErrors')" />
+      </div>
     </div>
 
     <div class="flex-shrink-0">
@@ -184,6 +191,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import BlockKeyIPButton from '@/components/admin/BlockKeyIPButton.vue'
 import { useI18n } from 'vue-i18n'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'

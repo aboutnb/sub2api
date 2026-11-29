@@ -1,31 +1,33 @@
 <template>
   <div
-    class="flex items-center justify-between border-t-2 border-line bg-white px-4 py-3 dark:border-line dark:bg-surface sm:px-6"
+    class="pagination-bar flex items-center justify-between border-t border-line bg-surface px-4 py-3 sm:px-6"
   >
-    <div class="flex flex-1 items-center justify-between sm:hidden">
+    <div class="pagination-mobile flex min-w-0 flex-1 items-center justify-between gap-2 sm:hidden">
       <!-- Mobile pagination -->
       <button
+        type="button"
         @click="goToPage(page - 1)"
         :disabled="page === 1"
-        class="btn btn-secondary"
+        class="btn btn-ghost shrink-0"
       >
         {{ t('pagination.previous') }}
       </button>
-      <span class="text-sm text-ink dark:text-ink-muted">
+      <span class="min-w-0 text-center text-sm text-ink-muted">
         {{ t('pagination.pageOf', { page, total: totalPages }) }}
       </span>
       <button
+        type="button"
         @click="goToPage(page + 1)"
         :disabled="page === totalPages"
-        class="btn btn-secondary ml-3"
+        class="btn btn-ghost shrink-0"
       >
         {{ t('pagination.next') }}
       </button>
     </div>
 
-    <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
+    <div class="hidden min-w-0 flex-wrap gap-3 sm:flex sm:flex-1 sm:items-center sm:justify-between">
       <!-- Desktop pagination info -->
-      <div class="flex items-center space-x-4">
+      <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         <p class="text-sm text-ink dark:text-ink-muted">
           {{ t('pagination.showing') }}
           <span class="font-medium">{{ fromItem }}</span>
@@ -37,7 +39,7 @@
         </p>
 
         <!-- Page size selector -->
-        <div v-if="showPageSizeSelector" class="flex items-center space-x-2">
+        <div v-if="showPageSizeSelector" class="flex items-center gap-2">
           <span class="text-sm text-ink dark:text-ink-muted"
             >{{ t('pagination.perPage') }}:</span
           >
@@ -45,12 +47,13 @@
             <Select
               :model-value="pageSize"
               :options="pageSizeSelectOptions"
+              :aria-label="t('pagination.perPage')"
               @update:model-value="handlePageSizeChange"
             />
           </div>
         </div>
 
-        <div v-if="showJump" class="flex items-center space-x-2">
+        <div v-if="showJump" class="flex flex-wrap items-center gap-2">
           <span class="text-sm text-ink dark:text-ink-muted">{{ t('pagination.jumpTo') }}</span>
           <input
             v-model="jumpPage"
@@ -59,6 +62,7 @@
             :max="totalPages"
             class="input w-20 text-sm"
             :placeholder="t('pagination.jumpPlaceholder')"
+            :aria-label="t('pagination.jumpTo')"
             @keyup.enter="submitJump"
           />
           <button type="button" class="btn btn-ghost btn-sm" @click="submitJump">
@@ -69,14 +73,15 @@
 
       <!-- Desktop pagination buttons -->
       <nav
-        class="relative z-0 inline-flex gap-1 rounded-xl border-2 border-line bg-surface-muted p-1 dark:border-line-strong dark:bg-canvas"
+        class="relative z-0 inline-flex max-w-full flex-wrap items-center gap-1"
         aria-label="Pagination"
       >
         <!-- Previous button -->
         <button
+          type="button"
           @click="goToPage(page - 1)"
           :disabled="page === 1"
-          class="relative inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-transparent bg-white p-2 text-sm font-bold text-ink-muted hover:border-line-strong hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-surface-muted dark:text-ink-muted dark:hover:border-line-strong dark:hover:bg-dark-600"
+          class="btn btn-ghost btn-icon"
           :aria-label="t('pagination.previous')"
         >
           <Icon name="chevronLeft" size="md" />
@@ -85,16 +90,11 @@
         <!-- Page numbers -->
         <button
           v-for="(pageNum, index) in visiblePages"
+          type="button"
           :key="`${pageNum}-${index}`"
           @click="typeof pageNum === 'number' && goToPage(pageNum)"
           :disabled="typeof pageNum !== 'number'"
-          :class="[
-            'relative inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border px-3 py-2 text-sm font-bold',
-            pageNum === page
-              ? 'z-10 border-primary-500 bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400'
-              : 'border-line-strong bg-white text-ink hover:bg-surface-muted dark:border-line-strong dark:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-600',
-            typeof pageNum !== 'number' && 'cursor-default'
-          ]"
+          class="btn btn-ghost"
           :aria-label="
             typeof pageNum === 'number' ? t('pagination.goToPage', { page: pageNum }) : undefined
           "
@@ -105,9 +105,10 @@
 
         <!-- Next button -->
         <button
+          type="button"
           @click="goToPage(page + 1)"
           :disabled="page === totalPages"
-          class="relative inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-transparent bg-white p-2 text-sm font-bold text-ink-muted hover:border-line-strong hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-surface-muted dark:text-ink-muted dark:hover:border-line-strong dark:hover:bg-dark-600"
+          class="btn btn-ghost btn-icon"
           :aria-label="t('pagination.next')"
         >
           <Icon name="chevronRight" size="md" />
@@ -149,7 +150,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<Emits>()
 
-const totalPages = computed(() => Math.ceil(props.total / props.pageSize))
+const totalPages = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)))
 
 const fromItem = computed(() => {
   if (props.total === 0) return 0
@@ -241,7 +242,25 @@ const submitJump = () => {
 </script>
 
 <style scoped>
+.pagination-mobile > .btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+
 .page-size-select :deep(.select-trigger) {
   @apply px-3 py-1.5 text-sm;
+}
+
+@media (pointer: coarse) {
+  .pagination-bar nav button,
+  .pagination-bar .btn,
+  .pagination-bar .input,
+  .pagination-bar .select-trigger {
+    min-height: 2.75rem;
+  }
+
+  .pagination-bar nav button {
+    min-width: 2.75rem;
+  }
 }
 </style>

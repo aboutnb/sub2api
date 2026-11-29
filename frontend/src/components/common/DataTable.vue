@@ -1,61 +1,62 @@
 <template>
+  <div v-if="!loading && (!data || data.length === 0)" role="region" :aria-label="tableAriaLabel">
+    <div class="px-4 py-8 text-center">
+      <slot name="empty">
+        <div class="flex flex-col items-center">
+          <Icon name="inbox" size="xl" class="mb-3 h-10 w-10 text-ink-muted" />
+          <p class="text-base font-medium text-ink-strong">{{ t('empty.noData') }}</p>
+        </div>
+      </slot>
+    </div>
+  </div>
   <div
-    v-if="useCardLayout"
+    v-else-if="useCardLayout"
     class="space-y-3"
     role="region"
     :aria-label="tableAriaLabel"
   >
+      <div
+        v-if="sortableColumns.length > 0"
+        class="query-controls flex min-w-0 items-center gap-2 px-1"
+        role="group"
+        :aria-label="sortControlsLabel"
+      >
+        <Select
+          class="min-w-0 flex-1"
+          :aria-label="t('common.tableSortBy')"
+          :placeholder="t('common.tableSortBy')"
+          :model-value="sortKey"
+          :options="mobileSortOptions"
+          @update:model-value="handleSort(String($event ?? ''))"
+        />
+        <button
+          type="button"
+          data-test="mobile-sort-direction"
+          class="btn btn-ghost shrink-0"
+          :disabled="!sortKey"
+          :aria-label="t(sortOrder === 'desc' ? 'common.tableSortAscending' : 'common.tableSortDescending')"
+          @click="handleSort(sortKey)"
+        >
+          <span>{{ t(sortOrder === 'desc' ? 'common.tableDescending' : 'common.tableAscending') }}</span>
+          <span aria-hidden="true">{{ sortOrder === 'desc' ? '↓' : '↑' }}</span>
+        </button>
+      </div>
     <template v-if="loading">
-      <div v-for="i in 5" :key="i" class="rounded-xl border-2 border-line bg-white p-4 shadow-card dark:border-line dark:bg-canvas">
-        <div class="space-y-3">
-          <div v-for="column in dataColumns" :key="column.key" class="flex justify-between">
-            <div class="h-4 w-20 animate-pulse rounded bg-line dark:bg-surface-muted"></div>
-            <div class="h-4 w-32 animate-pulse rounded bg-line dark:bg-surface-muted"></div>
-          </div>
-          <div v-if="hasActionsColumn" class="border-t border-line pt-3 dark:border-line">
-            <div class="h-8 w-full animate-pulse rounded bg-line dark:bg-surface-muted"></div>
+      <div class="divide-y divide-line" :aria-label="t('common.loading')" aria-busy="true">
+        <div v-for="i in 5" :key="i" class="py-3 first:pt-2 last:pb-2">
+          <div class="space-y-3 px-1">
+            <div v-for="column in dataColumns" :key="column.key" class="flex justify-between">
+              <div class="h-4 w-20 animate-pulse rounded bg-line dark:bg-surface-muted"></div>
+              <div class="h-4 w-32 animate-pulse rounded bg-line dark:bg-surface-muted"></div>
+            </div>
+            <div v-if="hasActionsColumn" class="pt-2">
+              <div class="h-8 w-full animate-pulse rounded bg-line dark:bg-surface-muted"></div>
+            </div>
           </div>
         </div>
       </div>
     </template>
-
-    <template v-else-if="!data || data.length === 0">
-      <div class="rounded-xl border-2 border-line bg-white p-12 text-center shadow-card dark:border-line dark:bg-canvas">
-        <slot name="empty">
-          <div class="flex flex-col items-center">
-            <Icon
-              name="inbox"
-              size="xl"
-              class="mb-4 h-12 w-12 text-ink-muted dark:text-ink-muted"
-            />
-            <p class="text-lg font-medium text-ink-strong dark:text-gray-100">
-              {{ t('empty.noData') }}
-            </p>
-          </div>
-        </slot>
-      </div>
-    </template>
-
     <template v-else>
-      <div
-        v-if="sortableColumns.length > 0"
-        class="flex flex-wrap items-center gap-2 px-1"
-        role="group"
-        :aria-label="sortControlsLabel"
-      >
-        <button
-          v-for="column in sortableColumns"
-          :key="column.key"
-          type="button"
-          class="inline-flex min-h-11 items-center gap-1 rounded-xl border-2 border-line bg-white px-3 py-2 text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:border-line dark:bg-canvas dark:text-gray-200"
-          :class="sortKey === column.key ? 'border-primary-500 text-primary-700 dark:text-primary-300' : ''"
-          :aria-pressed="sortKey === column.key"
-          @click="handleSort(column.key)"
-        >
-          <span>{{ column.label }}</span>
-          <span aria-hidden="true">{{ sortKey === column.key && sortOrder === 'desc' ? '↓' : '↑' }}</span>
-        </button>
-      </div>
       <div v-if="selectable" class="flex items-center justify-end gap-2 px-1">
         <label class="flex min-h-11 items-center gap-2 text-sm font-medium text-ink dark:text-ink-muted">
           <input
@@ -69,50 +70,52 @@
           <span>{{ t('common.selectAll') }}</span>
         </label>
       </div>
-      <div
-        v-for="(row, index) in sortedData"
-        :key="resolveRowKey(row, index)"
-        class="rounded-xl border-2 border-line bg-white p-4 shadow-card transition-colors dark:border-line dark:bg-canvas"
-        :class="{
-          'cursor-pointer': clickableRows,
-          'border-primary-300 bg-primary-50/40 dark:border-primary-700 dark:bg-primary-900/10': selectable && isRowSelected(row, index)
-        }"
-        :role="clickableRows ? 'button' : undefined"
-        :tabindex="clickableRows ? 0 : undefined"
-        :aria-label="clickableRows ? getRowClickLabel(row, index) : undefined"
-        @click="handleRowClick($event, row)"
-        @keydown="handleRowKeydown($event, row)"
-      >
-        <div class="space-y-3">
-          <div v-if="selectable" class="flex justify-end">
-            <label class="flex h-11 w-11 items-center justify-center" @click.stop>
-              <input
-                type="checkbox"
-                class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500 dark:border-line-strong dark:bg-surface"
-                :checked="isRowSelected(row, index)"
-                :aria-label="getRowSelectionLabel(row, index)"
-                data-test="select-row"
-                @change="toggleRowSelection(row, index, ($event.target as HTMLInputElement).checked)"
-              />
-            </label>
-          </div>
-          <div
-            v-for="column in dataColumns"
-            :key="column.key"
-            :data-field="column.key"
-            class="flex min-w-0 items-start justify-between gap-4"
-          >
-            <span class="text-xs font-bold uppercase tracking-wider text-ink-muted dark:text-ink-muted">
-              {{ column.label }}
-            </span>
-            <div class="min-w-0 max-w-full text-right text-sm text-ink-strong dark:text-gray-100">
-              <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]" :expanded="actionsExpanded">
-                {{ column.formatter ? column.formatter(row[column.key], row) : row[column.key] }}
-              </slot>
+      <div class="divide-y divide-line">
+        <div
+          v-for="(row, index) in sortedData"
+          :key="resolveRowKey(row, index)"
+          class="py-3 transition-colors first:pt-2 last:pb-2"
+          :class="{
+            'cursor-pointer hover:bg-surface-muted/60': clickableRows,
+            'bg-primary-50/60 dark:bg-primary-900/10': selectable && isRowSelected(row, index)
+          }"
+          :role="clickableRows ? 'button' : undefined"
+          :tabindex="clickableRows ? 0 : undefined"
+          :aria-label="clickableRows ? getRowClickLabel(row, index) : undefined"
+          @click="handleRowClick($event, row)"
+          @keydown="handleRowKeydown($event, row)"
+        >
+          <div class="px-1" :class="selectable ? 'mobile-selectable-row' : 'space-y-2.5'">
+            <div v-if="selectable" class="mobile-row-selection flex justify-end">
+              <label class="flex h-11 w-11 items-center justify-center" @click.stop>
+                <input
+                  type="checkbox"
+                  class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500 dark:border-line-strong dark:bg-surface"
+                  :checked="isRowSelected(row, index)"
+                  :aria-label="getRowSelectionLabel(row, index)"
+                  data-test="select-row"
+                  @change="toggleRowSelection(row, index, ($event.target as HTMLInputElement).checked)"
+                />
+              </label>
             </div>
-          </div>
-          <div v-if="hasActionsColumn" class="mobile-table-actions border-t border-line pt-3 dark:border-line">
-            <slot name="cell-actions" :row="row" :value="row['actions']" :expanded="actionsExpanded"></slot>
+            <div
+              v-for="column in dataColumns"
+              :key="column.key"
+              :data-field="column.key"
+              class="flex min-w-0 items-start justify-between gap-4"
+            >
+              <span class="max-w-[40%] shrink-0 text-xs font-medium text-ink-muted">
+                {{ column.label }}
+              </span>
+              <div class="min-w-0 max-w-full text-right text-sm text-ink-strong">
+                <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]" :expanded="actionsExpanded">
+                  {{ column.formatter ? column.formatter(row[column.key], row) : row[column.key] }}
+                </slot>
+              </div>
+            </div>
+            <div v-if="hasActionsColumn" class="mobile-table-actions pt-2">
+              <slot name="cell-actions" :row="row" :value="row['actions']" :expanded="actionsExpanded"></slot>
+            </div>
           </div>
         </div>
       </div>
@@ -158,7 +161,7 @@
             scope="col"
             :aria-sort="column.sortable ? getColumnAriaSort(column.key) : undefined"
             :class="[
-              'sticky-header-cell py-3 text-left text-xs font-bold uppercase tracking-wider text-ink-muted dark:text-ink',
+              'sticky-header-cell py-2.5 text-left text-sm font-medium text-ink-muted',
               getAdaptivePaddingClass(),
               getStickyColumnClass(column, index),
               column.class
@@ -168,7 +171,7 @@
               v-if="column.sortable"
               type="button"
               :class="[
-                'group flex min-h-9 w-full cursor-pointer items-center space-x-1 rounded-lg text-left outline-none transition-colors hover:text-ink-strong focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:text-white',
+                'btn btn-ghost btn-table-sort group w-full text-left',
                 getHeaderContentAlignmentClass(column)
               ]"
               @click="handleSort(column.key)"
@@ -206,7 +209,7 @@
             </button>
             <div
               v-else
-              :class="['flex min-h-8 items-center space-x-1', getHeaderContentAlignmentClass(column)]"
+              :class="['flex min-h-9 items-center space-x-1', getHeaderContentAlignmentClass(column)]"
             >
               <slot
                 :name="`header-${column.key}`"
@@ -220,37 +223,16 @@
           </th>
         </tr>
       </thead>
-      <tbody class="table-body divide-y divide-line bg-white dark:divide-line dark:bg-canvas">
+      <tbody class="table-body divide-y divide-line bg-surface">
         <!-- Loading skeleton -->
         <tr v-if="loading" v-for="i in 5" :key="i">
-          <td v-if="selectable" class="w-11 min-w-11 px-3 py-4">
+          <td v-if="selectable" class="w-11 min-w-11 px-3 py-3">
             <div class="mx-auto h-4 w-4 animate-pulse rounded bg-line dark:bg-surface-muted"></div>
           </td>
-          <td v-for="column in columns" :key="column.key" :class="['whitespace-nowrap py-4', getAdaptivePaddingClass()]">
+          <td v-for="column in columns" :key="column.key" :class="['whitespace-nowrap py-3', getAdaptivePaddingClass()]">
             <div class="animate-pulse">
               <div class="h-4 w-3/4 rounded bg-line dark:bg-surface-muted"></div>
             </div>
-          </td>
-        </tr>
-
-        <!-- Empty state -->
-        <tr v-else-if="!data || data.length === 0">
-          <td
-            :colspan="tableColumnCount"
-            :class="['py-12 text-center text-ink-muted dark:text-ink-muted', getAdaptivePaddingClass()]"
-          >
-            <slot name="empty">
-              <div class="flex flex-col items-center">
-                <Icon
-                  name="inbox"
-                  size="xl"
-                  class="mb-4 h-12 w-12 text-ink-muted dark:text-ink-muted"
-                />
-                <p class="text-lg font-medium text-ink-strong dark:text-gray-100">
-                  {{ t('empty.noData') }}
-                </p>
-              </div>
-            </slot>
           </td>
         </tr>
 
@@ -267,7 +249,7 @@
             :data-row-id="resolveRowKey(item.row, item.index)"
             :data-index="item.index"
             :ref="item.measure ? measureElement : undefined"
-            class="hover:bg-surface-muted dark:hover:bg-dark-800"
+            class="hover:bg-surface-muted"
             :class="{
               'cursor-pointer': clickableRows,
               'bg-primary-50/40 dark:bg-primary-900/10': selectable && isRowSelected(item.row, item.index)
@@ -277,7 +259,7 @@
             @click="handleRowClick($event, item.row)"
             @keydown="handleRowKeydown($event, item.row)"
           >
-            <td v-if="selectable" class="w-11 min-w-11 px-3 py-4 text-center">
+            <td v-if="selectable" class="w-11 min-w-11 px-3 py-3 text-center">
               <label class="mx-auto flex h-9 w-9 items-center justify-center" @click.stop>
                 <input
                   type="checkbox"
@@ -293,7 +275,7 @@
               v-for="(column, colIndex) in columns"
               :key="column.key"
               :class="[
-                'whitespace-nowrap py-4 text-sm text-ink-strong dark:text-gray-100',
+                'whitespace-nowrap py-3 text-sm text-ink-strong',
                 getAdaptivePaddingClass(),
                 getStickyColumnClass(column, colIndex),
                 column.key === 'actions' && 'table-actions-cell',
@@ -327,6 +309,7 @@ import { useVirtualizer, observeElementRect as observeElementRectDefault } from 
 import { useI18n } from 'vue-i18n'
 import type { Column } from './types'
 import Icon from '@/components/icons/Icon.vue'
+import Select from './Select.vue'
 
 const { t } = useI18n()
 
@@ -739,21 +722,21 @@ const resolveRowKey = (row: any, index: number) => resolveStableRowKey(row) ?? i
 
 const dataColumns = computed(() => props.columns.filter((column) => column.key !== 'actions'))
 const sortableColumns = computed(() => props.columns.filter((column) => column.sortable))
+const mobileSortOptions = computed(() => sortableColumns.value.map(column => ({ value: column.key, label: column.label })))
 const useCardLayout = computed(() =>
   !isDesktopViewport.value && props.responsiveMode === 'cards'
 )
 const tableAriaLabel = computed(() => props.ariaLabel || props.caption || 'Data table')
-const sortControlsLabel = computed(() => `${tableAriaLabel.value}: sort`)
+const sortControlsLabel = computed(() => `${tableAriaLabel.value}: ${t('common.tableSortBy')}`)
 const columnsSignature = computed(() =>
   props.columns.map((column) => `${column.key}:${column.sortable ? '1' : '0'}`).join('|')
 )
 
 watch(
-  useCardLayout,
-  async (isCardLayout) => {
+  tableWrapperRef,
+  (element) => {
     detachDesktopTableTracking()
-    if (isCardLayout) return
-    await nextTick()
+    if (!element) return
     attachDesktopTableTracking()
   },
   { immediate: true, flush: 'post' }
@@ -1077,9 +1060,50 @@ defineExpose({
 .mobile-table-actions > :where(.flex) {
   gap: 0.5rem !important;
 }
+
+@media (pointer: coarse) {
+  .table-actions-cell :where(button, a[href], [role='button']),
+  .mobile-table-actions :where(button, a[href], [role='button']) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .table-wrapper :where(th, td) > label {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .table-wrapper thead :where(button) {
+    min-height: 2.75rem;
+  }
+}
 </style>
 
 <style scoped>
+.mobile-selectable-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 8px;
+}
+
+.mobile-selectable-row > * {
+  grid-column: 1 / -1;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.mobile-selectable-row > .mobile-row-selection {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.mobile-selectable-row > [data-field]:nth-child(2) {
+  grid-column: 2;
+  grid-row: 1;
+  align-items: center;
+}
+
 /* 表格横向滚动 */
 .table-wrapper {
   --select-col-width: 52px; /* 勾选列宽度：px-6 (24px*2) + checkbox (16px) */
@@ -1096,11 +1120,11 @@ defineExpose({
   position: sticky;
   top: 0;
   z-index: 200;
-  background-color: #edfbf7;
+  background-color: var(--av-color-bg-surface-muted);
 }
 
 .dark .table-wrapper .table-header {
-  background-color: #1b2f39;
+  background-color: var(--av-color-bg-surface-muted);
 }
 
 /* 表体保持在表头下方 */
@@ -1114,11 +1138,11 @@ defineExpose({
   position: sticky;
   top: 0;
   z-index: 210; /* 必须高于所有表体内容 */
-  background-color: #edfbf7;
+  background-color: var(--av-color-bg-surface-muted);
 }
 
 .dark .sticky-header-cell {
-  background-color: #1b2f39;
+  background-color: var(--av-color-bg-surface-muted);
 }
 
 /* Sticky 列基础样式 */
@@ -1154,20 +1178,12 @@ defineExpose({
 
 /* 表体 sticky 列背景 */
 tbody .sticky-col {
-  background-color: var(--av-surface, #ffffff);
-}
-
-.dark tbody .sticky-col {
-  background-color: var(--av-surface, #172033);
+  background-color: var(--av-color-bg-surface);
 }
 
 /* hover 状态保持 */
 tbody tr:hover .sticky-col {
-  background-color: var(--av-paper, #fffaf4);
-}
-
-.dark tbody tr:hover .sticky-col {
-  background-color: #263147;
+  background-color: var(--av-color-bg-surface-muted);
 }
 
 /* 阴影只在可滚动时显示 */
@@ -1178,9 +1194,9 @@ tbody tr:hover .sticky-col {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 10px;
+  width: 5px;
   transform: translateX(100%);
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.08), transparent);
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.05), transparent);
   pointer-events: none;
 }
 
@@ -1191,9 +1207,9 @@ tbody tr:hover .sticky-col {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 10px;
+  width: 5px;
   transform: translateX(100%);
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.08), transparent);
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.05), transparent);
   pointer-events: none;
 }
 
@@ -1204,9 +1220,9 @@ tbody tr:hover .sticky-col {
   top: 0;
   left: 0;
   bottom: 0;
-  width: 10px;
+  width: 5px;
   transform: translateX(-100%);
-  background: linear-gradient(to left, rgba(0, 0, 0, 0.08), transparent);
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.05), transparent);
   pointer-events: none;
 }
 

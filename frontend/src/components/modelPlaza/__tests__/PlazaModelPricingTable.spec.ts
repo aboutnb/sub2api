@@ -66,6 +66,123 @@ function mountTable(
 }
 
 describe('PlazaModelPricingTable', () => {
+  it.each([
+    ['2026-11-30T17:59:59Z', 'Asia/Shanghai', false, '22:00'],
+    ['2026-11-30T18:00:00Z', 'Asia/Shanghai', false, '02:00'],
+    ['2026-11-30T14:00:00Z', 'Asia/Shanghai', false, '22:00'],
+    ['2026-11-27T16:00:00Z', 'Asia/Shanghai', true, null],
+    ['2026-11-29T16:00:00Z', 'Asia/Shanghai', true, '22:00'],
+    ['2026-11-01T05:30:00Z', 'America/New_York', false, '22:00'],
+    ['2026-11-01T06:30:00Z', 'America/New_York', false, '22:00'],
+    ['2026-11-01T07:00:00Z', 'America/New_York', false, '02:00'],
+  ] as const)('marks exactly the active period at %s in %s', (instant, timezone, weekdays, expected) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(instant))
+    const wrapper = mountTable([tokenModel({ time_pricing: { timezone, weekdays_only: weekdays, periods: [
+      { start_time: '22:00', end_time: '02:00', multiplier: 1.2 },
+      { start_time: '02:00', end_time: '22:00', multiplier: 0.8 },
+    ] } })], .3)
+    try {
+      const active = wrapper.findAll('[data-testid="active-price-period"]')
+      expect(active).toHaveLength(1)
+      const row = active[0].element.closest('tr')!
+      if (expected) expect(row.textContent).toContain(expected)
+      else expect(row.textContent).not.toContain('22:00')
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+  it('shows CNY references but deducts platform dollars, with an active overnight period', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-30T17:00:00Z')) // Tuesday 01:00 Shanghai
+    const model = tokenModel({ official_currency: 'CNY',
+      pricing: { ...tokenModel().pricing!, input_price: 10e-6 },
+      official_pricing: { ...tokenModel().official_pricing!, input_price: 10e-6 },
+      time_pricing: { timezone: 'Asia/Shanghai', periods: [
+        { start_time: '22:00', end_time: '02:00', multiplier: 1.2 },
+        { start_time: '02:00', end_time: '22:00', multiplier: 0.8 },
+      ] },
+    })
+    const wrapper = mountTable([model], .3)
+    expect(wrapper.text()).toContain('¥10.00')
+    expect(wrapper.text()).toContain('$3.60')
+    expect(wrapper.text()).toContain('$2.40')
+    expect(wrapper.text()).toContain('Asia/Shanghai')
+    expect(wrapper.findAll('[data-testid="active-price-period"]')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="active-price-period"]').element.closest('tr')?.textContent).toContain('22:00')
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
+  it('labels overnight peak windows and shows both rates with the user multiplier', () => {
+    const wrapper = mountTable([tokenModel({ time_pricing: {
+      timezone: 'Asia/Shanghai', periods: [
+        { start_time: '02:00:00', end_time: '22:00:00', multiplier: 0.8 },
+        { start_time: '22:00:00', end_time: '02:00:00', multiplier: 1.2 },
+      ],
+    } })], 2, 0.5)
+    expect(wrapper.text()).toContain('22:00–modelPlaza.table.nextDay 02:00')
+    expect(wrapper.text()).toContain('02:00–22:00')
+    expect(wrapper.text()).toContain('$1.20')
+    expect(wrapper.text()).toContain('$1.80')
+    wrapper.unmount()
+  })
+
+  it('shows tool units without treating OCR, speech and audio as token prices', () => {
+    const tools = ['ocr', 'tts', 'asr'].map(tool => tokenModel({
+      name: `deepseek-tools-${tool}`, platform: 'deepseek',
+      pricing: { billing_mode: 'per_request', per_request_price: 0.1, intervals: [] }
+    }))
+    const wrapper = mountTable(tools, 1)
+    for (const unit of ['perPage', 'perMillionChars', 'perHour']) {
+      expect(wrapper.text()).toContain(`modelPlaza.table.${unit}`)
+    }
+    for (const unit of ['perUnitPage', 'perUnitMillionChars', 'perUnitHour']) {
+      expect(wrapper.text()).toContain(`modelPlaza.table.${unit}`)
+    }
+    wrapper.unmount()
+  })
+
+  it('uses video rates for a fixed-duration H3 request', () => {
+    const wrapper = mountTable([tokenModel({ name: 'minimax-h3', platform: 'minimax',
+      pricing: { billing_mode: 'per_request', per_request_price: 2, intervals: [] }
+    })], 8, null, { videoRateIndependent: true, videoRateMultiplier: 0.5 })
+    expect(wrapper.text()).toContain('$1.00')
+    expect(wrapper.text()).not.toContain('$16.00')
+    wrapper.unmount()
+  })
+
+  it('shows only known model capabilities and token limits', () => {
+    const wrapper = mountTable([tokenModel({ metadata: {
+      max_input_tokens: 128000, max_output_tokens: 8192,
+      supports_vision: true, supports_function_calling: false
+    } })], 1)
+    expect(wrapper.text()).toContain('128,000')
+    expect(wrapper.text()).toContain('8,192')
+    expect(wrapper.text()).toContain('modelPlaza.table.vision')
+    expect(wrapper.text()).not.toContain('modelPlaza.table.tools')
+    expect(wrapper.text()).not.toContain('modelPlaza.table.reasoning')
+    wrapper.unmount()
+  })
+
+  it('shows default reference prices without applying user or channel rates and keeps unpriced models', () => {
+    const reference = tokenModel().pricing
+    const wrapper = mount(PlazaModelPricingTable, { props: {
+      defaultReference: true, rateMultiplier: 5, userRateMultiplier: 0.5,
+      models: [tokenModel({ default_pricing: reference, pricing: { ...reference!, input_price: 99e-6 },
+        time_pricing: { timezone: 'Asia/Shanghai', periods: [{ start_time: '09:00', end_time: '12:00', multiplier: 2 }] } }),
+        tokenModel({ name: 'unknown-unpriced', default_pricing: null })]
+    } })
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows).toHaveLength(2)
+    const priced = rows.find(row => row.text().includes('claude-sonnet'))!
+    expect(priced.findAll('td')[1].text()).toBe('$3.00')
+    expect(wrapper.text()).toContain('modelPlaza.table.defaultPrice')
+    expect(wrapper.text()).toContain('unknown-unpriced')
+    expect(wrapper.text()).toContain('modelPlaza.table.unpriced')
+    wrapper.unmount()
+  })
   it('copies the exact model ID from the clicked pricing row', async () => {
     const model = tokenModel({
       name: 'provider/Model-v2',
@@ -743,8 +860,8 @@ describe('PlazaModelPricingTable 分时计价', () => {
     const nightCells = trs[1].findAll('td')
     expect(nightCells[0].text()).toContain('deepseek-chat')
     expect(nightCells[0].text()).toContain('00:30–08:30')
-    expect(nightCells[0].text()).not.toContain('Asia/Shanghai')
-    // 时区只放在 tooltip 里(i18n mock 不做插值,这里只断言挂了说明)
+    expect(nightCells[0].text()).toContain('Asia/Shanghai')
+    // The effective timezone is visible alongside the time window.
     expect(nightCells[0].find('[title="modelPlaza.table.timePricingRowHint"]').exists()).toBe(true)
     expect(nightCells[1].text()).toContain('$1.20')
     expect(nightCells[2].text()).toContain('$6.00')

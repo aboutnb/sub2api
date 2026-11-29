@@ -10,8 +10,10 @@ import (
 )
 
 const (
-	ChannelMonitorV2OtherModel      = "__other__"
-	ChannelMonitorV2TaxonomyVersion = 1
+	ChannelMonitorV2OtherModel         = "__other__"
+	ChannelMonitorV2TaxonomyVersion    = 1
+	ChannelMonitorV2RecentSampleLimit  = 18
+	ChannelMonitorV2RecentSampleBucket = 5 * time.Minute
 )
 
 var (
@@ -37,6 +39,8 @@ type ChannelMonitorV2PlatformConfig struct {
 }
 
 type ChannelMonitorV2Config struct {
+	CandyProbes            []ChannelMonitorV2CandyProbe     `json:"candy_probes,omitempty"`
+	CandyHistoryLimit      int                              `json:"candy_history_limit"`
 	Version                int                              `json:"version"`
 	Enabled                bool                             `json:"enabled"`
 	RefreshIntervalSeconds int                              `json:"refresh_interval_seconds"`
@@ -89,6 +93,7 @@ type ChannelMonitorV2Filter struct {
 }
 
 type ChannelMonitorV2Metric struct {
+	HasSamples               bool                    `json:"has_samples"`
 	SuccessRequests          int64                   `json:"success_requests"`
 	ErrorRequests            int64                   `json:"error_requests"`
 	RequestCount             int64                   `json:"request_count"`
@@ -244,13 +249,16 @@ type ChannelMonitorV2ModelRow struct {
 }
 
 type ChannelMonitorV2MatrixRow struct {
-	Platform  string                       `json:"platform"`
-	GroupID   *int64                       `json:"group_id,omitempty"`
-	GroupName string                       `json:"group_name,omitempty"`
-	Model     string                       `json:"model,omitempty"`
-	Metrics   ChannelMonitorV2Metric       `json:"metrics"`
-	Health    ChannelMonitorV2Health       `json:"health"`
-	Buckets   []ChannelMonitorV2TrendPoint `json:"buckets"`
+	SampleBuckets *[]ChannelMonitorV2TrendPoint  `json:"sample_buckets,omitempty"`
+	CandyChecks   []ChannelMonitorV2CandyHistory `json:"candy_checks,omitempty"`
+	Candy         *ChannelMonitorV2CandyHistory  `json:"candy,omitempty"`
+	Platform      string                         `json:"platform"`
+	GroupID       *int64                         `json:"group_id,omitempty"`
+	GroupName     string                         `json:"group_name,omitempty"`
+	Model         string                         `json:"model,omitempty"`
+	Metrics       ChannelMonitorV2Metric         `json:"metrics"`
+	Health        ChannelMonitorV2Health         `json:"health"`
+	Buckets       []ChannelMonitorV2TrendPoint   `json:"buckets"`
 }
 
 type ChannelMonitorV2Matrix struct {

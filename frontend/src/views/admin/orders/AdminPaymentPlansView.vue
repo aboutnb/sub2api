@@ -2,17 +2,17 @@
   <AppLayout>
     <div class="space-y-4">
       <!-- Actions -->
-      <div class="flex items-center justify-end gap-2">
-        <button @click="loadPlans" :disabled="plansLoading" class="btn btn-secondary" :title="t('common.refresh')">
-          <Icon name="refresh" size="md" :class="plansLoading ? 'animate-spin' : ''" />
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <button type="button" @click="loadPlans" :disabled="plansLoading" class="btn btn-ghost btn-icon" :aria-label="t('common.refresh')" :title="t('common.refresh')">
+          <Icon name="refresh" size="sm" :class="plansLoading ? 'animate-spin' : ''" />
         </button>
-        <button @click="openPlanEdit(null)" class="btn btn-primary">{{ t('payment.admin.createPlan') }}</button>
+        <button type="button" @click="openPlanEdit(null)" class="btn btn-primary"><Icon name="plus" size="sm" />{{ t('payment.admin.createPlan') }}</button>
       </div>
 
       <!-- Plans Table -->
       <DataTable :columns="planColumns" :data="plans" :loading="plansLoading">
         <template #cell-name="{ value, row }">
-          <span class="text-sm font-medium" :class="getPlanNameClass(row.group_id)">{{ value }}</span>
+          <span class="block min-w-40 max-w-72 whitespace-normal break-words text-sm font-medium" :class="getPlanNameClass(row.group_id)">{{ value }}</span>
         </template>
         <template #cell-group_id="{ value }">
           <span v-if="isGroupMissing(value)" class="text-sm">
@@ -28,7 +28,7 @@
           <span v-else class="text-sm text-ink-muted">-</span>
         </template>
         <template #cell-price="{ value, row }">
-          <div class="text-sm">
+          <div class="whitespace-nowrap text-sm tabular-nums">
             <span class="font-medium text-ink-strong dark:text-white">{{ planCurrencySymbol(row.currency) }}{{ (value ?? 0).toFixed(2) }}</span>
             <span v-if="row.currency" class="ml-1 text-xs text-ink-muted">{{ row.currency }}</span>
             <span v-if="row.original_price" class="ml-1 text-xs text-ink-muted line-through">{{ planCurrencySymbol(row.currency) }}{{ row.original_price.toFixed(2) }}</span>
@@ -38,29 +38,20 @@
           <span class="text-sm">{{ value }} {{ t('payment.admin.' + (row.validity_unit || 'days')) }}</span>
         </template>
         <template #cell-for_sale="{ value, row }">
-          <button
-            type="button"
-            :class="[
-              'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              value ? 'bg-primary-500' : 'bg-line-strong dark:bg-line-strong'
-            ]"
-            @click="toggleForSale(row)"
-          >
-            <span :class="[
-              'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-              value ? 'translate-x-4' : 'translate-x-0'
-            ]" />
-          </button>
+          <Toggle
+            :model-value="value"
+            :aria-label="`${t('payment.admin.forSale')} ${row.name}`"
+            @update:model-value="toggleForSale(row)"
+          />
         </template>
         <template #cell-actions="{ row }">
-          <div class="flex items-center gap-2">
-            <button @click="openPlanEdit(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400">
+          <div class="flex items-center gap-1">
+            <button type="button" @click="openPlanEdit(row)" class="btn btn-ghost btn-sm" :aria-label="`${t('common.edit')} ${row.name}`">
               <Icon name="edit" size="sm" />
               <span class="text-xs">{{ t('common.edit') }}</span>
             </button>
-            <button @click="confirmDeletePlan(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400">
+            <button type="button" @click="confirmDeletePlan(row)" class="btn btn-ghost btn-icon text-danger" :aria-label="`${t('common.delete')} ${row.name}`" :title="t('common.delete')">
               <Icon name="trash" size="sm" />
-              <span class="text-xs">{{ t('common.delete') }}</span>
             </button>
           </div>
         </template>
@@ -89,6 +80,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import PlanEditDialog from './PlanEditDialog.vue'
 import { currencySymbol } from '@/components/payment/currency'

@@ -20,6 +20,10 @@ import (
 
 // RateLimitService 处理限流和过载状态管理
 type RateLimitService struct {
+	accountOps                *AccountOpsService
+	openAITOTP429Rotator      openAITOTP429Rotator
+	qualityTrigger            *quality5xxTrigger
+	openAIIPUnauthorized      openAIIPUnauthorizedStreak
 	accountRepo           AccountRepository
 	usageRepo             UsageLogRepository
 	cfg                   *config.Config

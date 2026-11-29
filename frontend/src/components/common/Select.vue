@@ -40,7 +40,7 @@
     <button
       v-if="clearable && hasValue && !disabled"
       type="button"
-      class="select-clear"
+      class="btn btn-ghost btn-icon select-clear"
       :aria-label="t('common.clear') === 'common.clear' ? 'Clear selection' : t('common.clear')"
       @click.stop="clearSelection"
       @mousedown.stop
@@ -626,18 +626,28 @@ onUnmounted(() => {
 <style scoped>
 .select-trigger {
   @apply flex w-full items-center justify-between gap-2;
-  @apply min-h-11 rounded-xl px-3 py-2 text-sm leading-5;
-  @apply bg-white dark:bg-surface;
-  @apply border border-line-control;
-  @apply text-ink-strong dark:text-gray-100;
-  @apply transition-all duration-200;
+  @apply min-h-10 rounded-lg px-3 py-2 text-sm leading-5;
+  @apply bg-surface;
+  @apply border border-line;
+  @apply text-ink-strong;
+  @apply transition-colors duration-150;
   @apply focus:border-brand;
-  @apply hover:border-line-control;
+  @apply hover:bg-surface-muted;
   @apply cursor-pointer;
 }
 
-.select-trigger-clearable {
-  @apply pr-20;
+.select-trigger:focus-visible {
+  @apply outline-none ring-2 ring-primary-500/30 ring-offset-2 ring-offset-surface;
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  .select-trigger {
+    min-height: 2.75rem;
+  }
+}
+
+.select-trigger-clearable .select-value {
+  padding-right: 44px;
 }
 
 .select-trigger-open {
@@ -649,7 +659,7 @@ onUnmounted(() => {
 }
 
 .select-trigger-disabled {
-  @apply cursor-not-allowed bg-surface-muted opacity-60 dark:bg-canvas;
+  @apply cursor-not-allowed bg-surface-muted opacity-60;
 }
 
 .select-value {
@@ -657,14 +667,11 @@ onUnmounted(() => {
 }
 
 .select-icon {
-  @apply flex-shrink-0 text-ink-muted dark:text-ink-muted;
+  @apply flex-shrink-0 text-ink-muted;
 }
 
 .select-clear {
-  @apply absolute right-8 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center;
-  @apply rounded-lg text-ink-muted transition-colors;
-  @apply hover:text-ink dark:hover:text-gray-200;
-  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40;
+  @apply absolute inset-y-0 right-8 z-10 my-auto text-ink-muted;
 }
 </style>
 
@@ -672,9 +679,9 @@ onUnmounted(() => {
 .select-dropdown-portal {
   @apply w-max min-w-[200px];
   @apply bg-white dark:bg-surface;
-  @apply rounded-xl;
-  @apply border border-line-strong;
-  @apply shadow-xl dark:shadow-black/40;
+  @apply rounded-lg;
+  @apply border border-line;
+  box-shadow: none;
   @apply overflow-hidden;
   pointer-events: auto !important;
 }
@@ -705,10 +712,11 @@ onUnmounted(() => {
 
 .select-dropdown-portal .select-option {
   @apply flex items-center justify-between gap-2;
-  @apply mx-1 min-h-11 rounded-lg px-3 py-2 text-sm;
+  @apply mx-1 min-h-9 rounded-lg border border-transparent px-3 text-sm font-medium leading-5;
+  padding-block: 7px;
   @apply text-ink dark:text-ink-muted;
   @apply cursor-pointer transition-colors duration-150;
-  @apply hover:bg-primary-50 dark:hover:bg-primary-900/20;
+  @apply hover:bg-surface-muted;
   pointer-events: auto !important;
 }
 
@@ -731,17 +739,23 @@ onUnmounted(() => {
 
 .select-dropdown-portal .select-option-group {
   @apply cursor-default select-none;
-  @apply bg-surface-muted dark:bg-canvas;
-  @apply text-[11px] font-bold uppercase tracking-wider;
-  @apply text-ink-muted dark:text-ink-muted;
+  @apply bg-surface-muted;
+  @apply text-xs font-medium;
+  @apply text-ink-muted;
 }
 
 .select-dropdown-portal .select-option-group:hover {
-  @apply bg-surface-muted dark:bg-canvas;
+  @apply bg-surface-muted;
 }
 
 .select-dropdown-portal .select-option-label {
   @apply flex-1 min-w-0 truncate text-left;
+}
+
+@media (pointer: coarse) {
+  .select-dropdown-portal .select-option {
+    min-height: 44px;
+  }
 }
 
 .select-dropdown-portal .select-empty {

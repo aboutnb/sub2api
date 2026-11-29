@@ -70,6 +70,8 @@ const DefaultUpstreamResponseReadMaxBytes int64 = 128 * 1024 * 1024
 const DefaultModelsListReadMaxBytes int64 = 8 * 1024 * 1024
 
 type Config struct {
+	Runtime                 RuntimeConfig `mapstructure:"runtime"`
+	astraRoutingLoader      atomic.Pointer[astraRoutingLoader]
 	Server                  ServerConfig                  `mapstructure:"server"`
 	Log                     LogConfig                     `mapstructure:"log"`
 	CORS                    CORSConfig                    `mapstructure:"cors"`
@@ -768,6 +770,8 @@ type PricingConfig struct {
 }
 
 type ServerConfig struct {
+	GracefulShutdownTimeout  int       `mapstructure:"graceful_shutdown_timeout"`
+	ShutdownDrainDelay       int       `mapstructure:"shutdown_drain_delay"`
 	Host                     string    `mapstructure:"host"`
 	Port                     int       `mapstructure:"port"`
 	Mode                     string    `mapstructure:"mode"`                  // debug/release
@@ -1088,6 +1092,23 @@ const (
 
 // GatewayConfig API网关相关配置
 type GatewayConfig struct {
+	DisableEncryptedAgentOwnerBinding bool                      `mapstructure:"disable_encrypted_agent_owner_binding"`
+	ExcelBPSStateRedisEnabled         bool                      `mapstructure:"excel_bps_state_redis_enabled"`
+	ExcelBPSStreamDataIntervalTimeout int                       `mapstructure:"excel_bps_stream_data_interval_timeout"`
+	OpenAIPreOutputBudgetSeconds      int                       `mapstructure:"openai_pre_output_budget_seconds"`
+	OpenAIUploadTimeoutSeconds        int                       `mapstructure:"openai_upload_timeout_seconds"`
+	OpenAIPluginSSEEarlyEventsEnabled bool                      `mapstructure:"openai_plugin_sse_early_events_enabled"`
+	PrismBrowser                      GatewayPrismBrowserConfig `mapstructure:"prism_browser"`
+	OpenAICodexTicket                 OpenAICodexTicketConfig   `mapstructure:"openai_codex_ticket"`
+	CodexGatewayPin                   CodexGatewayPinConfig     `mapstructure:"codex_gateway_pin"`
+	CodexWSAnchor                     CodexWSAnchorConfig       `mapstructure:"codex_ws_anchor"`
+	QualityProbePlans                 []int64                   `mapstructure:"quality_probe_plans"`
+	QualityIsolationSeconds           int                       `mapstructure:"quality_isolation_seconds"`
+	LatencyExperimentGroup            int64                     `mapstructure:"latency_experiment_group"`
+	LatencyExperimentPercent          int                       `mapstructure:"latency_experiment_percent"`
+	APIKeyConcurrency                 int                       `mapstructure:"api_key_concurrency"`
+	APIKeyQueueSize                   int                       `mapstructure:"api_key_queue_size"`
+	APIKeyQueueWaitSeconds            int                       `mapstructure:"api_key_queue_wait_seconds"`
 	// MinOutputTokens is the minimum max_output_tokens used when
 	// converting Chat Completions or Anthropic requests to Responses.
 	MinOutputTokens int `mapstructure:"min_output_tokens"`
@@ -1384,6 +1405,8 @@ const DefaultOpenAIWSClientFirstMessageTimeoutSeconds = 30
 // GatewayOpenAIWSConfig OpenAI Responses WebSocket 配置。
 // 注意：默认全局开启；如需回滚可使用 force_http 或关闭 enabled。
 type GatewayOpenAIWSConfig struct {
+	SmartProtocol                  GatewayOpenAIWSSmartProtocolConfig `mapstructure:"smart_protocol"`
+	SSEAccelerationMaxPayloadBytes int64                              `mapstructure:"sse_acceleration_max_payload_bytes"`
 	// ModeRouterV2Enabled: 新版 WS mode 路由开关（默认 false；关闭时保持 legacy 行为）
 	ModeRouterV2Enabled bool `mapstructure:"mode_router_v2_enabled"`
 	// IngressModeDefault: ingress 默认模式（off/ctx_pool/passthrough/http_bridge）
@@ -1529,6 +1552,7 @@ func (w GatewayOpenAIWSSchedulerScoreWeights) IsValid() bool {
 
 // GatewayOpenAISchedulerConfig OpenAI 高级调度器配置。
 type GatewayOpenAISchedulerConfig struct {
+	StrictSessionAffinityGroupIDs []int64 `mapstructure:"strict_session_affinity_group_ids"`
 	// StickyEscapeEnabled: 是否允许 session_hash sticky 在账号健康度劣化时临时逃逸
 	StickyEscapeEnabled bool `mapstructure:"sticky_escape_enabled"`
 	// StickyEscapeTTFTMs: TTFT EWMA 超过该阈值时跳过 sticky
@@ -1612,6 +1636,7 @@ type TLSProfileConfig struct {
 
 // GatewaySchedulingConfig accounts scheduling configuration.
 type GatewaySchedulingConfig struct {
+	OpenAITurnAdmissionCacheTTLSeconds int `mapstructure:"openai_turn_admission_cache_ttl_seconds"`
 	// 粘性会话排队配置
 	StickySessionMaxWaiting  int           `mapstructure:"sticky_session_max_waiting"`
 	StickySessionWaitTimeout time.Duration `mapstructure:"sticky_session_wait_timeout"`
@@ -2192,6 +2217,26 @@ func configureConfigSource(setConfigFile, addConfigPath func(string)) {
 }
 
 func setDefaults() {
+	viper.SetDefault("runtime.role", RuntimeRoleFull)
+	viper.SetDefault("runtime.node_id", "")
+	viper.SetDefault("runtime.image_relay_owner_origin", "")
+	viper.SetDefault("runtime.ws_node_owner.enabled", false)
+	viper.SetDefault("runtime.ws_node_owner.node_id", "")
+	viper.SetDefault("runtime.scheduler_snapshot_mode", SchedulerSnapshotModeAuto)
+	viper.SetDefault("runtime.scheduler_readiness.enabled", false)
+	viper.SetDefault("runtime.scheduler_readiness.buckets", []string{})
+	viper.SetDefault("runtime.scheduler_readiness.max_age_seconds", 900)
+	viper.SetDefault("runtime.regional_scheduler_file", "")
+	viper.SetDefault("runtime.regional_auth_file", "")
+	viper.SetDefault("runtime.regional_concurrency_file", "")
+	viper.SetDefault("runtime.regional_funds_file", "")
+	viper.SetDefault("runtime.serverless_id", "")
+	viper.SetDefault("runtime.serverless_endpoint", "")
+	viper.SetDefault("runtime.serverless_region", "")
+	viper.SetDefault("runtime.serverless_secret", "")
+	viper.SetDefault("runtime.serverless_response_header_timeout", 0)
+	viper.SetDefault("server.graceful_shutdown_timeout", 5)
+	viper.SetDefault("server.shutdown_drain_delay", 0)
 	viper.SetDefault("run_mode", RunModeStandard)
 	viper.SetDefault("gateway.min_output_tokens", 128)
 	viper.SetDefault("simple_mode.auto_create_default_groups", true)
@@ -2733,6 +2778,13 @@ func setDefaults() {
 	// Without explicit config or env, load() replaces this with a size derived
 	// from the memory limit (see autoRequestBodyMemoryBudget).
 	viper.SetDefault("gateway.request_body_memory_budget_bytes", defaultRequestBodyMemoryBudgetBytes)
+	viper.SetDefault("gateway.api_key_concurrency", 0)
+	viper.SetDefault("gateway.quality_probe_plans", []int64{})
+	viper.SetDefault("gateway.quality_isolation_seconds", 0)
+	viper.SetDefault("gateway.latency_experiment_group", 0)
+	viper.SetDefault("gateway.latency_experiment_percent", 0)
+	viper.SetDefault("gateway.api_key_queue_size", 5)
+	viper.SetDefault("gateway.api_key_queue_wait_seconds", 30)
 	viper.SetDefault("gateway.request_body_read_timeout_seconds", 120)
 	viper.SetDefault("gateway.downstream_write_timeout_seconds", 120)
 	viper.SetDefault("gateway.text_max_body_size", int64(32*1024*1024))
@@ -2856,6 +2908,44 @@ func setDefaults() {
 // environment. Any subsystem that wants a richer default still applies it after
 // unmarshal, exactly as before.
 func setEnvReachableDefaults() {
+	viper.SetDefault("gateway.codex_gateway_pin.enabled", false)
+	viper.SetDefault("gateway.codex_gateway_pin.ip_affinity", false)
+	viper.SetDefault("gateway.codex_gateway_pin.max_node_attempts", 0)
+	viper.SetDefault("gateway.codex_gateway_pin.node_cooldown_seconds", 0)
+	viper.SetDefault("gateway.codex_gateway_pin.rotate_nodes", false)
+	viper.SetDefault("gateway.codex_gateway_pin.source_account_ids", []int64{})
+	viper.SetDefault("gateway.codex_gateway_pin.target_account_ids", []int64{})
+	viper.SetDefault("gateway.codex_gateway_pin.ttl_seconds", 0)
+	viper.SetDefault("gateway.codex_ws_anchor.account_ids", []int64{})
+	viper.SetDefault("gateway.codex_ws_anchor.enabled", false)
+	viper.SetDefault("gateway.codex_ws_anchor.ttl_seconds", 0)
+	viper.SetDefault("gateway.disable_encrypted_agent_owner_binding", false)
+	viper.SetDefault("gateway.excel_bps_state_redis_enabled", false)
+	viper.SetDefault("gateway.excel_bps_stream_data_interval_timeout", 0)
+	viper.SetDefault("gateway.openai_codex_ticket.enabled", false)
+	viper.SetDefault("gateway.openai_codex_ticket.fail_closed", false)
+	viper.SetDefault("gateway.openai_codex_ticket.harvest_attempt_timeout_seconds", 0)
+	viper.SetDefault("gateway.openai_codex_ticket.harvest_cooldown_seconds", 0)
+	viper.SetDefault("gateway.openai_codex_ticket.harvest_probe_interval_seconds", 0)
+	viper.SetDefault("gateway.openai_codex_ticket.harvest_proxy_url", "")
+	viper.SetDefault("gateway.openai_codex_ticket.max_probes_per_round", 0)
+	viper.SetDefault("gateway.openai_codex_ticket.models", []string{})
+	viper.SetDefault("gateway.openai_codex_ticket.refresh_before_seconds", 0)
+	viper.SetDefault("gateway.openai_codex_ticket.target_length", 0)
+	viper.SetDefault("gateway.openai_codex_ticket.ttl_seconds", 0)
+	viper.SetDefault("gateway.openai_plugin_sse_early_events_enabled", false)
+	viper.SetDefault("gateway.openai_pre_output_budget_seconds", 0)
+	viper.SetDefault("gateway.openai_scheduler.strict_session_affinity_group_ids", []int64{})
+	viper.SetDefault("gateway.openai_upload_timeout_seconds", 0)
+	viper.SetDefault("gateway.openai_ws.smart_protocol.enabled", false)
+	viper.SetDefault("gateway.openai_ws.smart_protocol.large_output_threshold", 0)
+	viper.SetDefault("gateway.openai_ws.smart_protocol.long_context_bytes", 0)
+	viper.SetDefault("gateway.openai_ws.smart_protocol.mode", "")
+	viper.SetDefault("gateway.openai_ws.sse_acceleration_max_payload_bytes", int64(0))
+	viper.SetDefault("gateway.prism_browser.api_key", "")
+	viper.SetDefault("gateway.prism_browser.base_url", "")
+	viper.SetDefault("gateway.prism_browser.enabled", false)
+	viper.SetDefault("gateway.scheduling.openai_turn_admission_cache_ttl_seconds", 0)
 	viper.SetDefault("gateway.forced_codex_instructions_template_file", "")
 	viper.SetDefault("gateway.session_idle_timeout_minutes", 0)
 	viper.SetDefault("gateway.user_message_queue.mode", "")
@@ -2920,6 +3010,15 @@ func setEnvReachableDefaults() {
 }
 
 func (c *Config) Validate() error {
+	if err := c.validateRuntime(); err != nil {
+		return err
+	}
+	if err := c.Gateway.CodexWSAnchor.Validate(); err != nil {
+		return err
+	}
+	if err := c.Gateway.CodexGatewayPin.Validate(); err != nil {
+		return err
+	}
 	if c.Gateway.MinOutputTokens < 16 {
 		return fmt.Errorf("gateway.min_output_tokens must be at least 16")
 	}
@@ -3589,6 +3688,14 @@ func (c *Config) Validate() error {
 	}
 	if c.Gateway.RequestBodyMemoryBudgetBytes < 0 {
 		return fmt.Errorf("gateway.request_body_memory_budget_bytes must be non-negative")
+	}
+	if c.Gateway.QualityIsolationSeconds < 0 || c.Gateway.QualityIsolationSeconds > 3600 ||
+		c.Gateway.LatencyExperimentPercent < 0 || c.Gateway.LatencyExperimentPercent > 100 ||
+		(c.Gateway.LatencyExperimentPercent > 0 && c.Gateway.LatencyExperimentGroup <= 0) {
+		return fmt.Errorf("invalid quality isolation duration or latency experiment configuration")
+	}
+	if c.Gateway.APIKeyConcurrency < 0 || c.Gateway.APIKeyConcurrency > 100000 || c.Gateway.APIKeyQueueSize < 0 || c.Gateway.APIKeyQueueSize > 1000 || c.Gateway.APIKeyQueueWaitSeconds < 0 || c.Gateway.APIKeyQueueWaitSeconds > 300 {
+		return fmt.Errorf("invalid gateway API key concurrency or queue settings")
 	}
 	if c.Gateway.RequestBodyReadTimeoutSeconds < 0 || c.Gateway.RequestBodyReadTimeoutSeconds > 3600 {
 		return fmt.Errorf("gateway.request_body_read_timeout_seconds must be between 0 and 3600")

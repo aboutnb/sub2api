@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PluginsView from '../PluginsView.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import type { PluginUISession } from '@/api/admin'
 
 enableAutoUnmount(afterEach)
@@ -11,6 +12,8 @@ const {
   listPlugins,
   uploadPlugin,
   enablePlugin,
+  disablePlugin,
+  removePlugin,
   savePluginConfig,
   createUISession,
   stepUpRun,
@@ -18,6 +21,8 @@ const {
   listPlugins: vi.fn(),
   uploadPlugin: vi.fn(),
   enablePlugin: vi.fn(),
+  disablePlugin: vi.fn(),
+  removePlugin: vi.fn(),
   savePluginConfig: vi.fn(),
   createUISession: vi.fn(),
   stepUpRun: vi.fn((action: () => Promise<unknown>) => action()),
@@ -29,8 +34,8 @@ vi.mock('@/api/admin', () => ({
       list: listPlugins,
       upload: uploadPlugin,
       enable: enablePlugin,
-      disable: vi.fn(),
-      remove: vi.fn(),
+      disable: disablePlugin,
+      remove: removePlugin,
       getConfig: vi.fn().mockResolvedValue({}),
       saveConfig: savePluginConfig,
       test: vi.fn().mockResolvedValue({ success: true, message: 'ok', latency_ms: 1 }),
@@ -153,6 +158,43 @@ describe('管理员插件页二次验证', () => {
 
     expect(stepUpRun).toHaveBeenCalledTimes(1)
     expect(enablePlugin).toHaveBeenCalledWith(7, 100, false)
+  })
+
+  it('requires confirmation for untested plugins and closes it before step-up', async () => {
+    listPlugins.mockResolvedValue([{ ...plugin, compatibility: { ...plugin.compatibility, tested: false } }])
+    const wrapper = mountView(); await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === 'admin.plugins.enable')!.trigger('click')
+    const dialog = wrapper.findComponent(ConfirmDialog)
+    expect(dialog.props('show')).toBe(true)
+    expect(dialog.props('message')).toBe('admin.plugins.confirmUntested')
+    expect(dialog.text()).toContain(plugin.name)
+    expect(stepUpRun).not.toHaveBeenCalled()
+    dialog.vm.$emit('cancel'); await flushPromises()
+    expect(enablePlugin).not.toHaveBeenCalled()
+    await wrapper.findAll('button').find(button => button.text() === 'admin.plugins.enable')!.trigger('click')
+    dialog.vm.$emit('confirm'); await flushPromises()
+    expect(dialog.props('show')).toBe(false)
+    expect(stepUpRun).toHaveBeenCalledTimes(1)
+    expect(enablePlugin).toHaveBeenCalledWith(7, 100, true)
+  })
+
+  it.each(['disable', 'uninstall'] as const)('confirms %s and rejects duplicate pending execution', async kind => {
+    if (kind === 'disable') listPlugins.mockResolvedValue([{ ...plugin, bindings: plugin.bindings.map(binding => ({ ...binding, enabled: true })) }])
+    const action = kind === 'disable' ? disablePlugin : removePlugin
+    let finish!: () => void
+    action.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
+    const wrapper = mountView(); await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === `admin.plugins.${kind}`)!.trigger('click')
+    const dialog = wrapper.findComponent(ConfirmDialog)
+    expect(dialog.props('show')).toBe(true)
+    expect(action).not.toHaveBeenCalled()
+    dialog.vm.$emit('confirm'); await flushPromises()
+    expect(dialog.props('show')).toBe(false)
+    dialog.vm.$emit('confirm'); await flushPromises()
+    expect(action).toHaveBeenCalledTimes(1)
+    expect(action).toHaveBeenCalledWith(7)
+    expect(stepUpRun).toHaveBeenCalledTimes(1)
+    finish(); await flushPromises()
   })
 
   it.each([7, 8])('keeps the latest session when reopening configuration for plugin %s', async (id) => {

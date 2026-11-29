@@ -1,7 +1,8 @@
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import DataTable from '../DataTable.vue'
+import Select from '../Select.vue'
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
@@ -42,6 +43,30 @@ const stubMobileMatchMedia = () => {
 }
 
 describe('DataTable', () => {
+  it('keeps scroll-mode empty feedback outside a wide table and preserves sorting on reload', async () => {
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name', sortable: true }],
+        data: [{ id: 1, name: 'Alpha' }],
+        responsiveMode: 'scroll',
+        defaultSortKey: 'name',
+        defaultSortOrder: 'asc',
+      },
+      slots: { empty: '<p data-test="empty-feedback">No matching records</p>' },
+    })
+    await wrapper.get('th button').trigger('click')
+    await wrapper.setProps({ data: [] })
+    expect(wrapper.find('table').exists()).toBe(false)
+    expect(wrapper.get('[role="region"] [data-test="empty-feedback"]').exists()).toBe(true)
+    await wrapper.setProps({ loading: true })
+    expect(wrapper.find('table').exists()).toBe(true)
+    expect(wrapper.find('[data-test="empty-feedback"]').exists()).toBe(false)
+    await wrapper.setProps({ loading: false, data: [{ id: 2, name: 'Beta' }] })
+    expect(wrapper.get('th').attributes('aria-sort')).toBe('descending')
+    expect(wrapper.get('tbody').text()).toContain('Beta')
+    wrapper.unmount()
+  })
+
   beforeEach(() => {
     stubDesktopMatchMedia()
     localStorage.clear()
@@ -93,6 +118,57 @@ describe('DataTable', () => {
 
     expect(matchMedia).toHaveBeenCalledWith('(min-width: 1024px)')
     wrapper.unmount()
+  })
+
+  it('uses restrained semantic surfaces and typography for desktop rows', async () => {
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name' }],
+        data: [{ id: 1, name: 'Alpha' }]
+      }
+    })
+
+    await wrapper.vm.$nextTick()
+
+    const header = wrapper.get('thead th')
+    const body = wrapper.get('tbody')
+    const cell = wrapper.get('tbody tr[data-index] td')
+
+    expect(header.classes()).toContain('font-medium')
+    expect(header.classes()).not.toContain('uppercase')
+    expect(body.classes()).toContain('bg-surface')
+    expect(cell.classes()).toContain('py-3')
+    expect(cell.classes()).toContain('text-ink-strong')
+  })
+
+  it('keeps mobile row labels quiet and empty states free of a heavy card frame', async () => {
+    stubMobileMatchMedia()
+
+    const populated = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name' }],
+        data: [{ id: 1, name: 'Alpha' }]
+      }
+    })
+    await populated.vm.$nextTick()
+
+    const fieldLabel = populated.get('[data-field="name"] > span')
+    expect(fieldLabel.classes()).toContain('font-medium')
+    expect(fieldLabel.classes()).not.toContain('uppercase')
+    expect(fieldLabel.classes()).not.toContain('tracking-wider')
+
+    const empty = mount(DataTable, {
+      props: { columns: [{ key: 'name', label: 'Name' }], data: [] }
+    })
+    await empty.vm.$nextTick()
+
+    const emptyState = empty.get('[role="region"] > div')
+    expect(emptyState.classes()).toContain('py-8')
+    expect(emptyState.classes()).not.toContain('rounded-xl')
+    expect(emptyState.classes()).not.toContain('bg-surface')
+
+    populated.unmount()
+    empty.unmount()
   })
 
   it('keeps sortable headers keyboard reachable through a native button', async () => {
@@ -416,7 +492,7 @@ describe('DataTable', () => {
     expect(wrapper.find('[data-field="message"]').exists()).toBe(false)
   })
 
-  it('provides keyboard sortable controls in the mobile card layout', async () => {
+  it('sorts mobile cards with the shared selector and direction button', async () => {
     stubMobileMatchMedia()
     const wrapper = mount(DataTable, {
       props: {
@@ -426,10 +502,57 @@ describe('DataTable', () => {
       }
     })
 
-    const sortButton = wrapper.get('[role="group"] button')
-    expect(sortButton.attributes('aria-pressed')).toBe('false')
+    const sortButton = wrapper.get('[data-test="mobile-sort-direction"]')
+    expect(sortButton.attributes('disabled')).toBeDefined()
+    wrapper.findComponent(Select).vm.$emit('update:modelValue', 'name')
+    await flushPromises()
+    expect(sortButton.attributes('disabled')).toBeUndefined()
+    expect(wrapper.findAll('[data-field="name"]').map(field => field.text())).toEqual(['NameAlpha', 'NameBeta'])
     await sortButton.trigger('click')
-    expect(sortButton.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findAll('[data-field="name"]').map(field => field.text())).toEqual(['NameBeta', 'NameAlpha'])
+  })
+
+  it('keeps mobile sorting controls mounted and focused across server refreshes', async () => {
+    stubMobileMatchMedia()
+    const wrapper = mount(DataTable, {
+      attachTo: document.body,
+      props: {
+        columns: [{ key: 'name', label: 'Name', sortable: true }],
+        data: [{ id: 1, name: 'Alpha' }],
+        defaultSortKey: 'name',
+        serverSideSort: true
+      }
+    })
+    await flushPromises()
+    const direction = wrapper.get<HTMLButtonElement>('[data-test="mobile-sort-direction"]').element
+    const selector = wrapper.findComponent(Select).element
+    direction.focus()
+    await wrapper.setProps({ loading: true })
+    expect(document.activeElement).toBe(direction)
+    expect(wrapper.findComponent(Select).element).toBe(selector)
+    expect(wrapper.find('[aria-busy="true"]').exists()).toBe(true)
+    await wrapper.setProps({ loading: false, data: [{ id: 2, name: 'Beta' }] })
+    expect(document.activeElement).toBe(direction)
+    expect(wrapper.findComponent(Select).element).toBe(selector)
+    wrapper.unmount()
+  })
+
+  it('keeps all mobile server-sort fields in one selector and emits both directions', async () => {
+    stubMobileMatchMedia()
+    const columns = Array.from({ length: 9 }, (_, index) => ({ key: `field${index}`, label: `Field ${index}`, sortable: true }))
+    const wrapper = mount(DataTable, { props: { columns, data: [{ id: 1 }], serverSideSort: true, ariaLabel: 'Users' } })
+    const controls = wrapper.get('[role="group"]')
+    const selector = wrapper.findComponent(Select)
+    expect(selector.props('options')).toHaveLength(9)
+    expect(selector.props('ariaLabel')).toBe('common.tableSortBy')
+    selector.vm.$emit('update:modelValue', 'field8')
+    await flushPromises()
+    expect(wrapper.emitted('sort')?.at(-1)).toEqual(['field8', 'asc'])
+    await controls.get('[data-test="mobile-sort-direction"]').trigger('click')
+    expect(wrapper.emitted('sort')?.at(-1)).toEqual(['field8', 'desc'])
+    selector.vm.$emit('update:modelValue', 'field1')
+    await flushPromises()
+    expect(wrapper.emitted('sort')?.at(-1)).toEqual(['field1', 'asc'])
   })
 
   it('makes clickable mobile cards keyboard operable', async () => {

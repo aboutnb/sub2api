@@ -19,7 +19,7 @@
         <span class="hidden text-[11px] text-ink-muted dark:text-ink-muted sm:inline">{{ t('channelMonitorV2.matrix.wheelZoomX') }}</span>
         <button
           type="button"
-          class="inline-flex shrink-0 items-center rounded-lg border border-line bg-white px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted disabled:opacity-50 dark:border-line dark:bg-canvas dark:text-ink-muted dark:hover:bg-dark-800"
+          class="btn btn-ghost shrink-0"
           :disabled="!zoomed"
           @click="resetMatrixZoom"
         >

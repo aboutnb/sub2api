@@ -11,14 +11,14 @@
         {{ t('admin.accounts.dataImportHint') }}
       </div>
       <div
-        class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400"
+        class="border-l-2 border-amber-400 pl-3 text-xs leading-5 text-amber-700 dark:text-amber-400"
       >
         {{ t('admin.accounts.dataImportWarning') }}
       </div>
 
       <div
         v-if="groupsLoading"
-        class="rounded-lg border border-line bg-surface-muted px-4 py-3 text-sm text-ink-muted dark:border-line dark:bg-surface dark:text-ink-muted"
+        class="py-3 text-sm text-ink-muted"
       >
         {{ t('admin.accounts.dataImportGroupsLoading') }}
       </div>
@@ -27,20 +27,20 @@
       <div>
         <label class="input-label">{{ t('admin.accounts.dataImportFile') }}</label>
         <div
-          class="flex items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3 transition-colors"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-4 transition-colors"
           :class="dragActive
             ? 'border-primary-400 bg-primary-50/70 dark:border-primary-500 dark:bg-primary-900/20'
-            : 'border-line-strong bg-surface-muted dark:border-line-strong dark:bg-surface'"
+            : 'border-line-strong'"
           @dragenter.prevent="handleDragEnter"
           @dragover.prevent
           @dragleave.prevent="handleDragLeave"
           @drop.prevent="handleDrop"
         >
-          <div class="min-w-0">
-            <div class="truncate text-sm text-ink dark:text-ink-strong" :title="fileListTitle">
+          <div class="min-w-0 flex-1 basis-40">
+            <div class="break-all text-sm text-ink dark:text-ink-strong" :title="fileListTitle">
               {{ selectedFilesLabel || t('admin.accounts.dataImportSelectFile') }}
             </div>
-            <div class="text-xs text-ink-muted dark:text-ink-muted">
+            <div class="break-all text-xs text-ink-muted dark:text-ink-muted">
               JSON (.json)
               <span v-if="files.length > 1"> · {{ fileListTitle }}</span>
             </div>
@@ -59,7 +59,7 @@
         />
       </div>
 
-      <label class="flex items-start gap-3 rounded-lg border border-line bg-surface-muted px-4 py-3 text-sm text-ink dark:border-line dark:bg-surface dark:text-ink-strong">
+      <label class="flex min-h-11 items-start gap-3 py-3 text-sm text-ink dark:text-ink-strong">
         <input
           v-model="useProjectMihomoPool"
           type="checkbox"
@@ -75,7 +75,7 @@
 
       <div
         v-if="result"
-        class="space-y-2 rounded-xl border border-line p-4 dark:border-line"
+        class="space-y-2 border-t border-line pt-4"
       >
         <div class="text-sm font-medium text-ink-strong dark:text-white">
           {{ t('admin.accounts.dataImportResult') }}
@@ -89,9 +89,9 @@
             {{ t('admin.accounts.dataImportErrors') }}
           </div>
           <div
-            class="mt-2 max-h-48 overflow-auto rounded-lg bg-surface-muted p-3 font-mono text-xs dark:bg-surface"
+            class="mt-2 max-h-48 space-y-3 overflow-auto border-l-2 border-red-300 pl-3 font-mono text-xs"
           >
-            <div v-for="(item, idx) in errorItems" :key="idx" class="whitespace-pre-wrap">
+            <div v-for="(item, idx) in errorItems" :key="idx" class="whitespace-pre-wrap break-all">
               {{ item.kind }} {{ item.name || item.proxy_key || '-' }} — {{ item.message }}
             </div>
           </div>

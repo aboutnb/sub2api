@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import QuotaDimensionRow from './QuotaDimensionRow.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import type { QuotaThresholdType, QuotaResetMode } from '@/constants/account'
 
 const { t } = useI18n()
+const contentId = useId()
 
 const props = withDefaults(defineProps<{
   totalLimit: number | null
@@ -131,39 +133,25 @@ const dailyFixedHint = computed(() =>
 </script>
 
 <template>
-  <div class="rounded-lg border border-line dark:border-line-strong">
+  <div class="border-t border-line pt-3">
       <!-- Header: toggle + collapse -->
-      <div class="flex items-center justify-between p-4" :class="{ 'pb-0': localEnabled && !collapsed }">
-        <div class="flex items-center gap-2 flex-1 cursor-pointer" @click="localEnabled && (collapsed = !collapsed)">
+      <div class="flex items-center justify-between gap-3">
+        <button type="button" class="btn btn-ghost min-w-0 flex-1 !justify-start text-left" :disabled="!localEnabled" :aria-expanded="localEnabled && !collapsed" :aria-controls="contentId" @click="collapsed = !collapsed">
           <svg v-if="localEnabled" class="h-4 w-4 text-ink-muted transition-transform" :class="{ '-rotate-90': collapsed }" viewBox="0 0 20 20" fill="currentColor">
             <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
           </svg>
-          <div>
-            <label class="input-label mb-0 cursor-pointer">{{ t('admin.accounts.quotaLimitToggle') }}</label>
-            <p class="mt-0.5 text-xs text-ink-muted dark:text-ink-muted">
+          <span class="min-w-0">
+            <span class="block">{{ t('admin.accounts.quotaLimitToggle') }}</span>
+            <span class="mt-0.5 block text-xs text-ink-muted">
               {{ t('admin.accounts.quotaLimitToggleHint') }}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          @click="localEnabled = !localEnabled"
-          :class="[
-            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-            localEnabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-          ]"
-        >
-          <span
-            :class="[
-              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-              localEnabled ? 'translate-x-5' : 'translate-x-0'
-            ]"
-          />
+            </span>
+          </span>
         </button>
+        <Toggle v-model="localEnabled" :aria-label="t('admin.accounts.quotaLimitToggle')" />
       </div>
 
       <!-- Collapsible content -->
-      <div v-if="localEnabled && !collapsed" class="space-y-2 p-4 pt-3">
+      <div v-if="localEnabled && !collapsed" :id="contentId" class="space-y-3 pt-3">
         <!-- Daily quota -->
         <QuotaDimensionRow
           dim="daily"

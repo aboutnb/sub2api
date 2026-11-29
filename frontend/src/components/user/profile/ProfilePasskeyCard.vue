@@ -1,6 +1,6 @@
 <template>
   <div class="card">
-    <div class="flex items-start justify-between border-b border-line px-6 py-4 dark:border-line">
+    <div class="flex flex-wrap items-start justify-between gap-3 px-6 py-4">
       <div>
         <h2 class="text-lg font-medium text-ink-strong dark:text-white">
           {{ t('profile.passkey.title') }}
@@ -30,7 +30,7 @@
       <div>
         <form
           v-if="enabled && supported && showAddForm"
-          class="mb-5 flex flex-col gap-3 rounded-lg border border-line p-4 dark:border-line"
+          class="query-controls mb-5 flex flex-col gap-3 border-b border-line pb-5"
           @submit.prevent="addPasskey"
         >
           <div class="grid gap-3 sm:grid-cols-2">
@@ -75,7 +75,7 @@
 
         <div
           v-else-if="credentials.length === 0"
-          class="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-ink-muted dark:border-line dark:text-ink-muted"
+          class="py-6 text-sm text-ink-muted"
         >
           {{ t('profile.passkey.empty') }}
         </div>
@@ -84,7 +84,7 @@
           <div
             v-for="credential in credentials"
             :key="credential.id"
-            class="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
+            class="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
           >
             <div class="min-w-0">
               <div class="flex items-center gap-2">
@@ -117,7 +117,7 @@
               </button>
               <button
                 type="button"
-                class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30"
+                class="btn btn-ghost text-danger"
                 :disabled="busy"
                 @click="deletePasskey(credential)"
               >
@@ -130,19 +130,18 @@
     </div>
 
     <!-- 删除确认：吊销凭据需验证当前密码，防止被窃会话静默移除 Passkey -->
-    <div v-if="deleteTarget" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex min-h-full items-center justify-center p-4">
-        <div class="fixed inset-0 bg-black/50 transition-opacity" @click="closeDeleteDialog"></div>
-        <div
-          class="relative w-full max-w-md transform rounded-xl bg-white p-6 shadow-xl transition-all dark:bg-surface"
-        >
-          <h3 class="text-lg font-semibold text-ink-strong dark:text-white">
-            {{ t('profile.passkey.deleteTitle') }}
-          </h3>
+    <BaseDialog
+      :show="!!deleteTarget"
+      :title="t('profile.passkey.deleteTitle')"
+      :pending="busy"
+      width="narrow"
+      @close="closeDeleteDialog"
+    >
+      <template v-if="deleteTarget">
           <p class="mt-2 text-sm text-ink-muted dark:text-ink-muted">
             {{ t('profile.passkey.deleteConfirm', { name: deleteTarget.name }) }}
           </p>
-          <form class="mt-4 space-y-4" @submit.prevent="confirmDelete">
+          <form class="query-controls mt-4 space-y-4" @submit.prevent="confirmDelete">
             <div>
               <label for="passkey-delete-password" class="input-label">{{
                 t('profile.currentPassword')
@@ -170,9 +169,8 @@
               </button>
             </div>
           </form>
-        </div>
-      </div>
-    </div>
+      </template>
+    </BaseDialog>
   </div>
 </template>
 
@@ -181,6 +179,7 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { passkeyAPI, type PasskeyCredentialSummary } from '@/api'
 import { Icon } from '@/components/icons'
+import BaseDialog from '@/components/common/BaseDialog.vue'
 import { useAppStore } from '@/stores/app'
 
 const props = defineProps<{ enabled: boolean }>()

@@ -3,6 +3,7 @@ package service
 import "time"
 
 type OpsDashboardFilter struct {
+	OpenAIOAuthOnly bool
 	StartTime time.Time
 	EndTime   time.Time
 

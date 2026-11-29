@@ -1,28 +1,26 @@
 <template>
   <section class="py-3 md:py-4">
-    <div class="flex items-center justify-end gap-3 flex-wrap">
+    <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <div
-        role="tablist"
-        class="inline-flex p-0.5 rounded-xl bg-surface-muted dark:bg-surface border border-line/60 dark:border-line/60 text-xs"
+        role="group"
+        :aria-label="t('channelStatus.timeRange')"
+        class="inline-flex flex-wrap gap-2"
       >
         <button
           v-for="opt in windowOptions"
           :key="opt.value"
           type="button"
-          role="tab"
-          :aria-selected="window === opt.value"
-          class="px-3 py-1 rounded-lg transition-colors"
-          :class="window === opt.value
-            ? 'bg-white dark:bg-surface-muted shadow-sm text-ink-strong dark:text-white font-semibold'
-            : 'text-ink-muted hover:text-ink dark:text-ink-muted dark:hover:text-gray-200'"
+          :aria-pressed="window === opt.value"
+          class="btn btn-ghost"
           @click="emit('update:window', opt.value)"
         >
           {{ opt.label }}
         </button>
       </div>
 
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
       <span
-        class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold tracking-wider uppercase"
+        class="inline-flex items-center text-xs font-medium"
         :class="overallChipClass"
       >
         <span
@@ -34,9 +32,10 @@
 
       <button
         type="button"
-        class="h-8 w-8 rounded-lg flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-muted dark:text-ink-muted dark:hover:text-gray-200 dark:hover:bg-dark-700 transition-colors disabled:opacity-50"
+        class="btn btn-ghost btn-icon"
         :disabled="loading"
         :title="t('common.refresh')"
+        :aria-label="t('common.refresh')"
         @click="emit('refresh')"
       >
         <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
@@ -51,6 +50,7 @@
         @update:enabled="autoRefresh.setEnabled"
         @update:interval="autoRefresh.setInterval"
       />
+      </div>
     </div>
   </section>
 </template>
@@ -96,20 +96,20 @@ const overallLabel = computed(() => t(`channelStatus.overall.${props.overallStat
 const overallChipClass = computed(() => {
   switch (props.overallStatus) {
     case 'operational':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+      return 'text-emerald-700 dark:text-emerald-300'
     case 'degraded':
     default:
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+      return 'text-amber-700 dark:text-amber-300'
   }
 })
 
 const overallDotClass = computed(() => {
   switch (props.overallStatus) {
     case 'operational':
-      return 'bg-emerald-500 animate-pulse'
+      return 'bg-emerald-500'
     case 'degraded':
     default:
-      return 'bg-amber-500 animate-pulse'
+      return 'bg-amber-500'
   }
 })
 

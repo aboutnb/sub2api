@@ -23,6 +23,7 @@ const user = (id: number) => ({ id, email: `user${id}@example.com`, username: `u
 const keys = (id: number, name: string) => ({ items: [{ id, name, key: 'sk-example-key-value-for-tests', status: 'active', created_at: '2026-09-20', group_id: null }] })
 async function open() {
   const wrapper = mount(UserApiKeysModal, {
+    attachTo: document.body,
     props: { show: false, user: user(1) },
     global: { stubs: {
       BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
@@ -38,6 +39,31 @@ async function switchUser(wrapper: Awaited<ReturnType<typeof open>>) {
 }
 
 describe('user API key loading', () => {
+  it('clamps the group picker to the viewport and restores focus on Escape', async () => {
+    getKeys.mockResolvedValue(keys(1, 'test-key'))
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('key-group-dropdown')
+        ? new DOMRect(0, 0, 256, 120)
+        : new DOMRect(window.innerWidth - 20, window.innerHeight - 20, 44, 44)
+    })
+    const wrapper = await open(); await flushPromises()
+    const trigger = wrapper.get('button[aria-expanded]')
+    await trigger.trigger('click'); await flushPromises()
+    const picker = document.querySelector<HTMLElement>('.key-group-dropdown')!
+    expect(picker.classList.contains('workspace-options')).toBe(true)
+    expect(picker.classList.contains('shadow-lg')).toBe(false)
+    expect(picker.querySelector('button')?.classList.contains('workspace-option')).toBe(true)
+    expect(picker.querySelector('button')?.getAttribute('aria-pressed')).toBe('true')
+    expect(parseFloat(picker.style.left) + 256).toBeLessThanOrEqual(window.innerWidth - 8)
+    expect(parseFloat(picker.style.top) + 120).toBeLessThanOrEqual(window.innerHeight - 8)
+    expect(document.activeElement).toBe(picker.querySelector('button'))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.querySelector('.key-group-dropdown')).toBeNull()
+    expect(document.activeElement).toBe(trigger.element)
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
   it('does not display the previous user keys when the next load fails', async () => {
     getKeys.mockResolvedValueOnce(keys(1, 'first-user-key')).mockRejectedValueOnce(new Error('unavailable'))
     const wrapper = await open(); await flushPromises()

@@ -1,20 +1,16 @@
 <template>
   <div
     :class="[
-      'group relative rounded-lg border transition-all',
-      enabled ? 'border-line dark:border-line-strong' : 'border-line bg-surface-muted opacity-50 dark:border-line dark:bg-surface/50',
+      'group relative border-b border-line py-3 last:border-b-0',
+      !enabled && 'text-ink-muted',
     ]"
     :title="!enabled ? t('admin.settings.payment.typeDisabled') + ' — ' + t('admin.settings.payment.enableTypesFirst') : undefined"
   >
-    <div :class="[
-      'flex items-center justify-between px-4 py-2.5',
-      !enabled && 'pointer-events-none',
-    ]">
+    <fieldset :disabled="!enabled" :aria-label="provider.name" class="flex min-w-0 flex-col gap-3 border-0 p-0 xl:flex-row xl:items-center xl:justify-between">
       <!-- Left: icon + name + key badge + type badges -->
-      <div class="flex items-center gap-3">
+      <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <div :class="[
-          'rounded-md p-1.5',
-          provider.enabled && enabled ? 'bg-green-100 dark:bg-green-900/30' : 'bg-surface-muted dark:bg-surface-muted',
+          'shrink-0 py-1.5',
         ]">
           <Icon
             name="server"
@@ -22,43 +18,39 @@
             :class="provider.enabled && enabled ? 'text-green-600 dark:text-green-400' : 'text-ink-muted'"
           />
         </div>
-        <span class="text-sm font-medium text-ink-strong dark:text-white">{{ provider.name }}</span>
+        <span class="break-all text-sm font-medium text-ink-strong dark:text-white">{{ provider.name }}</span>
         <span class="text-xs text-ink-muted dark:text-ink-muted">{{ keyLabel }}</span>
         <span v-if="provider.payment_mode" class="text-xs text-ink-muted dark:text-ink-muted">· {{ modeLabel }}</span>
         <span v-if="enabled && availableTypes.length" class="text-xs text-ink-muted dark:text-ink">|</span>
-        <div v-if="enabled" class="flex items-center gap-1">
+        <div v-if="enabled" class="flex flex-wrap items-center gap-1" role="group" :aria-label="t('admin.settings.payment.supportedTypes')">
           <button
             v-for="pt in availableTypes"
             :key="pt.value"
             type="button"
             @click="emit('toggleType', pt.value)"
-            :class="[
-              'rounded px-2 py-0.5 text-xs font-medium transition-all',
-              isSelected(pt.value)
-                ? 'bg-primary-500 text-white'
-                : 'bg-surface-muted text-ink-muted dark:bg-surface-muted dark:text-ink-muted',
-            ]"
+            :aria-pressed="isSelected(pt.value)"
+            class="btn btn-ghost"
           >{{ pt.label }}</button>
         </div>
       </div>
 
       <!-- Right: toggles + actions -->
-      <div class="flex items-center gap-4">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ToggleSwitch :label="t('common.enabled')" :checked="provider.enabled" @toggle="emit('toggleField', 'enabled')" />
         <ToggleSwitch :label="t('admin.settings.payment.refundEnabled')" :checked="provider.refund_enabled" @toggle="emit('toggleField', 'refund_enabled')" />
         <ToggleSwitch v-if="provider.refund_enabled" :label="t('admin.settings.payment.allowUserRefund')" :checked="provider.allow_user_refund" @toggle="emit('toggleField', 'allow_user_refund')" />
-        <div class="flex items-center gap-2 border-l border-line pl-3 dark:border-line-strong">
-          <button type="button" @click="emit('edit')" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400">
+        <div class="flex items-center gap-1">
+          <button type="button" @click="emit('edit')" class="btn btn-ghost btn-sm gap-1.5" :aria-label="`${t('common.edit')} ${provider.name}`">
             <Icon name="edit" size="sm" />
             <span class="text-xs">{{ t('common.edit') }}</span>
           </button>
-          <button type="button" @click="emit('delete')" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400">
+          <button type="button" @click="emit('delete')" class="btn btn-ghost btn-sm gap-1.5 text-red-600 dark:text-red-400" :aria-label="`${t('common.delete')} ${provider.name}`">
             <Icon name="trash" size="sm" />
             <span class="text-xs">{{ t('common.delete') }}</span>
           </button>
         </div>
       </div>
-    </div>
+    </fieldset>
   </div>
 </template>
 

@@ -2,6 +2,11 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,6 +19,11 @@ const scheduledTestDefaultMaxWorkers = 10
 
 // ScheduledTestRunnerService periodically scans due test plans and executes them.
 type ScheduledTestRunnerService struct {
+	judgeQuality   func(context.Context, int64, *PelicanTestConfig, string) *QualityJudgment
+	runPelican     func(context.Context, int64, string, *PelicanTestConfig) (*ScheduledTestResult, error)
+	qualityTrigger *quality5xxTrigger
+	triggerCancel  context.CancelFunc
+	triggerWG      sync.WaitGroup
 	planRepo       ScheduledTestPlanRepository
 	scheduledSvc   *ScheduledTestService
 	accountTestSvc *AccountTestService
@@ -33,13 +43,17 @@ func NewScheduledTestRunnerService(
 	rateLimitSvc *RateLimitService,
 	cfg *config.Config,
 ) *ScheduledTestRunnerService {
-	return &ScheduledTestRunnerService{
+	runner := &ScheduledTestRunnerService{
 		planRepo:       planRepo,
 		scheduledSvc:   scheduledSvc,
 		accountTestSvc: accountTestSvc,
 		rateLimitSvc:   rateLimitSvc,
 		cfg:            cfg,
 	}
+	if accountTestSvc != nil {
+		runner.runPelican = accountTestSvc.RunPelicanBackground
+	}
+	return runner
 }
 
 // Start begins the cron ticker (every minute).
@@ -119,15 +133,44 @@ func (s *ScheduledTestRunnerService) runScheduled() {
 	wg.Wait()
 }
 
-func (s *ScheduledTestRunnerService) runOnePlan(ctx context.Context, plan *ScheduledTestPlan) {
-	result, err := s.accountTestSvc.RunTestBackground(ctx, plan.AccountID, plan.ModelID)
+func (s *ScheduledTestRunnerService) runOnePlan(ctx context.Context, plan *ScheduledTestPlan) bool {
+	if plan == nil {
+		return false
+	}
+	if plan.PelicanConfig != nil {
+		return s.runPelicanPlan(ctx, plan)
+	}
+	prompt, expected := "", ""
+	if s.cfg != nil && slices.Contains(s.cfg.Gateway.QualityProbePlans, plan.ID) {
+		account, err := s.accountTestSvc.accountRepo.GetByID(ctx, plan.AccountID)
+		if err != nil {
+			return false
+		}
+		if account != nil && account.IsOpenAI() && !account.IsSyntheticUITest() && !isOpenAIImageModel(account.GetMappedModel(plan.ModelID)) {
+			a, b := 10+rand.IntN(90), 10+rand.IntN(90)
+			prompt = fmt.Sprintf("Calculate %d + %d. Reply with only the integer.", a, b)
+			expected = strconv.Itoa(a + b)
+		}
+	}
+	result, err := s.accountTestSvc.runBackgroundPrompt(ctx, plan.AccountID, plan.ModelID, prompt)
 	if err != nil {
 		logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d RunTestBackground error: %v", plan.ID, err)
-		return
+		return false
 	}
 
+	result.LatencyBudgetMs = plan.LatencyBudgetMs
+	mismatch := expected != "" && result.Status == "success" && strings.TrimSpace(result.ResponseText) != expected
+	if mismatch {
+		result.Status = "failed"
+		result.ErrorMessage = fmt.Sprintf("Quality probe: %s Expected %s.", prompt, expected)
+	}
 	if err := s.scheduledSvc.SaveResult(ctx, plan.ID, plan.MaxResults, result); err != nil {
 		logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d SaveResult error: %v", plan.ID, err)
+	} else if mismatch && s.cfg.Gateway.QualityIsolationSeconds > 0 {
+		until := time.Now().Add(time.Duration(s.cfg.Gateway.QualityIsolationSeconds) * time.Second)
+		if err := s.accountTestSvc.accountRepo.SetTempUnschedulable(ctx, plan.AccountID, until, fmt.Sprintf("Quality probe failed (plan %d)", plan.ID)); err != nil {
+			logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d isolation error: %v", plan.ID, err)
+		}
 	}
 
 	// Auto-recover account if test succeeded and auto_recover is enabled.
@@ -138,12 +181,14 @@ func (s *ScheduledTestRunnerService) runOnePlan(ctx context.Context, plan *Sched
 	nextRun, err := computeNextRun(plan.CronExpression, time.Now())
 	if err != nil {
 		logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d computeNextRun error: %v", plan.ID, err)
-		return
+		return false
 	}
 
 	if err := s.planRepo.UpdateAfterRun(ctx, plan.ID, time.Now(), nextRun); err != nil {
 		logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d UpdateAfterRun error: %v", plan.ID, err)
+		return false
 	}
+	return true
 }
 
 // tryRecoverAccount attempts to recover an account from recoverable runtime state.

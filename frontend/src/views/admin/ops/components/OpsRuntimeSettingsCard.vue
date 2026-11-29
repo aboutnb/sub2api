@@ -237,14 +237,15 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="rounded-2xl border-2 border-line bg-white p-6 shadow-card dark:border-line dark:bg-surface">
+  <div class="rounded-xl bg-surface p-4 sm:p-5">
     <div class="mb-4 flex items-start justify-between gap-4">
       <div>
         <h3 class="text-sm font-bold text-ink-strong dark:text-white">{{ t('admin.ops.runtime.title') }}</h3>
         <p class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.ops.runtime.description') }}</p>
       </div>
       <button
-        class="flex items-center gap-1.5 rounded-lg bg-surface-muted px-3 py-1.5 text-xs font-bold text-ink transition-colors hover:bg-line disabled:cursor-not-allowed disabled:opacity-50 dark:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-600"
+        type="button"
+        class="btn btn-ghost shrink-0"
         :disabled="loading"
         @click="loadSettings"
       >
@@ -261,7 +262,7 @@ onMounted(() => {
     </div>
 
     <div v-else class="space-y-6">
-      <div class="rounded-2xl bg-surface-muted p-4 dark:bg-surface-muted/50">
+      <div class="border-t border-line pt-4">
         <div class="mb-3 flex items-center justify-between">
           <h4 class="text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.ops.runtime.alertTitle') }}</h4>
           <button class="btn btn-sm btn-secondary" @click="openAlertEditor">{{ t('common.edit') }}</button>
@@ -280,10 +281,10 @@ onMounted(() => {
           </div>
 
           <details class="col-span-1 md:col-span-2">
-            <summary class="cursor-pointer text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400">
+            <summary class="cursor-pointer py-2 text-xs font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400">
               {{ t('admin.ops.runtime.showAdvancedDeveloperSettings') }}
             </summary>
-            <div class="mt-2 grid grid-cols-1 gap-3 rounded-lg bg-surface-muted p-3 dark:bg-surface md:grid-cols-2">
+            <div class="mt-2 grid grid-cols-1 gap-3 border-l-2 border-line pl-4 [overflow-wrap:anywhere] md:grid-cols-2">
               <div class="text-xs text-ink-muted dark:text-ink-muted">
                 {{ t('admin.ops.runtime.lockEnabled') }}:
                 <span class="ml-1 font-mono text-ink dark:text-ink-muted">{{ alertSettings.distributed_lock.enabled }}</span>
@@ -328,7 +329,7 @@ onMounted(() => {
         <p class="mt-1 text-xs text-ink-muted">{{ t('admin.ops.runtime.evalIntervalHint') }}</p>
       </div>
 
-      <div class="rounded-2xl bg-surface-muted p-4 dark:bg-surface-muted/50">
+      <div class="border-t border-line pt-5">
         <div class="mb-2 text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.ops.runtime.metricThresholds') }}</div>
         <p class="mb-4 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.ops.runtime.metricThresholdsHint') }}</p>
 
@@ -392,7 +393,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="rounded-2xl bg-surface-muted p-4 dark:bg-surface-muted/50">
+      <div class="border-t border-line pt-5">
         <div class="mb-2 text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.ops.runtime.silencing.title') }}</div>
 
         <label class="inline-flex items-center gap-2 text-sm text-ink dark:text-ink-muted">
@@ -422,9 +423,9 @@ onMounted(() => {
             />
           </div>
 
-          <div class="rounded-xl border border-line bg-white p-4 dark:border-line dark:bg-surface">
-            <div class="flex items-start justify-between gap-4">
-              <div>
+          <div class="border-t border-line pt-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0 flex-1 basis-56">
                 <div class="text-xs font-bold text-ink-strong dark:text-white">{{ t('admin.ops.runtime.silencing.entries.title') }}</div>
                 <p class="text-[11px] text-ink-muted dark:text-ink-muted">{{ t('admin.ops.runtime.silencing.entries.hint') }}</p>
               </div>
@@ -433,7 +434,7 @@ onMounted(() => {
               </button>
             </div>
 
-            <div v-if="!draftAlert.silencing.entries?.length" class="mt-3 rounded-lg bg-surface-muted p-3 text-xs text-ink-muted dark:bg-canvas dark:text-ink-muted">
+            <div v-if="!draftAlert.silencing.entries?.length" class="py-6 text-xs text-ink-muted">
               {{ t('admin.ops.runtime.silencing.entries.empty') }}
             </div>
 
@@ -441,13 +442,13 @@ onMounted(() => {
               <div
                 v-for="(entry, idx) in draftAlert.silencing.entries"
                 :key="idx"
-                class="rounded-lg border border-line bg-surface-muted p-4 dark:border-line dark:bg-canvas"
+                class="border-l-2 border-line py-2 pl-4"
               >
                 <div class="mb-3 flex items-center justify-between">
                   <div class="text-xs font-bold text-ink-strong dark:text-white">
                     {{ t('admin.ops.runtime.silencing.entries.entryTitle', { n: idx + 1 }) }}
                   </div>
-                  <button class="btn btn-sm btn-danger" type="button" @click="removeSilenceEntry(idx)">{{ t('common.delete') }}</button>
+                  <button class="btn btn-ghost text-danger" type="button" @click="removeSilenceEntry(idx)">{{ t('common.delete') }}</button>
                 </div>
 
                 <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -499,8 +500,8 @@ onMounted(() => {
         </div>
       </div>
 
-      <details class="rounded-lg border border-line bg-surface-muted p-3 dark:border-line-strong dark:bg-surface">
-        <summary class="cursor-pointer text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.runtime.advancedSettingsSummary') }}</summary>
+      <details class="border-t border-line pt-4">
+        <summary class="cursor-pointer py-2 text-xs font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.runtime.advancedSettingsSummary') }}</summary>
         <div class="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label class="inline-flex items-center gap-2 text-xs text-ink dark:text-ink-muted">

@@ -141,14 +141,17 @@ type UpdatePaymentConfigRequest struct {
 
 // MethodLimits holds per-payment-type limits.
 type MethodLimits struct {
-	PaymentType string  `json:"payment_type"`
-	DisplayName string  `json:"display_name,omitempty"`
-	Currency    string  `json:"currency"`
-	PaymentMode string  `json:"payment_mode,omitempty"`
-	FeeRate     float64 `json:"fee_rate"`
-	DailyLimit  float64 `json:"daily_limit"`
-	SingleMin   float64 `json:"single_min"`
-	SingleMax   float64 `json:"single_max"`
+	FeeRateMin  float64                   `json:"fee_rate_min"`
+	FeeRateMax  float64                   `json:"fee_rate_max"`
+	SubMethods  map[string]MethodFeeRates `json:"sub_methods,omitempty"`
+	PaymentType string                    `json:"payment_type"`
+	DisplayName string                    `json:"display_name,omitempty"`
+	Currency    string                    `json:"currency"`
+	PaymentMode string                    `json:"payment_mode,omitempty"`
+	FeeRate     float64                   `json:"fee_rate"`
+	DailyLimit  float64                   `json:"daily_limit"`
+	SingleMin   float64                   `json:"single_min"`
+	SingleMax   float64                   `json:"single_max"`
 }
 
 // MethodLimitsResponse is the full response for the user-facing /limits API.
@@ -701,4 +704,10 @@ func visibleMethodShouldBeExposed(method string, vals map[string]string, availab
 	}
 	source := NormalizeVisibleMethodSource(method, vals[sourceKey])
 	return source != "" && available[source]
+}
+
+type MethodFeeRates struct {
+	FeeRate    float64 `json:"fee_rate"`
+	FeeRateMin float64 `json:"fee_rate_min"`
+	FeeRateMax float64 `json:"fee_rate_max"`
 }

@@ -1,7 +1,7 @@
 <template>
   <div class="mt-4 pt-3 border-t border-line dark:border-line/60">
     <div
-      class="flex justify-between text-[10px] font-semibold uppercase tracking-widest text-ink-muted mb-2"
+      class="mb-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-ink-muted"
     >
       <span>{{ t('monitorCommon.history60pts', { n: length }) }}</span>
       <span class="tabular-nums">{{ t('monitorCommon.nextUpdateIn', { n: countdownSeconds }) }}</span>
@@ -9,7 +9,7 @@
 
     <div
       v-if="maintenance"
-      class="flex h-5 w-full items-center justify-center rounded border border-dashed border-line-strong dark:border-line-strong text-[10px] uppercase tracking-widest text-ink-muted"
+      class="flex min-h-5 w-full items-center justify-center rounded bg-surface-muted px-2 text-xs text-ink-muted"
     >
       {{ t('monitorCommon.maintenancePaused') }}
     </div>
@@ -25,7 +25,7 @@
     </div>
 
     <div
-      class="mt-1 flex justify-between text-[9px] uppercase tracking-widest text-ink-muted"
+      class="mt-2 flex justify-between text-xs text-ink-muted"
     >
       <span>{{ t('monitorCommon.past') }}</span>
       <span>{{ t('monitorCommon.now') }}</span>

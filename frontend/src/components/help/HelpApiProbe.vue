@@ -1,5 +1,5 @@
 <template>
-  <section class="api-probe" :aria-label="t('helpCenter.api')">
+  <section class="api-probe query-controls reference-native-selects" :aria-label="t('helpCenter.api')">
     <div class="probe-grid">
       <div class="probe-field">
         <label for="help-api-group">{{ t('helpCenter.group') }}</label>
@@ -28,7 +28,7 @@
     <p v-if="keyTotal > keys.length" class="probe-note">{{ t('helpCenter.probe.keyLimit') }}</p>
     <button v-if="modelsError || keysError" type="button" class="btn btn-secondary" @click="reload">{{ t('helpCenter.retry') }}</button>
     <nav v-if="choice.protocols.length > 1" class="probe-protocols" :aria-label="t('helpCenter.probe.protocol')">
-      <button v-for="item in choice.protocols" :key="item" type="button" :aria-pressed="protocol === item" :class="{ selected: protocol === item }" @click="chooseProtocol(item)">{{ t(`helpCenter.probe.${item}`) }}</button>
+      <button v-for="item in choice.protocols" :key="item" type="button" class="btn btn-ghost" :aria-pressed="protocol === item" @click="chooseProtocol(item)">{{ t(`helpCenter.probe.${item}`) }}</button>
     </nav>
     <p v-if="choice.protocols.length > 1 && !protocol" class="probe-note">{{ t('helpCenter.probe.chooseProtocol') }}</p>
     <div class="probe-actions">
@@ -241,19 +241,16 @@ onBeforeUnmount(() => {
 <style scoped>
 .api-probe { margin: 0 0 2rem; }
 .probe-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
-.probe-field { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .35rem .65rem; padding: .7rem .8rem .75rem; border: 1px solid var(--av-color-border-default); border-radius: 12px; background: color-mix(in srgb, var(--av-color-bg-surface) 86%, var(--av-color-brand-primary) 14%); }
-.probe-field label { font-size: .7rem; font-weight: 650; color: var(--av-color-brand-primary); }
-.probe-field select { min-width: 0; width: 100%; height: 2.25rem; padding: .25rem .65rem; font-size: .75rem; color-scheme: light; background: var(--av-color-bg-surface); color: var(--av-color-text-strong); border-color: var(--av-color-border-control); }
-.probe-field select:disabled { background: var(--av-color-bg-surface-muted); color: var(--av-color-text-muted); }
+.probe-field { display: grid; min-width: 0; gap: 6px; }
+.probe-field label { font-size: 12px; font-weight: 500; color: var(--av-color-text-muted); }
+.probe-field select { min-width: 0; width: 100%; color: var(--av-color-text-strong); }
+.probe-field select:disabled { color: var(--av-color-text-muted); }
 :global(:root.dark) .probe-field select { color-scheme: dark; }
 .probe-protocols { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .75rem; }
-.probe-protocols button { border-radius: 8px; padding: .65rem 1rem; font-size: .8125rem; border: 1px solid transparent; }
-.probe-protocols button:hover { background: var(--av-color-brand-primary-soft); }
-.probe-protocols .selected { color: var(--av-color-brand-primary); background: var(--av-color-brand-primary-soft); border-color: color-mix(in srgb, var(--av-color-brand-primary) 45%, transparent); font-weight: 650; }
 .probe-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1rem; margin-top: .9rem; }
 .probe-actions p, .probe-note { margin: .75rem 0 0; color: var(--av-color-text-muted); font-size: .75rem; line-height: 1.6; }
 .probe-actions p { margin: 0; }
-.probe-result { margin-top: 1rem; padding: 1rem; border: 1px solid var(--av-line); border-radius: 12px; }
+.probe-result { margin-top: 1rem; padding: 1rem 0; border-top: 1px solid var(--av-line); }
 .probe-meta { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; color: var(--av-color-text-muted); font-size: .75rem; }
 .probe-meta strong { color: var(--av-color-text-default); font-weight: 650; }
 .probe-body { margin: .75rem 0 0; overflow-x: auto; white-space: pre-wrap; color: var(--av-color-text-default); font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; }

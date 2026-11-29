@@ -7,7 +7,7 @@
   >
     <div class="space-y-4">
       <!-- Header -->
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-start justify-between gap-3">
         <p class="text-sm text-ink-muted dark:text-ink-muted">
           {{ t('admin.errorPassthrough.description') }}
         </p>
@@ -19,7 +19,7 @@
 
       <!-- Rules Table -->
       <div v-if="loading" class="flex items-center justify-center py-8">
-        <Icon name="refresh" size="lg" class="animate-spin text-ink-muted" />
+        <Icon name="refresh" size="lg" class="animate-spin motion-reduce:animate-none text-ink-muted" />
       </div>
 
       <div v-else-if="rules.length === 0" class="py-8 text-center">
@@ -34,8 +34,8 @@
         </p>
       </div>
 
-      <div v-else class="max-h-96 overflow-auto rounded-lg border border-line dark:border-line-strong">
-        <table class="min-w-full divide-y divide-line dark:divide-line">
+      <div v-else class="max-h-96 overflow-auto">
+        <table class="min-w-[44rem] w-full divide-y divide-line dark:divide-line">
           <thead class="sticky top-0 bg-surface-muted dark:bg-surface-muted">
             <tr>
               <th class="px-3 py-2 text-left text-xs font-medium uppercase text-ink-muted dark:text-ink-muted">
@@ -161,33 +161,28 @@
                 </div>
               </td>
               <td class="px-3 py-2">
-                <button
-                  @click="toggleEnabled(rule)"
-                  :class="[
-                    'relative inline-flex h-4 w-7 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                    rule.enabled ? 'bg-primary-600' : 'bg-line dark:bg-line-strong'
-                  ]"
-                >
-                  <span
-                    :class="[
-                      'pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                      rule.enabled ? 'translate-x-3' : 'translate-x-0'
-                    ]"
-                  />
-                </button>
+                <Toggle
+                  :model-value="rule.enabled"
+                  :aria-label="`${t('admin.errorPassthrough.form.enabled')} ${rule.name}`"
+                  @update:model-value="toggleEnabled(rule)"
+                />
               </td>
               <td class="px-3 py-2">
                 <div class="flex items-center gap-1">
                   <button
                     @click="handleEdit(rule)"
-                    class="p-1 text-ink-muted hover:text-primary-600 dark:hover:text-primary-400"
+                    type="button"
+                    class="btn btn-ghost btn-icon"
+                    :aria-label="`${t('common.edit')} ${rule.name}`"
                     :title="t('common.edit')"
                   >
                     <Icon name="edit" size="sm" />
                   </button>
                   <button
                     @click="handleDelete(rule)"
-                    class="p-1 text-ink-muted hover:text-red-600 dark:hover:text-red-400"
+                    type="button"
+                    class="btn btn-ghost btn-icon text-danger"
+                    :aria-label="`${t('common.delete')} ${rule.name}`"
                     :title="t('common.delete')"
                   >
                     <Icon name="trash" size="sm" />
@@ -217,10 +212,11 @@
     >
       <form @submit.prevent="handleSubmit" class="space-y-4">
         <!-- Basic Info -->
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label class="input-label">{{ t('admin.errorPassthrough.form.name') }}</label>
+            <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.errorPassthrough.form.name') }}</label>
             <input
+              :id="`${fieldId}-name`"
               v-model="form.name"
               type="text"
               required
@@ -229,8 +225,9 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.errorPassthrough.form.priority') }}</label>
+            <label :for="`${fieldId}-priority`" class="input-label">{{ t('admin.errorPassthrough.form.priority') }}</label>
             <input
+              :id="`${fieldId}-priority`"
               v-model.number="form.priority"
               type="number"
               min="0"
@@ -241,8 +238,9 @@
         </div>
 
         <div>
-          <label class="input-label">{{ t('admin.errorPassthrough.form.description') }}</label>
+          <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.errorPassthrough.form.description') }}</label>
           <input
+            :id="`${fieldId}-description`"
             v-model="form.description"
             type="text"
             class="input"
@@ -251,15 +249,16 @@
         </div>
 
         <!-- Match Conditions -->
-        <div class="rounded-lg border border-line p-3 dark:border-line-strong">
+        <div class="border-t border-line pt-4">
           <h4 class="mb-2 text-sm font-medium text-ink-strong dark:text-white">
             {{ t('admin.errorPassthrough.form.matchConditions') }}
           </h4>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.errorCodes') }}</label>
+              <label :for="`${fieldId}-errorCodes`" class="input-label text-xs">{{ t('admin.errorPassthrough.form.errorCodes') }}</label>
               <input
+                :id="`${fieldId}-errorCodes`"
                 v-model="errorCodesInput"
                 type="text"
                 class="input text-sm"
@@ -268,8 +267,9 @@
               <p class="input-hint text-xs">{{ t('admin.errorPassthrough.form.errorCodesHint') }}</p>
             </div>
             <div>
-              <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.keywords') }}</label>
+              <label :for="`${fieldId}-keywords`" class="input-label text-xs">{{ t('admin.errorPassthrough.form.keywords') }}</label>
               <textarea
+                :id="`${fieldId}-keywords`"
                 v-model="keywordsInput"
                 rows="2"
                 class="input font-mono text-xs"
@@ -289,9 +289,10 @@
               >
                 <input
                   type="radio"
+                  :name="`${fieldId}-match-mode`"
                   :value="option.value"
                   v-model="form.match_mode"
-                  class="mt-0.5 h-3.5 w-3.5 border-line-strong text-primary-600 focus:ring-primary-500"
+                  class="mt-0.5 h-3.5 w-3.5 border-line-strong accent-primary-600 focus:ring-primary-500"
                 />
                 <div class="flex-1">
                   <span class="text-xs font-medium text-ink dark:text-ink-muted">{{ option.label }}</span>
@@ -313,7 +314,7 @@
                   type="checkbox"
                   :value="platform.value"
                   v-model="form.platforms"
-                  class="h-3.5 w-3.5 rounded border-line-strong text-primary-600 focus:ring-primary-500"
+                  class="h-3.5 w-3.5 rounded border-line-strong accent-primary-600 focus:ring-primary-500"
                 />
                 <span class="text-xs text-ink dark:text-ink-muted">{{ platform.label }}</span>
               </label>
@@ -323,26 +324,27 @@
         </div>
 
         <!-- Response Behavior -->
-        <div class="rounded-lg border border-line p-3 dark:border-line-strong">
+        <div class="border-t border-line pt-4">
           <h4 class="mb-2 text-sm font-medium text-ink-strong dark:text-white">
             {{ t('admin.errorPassthrough.form.responseBehavior') }}
           </h4>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label class="flex items-center gap-1.5">
                 <input
                   type="checkbox"
                   v-model="form.passthrough_code"
-                  class="h-3.5 w-3.5 rounded border-line-strong text-primary-600 focus:ring-primary-500"
+                  class="h-3.5 w-3.5 rounded border-line-strong accent-primary-600 focus:ring-primary-500"
                 />
                 <span class="text-xs font-medium text-ink dark:text-ink-muted">
                   {{ t('admin.errorPassthrough.form.passthroughCode') }}
                 </span>
               </label>
               <div v-if="!form.passthrough_code" class="mt-2">
-                <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.responseCode') }}</label>
+                <label :for="`${fieldId}-responseCode`" class="input-label text-xs">{{ t('admin.errorPassthrough.form.responseCode') }}</label>
                 <input
+                  :id="`${fieldId}-responseCode`"
                   v-model.number="form.response_code"
                   type="number"
                   min="100"
@@ -357,15 +359,16 @@
                 <input
                   type="checkbox"
                   v-model="form.passthrough_body"
-                  class="h-3.5 w-3.5 rounded border-line-strong text-primary-600 focus:ring-primary-500"
+                  class="h-3.5 w-3.5 rounded border-line-strong accent-primary-600 focus:ring-primary-500"
                 />
                 <span class="text-xs font-medium text-ink dark:text-ink-muted">
                   {{ t('admin.errorPassthrough.form.passthroughBody') }}
                 </span>
               </label>
               <div v-if="!form.passthrough_body" class="mt-2">
-                <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.customMessage') }}</label>
+                <label :for="`${fieldId}-customMessage`" class="input-label text-xs">{{ t('admin.errorPassthrough.form.customMessage') }}</label>
                 <input
+                  :id="`${fieldId}-customMessage`"
                   v-model="form.custom_message"
                   type="text"
                   class="input text-sm"
@@ -381,7 +384,8 @@
           <input
             type="checkbox"
             v-model="form.skip_monitoring"
-            class="h-3.5 w-3.5 rounded border-line-strong text-yellow-600 focus:ring-yellow-500"
+            :aria-label="t('admin.errorPassthrough.form.skipMonitoring')"
+            class="h-3.5 w-3.5 rounded border-line-strong accent-yellow-600 focus:ring-yellow-500"
           />
           <span class="text-xs font-medium text-ink dark:text-ink-muted">
             {{ t('admin.errorPassthrough.form.skipMonitoring') }}
@@ -394,7 +398,8 @@
           <input
             type="checkbox"
             v-model="form.enabled"
-            class="h-3.5 w-3.5 rounded border-line-strong text-primary-600 focus:ring-primary-500"
+            :aria-label="t('admin.errorPassthrough.form.enabled')"
+            class="h-3.5 w-3.5 rounded border-line-strong accent-primary-600 focus:ring-primary-500"
           />
           <span class="text-xs font-medium text-ink dark:text-ink-muted">
             {{ t('admin.errorPassthrough.form.enabled') }}
@@ -403,12 +408,12 @@
       </form>
 
       <template #footer>
-        <div class="flex justify-end gap-3">
+        <div class="flex flex-wrap justify-end gap-3">
           <button @click="closeFormModal" type="button" class="btn btn-secondary">
             {{ t('common.cancel') }}
           </button>
-          <button @click="handleSubmit" :disabled="submitting" class="btn btn-primary">
-            <Icon v-if="submitting" name="refresh" size="sm" class="mr-1 animate-spin" />
+          <button @click="handleSubmit" :disabled="submitting" :aria-busy="submitting" type="button" class="btn btn-primary">
+            <Icon v-if="submitting" name="refresh" size="sm" class="mr-1 animate-spin motion-reduce:animate-none" />
             {{ showEditModal ? t('common.update') : t('common.create') }}
           </button>
         </div>
@@ -430,7 +435,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
@@ -439,6 +444,7 @@ import type { ErrorPassthroughRule } from '@/api/admin/errorPassthrough'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
+import Toggle from '@/components/common/Toggle.vue'
 
 const props = defineProps<{
   show: boolean
@@ -452,6 +458,7 @@ const emit = defineEmits<{
 void emit // suppress unused warning - emit is used via $emit in template
 
 const { t } = useI18n()
+const fieldId = useId()
 const appStore = useAppStore()
 
 const rules = ref<ErrorPassthroughRule[]>([])

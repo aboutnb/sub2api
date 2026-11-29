@@ -3,6 +3,7 @@ import { defineComponent, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import SupportContactsEditor from '../SupportContactsEditor.vue'
 import SupportContactList from '@/components/common/SupportContactList.vue'
+import Select from '@/components/common/Select.vue'
 import { parseSupportContacts, serializeSupportContacts } from '@/utils/supportContacts'
 const copy = vi.hoisted(() => vi.fn().mockResolvedValue(true))
 vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard: copy }) }))
@@ -21,6 +22,9 @@ describe('support contacts', () => {
     }), { global })
     await host.find('input').setValue('专属客服')
     expect(parseSupportContacts(host.vm.value)[0].name).toBe('专属客服')
+    host.findAllComponents(Select)[0].vm.$emit('update:modelValue', 'mail')
+    await host.vm.$nextTick()
+    expect(parseSupportContacts(host.vm.value)[0].icon).toBe('mail')
     await host.find('button[aria-label="common.support.moveDown"]').trigger('click')
     expect(parseSupportContacts(host.vm.value)[0].name).toBe('社群')
     await host.findAll('button').find(button => button.text().includes('common.support.add'))!.trigger('click')

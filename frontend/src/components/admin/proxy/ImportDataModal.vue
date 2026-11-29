@@ -11,7 +11,7 @@
         {{ t('admin.proxies.dataImportHint') }}
       </div>
       <div
-        class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400"
+        class="border-l-2 border-amber-400 pl-3 text-xs leading-5 text-amber-700 dark:text-amber-400"
       >
         {{ t('admin.proxies.dataImportWarning') }}
       </div>
@@ -19,10 +19,10 @@
       <div>
         <label class="input-label">{{ t('admin.proxies.dataImportFile') }}</label>
         <div
-          class="flex items-center justify-between gap-3 rounded-lg border border-dashed border-line-strong bg-surface-muted px-4 py-3 dark:border-line-strong dark:bg-surface"
+          class="flex flex-wrap items-center justify-between gap-3 border-y border-line py-4"
         >
-          <div class="min-w-0">
-            <div class="truncate text-sm text-ink dark:text-ink-strong">
+          <div class="min-w-0 flex-1 basis-40">
+            <div class="break-all text-sm text-ink dark:text-ink-strong">
               {{ fileName || t('admin.proxies.dataImportSelectFile') }}
             </div>
             <div class="text-xs text-ink-muted dark:text-ink-muted">JSON (.json)</div>
@@ -42,7 +42,7 @@
 
       <div
         v-if="result"
-        class="space-y-2 rounded-xl border border-line p-4 dark:border-line"
+        class="space-y-2 border-t border-line pt-4"
       >
         <div class="text-sm font-medium text-ink-strong dark:text-white">
           {{ t('admin.proxies.dataImportResult') }}
@@ -56,9 +56,9 @@
             {{ t('admin.proxies.dataImportErrors') }}
           </div>
           <div
-            class="mt-2 max-h-48 overflow-auto rounded-lg bg-surface-muted p-3 font-mono text-xs dark:bg-surface"
+            class="mt-2 max-h-48 space-y-3 overflow-auto border-l-2 border-red-300 pl-3 font-mono text-xs"
           >
-            <div v-for="(item, idx) in errorItems" :key="idx" class="whitespace-pre-wrap">
+            <div v-for="(item, idx) in errorItems" :key="idx" class="whitespace-pre-wrap break-all">
               {{ item.kind }} {{ item.name || item.proxy_key || '-' }} — {{ item.message }}
             </div>
           </div>

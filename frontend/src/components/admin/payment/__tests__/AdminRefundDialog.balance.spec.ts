@@ -24,6 +24,17 @@ async function openRefund(overrides: Partial<PaymentOrder> = {}) {
 const warning = 'payment.admin.insufficientBalance'
 
 describe('refund balance warning', () => {
+  it('blocks repeat submissions and disables cancellation while processing', async () => {
+    const wrapper = await openRefund()
+    await wrapper.setProps({ submitting: true })
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    expect(wrapper.get('button[type="button"]').attributes('disabled')).toBeDefined()
+    await wrapper.setProps({ submitting: false })
+    await wrapper.get('input[type="number"]').setValue('20')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('confirm')).toHaveLength(1)
+  })
   it('compares the available balance with the edited refund amount', async () => {
     const wrapper = await openRefund()
     expect(wrapper.text()).toContain(warning)

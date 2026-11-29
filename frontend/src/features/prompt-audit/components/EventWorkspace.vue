@@ -6,16 +6,16 @@
         <p class="mt-1 text-sm text-ink-muted dark:text-ink">{{ t('admin.promptAudit.events.description') }}</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="selectedIds.length === 0" @click="$emit('batch-delete')">
+        <button type="button" class="btn btn-ghost btn-sm text-red-600 dark:text-red-400" :disabled="selectedIds.length === 0" @click="$emit('batch-delete')">
           {{ t('admin.promptAudit.events.deleteSelected', { count: selectedIds.length }) }}
         </button>
-        <button type="button" class="btn btn-danger btn-sm" data-test="filter-delete" @click="$emit('preview-delete')">
+        <button type="button" class="btn btn-ghost btn-sm text-red-600 dark:text-red-400" data-test="filter-delete" @click="$emit('preview-delete')">
           {{ t('admin.promptAudit.events.deleteByFilter') }}
         </button>
       </div>
     </div>
 
-    <form class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5" @submit.prevent="applyFilters">
+    <form class="event-query query-controls reference-native-selects mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-5" @submit.prevent="applyFilters">
       <label class="text-xs text-ink dark:text-ink-strong">
         <span>{{ t('admin.promptAudit.events.decision') }}</span>
         <select v-model="localFilters.decision" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.decision')" @change="filtersChanged">
@@ -42,23 +42,23 @@
       <FilterInput v-model="localFilters.request_id" :label="t('admin.promptAudit.events.requestId')" @change="filtersChanged" />
       <FilterInput v-model="localFilters.prompt_hash" :label="t('admin.promptAudit.events.promptHash')" @change="filtersChanged" />
       <FilterInput v-model="localFilters.keyword" :label="t('admin.promptAudit.events.keyword')" @change="filtersChanged" />
-      <label class="text-xs text-ink dark:text-ink-strong">
+      <label class="col-span-2 text-xs text-ink dark:text-ink-strong lg:col-span-1">
         <span>{{ t('admin.promptAudit.events.startAt') }}</span>
         <input v-model="localFilters.start_at" type="datetime-local" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.startAt')" @change="filtersChanged" />
       </label>
-      <label class="text-xs text-ink dark:text-ink-strong">
+      <label class="col-span-2 text-xs text-ink dark:text-ink-strong lg:col-span-1">
         <span>{{ t('admin.promptAudit.events.endAt') }}</span>
         <input v-model="localFilters.end_at" type="datetime-local" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.endAt')" @change="filtersChanged" />
       </label>
-      <div class="flex items-end gap-2 sm:col-span-2">
+      <div class="col-span-2 flex flex-wrap items-end gap-2">
         <button type="submit" class="btn btn-primary btn-sm">{{ t('common.search') }}</button>
         <button type="button" class="btn btn-ghost btn-sm" @click="resetFilters">{{ t('common.reset') }}</button>
       </div>
     </form>
-    <div v-if="error" role="alert" class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{{ error }}</div>
-    <div class="mt-5 max-w-full overflow-hidden rounded-xl border border-line dark:border-line/60">
+    <div v-if="error" role="alert" class="mt-4 border-l-2 border-red-400 pl-3 text-sm text-red-700 dark:text-red-300">{{ error }}</div>
+    <div class="mt-5 min-w-0 max-w-full">
       <div
-        class="max-w-full overflow-x-auto overscroll-contain"
+        class="max-w-full overflow-x-auto overscroll-contain focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
         role="region"
         :aria-label="t('admin.promptAudit.events.title')"
         tabindex="0"
@@ -68,8 +68,8 @@
         <thead class="bg-surface-muted text-xs uppercase tracking-wide text-ink-muted dark:bg-canvas/70 dark:text-ink-muted">
           <tr>
             <th class="w-10 px-2 py-2">
-              <label class="flex h-9 w-9 items-center justify-center">
-                <input type="checkbox" :checked="allSelected" :aria-label="t('admin.promptAudit.events.selectAll')" @change="toggleAll" />
+              <label class="flex h-11 w-11 cursor-pointer items-center justify-center">
+                <input type="checkbox" class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500" :checked="allSelected" :aria-label="t('admin.promptAudit.events.selectAll')" @change="toggleAll" />
               </label>
             </th>
             <th class="px-3 py-3 font-medium">{{ t('admin.promptAudit.events.time') }}</th>
@@ -81,13 +81,13 @@
             <th class="px-3 py-3 text-right font-medium">{{ t('admin.promptAudit.common.actions') }}</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-line bg-white dark:divide-line dark:bg-transparent">
+        <tbody class="divide-y divide-line">
           <tr v-if="loading"><td colspan="8" class="px-4 py-12 text-center text-ink-muted" aria-busy="true">{{ t('common.loading') }}</td></tr>
           <tr v-else-if="events.length === 0"><td colspan="8" class="px-4 py-12 text-center text-ink-muted">{{ t('admin.promptAudit.events.empty') }}</td></tr>
           <tr v-for="event in events" v-else :key="event.id" :data-test="`event-${event.id}`" class="align-top hover:bg-surface-muted/70 dark:hover:bg-dark-800/70">
             <td class="px-2 py-2">
-              <label class="flex h-9 w-9 items-center justify-center">
-                <input type="checkbox" :checked="selectedIds.includes(event.id)" :aria-label="t('admin.promptAudit.events.selectEvent', { id: event.id })" @change="toggleOne(event.id)" />
+              <label class="flex h-11 w-11 cursor-pointer items-center justify-center">
+                <input type="checkbox" class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500" :checked="selectedIds.includes(event.id)" :aria-label="t('admin.promptAudit.events.selectEvent', { id: event.id })" @change="toggleOne(event.id)" />
               </label>
             </td>
             <td class="whitespace-nowrap px-3 py-3 text-xs text-ink dark:text-ink">{{ formatDate(event.created_at) }}</td>
@@ -108,7 +108,7 @@
             <td class="max-w-xs px-3 py-3"><p class="line-clamp-2 break-words text-ink dark:text-ink">{{ event.snapshot.redacted_preview || '—' }}</p></td>
             <td class="whitespace-nowrap px-3 py-3 text-right">
               <button type="button" class="btn btn-ghost btn-sm" @click="$emit('view', event.id)">{{ t('common.view') }}</button>
-              <button type="button" class="btn btn-ghost btn-sm text-red-600" @click="$emit('delete', event.id)">{{ t('common.delete') }}</button>
+              <button type="button" class="btn btn-ghost btn-sm text-red-600 dark:text-red-400" @click="$emit('delete', event.id)">{{ t('common.delete') }}</button>
             </td>
           </tr>
         </tbody>
@@ -168,7 +168,7 @@ const CopyLine = defineComponent({
       h('span', { class: 'w-16 flex-none text-ink-muted dark:text-ink-muted' }, componentProps.label),
       h('span', { class: 'min-w-0 flex-1 truncate text-ink-strong dark:text-ink-strong' }, componentProps.value || '—'),
       componentProps.value ? h('button', {
-        type: 'button', class: 'inline-flex min-h-9 items-center rounded-lg px-2 text-primary-600 hover:bg-primary-50 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:bg-primary-900/30', 'aria-label': `${t('common.copy')} ${componentProps.label}`,
+        type: 'button', class: 'btn btn-ghost btn-sm shrink-0', 'aria-label': `${t('common.copy')} ${componentProps.label}`,
         onClick: () => navigator.clipboard?.writeText(componentProps.value),
       }, t('common.copy')) : null,
     ])
@@ -226,3 +226,8 @@ function formatCategories(categories: string[]): string {
   return categories.map(translateCategory).join(', ')
 }
 </script>
+
+<style scoped>
+.event-query > label,
+.event-query .input { min-width: 0; }
+</style>

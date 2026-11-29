@@ -9,16 +9,16 @@
       <!-- Account Info Card -->
       <div
         v-if="account"
-        class="flex items-center justify-between rounded-xl border-2 border-line-strong bg-surface-muted p-3 shadow-card dark:border-line-strong dark:bg-surface-muted"
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4"
       >
-        <div class="flex items-center gap-3">
+        <div class="flex min-w-0 items-center gap-3">
           <div
-            class="flex h-10 w-10 items-center justify-center rounded-lg border-2 border-primary-800 bg-primary-600 shadow-pixel-sm dark:border-primary-300"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-300"
           >
-            <Icon name="play" size="md" class="text-white" :stroke-width="2" />
+            <Icon name="play" size="md" :stroke-width="2" />
           </div>
-          <div>
-            <div class="font-semibold text-ink-strong dark:text-gray-100">{{ account.name }}</div>
+          <div class="min-w-0">
+            <div class="break-words font-semibold text-ink-strong dark:text-gray-100">{{ account.name }}</div>
             <div class="flex items-center gap-1.5 text-xs text-ink-muted dark:text-ink-muted">
               <span
                 class="rounded bg-line px-1.5 py-0.5 text-[10px] font-medium uppercase dark:bg-dark-500"
@@ -51,6 +51,7 @@
           :disabled="loadingModels || status === 'connecting'"
           value-key="id"
           label-key="display_name"
+          :aria-label="t('admin.accounts.selectTestModel')"
           :placeholder="loadingModels ? t('common.loading') + '...' : t('admin.accounts.selectTestModel')"
         />
       </div>
@@ -62,6 +63,7 @@
         <Select
           v-model="testMode"
           :options="openAITestModeOptions"
+          :aria-label="t('admin.accounts.openai.testMode')"
           :disabled="status === 'connecting'"
         />
       </div>
@@ -81,10 +83,13 @@
       <div class="group relative">
         <div
           ref="terminalRef"
-          class="max-h-[240px] min-h-[120px] overflow-y-auto rounded-xl border border-ink-strong bg-gray-900 p-4 font-mono text-sm dark:border-ink-strong dark:bg-black"
+          class="max-h-[240px] min-h-[120px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-900 p-4 pr-12 font-mono text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:bg-black"
+          role="region"
+          :aria-label="t('admin.accounts.testAccountConnection')"
+          tabindex="0"
         >
           <!-- Status Line -->
-          <div v-if="status === 'idle'" class="flex items-center gap-2 text-ink-muted">
+          <div v-if="status === 'idle'" class="flex items-center gap-2 text-gray-400">
             <Icon name="play" size="sm" :stroke-width="2" />
             <span>{{ t('admin.accounts.readyToTest') }}</span>
           </div>
@@ -124,10 +129,12 @@
         <button
           v-if="outputLines.length > 0"
           @click="copyOutput"
-          class="absolute right-2 top-2 rounded-lg bg-gray-800/80 p-1.5 text-ink-muted opacity-0 transition-all hover:bg-gray-700 hover:text-white group-hover:opacity-100"
+          type="button"
+          class="btn btn-icon btn-overlay absolute right-2 top-2"
           :title="t('admin.accounts.copyOutput')"
+          :aria-label="t('admin.accounts.copyOutput')"
         >
-          <Icon name="link" size="sm" :stroke-width="2" />
+          <Icon name="copy" size="sm" :stroke-width="2" />
         </button>
       </div>
 
@@ -162,7 +169,7 @@
             @click.self="previewImageUrl = ''"
           >
             <button
-              class="absolute right-4 top-4 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
+              class="btn btn-icon btn-overlay absolute right-4 top-4"
               @click="previewImageUrl = ''"
             >
               <Icon name="x" size="lg" :stroke-width="2" />
@@ -199,23 +206,14 @@
       <div class="flex justify-end gap-3">
         <button
           @click="handleClose"
-          class="rounded-lg bg-surface-muted px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500"
+          class="btn btn-secondary"
         >
           {{ t('common.close') }}
         </button>
         <button
           @click="startTest"
           :disabled="status === 'connecting' || !selectedModelId"
-          :class="[
-            'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-            status === 'connecting' || !selectedModelId
-              ? 'cursor-not-allowed bg-primary-400 text-white'
-              : status === 'success'
-                ? 'bg-green-500 text-white hover:bg-green-600'
-                : status === 'error'
-                  ? 'bg-orange-500 text-white hover:bg-orange-600'
-                  : 'bg-primary-500 text-white hover:bg-primary-600'
-          ]"
+          class="btn btn-primary"
         >
           <Icon
             v-if="status === 'connecting'"

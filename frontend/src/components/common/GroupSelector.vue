@@ -1,37 +1,35 @@
 <template>
   <div>
-    <label class="input-label">
+    <div class="input-label">
       {{ t('admin.users.groups') }}
       <span class="font-normal text-ink-muted">{{ t('common.selectedCount', { count: modelValue.length }) }}</span>
-    </label>
+    </div>
     <div
       v-if="isSearchable"
-      class="flex min-h-11 items-center gap-2 rounded-t-xl border-2 border-b-0 border-line-strong bg-white px-3 py-2 dark:border-line-strong dark:bg-surface"
+      class="mb-2 flex min-h-11 items-center gap-2 border-b border-line px-2 py-2 focus-within:border-primary-500"
     >
       <Icon name="search" size="sm" class="shrink-0 text-ink-muted" />
       <input
         v-model="searchText"
         type="text"
         :placeholder="t('common.searchPlaceholder')"
+        :aria-label="t('common.searchPlaceholder')"
         class="min-w-0 flex-1 bg-transparent text-sm text-ink-strong placeholder:text-ink-muted focus:outline-none dark:text-gray-100 dark:placeholder:text-ink-muted"
       />
     </div>
     <div
-      :class="[
-        'grid max-h-40 grid-cols-1 gap-1 overflow-y-auto p-2 sm:grid-cols-2',
-        isSearchable
-          ? 'rounded-b-xl border-2 border-t-0 border-line-strong bg-surface-muted dark:border-line-strong dark:bg-surface'
-          : 'rounded-xl border-2 border-line-strong bg-surface-muted dark:border-line-strong dark:bg-surface'
-      ]"
+      class="grid max-h-48 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2"
+      role="group"
+      :aria-label="t('admin.users.groups')"
     >
       <label
         v-for="group in filteredGroups"
         :key="group.id"
-        class="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-2 py-2 transition-all hover:bg-white dark:hover:bg-dark-700"
+        class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 py-2 transition-colors hover:bg-surface-muted"
         :class="
           modelValue.includes(group.id)
-            ? 'border-primary-700 bg-primary-50 shadow-pixel-sm dark:border-primary-500 dark:bg-primary-900/20'
-            : 'border-transparent'
+            ? 'bg-primary-50 dark:bg-primary-900/20'
+            : ''
         "
         :title="group.rate_multiplier == null ? group.name : t('admin.groups.rateAndAccounts', { rate: group.rate_multiplier, count: group.account_count || 0 })"
       >
@@ -53,7 +51,7 @@
       </label>
       <div
         v-if="filteredGroups.length === 0"
-        class="col-span-2 py-2 text-center text-sm text-ink-muted dark:text-ink-muted"
+        class="col-span-full py-4 text-center text-sm text-ink-muted"
       >
         {{ t('common.noGroupsAvailable') }}
       </div>

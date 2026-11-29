@@ -20,6 +20,7 @@ const (
 const (
 	RoleAdmin = domain.RoleAdmin
 	RoleUser  = domain.RoleUser
+	RoleObserver = domain.RoleObserver
 )
 
 // Affiliate rebate settings
@@ -43,6 +44,8 @@ const (
 	PlatformGemini      = domain.PlatformGemini
 	PlatformAntigravity = domain.PlatformAntigravity
 	PlatformGrok        = domain.PlatformGrok
+	PlatformMistral     = domain.PlatformMistral
+	PlatformQwen        = domain.PlatformQwen
 	// 国产 OpenAI 兼容供应商（与 grok 一样经 OpenAI 网关转发）。
 	PlatformKimi        = domain.PlatformKimi
 	PlatformZhipu       = domain.PlatformZhipu

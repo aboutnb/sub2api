@@ -1,32 +1,36 @@
 <template>
-  <div class="public-shell px-4 py-10">
-    <div class="mx-auto max-w-2xl">
-      <div class="card p-6">
+  <div class="public-shell flex items-center justify-center px-4 py-8">
+    <div class="w-full max-w-md">
+      <div class="public-panel p-5 sm:p-8">
         <h1 class="text-lg font-semibold text-ink-strong dark:text-white">
           {{ callbackTitleText }}
         </h1>
-        <p class="mt-2 text-sm text-ink dark:text-ink-muted">
-          {{ errorMessage || callbackProcessingText }}
+        <p v-if="!errorMessage" class="mt-2 text-sm text-ink dark:text-ink-muted">
+          {{ callbackProcessingText }}
         </p>
 
         <div
           v-if="!errorMessage"
-          class="mt-6 flex items-center justify-center py-10"
+          role="status"
+          :aria-label="callbackProcessingText"
+          class="mt-5 flex items-center justify-center py-5"
         >
           <div
-            class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-t-transparent"
+            aria-hidden="true"
+            class="h-6 w-6 animate-spin rounded-full border-2 border-primary-500 border-t-transparent motion-reduce:animate-none"
           ></div>
         </div>
 
         <div
           v-else
-          class="mt-6 rounded-xl border-2 border-line bg-surface-muted p-4 dark:border-line dark:bg-surface/80"
+          role="alert"
+          class="mt-6 space-y-4"
         >
-          <p class="text-sm text-ink dark:text-ink-muted">
+          <p class="break-words text-sm leading-relaxed text-red-700 dark:text-red-300">
             {{ errorMessage }}
           </p>
           <button
-            class="btn btn-primary mt-4"
+            class="btn btn-primary w-full"
             type="button"
             @click="goBackToPayment"
           >

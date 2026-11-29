@@ -41,6 +41,21 @@ function makeMonitor(overrides: Partial<ChannelMonitor> = {}): ChannelMonitor {
 }
 
 describe('MonitorActionsCell duplicate action', () => {
+  it('uses shared non-submit buttons and preserves each row action', async () => {
+    const row = makeMonitor()
+    const wrapper = mount(MonitorActionsCell, { props: { row, running: false, duplicating: false } })
+    const buttons = wrapper.findAll('button')
+    expect(buttons).toHaveLength(4)
+    for (const [index, event] of ['run', 'duplicate', 'edit', 'delete'].entries()) {
+      expect(buttons[index].classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+      expect(buttons[index].attributes('type')).toBe('button')
+      await buttons[index].trigger('click')
+      expect(wrapper.emitted(event)).toEqual([[row]])
+    }
+    expect(buttons[3].classes()).toContain('text-danger')
+    wrapper.unmount()
+  })
+
   it('emits the selected monitor when duplicate is clicked', async () => {
     const row = makeMonitor()
     const wrapper = mount(MonitorActionsCell, {

@@ -49,6 +49,26 @@ const emittedEntries = (wrapper: ReturnType<typeof shallowMount>) =>
   (wrapper.emitted('update') ?? []).map(e => e[0] as PricingFormEntry)
 
 describe('PricingEntryCard default price auto-fill', () => {
+  it('shows yuan units and never auto-fills dollar catalog prices for CNY', async () => {
+    const wrapper = shallowMount(PricingEntryCard, { props: { entry: createEntry(), currency: 'CNY' } })
+    wrapper.findComponent({ name: 'ModelTagInput' }).vm.$emit('update:models', ['deepseek-chat'])
+    await flushPromises()
+    expect(getModelDefaultPricing).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('¥ / 1M token')
+    expect(emittedEntries(wrapper).at(-1)?.input_price).toBeNull()
+  })
+
+  it('discards an in-flight USD price response after switching to CNY', async () => {
+    let finish!: (value: { found: boolean; input_price: number }) => void
+    getModelDefaultPricing.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    const wrapper = addModels(createEntry(), ['deepseek-chat'])
+    await wrapper.setProps({ currency: 'CNY' })
+    finish({ found: true, input_price: 1e-6 })
+    await flushPromises()
+    expect(emittedEntries(wrapper)).toHaveLength(1)
+    expect(emittedEntries(wrapper)[0].input_price).toBeNull()
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     getModelDefaultPricing.mockResolvedValue({ found: true, input_price: 3e-6, output_price: 15e-6 })

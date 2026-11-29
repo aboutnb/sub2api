@@ -1,12 +1,13 @@
 <template>
   <div class="space-y-4">
-    <div class="card p-4">
-      <div class="flex flex-wrap items-center gap-3">
+    <div class="order-filter-toolbar">
+      <div class="filter-grid">
         <div class="flex-1 sm:max-w-64">
           <input
             v-model="searchQuery"
             type="text"
             :placeholder="t('payment.admin.searchOrders')"
+            :aria-label="t('payment.admin.searchOrders')"
             class="input"
             @input="handleSearch"
           />
@@ -33,7 +34,9 @@
           <button
             @click="emit('refresh')"
             :disabled="loading"
-            class="btn btn-secondary"
+            type="button"
+            class="btn btn-ghost btn-icon"
+            :aria-label="t('common.refresh')"
             :title="t('common.refresh')"
           >
             <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
@@ -89,10 +92,11 @@
       </template>
 
       <template #cell-actions="{ row }">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-1">
           <button
             @click="emit('detail', row)"
-            class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink dark:hover:bg-gray-800/50 dark:hover:text-ink-muted"
+            type="button"
+            class="btn btn-ghost btn-sm gap-1"
           >
             <Icon name="eye" size="sm" />
             <span class="text-xs">{{ t('common.view') }}</span>
@@ -100,7 +104,8 @@
           <button
             v-if="row.status === 'PENDING'"
             @click="emit('cancel', row)"
-            class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-yellow-50 hover:text-yellow-600 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400"
+            type="button"
+            class="btn btn-ghost btn-sm gap-1 text-amber-700 dark:text-amber-300"
           >
             <Icon name="x" size="sm" />
             <span class="text-xs">{{ t('payment.orders.cancel') }}</span>
@@ -108,7 +113,8 @@
           <button
             v-if="row.status === 'FAILED'"
             @click="emit('retry', row)"
-            class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+            type="button"
+            class="btn btn-ghost btn-sm gap-1"
           >
             <Icon name="refresh" size="sm" />
             <span class="text-xs">{{ t('payment.admin.retry') }}</span>
@@ -116,7 +122,8 @@
           <button
             v-if="canRefundRow(row)"
             @click="emit('refund', row)"
-            class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+            type="button"
+            class="btn btn-ghost gap-1 text-danger"
           >
             <Icon name="dollar" size="sm" />
             <span class="text-xs">{{ t('payment.admin.refund') }}</span>

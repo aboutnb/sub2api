@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, nextTick } from 'vue'
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, nextTick, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
+import Icon from '@/components/icons/Icon.vue'
+
+const { t } = useI18n()
 
 const props = withDefaults(defineProps<{
   content?: string
@@ -11,6 +15,8 @@ const props = withDefaults(defineProps<{
 })
 
 const show = ref(false)
+const tooltipId = useId()
+const placement = ref<'above' | 'below'>('above')
 const triggerRef = useTemplateRef<HTMLElement>('trigger')
 const tooltipRef = useTemplateRef<HTMLElement>('tooltip')
 const tooltipStyle = ref({ top: '0px', left: '0px' })
@@ -22,6 +28,11 @@ function openTooltip() {
 
 function closeTooltip() {
   show.value = false
+}
+
+function dismissTooltip() {
+  triggerRef.value?.focus()
+  closeTooltip()
 }
 
 function onEnter() {
@@ -82,9 +93,9 @@ function onDocumentClick(event: MouseEvent) {
 }
 
 function onDocumentKeydown(event: KeyboardEvent) {
-  if (props.trigger !== 'click') return
-  if (event.key === 'Escape') {
-    closeTooltip()
+  if (event.key === 'Escape' && show.value) {
+    if (isInside(tooltipRef.value, document.activeElement)) dismissTooltip()
+    else closeTooltip()
   }
 }
 
@@ -97,9 +108,15 @@ function updatePosition() {
   const el = triggerRef.value
   if (!el) return
   const rect = el.getBoundingClientRect()
+  const bounds = tooltipRef.value?.getBoundingClientRect()
+  const width = bounds?.width || 256
+  const height = bounds?.height || 0
+  const margin = 8
+  placement.value = rect.top >= height + margin * 2 ? 'above' : 'below'
+  const top = placement.value === 'above' ? rect.top - height - margin : rect.bottom + margin
   tooltipStyle.value = {
-    top: `${rect.top + window.scrollY}px`,
-    left: `${rect.left + rect.width / 2 + window.scrollX}px`,
+    top: `${Math.max(margin, Math.min(top, window.innerHeight - height - margin))}px`,
+    left: `${Math.max(margin, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - margin))}px`,
   }
 }
 
@@ -121,10 +138,11 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="trigger"
-    class="group relative ml-1 inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg align-middle"
+    class="help-tooltip-trigger group relative ml-1 inline-flex min-h-8 min-w-8 items-center justify-center rounded align-middle focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
     role="button"
     tabindex="0"
-    :aria-label="content || 'More information'"
+    :aria-label="content || t('common.more')"
+    :aria-describedby="show ? tooltipId : undefined"
     :aria-expanded="props.trigger === 'click' ? show : undefined"
     @mouseenter="onEnter"
     @mouseleave="onLeave"
@@ -156,29 +174,41 @@ onBeforeUnmount(() => {
       <!-- before: 伪元素向下延伸一段透明区域，盖住提示框与触发图标之间的空隙，让指针能连续移入提示框。 -->
       <div
         ref="tooltip"
+        :id="tooltipId"
         v-show="show"
         role="tooltip"
         :class="[
-          'fixed z-[99999] -translate-x-1/2 -translate-y-full rounded-xl border-2 border-ink-strong bg-gray-900 p-3 text-xs leading-relaxed text-white shadow-xl ring-1 ring-white/10 selection:bg-primary-200 selection:text-ink-strong before:absolute before:inset-x-0 before:top-full before:h-3 dark:border-line-strong dark:bg-surface dark:selection:bg-primary-200 dark:selection:text-ink-strong',
+          'fixed z-[99999] max-w-[calc(100vw-1rem)] rounded-lg border border-line bg-surface p-3 text-xs leading-relaxed text-ink selection:bg-primary-200 selection:text-ink-strong before:absolute before:inset-x-0 before:h-3',
+          placement === 'above' ? 'before:top-full' : 'before:bottom-full',
           props.widthClass,
         ]"
-        :style="{ top: `calc(${tooltipStyle.top} - 8px)`, left: tooltipStyle.left }"
+        :style="tooltipStyle"
         @mouseleave="onTooltipLeave"
       >
         <button
           v-if="props.trigger === 'click'"
           type="button"
-          class="absolute right-1 top-1 flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-white/10 hover:text-white"
-          aria-label="Close"
-          @click.stop="closeTooltip"
+          class="btn btn-ghost btn-icon absolute right-1 top-1"
+          :aria-label="t('common.close')"
+          @click.stop="dismissTooltip"
         >
-          <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          <Icon name="x" size="sm" />
         </button>
-        <slot>{{ content }}</slot>
-        <div class="absolute -bottom-1.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-b-2 border-r-2 border-ink-strong bg-gray-900 dark:border-line-strong dark:bg-surface"></div>
+        <div class="max-h-[calc(100vh-3rem)] overflow-auto break-words" :class="{ 'help-tooltip-click-content': props.trigger === 'click' }">
+          <slot>{{ content }}</slot>
+        </div>
       </div>
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+.help-tooltip-click-content {
+  min-height: calc(var(--av-button-height, 36px) - 8px);
+  padding-right: var(--av-button-height, 36px);
+}
+
+@media (pointer: coarse) {
+  .help-tooltip-trigger { min-width: 44px; min-height: 44px; }
+}
+</style>

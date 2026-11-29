@@ -74,6 +74,16 @@ export function formatCurrency(amount: number | null | undefined, currency: stri
   }).format(amount)
 }
 
+/** Platform balance units use a literal dollar sign, not a currency code. */
+export function formatPlatformBalance(amount: number | null | undefined): string {
+  const value = amount ?? 0
+  const fractionDigits = value > 0 && value < 0.01 ? 6 : 2
+  return `$${new Intl.NumberFormat(getLocale(), {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(value)}`
+}
+
 /**
  * 格式化字节大小
  * @param bytes 字节数

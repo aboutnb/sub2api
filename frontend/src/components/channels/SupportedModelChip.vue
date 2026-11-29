@@ -3,7 +3,7 @@
     <span
       ref="triggerEl"
       :class="[
-        'inline-flex cursor-help items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors',
+        'inline-flex max-w-full cursor-help items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500',
         effectivePlatform
           ? platformBadgeClass(effectivePlatform)
           : 'border-line bg-surface-muted text-ink dark:border-line-strong dark:bg-surface dark:text-ink-muted',
@@ -25,7 +25,7 @@
       >
         {{ model.platform }}
       </span>
-      {{ model.name }}
+      <span class="min-w-0 [overflow-wrap:anywhere]">{{ model.name }}</span>
     </span>
 
     <!-- Teleport to body so the popover is not clipped by card/overflow-hidden
@@ -36,7 +36,7 @@
         v-show="show"
         ref="popoverEl"
         role="tooltip"
-        class="pointer-events-none fixed z-[99999] w-80 max-w-[min(22rem,calc(100vw-1rem))] rounded-lg border bg-white text-xs shadow-xl dark:bg-surface"
+        class="pointer-events-none fixed z-[99999] w-80 max-w-[min(22rem,calc(100vw-1rem))] rounded-lg border bg-surface text-xs"
         :class="[popoverBorderClass]"
         :style="popoverStyle"
       >
@@ -45,7 +45,7 @@
           class="flex items-center justify-between gap-2 rounded-t-lg border-b px-3 py-2"
           :class="[popoverHeaderClass, popoverBorderClass]"
         >
-          <span class="truncate font-semibold">{{ model.name }}</span>
+          <span class="min-w-0 font-semibold [overflow-wrap:anywhere]">{{ model.name }}</span>
           <span
             v-if="model.platform"
             class="flex-shrink-0 rounded bg-white/70 px-1.5 py-0.5 text-[10px] uppercase tracking-wide dark:bg-canvas/60"

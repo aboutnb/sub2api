@@ -127,6 +127,10 @@ type schedulerActiveGroupIDLister interface {
 }
 
 type SchedulerSnapshotService struct {
+	outboxEventRetryMu           sync.Mutex
+	outboxEventRetry             schedulerOutboxEventRetry
+	localSnapshotReader          LocalSchedulerSnapshotReader
+	regionalExportMu             sync.Mutex
 	cache                        SchedulerCache
 	outboxRepo                   SchedulerOutboxRepository
 	accountRepo                  AccountRepository
@@ -218,7 +222,12 @@ func (s *SchedulerSnapshotService) Stop() {
 	s.wg.Wait()
 }
 
-func (s *SchedulerSnapshotService) ListSchedulableAccounts(ctx context.Context, groupID *int64, platform string, hasForcePlatform bool) ([]Account, bool, error) {
+func (s *SchedulerSnapshotService) ListSchedulableAccounts(ctx context.Context, groupID *int64, platform string, hasForcePlatform bool) (result []Account, mixed bool, resultErr error) {
+	defer func() {
+		if resultErr == nil {
+			result, resultErr = s.filterPerformanceAccounts(ctx, result)
+		}
+	}()
 	useMixed := (platform == PlatformAnthropic || platform == PlatformGemini) && !hasForcePlatform
 	mode := s.resolveMode(platform, hasForcePlatform)
 	bucket := s.bucketFor(groupID, platform, mode)
@@ -343,7 +352,14 @@ func (s *SchedulerSnapshotService) loadAndPublishFallback(ctx context.Context, b
 	return accounts, nil
 }
 
-func (s *SchedulerSnapshotService) GetAccount(ctx context.Context, accountID int64) (*Account, error) {
+func (s *SchedulerSnapshotService) GetAccount(ctx context.Context, accountID int64) (result *Account, resultErr error) {
+	defer func() {
+		if resultErr == nil && result != nil {
+			var accounts map[int64]*Account
+			accounts, resultErr = s.markPerformanceAccounts(ctx, map[int64]*Account{accountID: result})
+			result = accounts[accountID]
+		}
+	}()
 	if accountID <= 0 {
 		return nil, nil
 	}
@@ -1810,4 +1826,8 @@ func (l *fallbackLimiter) Allow() bool {
 	}
 	l.count++
 	return true
+}
+
+func (s *SchedulerSnapshotService) writesSnapshots() bool {
+	return s != nil && s.localSnapshotReader == nil && s.cfg.WritesSchedulerSnapshots()
 }

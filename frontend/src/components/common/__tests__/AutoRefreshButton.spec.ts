@@ -29,6 +29,15 @@ describe('AutoRefreshButton', () => {
     await trigger.trigger('click')
     expect(trigger.attributes('aria-expanded')).toBe('true')
     expect(document.body.querySelector('[role="menu"]')).not.toBeNull()
+    const menu = wrapper.get('[role="menu"]')
+    expect(menu.get('[role="separator"]').classes()).toContain('border-t')
+    expect(menu.get('[role="separator"]').classes()).not.toContain('border-t-2')
+    for (const item of menu.findAll('button')) {
+      expect(item.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+      expect(item.attributes('type')).toBe('button')
+    }
+    expect(menu.get('[role="menuitemcheckbox"]').attributes('aria-checked')).toBe('false')
+    expect(menu.findAll('[role="menuitemradio"]')[1].attributes('aria-checked')).toBe('true')
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await nextTick()

@@ -2,13 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import ProxiesView from '../ProxiesView.vue'
 
-const { listProxies, getAllWithCount } = vi.hoisted(() => ({
+const { listProxies, getAllWithCount, copyToClipboard } = vi.hoisted(() => ({
   listProxies: vi.fn(),
-  getAllWithCount: vi.fn()
+  getAllWithCount: vi.fn(),
+  copyToClipboard: vi.fn()
 }))
 
+vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard }) }))
+
 vi.mock('@/api/admin', () => ({
-  adminAPI: { proxies: { list: listProxies, getAllWithCount } }
+  adminAPI: { proxies: { list: listProxies, getAllWithCount, getProjectMihomo: vi.fn().mockResolvedValue({}) } }
 }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn() }) }))
 vi.mock('vue-i18n', async () => ({
@@ -17,15 +20,17 @@ vi.mock('vue-i18n', async () => ({
 }))
 
 const mountView = () => shallowMount(ProxiesView, {
+  attachTo: document.body,
   global: {
     stubs: {
+      Teleport: false,
       AppLayout: { template: '<div><slot /></div>' },
       TablePageLayout: {
         template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
       },
       DataTable: {
         props: ['data'],
-        template: '<div data-test="rows">{{ data.map(row => row.name).join(",") }}</div>'
+        template: '<div><span data-test="rows">{{ data.map(row => row.name).join(",") }}</span><template v-for="row in data"><slot name="cell-address" :row="row" /><slot name="cell-auth" :row="row" /></template></div>'
       },
       Pagination: {
         props: ['page'],
@@ -55,6 +60,67 @@ beforeEach(() => {
 afterEach(() => wrapper?.unmount())
 
 describe('proxy list filter pagination', () => {
+  it('uses shared compact sizing for list and Mihomo actions', async () => {
+    wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.get('.proxy-list-actions').classes()).toContain('table-page-actions')
+    expect(wrapper.get('.filter-actions').text()).toContain('admin.proxies.projectMihomo.manage')
+  })
+  it('exposes password visibility without changing the stored credential', async () => {
+    listProxies.mockResolvedValue({ items: [{ id: 1, name: 'proxy', protocol: 'http', host: 'proxy.example.test', port: 8080, password: 'test-secret' }], total: 1, pages: 1 })
+    wrapper = mountView()
+    await flushPromises()
+    const toggle = wrapper.get('button[aria-label="auth.showPassword"]')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    expect(wrapper.text()).not.toContain('test-secret')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-label')).toBe('auth.hidePassword')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.text()).toContain('test-secret')
+    await toggle.trigger('click')
+    expect(wrapper.text()).not.toContain('test-secret')
+  })
+
+  it('opens copy formats outside the table and restores focus after Escape or copying', async () => {
+    listProxies.mockResolvedValue({ items: [{ id: 1, name: 'proxy', protocol: 'http', host: 'proxy.example.test', port: 8080 }], total: 1, pages: 1 })
+    wrapper = mountView()
+    await flushPromises()
+    const trigger = wrapper.get('button[aria-haspopup="dialog"]')
+    await trigger.trigger('click')
+    await flushPromises()
+    let panel = document.getElementById(trigger.attributes('aria-controls'))!
+    expect(panel).not.toBeNull()
+    expect(panel.classList.contains('workspace-options')).toBe(true)
+    expect(panel.querySelector('button')!.classList.contains('workspace-option')).toBe(true)
+    expect(wrapper.element.contains(panel)).toBe(false)
+    expect(document.activeElement).toBe(panel.querySelector('button'))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger.element)
+
+    await trigger.trigger('click')
+    await flushPromises()
+    panel = document.getElementById(trigger.attributes('aria-controls'))!
+    panel.querySelector('button')!.click()
+    await flushPromises()
+    expect(copyToClipboard).toHaveBeenCalledWith('http://proxy.example.test:8080', 'admin.proxies.urlCopied')
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger.element)
+  })
+
+  it('dismisses copy formats when focus moves outside', async () => {
+    listProxies.mockResolvedValue({ items: [{ id: 1, name: 'proxy', protocol: 'http', host: 'proxy.example.test', port: 8080 }], total: 1, pages: 1 })
+    wrapper = mountView()
+    await flushPromises()
+    const trigger = wrapper.get('button[aria-haspopup="dialog"]')
+    await trigger.trigger('click')
+    await flushPromises()
+    document.body.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    await flushPromises()
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+  })
+
   it.each([
     ['protocol', 'admin.proxies.allProtocols', 'socks5', ''],
     ['protocol', 'admin.proxies.allProtocols', '', 'http'],

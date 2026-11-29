@@ -11,7 +11,7 @@ vi.mock('vue-i18n', () => ({
 enableAutoUnmount(afterEach)
 
 describe('AmountInput quick amount badges', () => {
-  it('renders stable top-right badges without changing the amount labels', () => {
+  it('renders bonus badges without changing the amount labels', () => {
     const wrapper = mount(AmountInput, {
       props: {
         modelValue: null,
@@ -32,6 +32,16 @@ function mountInput(value: number | null = null) {
 }
 
 describe('recharge amount input', () => {
+  it('associates the input and amount group labels and preserves quick selection', async () => {
+    const wrapper = mountInput()
+    expect(wrapper.get('label').attributes('for')).toBe(wrapper.get('input').attributes('id'))
+    const group = wrapper.get('[data-testid="quick-amounts"]')
+    expect(wrapper.get(`p[id="${group.attributes('aria-labelledby')}"]`).text()).toBe('payment.quickAmounts')
+    expect(wrapper.get('[data-testid="quick-amount-50"]').classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    await wrapper.get('[data-testid="quick-amount-50"]').trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[50]])
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe('50')
+  })
   it.each(['10abc', '10.555', '-10', '1e2'])('restores the accepted amount after rejecting %s', async (value) => {
     const wrapper = mountInput(10)
     const input = wrapper.get('input')
@@ -63,6 +73,13 @@ describe('recharge bonus hints on quick amounts', () => {
     { min_amount: 100, bonus_percent: 20 },
     { min_amount: 500, bonus_percent: 30 },
   ]
+
+  it('includes generated bonus and credited amount in the accessible choice name', () => {
+    const wrapper = mount(AmountInput, { props: { modelValue: null, amounts: [100], bonusTiers: tiers } })
+    const name = wrapper.get('button').attributes('aria-label')
+    expect(name).toContain('+20%')
+    expect(name).toContain('$120.00')
+  })
 
   it('renders no badge or second line when no tiers are configured', () => {
     const wrapper = mount(AmountInput, { props: { modelValue: null, amounts: [50, 100, 500] } })

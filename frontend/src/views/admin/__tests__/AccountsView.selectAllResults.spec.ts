@@ -174,11 +174,12 @@ describe('admin AccountsView select all filtered results', () => {
   ])('$name after a batch token refresh and table reload', async ({ result, expectedIds }) => {
     listAccounts.mockResolvedValue({ items: makeAccounts(3), total: 3, page: 1, page_size: 20, pages: 1 })
     batchRefresh.mockResolvedValue(result)
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const wrapper = mountView()
     await flushPromises()
     await wrapper.get('[data-test="select-page"]').trigger('click')
     await wrapper.get('[data-test="refresh-token"]').trigger('click')
+    expect(batchRefresh).not.toHaveBeenCalled()
+    wrapper.getComponent('[data-test="bulk-confirm"]').vm.$emit('confirm')
     await flushPromises()
 
     expect(batchRefresh).toHaveBeenCalledWith([1, 2, 3])
@@ -189,9 +190,37 @@ describe('admin AccountsView select all filtered results', () => {
     if (result.failed > 0) {
       expect(showError).toHaveBeenCalledWith('admin.accounts.bulkActions.partialSuccess')
       await wrapper.get('[data-test="refresh-token"]').trigger('click')
+      wrapper.getComponent('[data-test="bulk-confirm"]').vm.$emit('confirm')
       await flushPromises()
       expect(batchRefresh).toHaveBeenLastCalledWith(expectedIds)
     }
+    wrapper.unmount()
+  })
+
+  it('cancels without a request and keeps the reviewed selection fixed while pending', async () => {
+    listAccounts.mockResolvedValue({ items: makeAccounts(3), total: 3, page: 1, page_size: 20, pages: 1 })
+    let finish!: (result: unknown) => void
+    batchRefresh.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('[data-test="select-page"]').trigger('click')
+    await wrapper.get('[data-test="refresh-token"]').trigger('click')
+    const dialog = wrapper.getComponent('[data-test="bulk-confirm"]')
+    dialog.vm.$emit('cancel')
+    await flushPromises()
+    expect(batchRefresh).not.toHaveBeenCalled()
+    expect(dialog.props('show')).toBe(false)
+    await wrapper.get('[data-test="refresh-token"]').trigger('click')
+    await wrapper.get('[data-test="clear"]').trigger('click')
+    dialog.vm.$emit('confirm')
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(batchRefresh).toHaveBeenCalledTimes(1)
+    expect(batchRefresh).toHaveBeenCalledWith([1, 2, 3])
+    expect(dialog.props('pending')).toBe(true)
+    finish({ total: 3, success: 3, failed: 0 })
+    await flushPromises()
+    expect(dialog.props('show')).toBe(false)
     wrapper.unmount()
   })
 

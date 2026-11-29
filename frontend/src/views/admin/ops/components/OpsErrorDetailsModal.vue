@@ -220,12 +220,12 @@ watch(
     <div class="flex h-full min-h-0 flex-col">
       <!-- Filters -->
       <div class="mb-4 flex-shrink-0 border-b border-line pb-4 dark:border-line">
-        <div class="grid grid-cols-2 gap-2 md:grid-cols-8">
-          <div class="col-span-2 compact-select">
+        <div class="grid grid-cols-2 items-end gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(12rem,2fr)_repeat(4,minmax(0,1fr))_auto]">
+          <div class="col-span-2 min-w-0 sm:col-span-3 lg:col-span-1">
             <div class="relative group">
               <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                 <svg
-                  class="h-3.5 w-3.5 text-ink-muted transition-colors group-focus-within:text-blue-500"
+                  class="h-4 w-4 text-ink-muted transition-colors group-focus-within:text-primary-500"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -236,32 +236,37 @@ watch(
               <input
                 v-model="q"
                 type="text"
-                class="w-full rounded-lg border-line bg-surface-muted/50 py-1.5 pl-9 pr-3 text-xs font-medium text-ink transition-all focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/10 dark:border-line dark:bg-canvas dark:text-ink-muted dark:focus:bg-dark-800"
+                class="input pl-9"
                 :placeholder="t('admin.ops.errorDetails.searchPlaceholder')"
+                :aria-label="t('admin.ops.errorDetails.searchPlaceholder')"
               />
             </div>
           </div>
 
           <div class="compact-select">
-            <Select :model-value="statusCode" :options="statusCodeSelectOptions" @update:model-value="statusCode = $event as any" />
+            <div class="mb-1 text-xs text-ink-muted">{{ t('admin.ops.errorDetail.upstreamKeys.status') }}</div>
+            <Select :aria-label="t('admin.ops.errorDetail.upstreamKeys.status')" :model-value="statusCode" :options="statusCodeSelectOptions" @update:model-value="statusCode = $event as any" />
           </div>
 
           <div class="compact-select">
-            <Select :model-value="phase" :options="phaseSelectOptions" @update:model-value="phase = String($event ?? '')" />
+            <div class="mb-1 text-xs text-ink-muted">{{ t('admin.ops.errorDetail.classificationKeys.phase') }}</div>
+            <Select :aria-label="t('admin.ops.errorDetail.classificationKeys.phase')" :model-value="phase" :options="phaseSelectOptions" @update:model-value="phase = String($event ?? '')" />
           </div>
 
           <div class="compact-select">
-            <Select :model-value="errorOwner" :options="ownerSelectOptions" @update:model-value="errorOwner = String($event ?? '')" />
+            <div class="mb-1 text-xs text-ink-muted">{{ t('admin.ops.errorDetail.classificationKeys.owner') }}</div>
+            <Select :aria-label="t('admin.ops.errorDetail.classificationKeys.owner')" :model-value="errorOwner" :options="ownerSelectOptions" @update:model-value="errorOwner = String($event ?? '')" />
           </div>
 
 
 
           <div class="compact-select">
-            <Select :model-value="viewMode" :options="viewModeSelectOptions" @update:model-value="viewMode = $event as any" />
+            <div class="mb-1 text-xs text-ink-muted">{{ t('common.filter') }}</div>
+            <Select :aria-label="t('common.filter')" :model-value="viewMode" :options="viewModeSelectOptions" @update:model-value="viewMode = $event as any" />
           </div>
 
           <div class="flex items-center justify-end">
-            <button type="button" class="rounded-lg bg-surface-muted px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-line dark:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-600" @click="resetFilters">
+            <button type="button" class="btn btn-ghost" @click="resetFilters">
               {{ t('common.reset') }}
             </button>
           </div>
@@ -294,8 +299,8 @@ watch(
   </BaseDialog>
 </template>
 
-<style>
-.compact-select .select-trigger {
-  @apply py-1.5 px-3 text-xs rounded-lg;
+<style scoped>
+.compact-select {
+  @apply min-w-0;
 }
 </style>

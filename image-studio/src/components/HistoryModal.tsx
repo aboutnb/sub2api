@@ -215,7 +215,7 @@ export default function HistoryModal({ onClose, ignoreOutsideClickRef }: History
   return (
     <div
       ref={modalRef}
-      className="absolute top-12 left-0 w-80 sm:w-96 max-w-[calc(100vw-2rem)] max-h-[70vh] bg-white dark:bg-[#1c1c1e] rounded-xl shadow-2xl overflow-hidden flex flex-col border border-gray-200 dark:border-white/10 z-50 text-gray-900 dark:text-gray-200 animate-dropdown-down"
+      className="studio-menu-surface absolute top-12 left-0 w-80 sm:w-96 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-hidden flex flex-col z-50 animate-dropdown-down"
     >
       <div className="flex items-center justify-between p-3 border-b border-gray-200 dark:border-white/10 shrink-0">
         <input
@@ -225,7 +225,7 @@ export default function HistoryModal({ onClose, ignoreOutsideClickRef }: History
           onChange={(e) => setSearchQuery(e.target.value)}
           className="flex-1 bg-transparent border-none outline-none text-sm px-2 text-gray-900 dark:text-white placeholder-gray-400"
         />
-        <HistoryActionButton tooltip="关闭" onClick={onClose} className="p-1 hover:bg-gray-100 dark:hover:bg-white/10 rounded-lg text-gray-500 dark:text-gray-400 transition-colors">
+        <HistoryActionButton tooltip="关闭" onClick={onClose} className="studio-quiet-action studio-icon-action">
           <CloseIcon className="w-4 h-4" />
         </HistoryActionButton>
       </div>
@@ -269,13 +269,13 @@ export default function HistoryModal({ onClose, ignoreOutsideClickRef }: History
                     </div>
                   )}
                 </div>
-                <div className={`flex shrink-0 items-center justify-end gap-1 overflow-hidden transition-all duration-150 ${editingId === c.id ? 'w-7 opacity-100' : 'w-0 opacity-0 group-hover:w-16 group-hover:opacity-100 group-focus-within:w-16 group-focus-within:opacity-100'}`}>
+                <div className="flex shrink-0 items-center justify-end gap-1">
                   {editingId === c.id ? (
                     <HistoryActionButton
                       tooltip="确认"
                       onClick={(e) => e.stopPropagation()}
                       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); confirmRename() }}
-                      className="p-1.5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-md text-green-500 dark:text-green-400 hover:text-green-600 dark:hover:text-green-300 transition-colors"
+                      className="studio-quiet-action studio-icon-action"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -286,7 +286,7 @@ export default function HistoryModal({ onClose, ignoreOutsideClickRef }: History
                       <HistoryActionButton
                         tooltip="重命名"
                         onClick={(e) => startRename(e, c.id, c.title)}
-                        className="p-1.5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-md text-gray-400 hover:text-gray-700 dark:hover:text-white disabled:text-gray-300 disabled:hover:text-gray-300 dark:disabled:text-gray-600 dark:disabled:hover:text-gray-600 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-colors"
+                        className="studio-quiet-action studio-icon-action"
                         disabled={Boolean(agentGeneratingTitleIds[c.id])}
                       >
                         <EditIcon className="w-3.5 h-3.5" />
@@ -294,7 +294,7 @@ export default function HistoryModal({ onClose, ignoreOutsideClickRef }: History
                       <HistoryActionButton
                         tooltip="删除"
                         onClick={(e) => handleDelete(e, c.id)}
-                        className="p-1.5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-md text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                        className="studio-quiet-action studio-icon-action studio-danger-action"
                       >
                         <TrashIcon className="w-3.5 h-3.5" />
                       </HistoryActionButton>

@@ -54,6 +54,7 @@ describe('IpGeoCell', () => {
     mocks.getEntry.mockReturnValue({ status: 'loading' })
     const wrapper = mount(IpGeoCell, { props: { ip: '8.8.8.8' } })
     expect(wrapper.text()).toContain('Fetching...')
+    expect(wrapper.find('[role="status"]').exists()).toBe(true)
   })
 
   it('renders success state with label, tooltip detail, and a refresh button', async () => {
@@ -72,6 +73,8 @@ describe('IpGeoCell', () => {
     expect(wrapper.text()).toContain('CN · Guangdong · Shenzhen')
     const buttons = wrapper.findAll('button')
     expect(buttons.length).toBe(2)
+    expect(buttons.every(button => button.classes().includes('btn-ghost'))).toBe(true)
+    expect(buttons[1].attributes('aria-label')).toBe('Refresh')
     expect(buttons[0].attributes('title')).toContain('AS4134 Chinanet')
     expect(buttons[0].attributes('title')).toContain('Asia/Shanghai')
     await buttons[1].trigger('click')
@@ -104,5 +107,20 @@ describe('IpGeoCell', () => {
     const wrapper = mount(IpGeoCell, { props: { ip: '192.168.1.1' } })
     expect(wrapper.text()).toContain('Private address')
     expect(wrapper.find('button').exists()).toBe(false)
+  })
+
+  it('keeps the IPv6 address intact when fetching and forcing a refresh', async () => {
+    const ip = '2001:4860:4860::8888'
+    mocks.getEntry.mockReturnValue({ status: 'error' })
+    const retry = mount(IpGeoCell, { props: { ip } })
+    expect(mocks.fetchOne).not.toHaveBeenCalled()
+    await retry.get('button').trigger('click')
+    expect(mocks.fetchOne).toHaveBeenLastCalledWith(ip)
+    retry.unmount()
+
+    mocks.getEntry.mockReturnValue({ status: 'success', label: 'US', detail: {} })
+    const success = mount(IpGeoCell, { props: { ip } })
+    await success.get('button[aria-label="Refresh"]').trigger('click')
+    expect(mocks.fetchOne).toHaveBeenLastCalledWith(ip, true)
   })
 })

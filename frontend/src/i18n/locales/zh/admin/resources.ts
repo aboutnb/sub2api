@@ -1,5 +1,17 @@
 export default {
     scheduledTests: {
+      qualityProbe: '回答质量检测',
+      qualityVerdict: '判题结果',
+      qualityCorrect: '回答正确',
+      qualityIncorrect: '回答错误',
+      qualityUnknown: '无法判定（不计入质量评分）',
+      qualityAlreadyExists: '此账号已有质量检测规则，请编辑下方已有规则。',
+      qualityProbeHint: '题目与参考答案交由独立判题账号比较，结果用于质量统计和调度评分，不自动修改账号。检测与判题均会消耗上游额度。',
+      qualityGroupsFailed: '加载判题分组失败，请重新打开弹窗后重试。',
+      qualityRequired: '请填写题目、参考答案、判题分组、模型及判题提示词。',
+      latencyBudget: '耗时上限（毫秒，0 表示关闭）',
+      overBudget: '超过耗时上限',
+      withinBudget: '耗时达标',
       title: '定时测试',
       addPlan: '添加计划',
       editPlan: '编辑计划',

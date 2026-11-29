@@ -5,53 +5,53 @@
       <div class="fixed inset-0 z-[9998]" @click="emit('close')"></div>
       <div
         ref="menuRef"
-        class="action-menu-content fixed z-[9999] w-52 overflow-y-auto overscroll-contain rounded-xl bg-white shadow-lg ring-1 ring-black/5 dark:bg-surface"
+        class="action-menu-content workspace-options fixed z-[9999] w-52 overflow-y-auto overscroll-contain"
         :style="menuStyle"
         @click.stop
       >
-        <div class="py-1">
+        <div>
           <template v-if="account">
-            <button @click="$emit('test', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm hover:bg-surface-muted dark:hover:bg-dark-700">
-              <Icon name="play" size="sm" class="text-green-500" :stroke-width="2" />
+            <button type="button" @click="$emit('test', account); $emit('close')" class="workspace-option flex w-full items-center text-left">
+              <Icon name="play" size="sm" :stroke-width="2" />
               {{ t('admin.accounts.testConnection') }}
             </button>
-            <button @click="$emit('stats', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm hover:bg-surface-muted dark:hover:bg-dark-700">
-              <Icon name="chart" size="sm" class="text-indigo-500" />
+            <button type="button" @click="$emit('stats', account); $emit('close')" class="workspace-option flex w-full items-center text-left">
+              <Icon name="chart" size="sm" />
               {{ t('admin.accounts.viewStats') }}
             </button>
-            <button @click="$emit('schedule', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm hover:bg-surface-muted dark:hover:bg-dark-700">
-              <Icon name="clock" size="sm" class="text-orange-500" />
+            <button type="button" @click="$emit('schedule', account); $emit('close')" class="workspace-option flex w-full items-center text-left">
+              <Icon name="clock" size="sm" />
               {{ t('admin.scheduledTests.schedule') }}
             </button>
-            <button v-if="canDuplicate" @click="$emit('duplicate', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm hover:bg-surface-muted dark:hover:bg-dark-700">
-              <Icon name="copy" size="sm" class="text-sky-500" />
+            <button v-if="canDuplicate" type="button" @click="$emit('duplicate', account); $emit('close')" class="workspace-option flex w-full items-center text-left">
+              <Icon name="copy" size="sm" />
               {{ t('admin.accounts.duplicateAccount') }}
             </button>
             <!-- 影子账号不持凭据:重授权/刷新 token 对其无效(后端拒绝),故隐藏(外审 G4)。 -->
             <template v-if="(account.type === 'oauth' || account.type === 'setup-token') && !isShadow">
-              <button @click="$emit('reauth', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-blue-600 hover:bg-surface-muted dark:hover:bg-dark-700">
+              <button type="button" @click="$emit('reauth', account); $emit('close')" class="workspace-option flex w-full items-center text-left">
                 <Icon name="link" size="sm" />
                 {{ t('admin.accounts.reAuthorize') }}
               </button>
-              <button @click="$emit('refresh-token', account); $emit('close')" :title="t('admin.accounts.refreshTokenHint')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-purple-600 hover:bg-surface-muted dark:hover:bg-dark-700">
+              <button type="button" @click="$emit('refresh-token', account); $emit('close')" :title="t('admin.accounts.refreshTokenHint')" class="workspace-option flex w-full items-center text-left">
                 <Icon name="refresh" size="sm" />
                 {{ t('admin.accounts.refreshToken') }}
               </button>
             </template>
-            <button v-if="isOpenAIOAuthParent" @click="$emit('create-spark-shadow', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-amber-600 hover:bg-surface-muted dark:hover:bg-dark-700">
+            <button v-if="isOpenAIOAuthParent" type="button" @click="$emit('create-spark-shadow', account); $emit('close')" class="workspace-option flex w-full items-center text-left">
               <Icon name="sparkles" size="sm" />
               {{ t('admin.accounts.createSparkShadow') }}
             </button>
-            <button v-if="supportsPrivacy" @click="$emit('set-privacy', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-emerald-600 hover:bg-surface-muted dark:hover:bg-dark-700">
+            <button v-if="supportsPrivacy" type="button" @click="$emit('set-privacy', account); $emit('close')" class="workspace-option flex w-full items-center text-left">
               <Icon name="shield" size="sm" />
               {{ t('admin.accounts.setPrivacy') }}
             </button>
             <div v-if="hasRecoverableState" class="my-1 border-t border-line dark:border-line"></div>
-            <button v-if="hasRecoverableState" @click="$emit('recover-state', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-emerald-600 hover:bg-surface-muted dark:hover:bg-dark-700">
+            <button v-if="hasRecoverableState" type="button" @click="$emit('recover-state', account); $emit('close')" class="workspace-option flex w-full items-center text-left">
               <Icon name="sync" size="sm" />
               {{ t('admin.accounts.recoverState') }}
             </button>
-            <button v-if="hasQuotaLimit" @click="$emit('reset-quota', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-teal-600 hover:bg-surface-muted dark:hover:bg-dark-700">
+            <button v-if="hasQuotaLimit" type="button" @click="$emit('reset-quota', account); $emit('close')" class="workspace-option flex w-full items-center text-left text-warning">
               <Icon name="refresh" size="sm" />
               {{ t('admin.accounts.resetQuota') }}
             </button>

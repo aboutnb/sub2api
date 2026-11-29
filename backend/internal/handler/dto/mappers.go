@@ -72,6 +72,7 @@ func UserFromServiceAdmin(u *service.User) *AdminUser {
 		User:                  *base,
 		Notes:                 u.Notes,
 		RechargeBonusDisabled: u.RechargeBonusDisabled,
+		DefaultModelPricing:   u.DefaultModelPricing,
 		LastUsedAt:            u.LastUsedAt,
 		GroupRates:            u.GroupRates,
 		RestrictPublicGroups:  u.RestrictPublicGroups,
@@ -82,8 +83,8 @@ func APIKeyFromService(k *service.APIKey) *APIKey {
 	if k == nil {
 		return nil
 	}
-	credential := k.Key
-	if k.Purpose == service.ImageStudioKeyPurpose || service.IsImageStudioCredential(credential) {
+	credential := service.MaskAPIKey(k.Key)
+	if k.Purpose == service.ImageStudioKeyPurpose || service.IsImageStudioCredential(k.Key) {
 		credential = ""
 	}
 	out := &APIKey{

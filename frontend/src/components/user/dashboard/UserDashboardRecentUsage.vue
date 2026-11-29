@@ -1,13 +1,12 @@
 <template>
   <section class="card overflow-hidden" :aria-label="t('dashboard.recentUsage')">
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-line px-4 py-4 dark:border-line sm:px-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 dark:border-line sm:px-5">
       <div class="flex items-center gap-2">
-        <span class="h-2.5 w-2.5 rounded-sm bg-primary-400" aria-hidden="true" />
         <h2 class="text-base font-bold text-ink-strong dark:text-white sm:text-lg">
           {{ t('dashboard.recentUsage') }}
         </h2>
       </div>
-      <span class="badge badge-warning border-2 border-amber-300 dark:border-amber-700">
+      <span class="text-xs font-medium text-ink-muted">
         {{ t('dashboard.last7Days') }}
       </span>
     </div>
@@ -18,14 +17,14 @@
       <div v-else-if="data.length === 0" class="py-8">
         <EmptyState :title="t('dashboard.noUsageRecords')" :description="t('dashboard.startUsingApi')" />
       </div>
-      <div v-else class="space-y-3">
+      <div v-else class="divide-y divide-line">
         <article
           v-for="log in data"
           :key="log.id"
-          class="flex flex-col gap-3 rounded-xl border-2 border-line bg-surface-muted/80 p-3 shadow-sm transition-colors duration-150 hover:border-primary-300 hover:bg-primary-50/70 dark:border-line-strong dark:bg-canvas/35 dark:hover:border-primary-700 dark:hover:bg-primary-900/10 sm:flex-row sm:items-center sm:justify-between sm:p-4"
+          class="flex flex-col gap-3 py-3 transition-colors duration-150 first:pt-0 last:pb-3 hover:bg-primary-50/40 sm:flex-row sm:items-center sm:justify-between sm:px-2 dark:hover:bg-primary-900/10"
         >
           <div class="flex min-w-0 items-center gap-3">
-            <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border-2 border-primary-300 bg-primary-100 dark:border-primary-700 dark:bg-primary-900/30">
+            <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center text-primary-700 dark:text-primary-300">
               <Icon name="beaker" size="md" class="text-primary-600 dark:text-primary-400" />
             </div>
             <div class="min-w-0">
@@ -37,7 +36,7 @@
               </p>
             </div>
           </div>
-          <div class="border-l-2 border-accent-300 pl-3 text-left dark:border-accent-700 sm:border-l-0 sm:pl-0 sm:text-right">
+          <div class="pl-0 text-left dark:border-accent-700 sm:border-l-0 sm:pl-0 sm:text-right">
             <p class="text-sm font-bold tabular-nums">
               <span class="text-primary-700 dark:text-primary-300" :title="t('dashboard.actual')">
                 ${{ formatCost(log.actual_cost) }}
@@ -54,7 +53,7 @@
 
         <router-link
           to="/usage"
-          class="flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-line bg-white px-4 py-2 text-sm font-bold text-primary-700 shadow-sm transition-[border-color,background-color,color] duration-150 hover:border-primary-400 hover:bg-primary-50 dark:border-line-strong dark:bg-surface dark:text-primary-300 dark:hover:border-primary-500 dark:hover:bg-primary-900/15"
+          class="flex min-h-11 items-center justify-center gap-2 py-3 text-sm font-semibold text-primary-700 transition-colors hover:text-primary-900 dark:text-primary-300 dark:hover:text-primary-200"
         >
           {{ t('dashboard.viewAllUsage') }}
           <Icon name="arrowRight" size="sm" aria-hidden="true" />

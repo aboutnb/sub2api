@@ -39,6 +39,21 @@ export const firstTokenSeverity = (ms: number): LatencySeverity =>
 export const durationSeverity = (ms: number): LatencySeverity =>
   classify(ms, DURATION_THRESHOLDS_MS)
 
+export const TPS_THRESHOLDS = { warn: 20, critical: 10 } as const
+
+export const tpsSeverity = (tps: number): LatencySeverity => {
+  if (tps < TPS_THRESHOLDS.critical) return 'critical'
+  if (tps < TPS_THRESHOLDS.warn) return 'warn'
+  return 'good'
+}
+
+export const cacheRateSeverity = (percent: number): LatencySeverity => {
+  if (percent >= 80) return 'good'
+  if (percent >= 50) return 'warn'
+  if (percent >= 20) return 'slow'
+  return 'critical'
+}
+
 export const LATENCY_TEXT_CLASSES: Record<LatencySeverity, string> = {
   good: 'text-emerald-600 dark:text-emerald-400',
   warn: 'text-amber-600 dark:text-amber-400',

@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-3">
     <div>
-      <label class="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-muted">
+      <label :for="amountInputId" class="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-muted">
         {{ t('payment.customAmount') }}
       </label>
       <div class="relative">
@@ -9,6 +9,7 @@
           {{ currencySymbol }}
         </span>
         <input
+          :id="amountInputId"
           type="text"
           inputmode="decimal"
           :value="customText"
@@ -20,22 +21,17 @@
     </div>
 
     <div>
-      <label class="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-muted">
+      <p :id="quickAmountsId" class="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-muted">
         {{ t('payment.quickAmounts') }}
-      </label>
-      <div data-testid="quick-amounts" class="scrollbar-hide grid grid-flow-col auto-cols-[minmax(4.5rem,1fr)] gap-1.5 overflow-x-auto pb-0.5 pr-1 pt-2">
+      </p>
+      <div data-testid="quick-amounts" role="group" :aria-labelledby="quickAmountsId" class="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <button
           v-for="amt in filteredAmounts"
           :key="amt"
           type="button"
           :aria-pressed="modelValue === amt"
           :aria-label="amountAriaLabel(amt)"
-          :class="[
-            'relative min-h-9 rounded-md border px-2 text-center text-sm font-semibold tabular-nums transition-colors',
-            modelValue === amt
-              ? 'border-primary-500 bg-primary-50/70 text-primary-700 ring-1 ring-primary-500/20 dark:border-primary-400 dark:bg-canvas dark:text-primary-300'
-              : 'border-line-strong bg-transparent text-ink hover:border-primary-400 dark:border-line-strong dark:text-gray-200 dark:hover:border-primary-400',
-          ]"
+          class="btn btn-ghost min-w-0 flex-col text-center tabular-nums"
           :data-testid="`quick-amount-${amt}`"
           @click="selectAmount(amt)"
         >
@@ -44,7 +40,7 @@
             v-if="amountBadges[amt] || quoteFor(amt).percent > 0"
             aria-hidden="true"
             data-testid="quick-amount-badge"
-            class="absolute right-0 top-0 -translate-y-1/2 translate-x-1/4 whitespace-nowrap rounded-sm bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white shadow-sm dark:bg-emerald-500 dark:text-emerald-950"
+            class="badge max-w-full rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-medium leading-snug text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
           >
             {{ amountBadges[amt] || badgeText(amt) }}
           </span>
@@ -56,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RechargeBonusTier } from '@/types/payment'
 import { formatRechargeBonusNumber, quoteRechargeBonus, type RechargeBonusMode } from '@/utils/rechargeBonus'
@@ -94,6 +90,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const amountInputId = useId()
+const quickAmountsId = useId()
 
 const customText = ref('')
 
@@ -150,8 +148,12 @@ function selectAmount(amt: number) {
 }
 
 function amountAriaLabel(amt: number): string {
-  const badge = props.amountBadges[amt]
-  return badge ? `${props.currencySymbol}${amt}, ${badge}` : `${props.currencySymbol}${amt}`
+  const badge = props.amountBadges[amt] || (quoteFor(amt).percent > 0 ? badgeText(amt) : '')
+  return [
+    `${props.currencySymbol}${amt}`,
+    badge,
+    showSecondLine.value ? secondLine(amt) : '',
+  ].filter(Boolean).join(', ')
 }
 
 function handleInput(e: Event) {

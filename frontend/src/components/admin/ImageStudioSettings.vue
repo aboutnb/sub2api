@@ -1,8 +1,8 @@
 <template>
-  <div class="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+  <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-t border-line pt-5">
     <label class="text-sm font-medium text-ink" for="image-studio-enabled">{{ t('nav.imageStudio') }}</label>
-    <span v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</span>
     <Toggle id="image-studio-enabled" :model-value="enabled" :disabled="busy" :aria-label="t('nav.imageStudio')" @update:model-value="save" />
+    <span v-if="error" role="alert" class="col-span-2 break-words text-sm text-red-600">{{ error }}</span>
   </div>
 </template>
 <script setup lang="ts">

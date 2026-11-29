@@ -51,7 +51,7 @@ export default function CustomProviderModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/[0.06] dark:hover:text-gray-200"
+              className="studio-quiet-action studio-icon-action"
               aria-label="关闭"
             >
               <CloseIcon className="h-5 w-5" />
@@ -89,7 +89,7 @@ export default function CustomProviderModal({
                   }}
                   onTouchEnd={clearLlmPromptTooltipTimer}
                   onTouchCancel={clearLlmPromptTooltipTimer}
-                  className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-medium text-gray-700 shadow-sm border border-gray-200/80 transition hover:bg-gray-50 hover:text-gray-900 dark:bg-white/[0.05] dark:border-white/[0.08] dark:text-gray-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                  className="studio-quiet-action"
                 >
                   <LinkIcon className="h-3.5 w-3.5" />
                   复制生成提示词
@@ -102,7 +102,7 @@ export default function CustomProviderModal({
                 type="button"
                 onClick={onImportJson}
                 disabled={isImportingJson}
-                className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-medium text-gray-700 shadow-sm border border-gray-200/80 transition hover:bg-gray-50 hover:text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-white/[0.05] dark:border-white/[0.08] dark:text-gray-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                className="studio-quiet-action"
               >
                 {isImportingJson ? (
                   <>
@@ -141,14 +141,14 @@ export default function CustomProviderModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-gray-100 px-4 py-2 text-sm text-gray-600 transition hover:bg-gray-200 dark:bg-white/[0.06] dark:text-gray-300 dark:hover:bg-white/[0.1]"
+            className="studio-quiet-action"
           >
             取消
           </button>
           <button
             type="button"
             onClick={onSave}
-            className="rounded-xl bg-blue-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-600"
+            className="studio-quiet-action studio-primary-action"
           >
             {editing ? '保存修改' : '创建并使用'}
           </button>

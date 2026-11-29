@@ -37,6 +37,21 @@ const formatLocalDate = (date: Date): string => {
 }
 
 describe('DateRangePicker', () => {
+  it('uses shared action styles for the trigger, presets and apply button', async () => {
+    const wrapper = mount(DateRangePicker, {
+      props: { startDate: formatLocalDate(new Date()), endDate: formatLocalDate(new Date()) },
+      global: { stubs: { Icon: true, Teleport: true } }
+    })
+    const trigger = wrapper.get('.date-picker-trigger')
+    expect(trigger.classes()).toEqual(expect.arrayContaining(['btn', 'btn-secondary']))
+    await trigger.trigger('click')
+    for (const preset of wrapper.findAll('.date-picker-preset')) {
+      expect(preset.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    }
+    expect(wrapper.get('.date-picker-preset-active').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('.date-picker-apply').classes()).toEqual(expect.arrayContaining(['btn', 'btn-primary']))
+  })
+
   it('escapes clipping ancestors, stays within the viewport and returns keyboard focus', async () => {
     const wrapper = mount(DateRangePicker, {
       attachTo: document.body,

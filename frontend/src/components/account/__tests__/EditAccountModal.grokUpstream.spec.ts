@@ -1258,7 +1258,7 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
     expect(translateMock).toHaveBeenCalledWith('admin.accounts.grokModelDiagnostics.mappingTargetAria', { index: 1 })
     expect(translateMock).toHaveBeenCalledWith('admin.accounts.grokModelDiagnostics.removeMappingAria', { index: 1 })
     const remove = editor.get('[data-testid="grok-model-mapping-row"]').findAll('button').at(-1)
-    expect(remove?.classes()).toEqual(expect.arrayContaining(['text-gray-500', 'dark:text-gray-400']))
+    expect(remove?.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon', 'text-danger']))
     expect(remove?.classes()).not.toContain('text-gray-400')
     expect(remove?.classes()).not.toContain('text-red-500')
     await wrapper.get('[data-testid="grok-model-mapping-add"]').trigger('click')
@@ -1266,7 +1266,7 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
     expect(translateMock).toHaveBeenCalledWith('admin.accounts.grokModelDiagnostics.mappingFromAria', { index: 2 })
   })
 
-  it.each(['oauth', 'apikey'])('leaves non-grok %s model controls unchanged', async type => {
+  it.each(['oauth', 'apikey'])('shares non-grok %s actions without adding Grok-only controls', async type => {
     getByIdMock.mockClear()
     const wrapper = mountLiveSelectorModal({
       ...buildGrokOAuthAccount({ model_mapping: { friendly: 'grok-4.7' } }),
@@ -1292,17 +1292,19 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
     expect(from.attributes('aria-label')).toBeUndefined()
     expect(to.attributes('aria-label')).toBeUndefined()
     const remove = from.element.parentElement?.querySelector('button')
-    expect(remove?.getAttribute('aria-label')).toBeNull()
-    expect(remove?.className.split(/\s+/)).toEqual(expect.arrayContaining(['text-red-500']))
+    expect(remove?.getAttribute('aria-label')).toBe('common.delete')
+    expect(remove?.className.split(/\s+/)).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon', 'text-danger']))
     expect(remove?.className.split(/\s+/)).not.toContain('text-gray-500')
     const mode = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.modelMapping'))
-    expect(mode?.attributes('aria-pressed')).toBeUndefined()
+    expect(mode?.attributes('aria-pressed')).toBe('true')
+    expect(mode?.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
     expect(mode?.classes()).toContain('flex-1')
     const add = wrapper.findAll('button').find(button =>
-      button.text().includes('admin.accounts.addMapping') && button.classes().includes('border-dashed')
+      button.text().includes('admin.accounts.addMapping') && button.classes().includes('btn-ghost')
     )
     expect(add).toBeTruthy()
-    expect(add?.classes()).toEqual(expect.arrayContaining(['w-full', 'border-dashed']))
+    expect(add?.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    expect(add?.classes()).not.toContain('border-dashed')
     expect(wrapper.find('[data-testid="sync-upstream-models"]').exists()).toBe(true)
     expect(getByIdMock).not.toHaveBeenCalled()
     const before = wrapper.findAll('input[placeholder="admin.accounts.requestModel"]').length

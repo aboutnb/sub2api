@@ -209,6 +209,7 @@ const mountView = async () => {
         GroupCapacityBadge: true,
         GroupRateMultipliersModal: true,
         GroupRPMOverridesModal: true,
+        GroupAntiDistillationPanel: true,
         VueDraggable: { template: '<div><slot /></div>' },
       },
     },
@@ -376,8 +377,15 @@ describe('admin GroupsView column settings', () => {
   it('can show the id column from column settings', async () => {
     const wrapper = await mountView()
 
+    const trigger = wrapper.get('[aria-controls="group-column-options"]')
+    expect(trigger.attributes('aria-expanded')).toBe('false')
     await openColumnSettings(wrapper)
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('#group-column-options').classes()).toContain('workspace-options')
+    const idOption = wrapper.findAll('#group-column-options button').find(button => button.text() === 'ID')!
+    expect(idOption.attributes('aria-pressed')).toBe('false')
     await clickColumnToggle(wrapper, 'ID')
+    expect(idOption.attributes('aria-pressed')).toBe('true')
 
     expect(columnKeys(wrapper)).toEqual([
       'name',

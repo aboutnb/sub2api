@@ -64,7 +64,7 @@ describe("ReasoningEffortPolicyFields", () => {
     ).toContain("deny");
   });
 
-  it("renders model scope fields for each mapping", () => {
+  it("renders model scope fields and preserves mapping removal", async () => {
     const mapping = createReasoningEffortMappingRow({
       from: "max",
       to: "low",
@@ -97,6 +97,22 @@ describe("ReasoningEffortPolicyFields", () => {
     expect(wrapper.text()).toContain("admin.groups.form.reasoningEffortTo");
     expect(wrapper.text()).toContain("admin.groups.form.addReasoningEffortPair");
 
+    const mappingHeader = wrapper.get(".flex.flex-col.items-start");
+    expect(mappingHeader.classes()).toContain("sm:flex-row");
+    expect(mappingHeader.classes()).toContain("gap-3");
+
+    const mappingRows = wrapper.findAll("div.grid");
+    expect(mappingRows).toHaveLength(2);
+    for (const row of mappingRows) {
+      expect(row.classes()).toContain(
+        "grid-cols-[minmax(0,1fr)_2.75rem]",
+      );
+      expect(row.classes()).toContain(
+        "md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_2.75rem]",
+      );
+    }
+    expect(wrapper.findAll(".col-span-2")).toHaveLength(2);
+
     const modelInput = wrapper.get(
       `#create-group-reasoning-${mapping.id}-model`,
     );
@@ -104,6 +120,11 @@ describe("ReasoningEffortPolicyFields", () => {
       value: "gpt",
       placeholder: "admin.groups.form.reasoningEffortModelPlaceholder",
     });
+    const remove = wrapper.get('button[aria-label="admin.groups.form.removeReasoningEffortMapping"]');
+    expect(remove.attributes("type")).toBe("button");
+    expect(remove.classes()).toContain("btn-ghost");
+    await remove.trigger("click");
+    expect(wrapper.emitted("update:mappings")?.[0]).toEqual([[]]);
   });
 
   it("emits a new mapping group with one empty pair", async () => {

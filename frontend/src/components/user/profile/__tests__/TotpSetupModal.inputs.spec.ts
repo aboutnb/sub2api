@@ -8,6 +8,7 @@ vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn(), showS
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn() } }))
 enableAutoUnmount(afterEach)
+afterEach(() => vi.unstubAllGlobals())
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -17,7 +18,7 @@ beforeEach(() => {
 })
 
 async function openCodeStep() {
-  const wrapper = mount(TotpSetupModal, { attachTo: document.body })
+  const wrapper = mount(TotpSetupModal, { attachTo: document.body, global: { stubs: { teleport: true } } })
   await flushPromises()
   await wrapper.get('input[type="password"]').setValue('password')
   await wrapper.get('.btn-primary').trigger('click')
@@ -29,6 +30,25 @@ async function openCodeStep() {
 }
 
 describe('TOTP setup input synchronization', () => {
+  it('uses a labelled shared copy control without advancing or enabling setup', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const wrapper = mount(TotpSetupModal, { global: { stubs: { teleport: true } } })
+    await flushPromises()
+    await wrapper.get('input[type="password"]').setValue('password')
+    await wrapper.get('.btn-primary').trigger('click')
+    await flushPromises()
+    const copy = wrapper.get('button[aria-label="common.copy"]')
+    expect(copy.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon']))
+    expect(copy.attributes('type')).toBe('button')
+    expect(wrapper.get('code').classes()).toEqual(expect.arrayContaining(['min-w-0', 'break-all']))
+    await copy.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('EXAMPLE')
+    expect(api.enable).not.toHaveBeenCalled()
+    expect(wrapper.find('input[maxlength="1"]').exists()).toBe(false)
+  })
+
   it('clears displayed digits after verification fails and focuses the first cell', async () => {
     api.enable.mockRejectedValueOnce({ message: 'Invalid code' })
     const wrapper = await openCodeStep()

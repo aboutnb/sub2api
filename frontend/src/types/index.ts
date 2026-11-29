@@ -141,6 +141,7 @@ export interface CheckinStatus {
 
 export interface AdminUser extends User {
   recharge_bonus_disabled?: boolean
+  default_model_pricing?: boolean
   // 管理员备注（普通用户接口不返回）
   notes: string
   last_used_at?: string | null
@@ -258,6 +259,7 @@ export interface LoginAgreementDocument {
 }
 
 export interface PublicSettings {
+  support_tickets_enabled?: boolean
   registration_enabled: boolean
   email_verify_enabled: boolean
   force_email_on_third_party_signup: boolean
@@ -2664,7 +2666,14 @@ export interface TotpLogin2FARequest {
 
 // ==================== Scheduled Test Types ====================
 
+import type { PelicanTestConfig, QualityJudgment } from './quality'
+export type { QualityJudgeConfig, QualityJudgment, QualityBPSPolicy, QualityPolicy, QualityRestoreDiagnostic, PelicanQuestion, PelicanTestConfig } from './quality'
+
 export interface ScheduledTestPlan {
+  account_name?: string
+  pelican_config?: PelicanTestConfig
+  running_until?: string | null
+  latency_budget_ms?: number
   id: number
   account_id: number
   model_id: string
@@ -2679,6 +2688,11 @@ export interface ScheduledTestPlan {
 }
 
 export interface ScheduledTestResult {
+  quality_judgment?: QualityJudgment
+  quality_round_id?: string
+  quality_action?: string
+  pelican_config?: PelicanTestConfig
+  latency_budget_ms?: number
   id: number
   plan_id: number
   status: string
@@ -2691,6 +2705,8 @@ export interface ScheduledTestResult {
 }
 
 export interface CreateScheduledTestPlanRequest {
+  pelican_config?: PelicanTestConfig
+  latency_budget_ms?: number
   account_id: number
   model_id: string
   cron_expression: string
@@ -2700,6 +2716,9 @@ export interface CreateScheduledTestPlanRequest {
 }
 
 export interface UpdateScheduledTestPlanRequest {
+  preserve_quality_state?: boolean
+  pelican_config?: PelicanTestConfig
+  latency_budget_ms?: number
   model_id?: string
   cron_expression?: string
   enabled?: boolean

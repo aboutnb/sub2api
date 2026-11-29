@@ -9,7 +9,7 @@
       </h2>
     </div>
     <div :class="props.embedded ? '' : 'px-6 py-6'">
-      <form @submit.prevent="handleChangePassword" class="space-y-4">
+      <form @submit.prevent="handleChangePassword" class="query-controls space-y-4">
         <div v-if="props.embedded">
           <p class="text-sm font-semibold text-ink-strong dark:text-white">
             {{ t('profile.changePassword') }}

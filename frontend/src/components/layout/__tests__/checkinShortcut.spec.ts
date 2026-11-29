@@ -150,7 +150,7 @@ describe('check-in header shortcut', () => {
 
     expect(shortcutIndex).toBeGreaterThan(-1)
     expect(walletIndex).toBeGreaterThan(shortcutIndex)
-    expect(headerSource).toContain('<CheckinShortcut v-if="user && !authStore.isSimpleMode && checkinEnabled" />')
+    expect(headerSource).toContain('<CheckinShortcut v-if="user && !authStore.isSimpleMode && checkinEnabled"')
   })
 
   it('offers both check-in modes through one header entry at every breakpoint', async () => {
@@ -164,15 +164,14 @@ describe('check-in header shortcut', () => {
     expect(wrapper.get('[data-testid="quick-checkin-menu-lucky"]').text()).toContain('checkin.lucky')
   })
 
-  it('uses the compact borderless header treatment in every state', async () => {
+  it('uses shared ghost actions in every check-in state', async () => {
     const wrapper = mountShortcut()
     await flushPromises()
 
     for (const testId of ['checkin-shortcut']) {
       const classes = wrapper.get(`[data-testid="${testId}"]`).classes()
-      expect(classes).toContain('h-8')
-      expect(classes).toContain('rounded-xl')
-      expect(classes).not.toContain('border')
+      expect(classes).toContain('btn')
+      expect(classes).toContain('btn-ghost')
     }
 
     getStatus.mockResolvedValue({
@@ -185,9 +184,8 @@ describe('check-in header shortcut', () => {
     await flushPromises()
 
     const checkedClasses = wrapper.get('[data-testid="checkin-shortcut"]').classes()
-    expect(checkedClasses).toContain('h-8')
-    expect(checkedClasses).toContain('rounded-xl')
-    expect(checkedClasses).not.toContain('border')
+    expect(checkedClasses).toContain('btn')
+    expect(checkedClasses).toContain('btn-ghost')
   })
 
   it.each(['normal', 'lucky'] as const)('submits the selected %s mode', async (mode) => {

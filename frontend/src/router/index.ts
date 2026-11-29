@@ -18,6 +18,19 @@ import { resolveRouteDocumentTitle } from './title'
  * Route definitions with lazy loading
  */
 const routes: RouteRecordRaw[] = [
+  { path: '/qqbot/bind', name: 'QQBotBind', component: () => import('@/views/auth/QQBotBindView.vue'), meta: { requiresAuth: false, titleKey: 'qqbot.emailBindTitle' } },
+  { path: '/qqbot/transfer', name: 'QQBotTransfer', component: () => import('@/views/auth/QQBotTransferView.vue'), meta: { requiresAuth: false, titleKey: 'qqbot.transferConfirmTitle' } },
+  { path: '/admin/qqbot', redirect: '/admin/qqbot/overview' },
+  { path: '/admin/qqbot/overview', name: 'AdminQQBotOverview', component: () => import('@/views/admin/QQBotOverviewView.vue'), meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'qqbot.workspace.overview' } },
+  { path: '/admin/qqbot/groups', name: 'AdminQQBotGroups', component: () => import('@/views/admin/QQBotView.vue'), meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'qqbot.workspace.groups' } },
+  { path: '/admin/qqbot/setup', name: 'AdminQQBotSetup', component: () => import('@/views/admin/QQBotSetupView.vue'), meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'qqbot.simple.setup' } },
+  { path: '/admin/qqbot/config', name: 'AdminQQBotConfig', component: () => import('@/views/admin/QQBotView.vue'), meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'qqbot.basicConfig' } },
+  { path: '/admin/qqbot/bindings', name: 'AdminQQBotBindings', component: () => import('@/views/admin/QQBotBindingsView.vue'), meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'qqbot.bindingsTitle' } },
+  { path: '/admin/qqbot/records', name: 'AdminQQBotRecords', component: () => import('@/views/admin/QQBotRecordsView.vue'), meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'qqbot.recordsTitle' } },
+  { path: '/admin/qqbot/activities', name: 'AdminQQBotActivities', component: () => import('@/views/admin/QQBotActivitiesView.vue'), meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'qqbot.activitiesTitle' } },
+  { path: '/admin/qqbot/runtime', redirect: '/admin/qqbot/records' },
+  { path: '/admin/qqbot/checkin', redirect: { path: '/admin/qqbot/activities', query: { tab: 'checkin' } } },
+  { path: '/admin/qqbot/lottery', redirect: { path: '/admin/qqbot/activities', query: { tab: 'lottery' } } },
   // ==================== Setup Routes ====================
   {
     path: '/setup',
@@ -283,6 +296,12 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/lottery',
+    name: 'Lottery',
+    component: () => import('@/views/user/LotteryView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Recharge Draws', titleKey: 'lottery.title' }
+  },
+  {
     path: '/affiliate',
     name: 'Affiliate',
     component: () => import('@/views/user/AffiliateView.vue'),
@@ -415,6 +434,18 @@ const routes: RouteRecordRaw[] = [
       titleKey: 'payment.result.success',
       requiresPayment: false
     }
+  },
+  {
+    path: '/purchase/usdt',
+    name: 'EmbeddedUSDTRecharge',
+    component: () => import('@/views/user/EmbeddedUSDTView.vue'),
+    meta: { requiresAuth: true, requiresPayment: true, titleKey: 'nav.usdtRecharge' }
+  },
+  {
+    path: '/payment/crypto/:outTradeNo',
+    name: 'CryptoPayment',
+    component: () => import('@/views/user/CryptoPaymentView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Crypto Payment', titleKey: 'payment.cryptoCheckout.title', requiresPayment: true }
   },
   {
     path: '/payment/stripe',
@@ -553,6 +584,24 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/priority-scheduling',
+    name: 'AdminPriorityScheduling',
+    component: () => import('@/views/admin/PrioritySchedulingView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Priority scheduling', titleKey: 'priorityScheduling.title' }
+  },
+  {
+    path: '/admin/upstream-channels',
+    name: 'AdminUpstreamChannels',
+    component: () => import('@/views/admin/UpstreamChannelsView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'upstreamEntities.title' }
+  },
+  {
+    path: '/admin/profit-operations',
+    name: 'AdminProfitOperations',
+    component: () => import('@/views/admin/ProfitOperationsView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'profitOps.title', descriptionKey: 'profitOps.description' }
+  },
+  {
     path: '/admin/channels',
     redirect: '/admin/channels/pricing'
   },
@@ -682,6 +731,24 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/qq-community',
+    name: 'AdminQQCommunity',
+    component: () => import('@/views/admin/QQCommunityView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'QQ Community', titleKey: 'qqCommunity.title' }
+  },
+  {
+    path: '/admin/channel-operations',
+    name: 'AdminChannelOperations',
+    component: () => import('@/views/admin/ChannelOperationsView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Channel Operations', titleKey: 'channelOps.title' }
+  },
+  {
+    path: '/qq-community/transfer',
+    name: 'QQCommunityTransfer',
+    component: () => import('@/views/user/QQCommunityTransferView.vue'),
+    meta: { requiresAuth: true, title: 'QQ Member Transfer', titleKey: 'qqCommunity.transferTitle' }
+  },
+  {
     path: '/admin/redeem',
     name: 'AdminRedeem',
     component: () => import('@/views/admin/RedeemView.vue'),
@@ -704,6 +771,12 @@ const routes: RouteRecordRaw[] = [
       titleKey: 'admin.promo.title',
       descriptionKey: 'admin.promo.description'
     }
+  },
+  {
+    path: '/admin/lottery',
+    name: 'AdminLottery',
+    component: () => import('@/views/admin/LotteryView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Prize Draw Management', titleKey: 'lottery.adminTitle' }
   },
   {
     path: '/admin/settings',

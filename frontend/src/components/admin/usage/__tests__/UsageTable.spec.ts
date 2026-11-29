@@ -145,6 +145,86 @@ const baseImageRow = {
 }
 
 describe('admin UsageTable tooltip', () => {
+  it('keeps the empty state outside the scroll table and retains the table across result changes', async () => {
+    const wrapper = mount(UsageTable, {
+      props: { data: [], columns: [{ key: 'model', label: 'Model' }], loading: false },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    const table = wrapper.findComponent(DataTableStub).vm
+    expect(wrapper.get('empty-state-stub').attributes('title')).toBe('usage.noRecords')
+    expect((wrapper.get('[data-testid="usage-table-content"]').element as HTMLElement).style.display).toBe('none')
+    expect(wrapper.get('[data-testid="usage-table-content"]').find('empty-state-stub').exists()).toBe(false)
+    await wrapper.setProps({ loading: true })
+    expect(wrapper.find('empty-state-stub').exists()).toBe(false)
+    expect((wrapper.get('[data-testid="usage-table-content"]').element as HTMLElement).style.display).not.toBe('none')
+    await wrapper.setProps({ loading: false, data: [baseImageRow as any] })
+    expect(wrapper.find('empty-state-stub').exists()).toBe(false)
+    expect(wrapper.findComponent(DataTableStub).vm).toBe(table)
+    await wrapper.setProps({ data: [] })
+    expect(wrapper.find('empty-state-stub').exists()).toBe(true)
+    expect(wrapper.findComponent(DataTableStub).vm).toBe(table)
+    wrapper.unmount()
+  })
+
+  it('opens named details from keyboard focus and keeps them open for reading', async () => {
+    const wrapper = mount(UsageTable, {
+      props: { data: [baseImageRow], loading: false, columns: [] },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    try {
+      const trigger = wrapper.get('button[aria-label="Cost Breakdown"]')
+      expect(trigger.attributes('aria-label')).toBeTruthy()
+      await trigger.trigger('focus')
+      const tooltip = wrapper.get('[role="tooltip"]')
+      expect(trigger.attributes('aria-describedby')).toBe(tooltip.attributes('id'))
+      await trigger.trigger('mouseleave', { relatedTarget: tooltip.element })
+      expect(wrapper.find('[role="tooltip"]').exists()).toBe(true)
+      await tooltip.trigger('keydown', { key: 'Escape' })
+      expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+      await trigger.trigger('mouseenter')
+      expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+      await trigger.trigger('click')
+      expect(wrapper.find('[role="tooltip"]').exists()).toBe(true)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      await nextTick()
+      expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+      await trigger.trigger('mouseleave')
+      await trigger.trigger('mouseenter')
+      expect(wrapper.find('[role="tooltip"]').exists()).toBe(true)
+      await trigger.trigger('blur')
+      expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps measured image cost details inside the right viewport edge', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(240)
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(100)
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: window.innerWidth - 30, right: window.innerWidth - 10, top: 0, bottom: 20,
+      x: window.innerWidth - 30, y: 0, width: 20, height: 20, toJSON: () => ({}),
+    })
+    const wrapper = mount(UsageTable, {
+      props: { data: [baseImageRow], loading: false, columns: [] },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    try {
+      await wrapper.get('button[aria-label="Cost Breakdown"]').trigger('mouseenter')
+      await nextTick()
+      const tooltip = wrapper.get('[role="tooltip"]')
+      expect(tooltip.attributes('style')).toContain(`left: ${window.innerWidth - 278}px`)
+      expect(tooltip.attributes('style')).toContain('top: 58px')
+      await wrapper.get('button[aria-label="Cost Breakdown"]').trigger('mouseleave')
+      expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      width.mockRestore()
+      height.mockRestore()
+      bounds.mockRestore()
+    }
+  })
+
   it('shows the two OpenAI cache-write buckets without Anthropic lifetime labels', async () => {
     const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', cache_creation_tokens: 2399, cache_creation_30m_tokens: 9, cache_creation_12h_tokens: 2390 }
     const wrapper = mount(UsageTable, {
@@ -152,7 +232,7 @@ describe('admin UsageTable tooltip', () => {
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
     try {
-      await wrapper.find('.group.relative').trigger('mouseenter')
+      await wrapper.get('button[aria-label="usage.tokenDetails"]').trigger('mouseenter')
       await nextTick()
       const text = wrapper.get('.fixed').text()
       expect(text).toContain('30m')
@@ -298,7 +378,7 @@ describe('admin UsageTable tooltip', () => {
       props: { data: [{ ...baseImageRow, rate_multiplier: rate }], loading: false, columns: [] },
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
-    const triggers = wrapper.findAll('.group.relative')
+    const triggers = wrapper.findAll('button[aria-label="Cost Breakdown"]')
     await triggers[triggers.length - 1].trigger('mouseenter')
     const rateLabel = wrapper.get('.fixed').findAll('span').find(span => span.text() === 'Rate')!
     expect(rateLabel.element.parentElement?.textContent).toContain(expected)
@@ -337,7 +417,7 @@ describe('admin UsageTable tooltip', () => {
       },
     })
 
-    const tooltipTriggers = wrapper.findAll('.group.relative')
+    const tooltipTriggers = wrapper.findAll('button[aria-label="Cost Breakdown"]')
     await tooltipTriggers[tooltipTriggers.length - 1].trigger('mouseenter')
     await nextTick()
 
@@ -375,7 +455,7 @@ describe('admin UsageTable tooltip', () => {
       props: { data: [row], loading: false, columns: [] },
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
-    const triggers = wrapper.findAll('.group.relative')
+    const triggers = wrapper.findAll('button[aria-label="Cost Breakdown"]')
     await triggers[triggers.length - 1].trigger('mouseenter')
     const amounts = wrapper.get('.fixed').findAll('span').map(span => span.text())
     expect(amounts).toEqual(expect.arrayContaining([
@@ -395,7 +475,7 @@ describe('admin UsageTable tooltip', () => {
       },
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
-    const triggers = wrapper.findAll('.group.relative')
+    const triggers = wrapper.findAll('button[aria-label="Cost Breakdown"]')
     await triggers[triggers.length - 1].trigger('mouseenter')
     const amounts = wrapper.get('.fixed').findAll('span').map(span => span.text()).filter(text => text.startsWith('$'))
     expect(amounts).toEqual(['$0.00000000', '$0.00000000', '$0.00000000', '$0.00000000'])
@@ -629,7 +709,7 @@ describe('admin UsageTable tooltip', () => {
       },
     })
 
-    await wrapper.find('.group.relative').trigger('mouseenter')
+    await wrapper.get('button[aria-label="Cost Breakdown"]').trigger('mouseenter')
     await nextTick()
 
     const text = wrapper.text()
@@ -673,7 +753,7 @@ describe('admin UsageTable tooltip', () => {
       },
     })
 
-    await wrapper.find('.group.relative').trigger('mouseenter')
+    await wrapper.get('button[aria-label="Cost Breakdown"]').trigger('mouseenter')
     await nextTick()
 
     const text = wrapper.text()
@@ -794,6 +874,7 @@ describe('admin UsageTable IP geolocation batch toolbar', () => {
     })
     expect(wrapper.text()).toContain('usage.ipGeo.pending')
     const button = wrapper.find('button')
+    expect(button.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
     expect(button.exists()).toBe(true)
     expect((button.element as HTMLButtonElement).disabled).toBe(false)
   })

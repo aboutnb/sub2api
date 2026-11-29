@@ -72,12 +72,17 @@ export default function ImageContextMenu() {
     window.addEventListener('wheel', close, { capture: true })
     window.addEventListener('scroll', close, { capture: true })
     window.addEventListener('resize', close)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuInfo(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('mousedown', close, { capture: true })
       window.removeEventListener('touchstart', close, { capture: true })
       window.removeEventListener('wheel', close, { capture: true })
       window.removeEventListener('scroll', close, { capture: true })
       window.removeEventListener('resize', close)
+      window.removeEventListener('keydown', onKeyDown)
     }
   }, [menuInfo])
 
@@ -192,37 +197,31 @@ export default function ImageContextMenu() {
   }
 
   // 保证菜单在视口内
-  let left = menuInfo.x
-  let top = menuInfo.y
-  const MENU_WIDTH = 120
+  const margin = 8
+  const menuWidth = Math.min(160, Math.max(0, window.innerWidth - margin * 2))
   const showDownloadAll = menuInfo.outputImageIds.length > 1
   const menuItemCount = (menuInfo.canCopyImage ? 1 : 0) + 1 + (showDownloadAll ? 1 : 0) + 1
-  const MENU_HEIGHT = menuItemCount * 32 + 32
-
-  if (left + MENU_WIDTH > window.innerWidth) {
-    left -= MENU_WIDTH
-  }
-  if (top + MENU_HEIGHT > window.innerHeight) {
-    top -= MENU_HEIGHT
-  }
+  const menuHeight = Math.min(menuItemCount * 44 + 10, Math.max(0, window.innerHeight - margin * 2))
+  const left = Math.max(margin, Math.min(menuInfo.x, window.innerWidth - menuWidth - margin))
+  const top = Math.max(margin, Math.min(menuInfo.y, window.innerHeight - menuHeight - margin))
 
   return (
     <div
       ref={menuRef}
-      className="fixed z-[9999] bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-100 dark:border-gray-700 py-1 w-[120px] overflow-hidden animate-fade-in"
-      style={{ left, top }}
+      className="studio-menu-surface fixed z-[9999] p-1 overflow-y-auto animate-fade-in"
+      style={{ left, top, width: menuWidth, maxHeight: menuHeight }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {menuInfo.canCopyImage && (
         <button
           onClick={handleCopy}
-          className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2 transition-colors"
+          className="studio-quiet-action studio-menu-action w-full"
         >
           <CopyIcon className="w-4 h-4 flex-shrink-0" />{studioText("复制")}</button>
       )}
       <button
         onClick={handleDownload}
-        className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2 transition-colors"
+        className="studio-quiet-action studio-menu-action w-full"
       >
         <DownloadIcon className="w-4 h-4 flex-shrink-0" />
         下载
@@ -230,13 +229,13 @@ export default function ImageContextMenu() {
       {showDownloadAll && (
         <button
           onClick={handleDownloadAll}
-          className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2 transition-colors"
+          className="studio-quiet-action studio-menu-action w-full"
         >
           <DownloadIcon className="w-4 h-4 flex-shrink-0" />{studioText("下载全部")}</button>
       )}
       <button
         onClick={handleEdit}
-        className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2 transition-colors"
+        className="studio-quiet-action studio-menu-action w-full"
       >
         <EditIcon className="w-4 h-4 flex-shrink-0" />
         编辑

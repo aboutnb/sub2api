@@ -49,6 +49,11 @@ func NewOAuthHandler(oauthService *service.OAuthService) *OAuthHandler {
 
 // AccountHandler handles admin account management
 type AccountHandler struct {
+	upstreamChannels        *service.ChannelService
+	openaiOAuthReauth       *service.OpenAIOAuthReauthService
+	codexTicketSettings     *service.SettingService
+	codexHarvest            *service.CodexHarvestService
+	providerCatalog         *ChannelHandler
 	claudeResetCredits      claudeResetReader
 	adminService            service.AdminService
 	settingService          *service.SettingService
@@ -70,6 +75,16 @@ type AccountHandler struct {
 	ollamaCloudUsage        *service.OllamaCloudUsageService
 	cfg                     *config.Config
 	opencodeGoUsage         *service.OpenCodeGoUsageService
+	openAIGatewayService    *service.OpenAIGatewayService
+	performance             *service.AccountPerformanceService
+}
+
+func (h *AccountHandler) SetOpenAIGatewayService(s *service.OpenAIGatewayService) {
+	h.openAIGatewayService = s
+}
+
+func (h *AccountHandler) SetAccountPerformanceService(s *service.AccountPerformanceService) {
+	h.performance = s
 }
 
 // SetUpstreamBillingProbeService attaches the optional remote billing probe service.
@@ -122,6 +137,9 @@ func NewAccountHandler(
 
 // CreateAccountRequest represents create account request
 type CreateAccountRequest struct {
+	VerifySupplierModel     string         `json:"verify_supplier_model"`
+	ProviderID              int64          `json:"provider_id"`
+	ProviderKeyID           string         `json:"provider_key_id"`
 	Name                    string         `json:"name" binding:"required"`
 	Notes                   *string        `json:"notes"`
 	Platform                string         `json:"platform" binding:"required"`
@@ -201,6 +219,7 @@ type CheckMixedChannelRequest struct {
 
 // AccountWithConcurrency extends Account with real-time concurrency info
 type AccountWithConcurrency struct {
+	UpstreamChannelBinding *service.UpstreamChannelBinding `json:"upstream_channel_binding,omitempty"`
 	*dto.Account
 	simpleMode         bool                         `json:"-"`
 	CurrentConcurrency int                          `json:"current_concurrency"`
@@ -1054,7 +1073,31 @@ func (h *AccountHandler) Create(c *gin.Context) {
 	var createdAccount *service.Account
 
 	result, err := executeAdminIdempotent(c, "admin.accounts.create", req, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
+		if req.ProviderID != 0 || req.ProviderKeyID != "" {
+			if h.providerCatalog == nil || req.Type != service.AccountTypeAPIKey {
+				return nil, service.ErrMatureProviderValidation
+			}
+			credentials, extra, e := h.providerCatalog.resolveMatureProviderKey(ctx, req.ProviderID, req.ProviderKeyID, req.Platform)
+			if e != nil {
+				return nil, service.ErrMatureProviderValidation
+			}
+			req.Credentials = credentials
+			if req.Extra == nil {
+				req.Extra = make(map[string]any)
+			}
+			for k, v := range extra {
+				req.Extra[k] = v
+			}
+		}
 		resolvedProxyID, resolveErr := h.resolveProjectMihomoProxyID(ctx, req.ProxyID, req.ProxyProvider, allocator)
+		if req.VerifySupplierModel != "" {
+			if h.providerCatalog == nil || req.Type != service.AccountTypeAPIKey {
+				return nil, service.ErrMatureProviderValidation
+			}
+			if err := h.providerCatalog.verifySupplierModel(ctx, req.Platform, req.VerifySupplierModel, req.Credentials); err != nil {
+				return nil, err
+			}
+		}
 		if resolveErr != nil {
 			return nil, resolveErr
 		}
@@ -1084,6 +1127,11 @@ func (h *AccountHandler) Create(c *gin.Context) {
 		h.adminService.ForceAntigravityPrivacy(ctx, account)
 		// OpenAI OAuth: 新账号直接设置隐私
 		h.adminService.ForceOpenAIPrivacy(ctx, account)
+		if req.ProviderID != 0 || req.VerifySupplierModel != "" {
+			public := *account
+			public.Credentials = map[string]any{"base_url": req.Credentials["base_url"]}
+			return h.buildAccountResponseWithRuntime(ctx, &public), nil
+		}
 		return h.buildAccountResponseWithRuntime(ctx, account), nil
 	})
 	if err != nil {

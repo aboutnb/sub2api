@@ -3,7 +3,7 @@
     <TablePageLayout>
       <template #filters>
         <div class="flex flex-col gap-3">
-          <div class="filter-grid">
+          <div class="filter-grid key-filter-grid">
             <SearchInput
               v-model="filterSearch"
               :placeholder="t('keys.searchPlaceholder')"
@@ -14,12 +14,14 @@
               :model-value="filterGroupId"
               class="min-w-0"
               :options="groupFilterOptions"
+              :aria-label="t('keys.allGroups')"
               @update:model-value="onGroupFilterChange"
             />
             <Select
               :model-value="filterStatus"
               class="min-w-0"
               :options="statusFilterOptions"
+              :aria-label="t('keys.allStatus')"
               @update:model-value="onStatusFilterChange"
             />
           </div>
@@ -40,7 +42,7 @@
             >
               {{ t('keys.bulkEdit.title') }}
             </button>
-            <button class="btn btn-secondary btn-sm" @click="selectedIds = []">
+            <button type="button" class="btn btn-ghost btn-sm" @click="selectedIds = []">
               {{ t('keys.bulkEdit.clearSelection') }}
             </button>
           </div>
@@ -48,35 +50,41 @@
       </template>
 
       <template #actions>
-        <div class="flex justify-end gap-3">
+        <div class="flex flex-wrap justify-end gap-2">
           <button
             @click="loadApiKeys"
             :disabled="loading"
-            class="btn btn-secondary"
+            type="button"
+            class="btn btn-ghost btn-icon"
             :title="t('common.refresh')"
+            :aria-label="t('common.refresh')"
           >
-            <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
+            <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
           </button>
           <div class="relative" ref="columnDropdownRef">
             <button
               @click="showColumnDropdown = !showColumnDropdown"
-              class="btn btn-secondary px-2 md:px-3"
+              type="button"
+              class="btn btn-ghost px-2 md:px-3"
               :title="t('keys.columnSettings')"
+              :aria-label="t('keys.columnSettings')"
+              :aria-expanded="showColumnDropdown"
+              aria-controls="user-key-column-options"
             >
-              <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z" />
-              </svg>
+              <Icon name="grid" size="sm" />
               <span class="hidden md:inline">{{ t('keys.columnSettings') }}</span>
             </button>
             <div
               v-if="showColumnDropdown"
-              class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-line bg-white py-1 shadow-lg dark:border-line-strong dark:bg-surface"
+              id="user-key-column-options"
+              class="workspace-options absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto overscroll-contain"
             >
               <button
                 v-for="col in toggleableColumns"
                 :key="col.key"
                 @click="toggleColumn(col.key)"
-                class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-ink hover:bg-surface-muted dark:text-ink-muted dark:hover:bg-dark-700"
+                class="workspace-option flex w-full items-center justify-between text-left text-sm text-ink"
+                :aria-pressed="isColumnVisible(col.key)"
               >
                 <span>{{ col.label }}</span>
                 <Icon
@@ -89,8 +97,8 @@
               </button>
             </div>
           </div>
-          <button @click="showCreateModal = true" class="btn btn-primary" data-tour="keys-create-btn">
-            <Icon name="plus" size="md" class="mr-2" />
+          <button type="button" @click="showCreateModal = true" class="btn btn-primary" data-tour="keys-create-btn">
+            <Icon name="plus" size="sm" />
             {{ t('keys.createKey') }}
           </button>
         </div>
@@ -98,6 +106,7 @@
 
       <template #table>
         <DataTable
+          :aria-label="t('keys.title')"
           :columns="columns"
           :data="apiKeys"
           :loading="loading"
@@ -119,27 +128,8 @@
             <div class="flex items-center gap-2">
               <span v-if="row.purpose === 'image_studio'" class="text-xs text-ink-muted">{{ t('smartRouting.imageStudioKey') }}</span>
               <code v-else class="code text-xs">
-                {{ maskApiKey(value) }}
+                {{ value?.includes('*') ? value : (value?.length >= 13 ? value.slice(0, 8) + '****' : '****') }}
               </code>
-              <button
-                v-if="row.purpose !== 'image_studio'"
-                @click="copyToClipboard(value, row.id)"
-                class="rounded-lg p-1 transition-colors hover:bg-surface-muted dark:hover:bg-dark-700"
-                :class="
-                  copiedKeyId === row.id
-                    ? 'text-green-500'
-                    : 'text-ink-muted hover:text-ink dark:hover:text-ink-muted'
-                "
-                :title="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')"
-              >
-                <Icon
-                  v-if="copiedKeyId === row.id"
-                  name="check"
-                  size="sm"
-                  :stroke-width="2"
-                />
-                <Icon v-else name="clipboard" size="sm" />
-              </button>
             </div>
           </template>
 
@@ -161,23 +151,25 @@
             <button
               v-if="row.routing"
               type="button"
-              class="inline-flex max-w-full items-center gap-1.5 rounded-md border border-black/10 bg-white px-2 py-0.5 text-xs font-medium text-ink-strong transition-colors hover:bg-surface-muted dark:border-white/10 dark:bg-surface dark:text-white dark:hover:bg-white/5"
+              class="btn btn-ghost"
               :title="t('keys.editKey')"
               @click="editKey(row)"
             >
               <Icon name="sparkles" size="xs" class="shrink-0 text-ink-muted" />
               <span class="truncate">{{ t(row.purpose === 'image_studio' ? 'smartRouting.imageStudioRouteName' : 'smartRouting.smart') }}</span>
-              <span class="shrink-0 rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink dark:bg-white/10 dark:text-white">{{ t('smartRouting.groupCount', { count: row.routing.candidate_group_ids.length }) }}</span>
+              <span class="badge shrink-0 tabular-nums">{{ t('smartRouting.groupCount', { count: row.routing.candidate_group_ids.length }) }}</span>
             </button>
             <div v-else class="group/dropdown relative">
               <button
                 :ref="(el) => setGroupButtonRef(row.id, el)"
                 @click="openGroupSelector(row)"
-                class="-mx-2 -my-1 flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-surface-muted dark:hover:bg-dark-700"
+                class="btn btn-ghost"
+                :aria-expanded="groupSelectorKeyId === row.id"
                 :title="t('keys.clickToChangeGroup')"
               >
                 <GroupBadge
                   v-if="row.group"
+                  class="key-group-label"
                   :name="row.group.name"
                   :platform="row.group.platform"
                   :subscription-type="row.group.subscription_type"
@@ -362,8 +354,9 @@
               <!-- Reset button -->
               <button
                 v-if="row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0"
+                type="button"
                 @click.stop="confirmResetRateLimitFromTable(row)"
-                class="mt-0.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-ink-muted transition-colors hover:bg-surface-muted hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="btn btn-ghost mt-0.5"
                 :title="t('keys.resetRateLimitUsage')"
               >
                 <Icon name="refresh" size="xs" />
@@ -415,65 +408,59 @@
 
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
-              <!-- Use Key Button -->
               <button
                 v-if="row.purpose !== 'image_studio'"
-                @click="openUseKeyModal(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
+                type="button"
+                :title="t('keys.rotateKey')"
+                @click="rotationTarget = row"
+                class="btn btn-ghost btn-icon"
               >
-                <Icon name="terminal" size="sm" />
-                <span class="text-xs">{{ t('keys.useKey') }}</span>
+                <Icon name="refresh" size="sm" />
+                <span class="sr-only">{{ t('keys.rotateKey') }}</span>
               </button>
               <button
                 v-if="row.purpose !== 'image_studio'"
                 type="button"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-cyan-50 hover:text-cyan-600 dark:hover:bg-cyan-900/20 dark:hover:text-cyan-400"
+                class="btn btn-ghost btn-icon"
                 :title="t('keys.openHelp')"
                 @click="openHelp(row)"
               >
                 <Icon name="book" size="sm" />
-                <span class="text-xs">{{ t('keys.openHelp') }}</span>
-              </button>
-              <!-- Import to CC Switch Button -->
-              <button
-                v-if="row.purpose !== 'image_studio' && !publicSettings?.hide_ccs_import_button"
-                @click="importToCcswitch(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-              >
-                <Icon name="upload" size="sm" />
-                <span class="text-xs">{{ t('keys.importToCcSwitch') }}</span>
+                <span class="sr-only">{{ t('keys.openHelp') }}</span>
               </button>
               <!-- Toggle Status Button -->
               <button
                 v-if="row.purpose !== 'image_studio'"
+                type="button"
+                :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
                 @click="toggleKeyStatus(row)"
-                :class="[
-                  'flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors',
-                  row.status === 'active'
-                    ? 'text-ink-muted hover:bg-yellow-50 hover:text-yellow-600 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400'
-                    : 'text-ink-muted hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
-                ]"
+                class="btn btn-ghost btn-icon"
+                :class="row.status === 'active' ? 'text-warning' : 'text-success'"
               >
                 <Icon v-if="row.status === 'active'" name="ban" size="sm" />
                 <Icon v-else name="checkCircle" size="sm" />
-                <span class="text-xs">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
+                <span class="sr-only">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
               </button>
               <!-- Edit Button -->
               <button
+                type="button"
+                :title="t('common.edit')"
                 @click="editKey(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="btn btn-ghost btn-icon"
               >
                 <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t('common.edit') }}</span>
+                <span class="sr-only">{{ t('common.edit') }}</span>
               </button>
               <!-- Delete Button -->
               <button
                 v-if="row.purpose !== 'image_studio'"
+                type="button"
+                :title="t('common.delete')"
                 @click="confirmDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                class="btn btn-ghost btn-icon text-danger"
               >
                 <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t('common.delete') }}</span>
+                <span class="sr-only">{{ t('common.delete') }}</span>
               </button>
             </div>
           </template>
@@ -540,27 +527,18 @@
                 @change="selectCreateProvider(provider.value)"
               />
               <span
-                class="flex h-full flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white px-2 py-3 text-center transition-colors peer-checked:border-primary-500 peer-checked:bg-primary-50/60 peer-checked:ring-1 peer-checked:ring-primary-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-500 peer-disabled:opacity-40 dark:border-dark-600 dark:bg-dark-800 dark:peer-checked:border-primary-500 dark:peer-checked:bg-primary-500/10"
-                :class="provider.count > 0 && 'hover:border-primary-300 dark:hover:border-primary-700'"
+                class="workspace-option flex h-full flex-col items-center text-center peer-checked:bg-brand-soft peer-checked:text-primary-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-500 peer-disabled:opacity-40"
               >
-                <span class="flex h-8 items-center justify-center gap-1.5" aria-hidden="true">
+                <span class="flex items-center justify-center gap-1.5" aria-hidden="true">
                   <span
                     v-for="platform in KEY_GROUP_PROVIDER_ICONS[provider.value]"
                     :key="platform"
-                    class="flex h-8 w-8 items-center justify-center rounded-lg"
-                    :class="platformBadgeLightClass(platform)"
+                    class="flex items-center justify-center"
                   >
-                    <PlatformIcon :platform="platform" size="lg" />
+                    <PlatformIcon :platform="platform" size="sm" />
                   </span>
                 </span>
-                <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ provider.label }}</span>
-              </span>
-              <span
-                v-if="createProvider === provider.value"
-                class="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-500 text-white"
-                aria-hidden="true"
-              >
-                <Icon name="check" size="xs" :stroke-width="3" />
+                <span class="text-sm font-medium">{{ provider.label }}</span>
               </span>
             </label>
           </div>
@@ -877,7 +855,7 @@
                 :key="days"
                 type="button"
                 @click="setExpirationDays(parseInt(days))"
-                class="tab bg-surface-muted"
+                class="btn btn-ghost"
                 :aria-pressed="formData.expiration_preset === days"
               >
                 {{ showEditModal ? t('keys.extendDays', { days }) : t('keys.expiresInDays', { days }) }}
@@ -885,7 +863,7 @@
               <button
                 type="button"
                 @click="formData.expiration_preset = 'custom'"
-                class="tab bg-surface-muted"
+                class="btn btn-ghost"
                 :aria-pressed="formData.expiration_preset === 'custom'"
               >
                 {{ t('keys.customDate') }}
@@ -1001,8 +979,36 @@
       @cancel="showResetRateLimitDialog = false"
     />
 
+    <ConfirmDialog
+      :show="!!rotationTarget"
+      :title="t('keys.rotateKey')"
+      :message="t('keys.rotateWarning')"
+      :confirm-text="t('keys.rotateKey')"
+      :cancel-text="t('common.cancel')"
+      :danger="true"
+      :pending="rotating"
+      :confirm-disabled="!rotationProof"
+      @confirm="rotateKey"
+      @cancel="rotationTarget = null"
+    >
+      <label class="block text-sm" for="rotation-proof">{{ t('keys.rotationProof') }}</label>
+      <input id="rotation-proof" v-model="rotationProof" type="password" autocomplete="off" class="input w-full" :disabled="rotating" />
+      <p class="text-xs text-ink-muted">{{ t('keys.rotationProofHint') }}</p>
+    </ConfirmDialog>
+    <BaseDialog v-if="oneTimeKey" :show="true" :title="t('keys.oneTimeTitle')" @close="clearOneTimeKey">
+      <p class="mb-4 text-sm text-ink-muted">{{ t('keys.oneTimeWarning') }}</p>
+      <code class="block break-all rounded-lg bg-surface-muted p-4" data-testid="one-time-key">{{ oneTimeKey.key }}</code>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button class="btn btn-primary" @click="copyToClipboard(oneTimeKey.key, oneTimeKey.id)">{{ t(copiedKeyId === oneTimeKey.id ? 'keys.copied' : 'keys.copyToClipboard') }}</button>
+        <button class="btn btn-secondary" @click="openUseKeyModal(oneTimeKey)">{{ t('keys.useKey') }}</button>
+        <button v-if="!publicSettings?.hide_ccs_import_button" class="btn btn-secondary" @click="importToCcswitch(oneTimeKey)">{{ t('keys.importToCcSwitch') }}</button>
+        <button class="btn btn-secondary" @click="clearOneTimeKey">{{ t('keys.savedKey') }}</button>
+      </div>
+    </BaseDialog>
+
     <!-- Use Key Modal -->
     <UseKeyModal
+      v-if="showUseKeyModal && oneTimeKey"
       :show="showUseKeyModal"
       :api-key="selectedKey?.key || ''"
       :base-url="publicSettings?.api_base_url || ''"
@@ -1024,10 +1030,10 @@
         <p class="text-sm text-ink dark:text-ink-muted">
           {{ t('keys.ccsClientSelect.description') }}
 	        </p>
-	        <div class="grid grid-cols-2 gap-3">
+	        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 	          <button
 	            @click="handleCcsClientSelect('claude')"
-	            class="flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-line dark:border-line-strong hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all"
+	            class="btn btn-ghost flex-col items-start text-left"
 	          >
 	            <Icon name="terminal" size="xl" class="text-ink dark:text-ink-muted" />
 	            <span class="font-medium text-ink-strong dark:text-white">{{
@@ -1039,7 +1045,7 @@
 	          </button>
 	          <button
 	            @click="handleCcsClientSelect('gemini')"
-	            class="flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-line dark:border-line-strong hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all"
+	            class="btn btn-ghost flex-col items-start text-left"
 	          >
 	            <Icon name="sparkles" size="xl" class="text-ink dark:text-ink-muted" />
 	            <span class="font-medium text-ink-strong dark:text-white">{{
@@ -1065,7 +1071,7 @@
       <div
         v-if="groupSelectorKeyId !== null && dropdownPosition"
         ref="dropdownRef"
-        class="animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 sm:min-w-[380px] dark:bg-surface dark:ring-white/10"
+        class="workspace-options fixed z-[100000020] w-max overflow-hidden sm:min-w-[380px]"
         style="pointer-events: auto !important;"
         :style="{
           top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
@@ -1082,27 +1088,22 @@
             <input
               v-model="groupSearchQuery"
               type="text"
-              class="w-full rounded-lg border border-line bg-surface-muted py-1.5 pl-8 pr-3 text-sm text-ink-strong placeholder-gray-400 outline-none focus:border-primary-300 focus:ring-1 focus:ring-primary-300 dark:border-line-strong dark:bg-surface-muted dark:text-white dark:placeholder-gray-500 dark:focus:border-primary-600 dark:focus:ring-primary-600"
+              class="input w-full pl-8 text-sm"
               :placeholder="t('keys.searchGroup')"
+              :aria-label="t('keys.searchGroup')"
               @click.stop
             />
           </div>
         </div>
         <!-- Group list -->
-        <div class="max-h-80 overflow-y-auto p-1.5">
+        <div class="max-h-[min(20rem,60dvh)] overflow-y-auto overscroll-contain">
           <button
             v-for="option in filteredGroupOptions"
             :key="option.value ?? 'null'"
             @click="changeGroup(selectedKeyForGroup!, option.value)"
-            :class="[
-              'flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-colors',
-              'border-b border-line last:border-0 dark:border-line',
-              selectedKeyForGroup?.group_id === option.value ||
-              (!selectedKeyForGroup?.group_id && option.value === null)
-                ? 'bg-primary-50 dark:bg-primary-900/20'
-                : 'hover:bg-surface-muted dark:hover:bg-dark-700'
-            ]"
+            class="workspace-option flex w-full items-center justify-between text-left"
             :title="option.description || undefined"
+            :aria-pressed="selectedKeyForGroup?.group_id === option.value || (!selectedKeyForGroup?.group_id && option.value === null)"
           >
             <GroupOptionItem
               :name="option.label"
@@ -1164,9 +1165,7 @@ import type { Column } from '@/components/common/types'
 import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { createSmartRouteForm, smartRouteFormError, smartRouteFormFromKey, smartRoutePayload } from '@/composables/useSmartRouteForm'
 import { formatDateTime } from '@/utils/format'
-import { maskApiKey } from '@/utils/maskApiKey'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
-import { platformBadgeLightClass } from '@/utils/platformColors'
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
 import {
   CC_SWITCH_USAGE_SCRIPT,
@@ -1333,6 +1332,41 @@ const showColumnDropdown = ref(false)
 const pendingCcsRow = ref<ApiKey | null>(null)
 const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
+const oneTimeKey = ref<ApiKey | null>(null)
+const rotationTarget = ref<ApiKey | null>(null)
+const rotating = ref(false)
+const rotationProof = ref('')
+watch(rotationTarget, () => { rotationProof.value = '' })
+
+const clearOneTimeKey = () => {
+  rotationProof.value = ''
+  if (oneTimeKey.value) oneTimeKey.value.key = ''
+  oneTimeKey.value = null
+  selectedKey.value = null
+  pendingCcsRow.value = null
+  showUseKeyModal.value = false
+  showCcsClientSelect.value = false
+}
+
+const rotateKey = async () => {
+  if (!rotationTarget.value || rotating.value || !rotationProof.value) return
+  rotating.value = true
+  try {
+    const fresh = await keysAPI.rotate(rotationTarget.value.id, {
+      password: rotationProof.value,
+      totp_code: /^\d{6}$/.test(rotationProof.value) ? rotationProof.value : undefined
+    })
+    rotationTarget.value = null
+    if (fresh.key && !fresh.key.includes('*')) oneTimeKey.value = fresh
+    else appStore.showError(t('keys.oneTimeUnavailable'))
+    await loadApiKeys()
+  } catch (error: any) {
+    appStore.showError(error?.message || t('keys.failedToSave'))
+  } finally {
+    rotationProof.value = ''
+    rotating.value = false
+  }
+}
 const groupSelectorKeyId = ref<number | null>(null)
 const publicSettings = ref<PublicSettings | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
@@ -1838,7 +1872,9 @@ const handleSubmit = async () => {
         expires_in_days: expiresInDays,
         ...rateLimitData
       }
-      await keysAPI.create(payload)
+      const fresh = await keysAPI.create(payload)
+      if (fresh.key && !fresh.key.includes('*')) oneTimeKey.value = fresh
+      else appStore.showError(t('keys.oneTimeUnavailable'))
       appStore.showSuccess(t('keys.keyCreatedSuccess'))
       // Only advance tour if active, on submit step, and creation succeeded
       if (onboardingStore.isCurrentStep('[data-tour="key-form-submit"]')) {
@@ -2048,7 +2084,31 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearOneTimeKey()
+  window.removeEventListener('pagehide', clearOneTimeKey)
   document.removeEventListener('click', closeGroupSelector)
   if (resetTimer) clearInterval(resetTimer)
 })
+onMounted(() => window.addEventListener('pagehide', clearOneTimeKey))
 </script>
+
+<style scoped>
+.key-group-label {
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+.key-group-label :deep(> span) { padding-top: 0; padding-bottom: 0; }
+.key-filter-grid.filter-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  max-width: 60rem;
+}
+.key-filter-grid.filter-grid > * { width: auto; }
+@media (max-width: 639px) {
+  .key-filter-grid.filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .key-filter-grid.filter-grid > :first-child { grid-column: 1 / -1; }
+}
+</style>

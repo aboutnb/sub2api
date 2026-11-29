@@ -169,13 +169,6 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
     onClose()
   }
 
-  const buttonClass = (active: boolean) => {
-    return `rounded-xl border px-3 py-2 text-sm transition ${active
-      ? 'border-blue-400 bg-blue-50 text-blue-600 dark:border-blue-500/50 dark:bg-blue-500/10 dark:text-blue-300'
-      : 'border-gray-200/70 bg-white/60 text-gray-600 hover:bg-gray-50 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-gray-300 dark:hover:bg-white/[0.06]'
-    }`
-  }
-
   return (
     <div
       data-no-drag-select
@@ -186,7 +179,7 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
       <div className="absolute inset-0 bg-black/30 backdrop-blur-sm animate-overlay-in" />
       <div
         ref={modalRef}
-        className="relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-white/50 bg-white/95 p-4 shadow-2xl ring-1 ring-black/5 animate-modal-in dark:border-white/[0.08] dark:bg-gray-900/95 dark:ring-white/10 sm:p-5"
+        className="studio-dialog-surface relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden p-4 animate-modal-in sm:p-5"
       >
         <div className="mb-4 flex shrink-0 items-start justify-between gap-4 sm:mb-5">
           <div>
@@ -195,7 +188,7 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
           </div>
           <button
             onClick={onClose}
-            className="rounded-full p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/[0.06] dark:hover:text-gray-200"
+            className="studio-quiet-action shrink-0"
             aria-label={studioText("关闭")}
           >
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -205,24 +198,27 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 sm:gap-6">
-          <div className="flex rounded-xl bg-gray-100/80 p-1 dark:bg-white/[0.04]">
+          <div className="flex flex-wrap gap-1">
             {allowAuto && (
               <button
                 onClick={() => setMode('auto')}
-                className={`flex-1 rounded-lg py-1.5 text-sm font-medium transition ${mode === 'auto' ? 'bg-white text-gray-800 shadow-sm dark:bg-gray-700 dark:text-gray-100' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}`}
+                className="studio-quiet-action flex-1"
+                aria-pressed={mode === 'auto'}
               >
                 自动
               </button>
             )}
             <button
               onClick={() => setMode('ratio')}
-              className={`flex-1 rounded-lg py-1.5 text-sm font-medium transition ${mode === 'ratio' ? 'bg-white text-gray-800 shadow-sm dark:bg-gray-700 dark:text-gray-100' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}`}
+              className="studio-quiet-action flex-1"
+              aria-pressed={mode === 'ratio'}
             >
               按比例
             </button>
             <button
               onClick={() => setMode('resolution')}
-              className={`flex-1 rounded-lg py-1.5 text-sm font-medium transition ${mode === 'resolution' ? 'bg-white text-gray-800 shadow-sm dark:bg-gray-700 dark:text-gray-100' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}`}
+              className="studio-quiet-action flex-1"
+              aria-pressed={mode === 'resolution'}
             >
               自定义宽高
             </button>
@@ -285,7 +281,8 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
                           }}
                         >
                           <button
-                            className={`${buttonClass(tier === item)} w-full disabled:cursor-not-allowed disabled:opacity-40`}
+                            className="studio-quiet-action w-full"
+                            aria-pressed={tier === item}
                             onClick={() => setTier(item)}
                             disabled={disabled}
                           >
@@ -310,7 +307,8 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
                       return (
                         <button
                           key={item.value}
-                          className={`${buttonClass(ratio === item.value)} flex flex-col items-center justify-center gap-1.5 !py-2.5`}
+                          className="studio-quiet-action flex-col"
+                          aria-pressed={ratio === item.value}
                           onClick={() => setRatio(item.value)}
                         >
                           <div className="flex h-5 w-5 items-center justify-center">
@@ -326,7 +324,7 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
                         </button>
                       )
                     })}
-                    <button className={`${buttonClass(ratio === 'custom')} col-span-4`} onClick={() => setRatio('custom')}>
+                    <button className="studio-quiet-action col-span-4" aria-pressed={ratio === 'custom'} onClick={() => setRatio('custom')}>
                       自定义比例
                     </button>
                   </div>
@@ -425,12 +423,12 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
         <div className="mt-4 flex shrink-0 gap-2 sm:mt-5">
           <button
             onClick={onClose}
-            className="flex-1 rounded-xl bg-gray-100 px-4 py-2.5 text-sm text-gray-600 transition hover:bg-gray-200 dark:bg-white/[0.06] dark:text-gray-300 dark:hover:bg-white/[0.1]"
+            className="studio-quiet-action flex-1"
           >{studioText("取消")}</button>
           <button
             onClick={applySize}
             disabled={!previewSize}
-            className="flex-1 rounded-xl bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="studio-quiet-action studio-primary-action flex-1"
           >
             确定
           </button>

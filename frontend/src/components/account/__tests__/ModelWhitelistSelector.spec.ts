@@ -90,7 +90,7 @@ function syncButton(wrapper: ReturnType<typeof mountSelector>) {
 function findModelRow(wrapper: ReturnType<typeof mountSelector>, modelId: string) {
   const row = wrapper
     .findAll('[data-testid="model-option"]')
-    .find(candidate => candidate.text().includes(modelId))
+    .find(candidate => candidate.get('[data-testid="select-model"]').text() === modelId)
 
   if (!row) {
     throw new Error(`Model row not found: ${modelId}`)
@@ -100,6 +100,31 @@ function findModelRow(wrapper: ReturnType<typeof mountSelector>, modelId: string
 }
 
 describe('ModelWhitelistSelector', () => {
+  it('focuses search on open and restores the trigger on Escape without changing selection', async () => {
+    const wrapper = mount(ModelWhitelistSelector, {
+      attachTo: document.body,
+      props: { modelValue: ['gpt-5.6-sol'], platform: 'openai' },
+      global: { stubs: { ModelIcon: true } }
+    })
+    try {
+      const trigger = wrapper.get('[data-testid="model-picker-trigger"]')
+      expect(trigger.element.tagName).toBe('BUTTON')
+      expect(trigger.attributes('aria-expanded')).toBe('false')
+      await trigger.trigger('click')
+      await flushPromises()
+      const search = wrapper.get('input[placeholder="admin.accounts.searchModels"]')
+      expect(document.activeElement).toBe(search.element)
+      expect(trigger.attributes('aria-expanded')).toBe('true')
+      const row = findModelRow(wrapper, 'gpt-5.6-sol')
+      expect(row.get('[data-testid="select-model"]').attributes('aria-pressed')).toBe('true')
+      await search.trigger('keydown', { key: 'Escape' })
+      expect(wrapper.find('.workspace-options').exists()).toBe(false)
+      expect(document.activeElement).toBe(trigger.element)
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+    }
+  })
   beforeEach(() => {
     copyToClipboard.mockClear()
     showError.mockReset()
@@ -225,7 +250,7 @@ describe('ModelWhitelistSelector', () => {
 
   it('copies a model ID without selecting the model', async () => {
     const wrapper = mountSelector()
-    await wrapper.get('div.cursor-pointer').trigger('click')
+    await wrapper.get('[data-testid="model-picker-trigger"]').trigger('click')
 
     const row = findModelRow(wrapper, 'gpt-5.6-sol')
 
@@ -241,7 +266,7 @@ describe('ModelWhitelistSelector', () => {
 
   it('keeps the existing model selection behavior', async () => {
     const wrapper = mountSelector()
-    await wrapper.get('div.cursor-pointer').trigger('click')
+    await wrapper.get('[data-testid="model-picker-trigger"]').trigger('click')
 
     const row = findModelRow(wrapper, 'gpt-5.6-sol')
     await row.get('[data-testid="select-model"]').trigger('click')

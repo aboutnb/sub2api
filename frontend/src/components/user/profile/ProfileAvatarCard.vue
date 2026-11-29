@@ -15,8 +15,8 @@
     <div :class="props.embedded ? 'space-y-3' : 'flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-start'">
       <div
         :class="props.embedded
-          ? 'flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-primary-800 bg-primary-600 text-xl font-bold text-white shadow-pixel-sm dark:border-primary-300'
-          : 'flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-primary-800 bg-primary-600 text-3xl font-bold text-white shadow-pixel dark:border-primary-300'"
+          ? 'flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-50 text-xl font-semibold text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
+          : 'flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-50 text-2xl font-semibold text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'"
       >
         <img
           v-if="avatarPreviewUrl"
@@ -42,12 +42,13 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-          <label class="btn btn-secondary btn-sm cursor-pointer">
+          <label class="btn btn-ghost btn-sm cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-primary-500">
             <input
               data-testid="profile-avatar-file-input"
               type="file"
               accept="image/*"
-              class="hidden"
+              class="sr-only"
+              :aria-label="t('profile.avatar.uploadAction')"
               @change="handleAvatarFileChange"
             >
             {{ t('profile.avatar.uploadAction') }}
@@ -66,7 +67,7 @@
           <button
             data-testid="profile-avatar-delete"
             type="button"
-            class="btn btn-secondary btn-sm"
+            class="btn btn-ghost text-danger"
             :disabled="avatarSaving"
             @click="handleAvatarDelete"
           >

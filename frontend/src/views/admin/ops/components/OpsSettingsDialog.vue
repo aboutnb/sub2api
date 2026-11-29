@@ -6,6 +6,7 @@ import { opsAPI } from '@/api/admin/ops'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Toggle from '@/components/common/Toggle.vue'
+import Icon from '@/components/icons/Icon.vue'
 import type { OpsAlertRuntimeSettings, EmailNotificationConfig, AlertSeverity, OpsAdvancedSettings, OpsMetricThresholds } from '../types'
 
 const { t } = useI18n()
@@ -243,7 +244,7 @@ async function saveAllSettings() {
 
     <div v-else-if="runtimeSettings && emailConfig && advancedSettings" class="space-y-6">
       <!-- 验证错误 -->
-      <div v-if="!validation.valid" class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200">
+      <div v-if="!validation.valid" role="alert" class="border-l-2 border-amber-400 py-2 pl-3 text-xs text-amber-800 dark:text-amber-200">
         <div class="font-bold">{{ t('admin.ops.settings.validation.title') }}</div>
         <ul class="mt-1 list-disc space-y-1 pl-4">
           <li v-for="msg in validation.errors" :key="msg">{{ msg }}</li>
@@ -251,11 +252,12 @@ async function saveAllSettings() {
       </div>
 
       <!-- 数据采集频率 -->
-      <div class="rounded-2xl bg-surface-muted p-4 dark:bg-surface-muted/50">
+      <div class="max-w-md">
         <h4 class="mb-3 text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.ops.settings.dataCollection') }}</h4>
         <div>
-          <label class="input-label">{{ t('admin.ops.settings.evaluationInterval') }}</label>
+          <label for="ops-evaluation-interval" class="input-label">{{ t('admin.ops.settings.evaluationInterval') }}</label>
           <input
+            id="ops-evaluation-interval"
             v-model.number="runtimeSettings.evaluation_interval_seconds"
             type="number"
             min="1"
@@ -266,8 +268,9 @@ async function saveAllSettings() {
         </div>
       </div>
 
+      <div class="grid min-w-0 gap-6 lg:grid-cols-2">
       <!-- 预警配置 -->
-      <div class="rounded-2xl bg-surface-muted p-4 dark:bg-surface-muted/50">
+      <div class="min-w-0 border-t border-line pt-5">
         <h4 class="mb-3 text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.ops.settings.alertConfig') }}</h4>
 
         <div class="space-y-4">
@@ -282,12 +285,13 @@ async function saveAllSettings() {
           </div>
 
           <div v-if="emailConfig.alert.enabled">
-            <label class="input-label">{{ t('admin.ops.settings.alertRecipients') }}</label>
+            <label for="ops-alert-recipient" class="input-label">{{ t('admin.ops.settings.alertRecipients') }}</label>
             <div class="flex gap-2">
               <input
+                id="ops-alert-recipient"
                 v-model="alertRecipientInput"
                 type="email"
-                class="input"
+                class="input min-w-0 flex-1"
                 :placeholder="t('admin.ops.settings.emailPlaceholder')"
                 @keydown.enter.prevent="addRecipient('alert')"
               />
@@ -299,10 +303,10 @@ async function saveAllSettings() {
               <span
                 v-for="email in emailConfig.alert.recipients"
                 :key="email"
-                class="inline-flex items-center gap-2 rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
+                class="inline-flex max-w-full items-center gap-2 rounded-lg bg-primary-50 py-1 pl-3 pr-1 text-xs font-medium text-primary-700 dark:bg-primary-900/20 dark:text-primary-300"
               >
-                {{ email }}
-                <button type="button" class="text-blue-700/80 hover:text-blue-900" @click="removeRecipient('alert', email)">×</button>
+                <span class="min-w-0 break-all">{{ email }}</span>
+                <button type="button" class="btn btn-ghost btn-icon text-danger" :aria-label="`${t('common.delete')} ${email}`" @click="removeRecipient('alert', email)"><Icon name="x" size="sm" /></button>
               </span>
             </div>
             <p class="mt-2 text-xs text-ink-muted dark:text-ink-muted">
@@ -312,13 +316,13 @@ async function saveAllSettings() {
 
           <div v-if="emailConfig.alert.enabled">
             <label class="input-label">{{ t('admin.ops.settings.minSeverity') }}</label>
-            <Select v-model="emailConfig.alert.min_severity" :options="severityOptions" />
+            <Select v-model="emailConfig.alert.min_severity" :options="severityOptions" :aria-label="t('admin.ops.settings.minSeverity')" />
           </div>
         </div>
       </div>
 
       <!-- 评估报告配置 -->
-      <div class="rounded-2xl bg-surface-muted p-4 dark:bg-surface-muted/50">
+      <div class="min-w-0 border-t border-line pt-5">
         <h4 class="mb-3 text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.ops.settings.reportConfig') }}</h4>
 
         <div class="space-y-4">
@@ -333,12 +337,13 @@ async function saveAllSettings() {
           </div>
 
           <div v-if="emailConfig.report.enabled">
-            <label class="input-label">{{ t('admin.ops.settings.reportRecipients') }}</label>
+            <label for="ops-report-recipient" class="input-label">{{ t('admin.ops.settings.reportRecipients') }}</label>
             <div class="flex gap-2">
               <input
+                id="ops-report-recipient"
                 v-model="reportRecipientInput"
                 type="email"
-                class="input"
+                class="input min-w-0 flex-1"
                 :placeholder="t('admin.ops.settings.emailPlaceholder')"
                 @keydown.enter.prevent="addRecipient('report')"
               />
@@ -350,10 +355,10 @@ async function saveAllSettings() {
               <span
                 v-for="email in emailConfig.report.recipients"
                 :key="email"
-                class="inline-flex items-center gap-2 rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
+                class="inline-flex max-w-full items-center gap-2 rounded-lg bg-primary-50 py-1 pl-3 pr-1 text-xs font-medium text-primary-700 dark:bg-primary-900/20 dark:text-primary-300"
               >
-                {{ email }}
-                <button type="button" class="text-blue-700/80 hover:text-blue-900" @click="removeRecipient('report', email)">×</button>
+                <span class="min-w-0 break-all">{{ email }}</span>
+                <button type="button" class="btn btn-ghost btn-icon text-danger" :aria-label="`${t('common.delete')} ${email}`" @click="removeRecipient('report', email)"><Icon name="x" size="sm" /></button>
               </span>
             </div>
             <p class="mt-2 text-xs text-ink-muted dark:text-ink-muted">
@@ -361,8 +366,9 @@ async function saveAllSettings() {
             </p>
           </div>
 
-          <div v-if="emailConfig.report.enabled" class="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div class="flex items-center justify-between">
+          <div v-if="emailConfig.report.enabled" class="space-y-4">
+            <div class="space-y-2">
+            <div class="flex items-center justify-between gap-3">
               <label class="text-sm font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.settings.dailySummary') }}</label>
               <Toggle
                 v-model="emailConfig.report.daily_summary_enabled"
@@ -370,9 +376,11 @@ async function saveAllSettings() {
               />
             </div>
             <div v-if="emailConfig.report.daily_summary_enabled">
-              <input v-model="emailConfig.report.daily_summary_schedule" type="text" class="input" placeholder="0 9 * * *" />
+              <input v-model="emailConfig.report.daily_summary_schedule" type="text" class="input font-mono" :aria-label="t('admin.ops.settings.dailySummary')" placeholder="0 9 * * *" />
             </div>
-            <div class="flex items-center justify-between">
+            </div>
+            <div class="space-y-2">
+            <div class="flex items-center justify-between gap-3">
               <label class="text-sm font-medium text-ink dark:text-ink-muted">{{ t('admin.ops.settings.weeklySummary') }}</label>
               <Toggle
                 v-model="emailConfig.report.weekly_summary_enabled"
@@ -380,21 +388,24 @@ async function saveAllSettings() {
               />
             </div>
             <div v-if="emailConfig.report.weekly_summary_enabled">
-              <input v-model="emailConfig.report.weekly_summary_schedule" type="text" class="input" placeholder="0 9 * * 1" />
+              <input v-model="emailConfig.report.weekly_summary_schedule" type="text" class="input font-mono" :aria-label="t('admin.ops.settings.weeklySummary')" placeholder="0 9 * * 1" />
+            </div>
             </div>
           </div>
         </div>
       </div>
 
       <!-- 指标阈值配置 -->
-      <div class="rounded-2xl bg-surface-muted p-4 dark:bg-surface-muted/50">
+      </div>
+      <div class="border-t border-line pt-5">
         <h4 class="mb-3 text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.ops.settings.metricThresholds') }}</h4>
         <p class="mb-4 text-xs text-ink-muted dark:text-ink-muted">{{ t('admin.ops.settings.metricThresholdsHint') }}</p>
 
-        <div class="space-y-4">
+        <div class="grid gap-4 sm:grid-cols-2">
           <div>
-            <label class="input-label">{{ t('admin.ops.settings.slaMinPercent') }}</label>
+            <label for="ops-sla-threshold" class="input-label">{{ t('admin.ops.settings.slaMinPercent') }}</label>
             <input
+              id="ops-sla-threshold"
               v-model.number="metricThresholds.sla_percent_min"
               type="number"
               min="0"
@@ -407,8 +418,9 @@ async function saveAllSettings() {
 
 
           <div>
-            <label class="input-label">{{ t('admin.ops.settings.ttftP99MaxMs') }}</label>
+            <label for="ops-ttft-threshold" class="input-label">{{ t('admin.ops.settings.ttftP99MaxMs') }}</label>
             <input
+              id="ops-ttft-threshold"
               v-model.number="metricThresholds.ttft_p99_ms_max"
               type="number"
               min="0"
@@ -419,8 +431,9 @@ async function saveAllSettings() {
           </div>
 
           <div>
-            <label class="input-label">{{ t('admin.ops.settings.requestErrorRateMaxPercent') }}</label>
+            <label for="ops-request-error-threshold" class="input-label">{{ t('admin.ops.settings.requestErrorRateMaxPercent') }}</label>
             <input
+              id="ops-request-error-threshold"
               v-model.number="metricThresholds.request_error_rate_percent_max"
               type="number"
               min="0"
@@ -432,8 +445,9 @@ async function saveAllSettings() {
           </div>
 
           <div>
-            <label class="input-label">{{ t('admin.ops.settings.upstreamErrorRateMaxPercent') }}</label>
+            <label for="ops-upstream-error-threshold" class="input-label">{{ t('admin.ops.settings.upstreamErrorRateMaxPercent') }}</label>
             <input
+              id="ops-upstream-error-threshold"
               v-model.number="metricThresholds.upstream_error_rate_percent_max"
               type="number"
               min="0"
@@ -447,7 +461,7 @@ async function saveAllSettings() {
       </div>
 
       <!-- 高级设置 -->
-      <details class="rounded-2xl bg-surface-muted dark:bg-surface-muted/50">
+      <details class="border-t border-line pt-2">
         <summary class="cursor-pointer p-4 text-sm font-semibold text-ink-strong dark:text-white">
           {{ t('admin.ops.settings.advancedSettings') }}
         </summary>

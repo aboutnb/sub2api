@@ -21,6 +21,18 @@ async function openSelector() {
 }
 
 describe('proxy connection tests', () => {
+  it('uses the same labeled icon action for batch and individual tests', async () => {
+    const wrapper = await openSelector()
+    const actions = wrapper.findAll('.batch-test-btn, .test-btn')
+    expect(actions).toHaveLength(3)
+    for (const action of actions) {
+      expect(action.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon']))
+      expect(action.attributes('aria-label')).toBeTruthy()
+      expect(action.attributes('type')).toBe('button')
+    }
+    expect(testProxy).not.toHaveBeenCalled()
+  })
+
   it('does not restart an individual test when a batch is started', async () => {
     let finish!: (result: object) => void
     testProxy.mockImplementation((id: number) => id === 1

@@ -48,6 +48,20 @@ export default {
 
     // Channel Management
     channels: {
+      pricingTransfer: { platformMismatch: 'This file belongs to {platform}. Switch to that platform before importing.' },
+      globalPricing: {
+        title: 'Global Default Prices',
+        hint: 'Configure each model once for all groups. Normal users: group override > channel override > global default > catalog. Default-price users bypass group and channel overrides. The plaza shows default references. Deleting an entry restores catalog pricing. Other instances refresh within 3 seconds.',
+        empty: 'No global custom prices. Catalog defaults are in use.',
+        model: 'Exact model name',
+        invalidPrices: 'Enter input/output or per-unit prices using finite nonnegative numbers.',
+        input_price: 'Input', output_price: 'Output', cache_write_price: 'Cache write',
+        cache_write_1h_price: 'Cache write 1h', cache_write_12h_price: 'Cache write 12h', cache_read_price: 'Cache read',
+        image_input_price: 'Image input', image_output_price: 'Image output',
+        perUnit: 'Per request / image ($)', perSecond: 'Per second ($)',
+        invalidModels: 'Enter unique, complete model names without wildcards.',
+        saved: 'Global default prices saved', error: 'Could not load or save prices. Please retry.'
+      },
       status: 'Status',
       title: 'Channel Management',
       description: 'Manage channels and custom model pricing',
@@ -96,7 +110,7 @@ export default {
       timePricingValidation: {
         timezone: 'Select a valid IANA time zone',
         format: 'Start and end times must use HH:mm:ss format',
-        range: 'Start time must be earlier than end time; split ranges across midnight',
+        range: 'Start and end must differ; an earlier end time means an overnight window',
         overlap: 'Time periods must not overlap',
         multiplier: 'Multiplier must be greater than 0 with at most two decimal places'
       },
@@ -166,7 +180,22 @@ export default {
         cacheWriteMultiplier: 'Cache Write Mult.',
         cacheReadMultiplier: 'Cache Read Mult.',
         intervals: 'Context Intervals (optional)',
-        timePricing: 'Time-based pricing (optional)',
+        timePricing: 'Peak / off-peak pricing (optional)',
+        billingCurrency: 'Official price currency',
+        billingCurrencyHint: 'USD uses dollar price numbers; CNY uses yuan price numbers. Both deduct the same numeric amount of platform balance $, before applicable multipliers, with no currency conversion. Changing currency does not convert existing numbers; review prices before saving.',
+        cnyPriceHint: 'Enter official yuan prices for CNY. Input, output, cache write and cache read prices are required; enter 0 when free. Other empty fields inherit this yuan card, never USD catalog prices.',
+        cnyPriceRequired: 'CNY models require input, output, cache write and cache read prices. Enter 0 when not billed.',
+        timePricingHint: 'Uses the request start time and selected timezone for both streaming and non-streaming requests. Applies to input, output and cache charges using this channel\'s token pricing, together with group, user and other multipliers. Default pricing and group price cards are unaffected.',
+        peakValleySetup: 'Set peak / off-peak rates',
+        peakValleyHint: 'Choose a peak window; all remaining hours are off-peak. Overnight windows are supported. 1 is the base price, 1.20 adds 20%, and 0.80 gives a 20% discount. With weekdays only, weekends use the base price.',
+        peakValleyReplaceHint: 'Applying replaces this model\'s existing time periods. Save the channel to activate.',
+        peakStart: 'Peak starts',
+        peakEnd: 'Peak ends',
+        peakMultiplier: 'Peak multiplier',
+        valleyMultiplier: 'Off-peak multiplier',
+        applyPeakValley: 'Apply peak / off-peak settings',
+        clearTimePricing: 'Disable time pricing (restore base price)',
+        nextDay: 'next day',
         timezone: 'Time zone',
         timePricingDayScope: 'Effective days',
         timePricingEveryDay: 'Every day (Monday-Sunday, including weekends)',

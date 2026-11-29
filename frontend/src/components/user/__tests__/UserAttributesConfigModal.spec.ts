@@ -26,6 +26,26 @@ async function openConfig() {
 }
 
 describe('UserAttributesConfigModal optional text fields', () => {
+  it('keeps labeled option inputs usable in the responsive editor and preserves their values', async () => {
+    mocks.listDefinitions.mockResolvedValue([{
+      id: 1, key: 'region', name: 'Region', type: 'select', required: false, enabled: true,
+      options: [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }]
+    }])
+    const wrapper = await openConfig()
+    await wrapper.get('button[title="common.edit"]').trigger('click')
+    const rows = wrapper.findAll('[data-testid="attribute-option-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].classes()).toContain('sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]')
+    expect(rows[0].findAll('label')).toHaveLength(2)
+    await rows[1].findAll('input')[1].setValue('Updated Beta')
+    await rows[0].get('button').trigger('click')
+    const remaining = wrapper.get('[data-testid="attribute-option-row"]')
+    expect(remaining.findAll('input').map(input => (input.element as HTMLInputElement).value)).toEqual(['b', 'Updated Beta'])
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(mocks.updateDefinition).toHaveBeenCalledWith(1, expect.objectContaining({ options: [{ value: 'b', label: 'Updated Beta' }] }))
+  })
+
   it.each([
     ['', 'Old placeholder'],
     ['Old description', ''],

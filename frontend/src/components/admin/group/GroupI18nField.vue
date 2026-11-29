@@ -1,18 +1,16 @@
 <template>
-  <div>
-    <div class="mb-1.5 flex items-center justify-between gap-3">
-      <label class="input-label mb-0">{{ label }}</label>
-      <div ref="menuRef" class="relative">
+  <div class="min-w-0">
+    <div class="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <label :for="controlId" class="input-label mb-0">{{ label }}</label>
+      <div ref="menuRef" class="relative" @keydown.esc.stop="closeMenu" @focusout="onMenuFocusOut">
         <button
+          ref="triggerRef"
           type="button"
           data-testid="group-i18n-menu"
-          class="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium transition-colors"
-          :class="
-            activeLocale
-              ? 'bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400'
-              : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-dark-400 dark:hover:bg-dark-700 dark:hover:text-gray-200'
-          "
+          class="btn btn-ghost btn-sm"
           :aria-expanded="menuOpen"
+          :aria-controls="menuOpen ? menuId : undefined"
+          :aria-label="`${label}: ${activeLabel}`"
           @click="menuOpen = !menuOpen"
         >
           <Icon name="globe" size="sm" />
@@ -20,21 +18,18 @@
           <Icon
             name="chevronDown"
             size="xs"
-            class="transition-transform duration-200"
+            class="transition-transform duration-200 motion-reduce:transition-none"
             :class="{ 'rotate-180': menuOpen }"
           />
         </button>
-        <div v-if="menuOpen" class="dropdown right-0 mt-1 min-w-[10rem]">
+        <div v-if="menuOpen" :id="menuId" class="workspace-options absolute z-50 right-0 mt-1 min-w-[10rem] max-w-[calc(100vw-3rem)]" role="group" :aria-label="label">
           <button
             v-for="option in options"
             :key="option.code"
             type="button"
             :data-locale="option.code || 'default'"
-            class="dropdown-item w-full whitespace-nowrap text-left"
-            :class="{
-              'bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400':
-                option.active
-            }"
+            class="workspace-option flex w-full items-center text-left"
+            :aria-pressed="option.active"
             @click="selectLocale(option.code)"
           >
             <span>{{ option.label }}</span>
@@ -46,6 +41,7 @@
     <textarea
       v-if="multiline"
       v-bind="$attrs"
+      :id="controlId"
       ref="controlRef"
       class="input"
       :value="currentValue"
@@ -56,6 +52,7 @@
     <input
       v-else
       v-bind="$attrs"
+      :id="controlId"
       ref="controlRef"
       type="text"
       class="input"
@@ -68,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useAttrs, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { availableLocales } from '@/i18n'
@@ -99,6 +96,11 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const attrs = useAttrs()
+const generatedId = useId()
+const controlId = computed(() => typeof attrs.id === 'string' ? attrs.id : generatedId)
+const menuId = useId()
+const triggerRef = ref<HTMLButtonElement | null>(null)
 
 // 输入控件当前编辑的版本：空串为默认内容，其余为界面语言代码
 const activeLocale = ref('')
@@ -162,6 +164,17 @@ async function selectLocale(code: string) {
 
 const menuOpen = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
+
+function closeMenu() {
+  menuOpen.value = false
+  triggerRef.value?.focus()
+}
+
+function onMenuFocusOut(event: FocusEvent) {
+  if (!menuRef.value?.contains(event.relatedTarget as Node | null)) {
+    menuOpen.value = false
+  }
+}
 
 function handleClickOutside(event: MouseEvent) {
   if (menuRef.value && !menuRef.value.contains(event.target as Node)) {

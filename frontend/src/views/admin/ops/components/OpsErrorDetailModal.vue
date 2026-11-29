@@ -2,7 +2,7 @@
   <BaseDialog :show="show" :title="title" width="full" :close-on-click-outside="true" @close="close">
     <div v-if="loading" class="flex items-center justify-center py-16">
       <div class="flex flex-col items-center gap-3">
-        <div class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div>
+        <div class="h-6 w-6 animate-spin motion-reduce:animate-none rounded-full border-b-2 border-primary-600"></div>
         <div class="text-sm font-medium text-ink-muted dark:text-ink-muted">{{ t('admin.ops.errorDetail.loading') }}</div>
       </div>
     </div>
@@ -11,25 +11,25 @@
       {{ emptyText }}
     </div>
 
-    <div v-else class="space-y-6 p-6">
+    <div v-else class="min-w-0 space-y-5">
       <!-- Summary -->
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.requestId') }}</div>
+      <div class="grid grid-cols-1 gap-x-6 gap-y-4 border-b border-line pb-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.requestId') }}</div>
           <div class="mt-1 break-all font-mono text-sm font-medium text-ink-strong dark:text-white">
             {{ requestId || '—' }}
           </div>
         </div>
 
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.time') }}</div>
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.time') }}</div>
           <div class="mt-1 text-sm font-medium text-ink-strong dark:text-white">
             {{ formatDateTime(detail.created_at) }}
           </div>
         </div>
 
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">
             {{ isUpstreamError(detail) ? t('admin.ops.errorDetail.account') : t('admin.ops.errorDetail.user') }}
           </div>
           <div class="mt-1 text-sm font-medium text-ink-strong dark:text-white">
@@ -42,22 +42,22 @@
           </div>
         </div>
 
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.platform') }}</div>
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.platform') }}</div>
           <div class="mt-1 text-sm font-medium text-ink-strong dark:text-white">
             {{ detail.platform || '—' }}
           </div>
         </div>
 
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.group') }}</div>
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.group') }}</div>
           <div class="mt-1 text-sm font-medium text-ink-strong dark:text-white">
             {{ detail.group_name || (detail.group_id != null ? String(detail.group_id) : '—') }}
           </div>
         </div>
 
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.model') }}</div>
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.model') }}</div>
           <div class="mt-1 text-sm font-medium text-ink-strong dark:text-white">
             <template v-if="hasModelMapping(detail)">
               <span class="font-mono">{{ detail.requested_model }}</span>
@@ -70,54 +70,54 @@
           </div>
         </div>
 
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.inboundEndpoint') }}</div>
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.inboundEndpoint') }}</div>
           <div class="mt-1 break-all font-mono text-sm font-medium text-ink-strong dark:text-white">
             {{ detail.inbound_endpoint || '—' }}
           </div>
         </div>
 
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.upstreamEndpoint') }}</div>
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.upstreamEndpoint') }}</div>
           <div class="mt-1 break-all font-mono text-sm font-medium text-ink-strong dark:text-white">
             {{ detail.upstream_endpoint || '—' }}
           </div>
         </div>
 
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.status') }}</div>
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.status') }}</div>
           <div class="mt-1">
-            <span :class="['inline-flex items-center rounded-lg px-2 py-1 text-xs font-black ring-1 ring-inset shadow-sm', statusClass]">
+            <span :class="['inline-flex items-center rounded-lg px-2 py-1 text-xs font-semibold ring-1 ring-inset', statusClass]">
               {{ detail.status_code }}
             </span>
           </div>
         </div>
 
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.upstreamStatus') }}</div>
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.upstreamStatus') }}</div>
           <div class="mt-1">
-            <span :class="['inline-flex items-center rounded-lg px-2 py-1 text-xs font-black ring-1 ring-inset shadow-sm', upstreamStatusClass]">
+            <span :class="['inline-flex items-center rounded-lg px-2 py-1 text-xs font-semibold ring-1 ring-inset', upstreamStatusClass]">
               {{ detail.upstream_status_code ?? '—' }}
             </span>
           </div>
         </div>
 
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.requestType') }}</div>
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.requestType') }}</div>
           <div class="mt-1 text-sm font-medium text-ink-strong dark:text-white">
             {{ formatRequestTypeLabel(detail.request_type) }}
           </div>
         </div>
 
-        <div class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.message') }}</div>
+        <div class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.message') }}</div>
           <div class="mt-1 break-words text-sm font-medium text-ink-strong dark:text-white" :title="rootCauseMessage">
             {{ rootCauseMessage || '—' }}
           </div>
         </div>
 
-        <div v-if="detail.api_key_prefix" class="rounded-xl bg-surface-muted p-4 dark:bg-canvas">
-          <div class="text-xs font-bold uppercase tracking-wider text-ink-muted">{{ t('admin.ops.errorDetail.apiKeyPrefix') }}</div>
+        <div v-if="detail.api_key_prefix" class="min-w-0 break-words">
+          <div class="text-xs font-medium text-ink-muted">{{ t('admin.ops.errorDetail.apiKeyPrefix') }}</div>
           <div class="mt-1 font-mono text-sm font-medium text-ink-strong dark:text-white">
             {{ detail.api_key_prefix }}
           </div>
@@ -125,26 +125,26 @@
 
       </div>
 
-      <div v-if="rootCauseMessage" class="rounded-xl bg-amber-50 p-6 dark:bg-amber-900/10">
-        <h3 class="text-sm font-black uppercase tracking-wider text-amber-900 dark:text-amber-200">{{ t('admin.ops.errorDetail.rootCause') }}</h3>
+      <div v-if="rootCauseMessage" class="rounded-lg bg-amber-50 p-4 dark:bg-amber-900/10">
+        <h3 class="text-sm font-semibold text-amber-900 dark:text-amber-200">{{ t('admin.ops.errorDetail.rootCause') }}</h3>
         <div class="mt-3 break-words text-sm font-medium text-amber-900 dark:text-amber-100">{{ rootCauseMessage }}</div>
       </div>
 
-      <div class="rounded-xl bg-surface-muted p-6 dark:bg-canvas">
-        <h3 class="text-sm font-black uppercase tracking-wider text-ink-strong dark:text-white">{{ t('admin.ops.errorDetail.diagnosticPayloads') }}</h3>
+      <div class="min-w-0 space-y-3">
+        <h3 class="text-sm font-semibold text-ink-strong">{{ t('admin.ops.errorDetail.diagnosticPayloads') }}</h3>
         <div v-if="!diagnosticPayloadSections.length" class="mt-4 text-sm text-ink-muted dark:text-ink-muted">{{ t('common.noData') }}</div>
         <div v-else class="mt-4 space-y-4">
           <div v-for="section in diagnosticPayloadSections" :key="section.key">
-            <div class="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted dark:text-ink-muted">{{ diagnosticPayloadLabel(section.key) }}</div>
-            <pre class="max-h-[520px] overflow-auto rounded-xl border border-line bg-white p-4 text-xs text-ink-strong dark:border-line dark:bg-surface dark:text-gray-100"><code>{{ prettyJSON(section.value) }}</code></pre>
+            <div class="mb-2 text-xs font-medium text-ink-muted dark:text-ink-muted">{{ diagnosticPayloadLabel(section.key) }}</div>
+            <pre tabindex="0" :aria-label="diagnosticPayloadLabel(section.key)" class="max-h-[520px] overflow-auto rounded-lg bg-surface-muted p-3 text-xs leading-5 text-ink-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"><code>{{ prettyJSON(section.value) }}</code></pre>
           </div>
         </div>
       </div>
 
       <!-- Upstream errors list (only for request errors) -->
-      <div v-if="showUpstreamList" class="rounded-xl bg-surface-muted p-6 dark:bg-canvas">
+      <div v-if="showUpstreamList" class="min-w-0 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-black uppercase tracking-wider text-ink-strong dark:text-white">{{ t('admin.ops.errorDetails.upstreamErrors') }}</h3>
+          <h3 class="text-sm font-semibold text-ink-strong">{{ t('admin.ops.errorDetails.upstreamErrors') }}</h3>
           <div class="text-xs text-ink-muted dark:text-ink-muted" v-if="correlatedUpstreamLoading">{{ t('common.loading') }}</div>
         </div>
 
@@ -156,7 +156,7 @@
           <div
             v-for="(ev, idx) in correlatedUpstreamErrors"
             :key="ev.id"
-            class="rounded-xl border border-line bg-white p-4 dark:border-line dark:bg-surface"
+            class="min-w-0 border-t border-line pt-4"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="text-xs font-black text-ink-strong dark:text-white">
@@ -169,7 +169,8 @@
                 </div>
                 <button
                   type="button"
-                  class="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[10px] font-bold text-primary-700 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-60 dark:text-primary-200 dark:hover:bg-dark-700"
+                  class="btn btn-ghost btn-sm"
+                  :aria-expanded="expandedUpstreamDetailIds.has(ev.id)"
                   :disabled="!getUpstreamResponsePreview(ev)"
                   :title="getUpstreamResponsePreview(ev) ? '' : t('common.noData')"
                   @click="toggleUpstreamDetail(ev.id)"
@@ -190,7 +191,7 @@
               </div>
             </div>
 
-            <div class="mt-3 grid grid-cols-1 gap-2 text-xs text-ink dark:text-ink-muted sm:grid-cols-2">
+            <div class="mt-3 grid grid-cols-1 gap-2 break-all text-xs text-ink sm:grid-cols-2">
               <div>
                 <span class="text-ink-muted">{{ t('admin.ops.errorDetail.upstreamEvent.status') }}:</span>
                 <span class="ml-1 font-mono">{{ ev.status_code ?? '—' }}</span>
@@ -205,7 +206,9 @@
 
             <pre
               v-if="expandedUpstreamDetailIds.has(ev.id)"
-              class="mt-3 max-h-[240px] overflow-auto rounded-xl border border-line bg-surface-muted p-3 text-xs text-ink-strong dark:border-line dark:bg-canvas dark:text-gray-100"
+              tabindex="0"
+              :aria-label="t('admin.ops.errorDetail.responsePreview.expand')"
+              class="mt-3 max-h-[240px] overflow-auto rounded-lg bg-surface-muted p-3 text-xs leading-5 text-ink-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
             ><code>{{ prettyJSON(getUpstreamResponsePreview(ev)) }}</code></pre>
           </div>
         </div>

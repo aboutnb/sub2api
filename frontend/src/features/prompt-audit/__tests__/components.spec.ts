@@ -26,6 +26,23 @@ const endpoint = (): PromptAuditEndpointDraft => ({
 describe('Prompt Audit components', () => {
   beforeEach(() => vi.restoreAllMocks())
 
+  it('toggles only the selected endpoint without changing its credentials or the parent draft', async () => {
+    const first = endpoint()
+    const second = { ...endpoint(), id: 'guard-2', name: 'Guard Two', enabled: false }
+    const wrapper = mount(EndpointPool, {
+      props: { endpoints: [first, second], probeResults: {}, probingIds: [] },
+      global: { stubs: { BaseDialog: DialogStub } },
+    })
+    await wrapper.get('[data-test="endpoint-guard-1"] [role="switch"]').trigger('click')
+    const updated = wrapper.emitted('update:endpoints')?.[0]?.[0] as PromptAuditEndpointDraft[]
+    expect(updated).toEqual([{ ...first, enabled: false }, second])
+    expect(first.enabled).toBe(true)
+    expect(wrapper.emitted('probe')).toBeUndefined()
+    await wrapper.setProps({ endpoints: updated })
+    expect(wrapper.get('[data-test="endpoint-guard-1"] [role="switch"]').attributes('aria-checked')).toBe('false')
+    wrapper.unmount()
+  })
+
   it('edits a saved endpoint with blank-secret keep, explicit clear, replacement, and probe actions', async () => {
     const wrapper = mount(EndpointPool, {
       props: { endpoints: [endpoint()], probeResults: {}, probingIds: [] },

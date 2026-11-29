@@ -1,0 +1,22 @@
+export default {
+  qqCommunity: {
+    groupOpenIDHint: '请填写 QQ 机器人事件回调中的 group_openid，不是 QQ 群号码。每行一个；需要先配置公网回调并取得目标群标识。',
+    botConsole: 'QQ 机器人管理',
+    notify: '发送结算群通知', notified: '通知已送达', notifyFailed: '未确认送达，请核对群消息和机器人权限后重试。',
+    ranking: '群活跃排行榜', period: '统计日期（UTC）', previewRanking: '预览名单', totalReward: '奖励总额', settle: '按预览名单发奖', settled: '已结算',
+    history: '近期回调与发奖记录', emptyHistory: '暂无群活动记录。',
+    requestCode: '获取绑定码', confirmBinding: '确认群身份', bindInstruction: '在白名单群发送以下命令，再返回确认。', bound: '群身份已绑定', bindingFailed: '绑定失败，请核对群消息和验证码有效期。',
+    groupCommand: '群内转账可发送「转账 收款人站内ID 金额」，再在这里核对。', reviewPending: '查看待确认转账', noPending: '没有待确认的转账',
+    activityMessages: '每日发言目标（0 为关闭）', activityAmount: '每日发言达标奖励', rewardAmountHint: '范围 0–1000，最多 8 位小数；启用奖励时必须大于 0。',
+    title: 'QQ 群运营', subtitle: '管理已验证的 QQ 群接入与签到奖励。', refresh: '刷新',
+    application: '机器人应用', appId: 'App ID', appSecret: 'App Secret', secretReplace: '已配置，留空保留原密钥；输入新密钥以替换',
+    allowedGroups: '群白名单', groupPlaceholder: '每行一个群 ID，也可用逗号分隔', enabled: '启用 QQ 群事件接入',
+    saveApplication: '保存应用配置', checkin: '群签到奖励', checkinHint: '奖励仅发给已绑定且状态正常的站点账号；同一群成员每天最多领取一次。',
+    group: '目标群', selectGroup: '选择白名单群', checkinEnabled: '开启签到奖励', reward: '每日奖励额度', saveGroup: '保存群设置',
+    saved: '配置已保存', loadFailed: '读取 QQ 群配置失败', saveFailed: '保存失败，请检查群白名单、密钥和奖励金额。',
+    transferTitle: 'QQ 群成员转账', transferHint: '仅已绑定白名单 QQ 群身份的账号可发起；确认前不会扣款，转账请求 10 分钟后失效。',
+    recipient: '收款账号邮箱', amount: '转账额度', createTransfer: '核对转账', confirmTransfer: '请核对收款账号与金额', fee: '手续费', netAmount: '到账额度', expiresAt: '确认截止：',
+    confirmAndSend: '确认并转账', cancelTransfer: '取消', transferComplete: '转账完成', newTransfer: '发起新转账',
+    transferCreateFailed: '无法发起转账，请检查群绑定、收款账号和额度。', transferExpired: '转账请求已过期，请重新发起。', transferConfirmFailed: '确认失败，可能是余额不足、请求过期或账号状态变化。',
+  },
+}

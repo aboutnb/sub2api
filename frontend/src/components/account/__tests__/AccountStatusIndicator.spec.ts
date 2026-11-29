@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import AccountStatusIndicator from '../AccountStatusIndicator.vue'
 import type { Account } from '@/types'
+
+enableAutoUnmount(afterEach)
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
@@ -51,6 +53,28 @@ function makeAccount(overrides: Partial<Account>): Account {
 }
 
 describe('AccountStatusIndicator', () => {
+  it.each([
+    [{ status: 'error', error_message: 'Upstream unavailable' }, 'Upstream unavailable'],
+    [{ rate_limit_reset_at: '2099-07-28T00:00:00Z' }, 'admin.accounts.status.rateLimitedUntil'],
+    [{ overload_until: '2099-07-28T00:00:00Z' }, 'admin.accounts.status.overloadedUntil'],
+  ] as const)('opens status detail with keyboard and dismisses it with Escape', async (overrides, label) => {
+    const wrapper = mount(AccountStatusIndicator, {
+      attachTo: document.body,
+      props: { account: makeAccount(overrides) },
+    })
+    const trigger = wrapper.get(`[role="button"][aria-label="${label}"]`)
+    ;(trigger.element as HTMLElement).focus()
+    await trigger.trigger('keydown', { key: 'Enter' })
+    const tooltip = document.getElementById(trigger.attributes('aria-describedby'))!
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(tooltip.textContent).toContain(label)
+    expect(wrapper.element.contains(tooltip)).toBe(false)
+    await trigger.trigger('keydown', { key: 'Escape' })
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(tooltip.style.display).toBe('none')
+    expect(document.activeElement).toBe(trigger.element)
+  })
+
   it('Claude 5 系列模型限流时显示 Opus 和 Sonnet 的短别名', () => {
     const wrapper = mount(AccountStatusIndicator, {
       props: {

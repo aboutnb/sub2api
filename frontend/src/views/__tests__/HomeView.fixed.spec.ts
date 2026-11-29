@@ -51,13 +51,13 @@ describe('HomeView fixed homepage', () => {
     expect(wrapper.html()).toContain('&amp;\'')
   })
 
-  it('uses the theme-managed bundled logo when no custom logo is configured', async () => {
+  it('uses the official bundled logo in both themes when no custom logo is configured', async () => {
     const wrapper = mountHome()
-    expect(wrapper.get('.av-brand-mark').attributes('src')).toBe('/flowai-logo-mark-light.svg')
+    expect(wrapper.get('.av-brand-mark').attributes('src')).toBe('/logo.svg')
 
     document.documentElement.classList.add('dark')
     await vi.waitFor(() => {
-      expect(wrapper.get('.av-brand-mark').attributes('src')).toBe('/flowai-logo-mark-dark.svg')
+      expect(wrapper.get('.av-brand-mark').attributes('src')).toBe('/logo.svg')
     })
   })
 

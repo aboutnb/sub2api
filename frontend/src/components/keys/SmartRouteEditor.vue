@@ -5,12 +5,12 @@
     </p>
     <div v-if="!modelValue.managed">
       <label id="smart-route-mode-label" class="input-label">{{ t('smartRouting.mode') }}</label>
-      <div class="grid grid-cols-2 rounded-lg bg-surface-muted p-1 dark:bg-surface-muted" role="radiogroup">
+      <div class="grid grid-cols-2 gap-1" role="radiogroup" aria-labelledby="smart-route-mode-label">
         <button
           type="button"
           role="radio"
           :aria-checked="modelValue.mode === 'single'"
-          :class="modeButtonClass(modelValue.mode === 'single')"
+          class="btn btn-ghost"
           @click="setMode('single')"
         >
           {{ t('smartRouting.single') }}
@@ -20,7 +20,7 @@
           role="radio"
           :aria-checked="modelValue.mode === 'smart'"
           :disabled="!enabled"
-          :class="modeButtonClass(modelValue.mode === 'smart')"
+          class="btn btn-ghost"
           @click="setMode('smart')"
         >
           <Icon name="sparkles" size="sm" />
@@ -84,13 +84,12 @@
             v-for="strategy in strategies"
             :key="strategy.value"
             type="button"
-            :class="strategyClass(strategy.value)"
+            class="btn btn-ghost items-start text-left"
+            :class="{ 'sm:col-span-2': strategy.value === 'custom' }"
             :aria-pressed="modelValue.strategy === strategy.value"
             @click="setStrategy(strategy.value)"
           >
-            <span :class="['mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md', strategy.tone]">
-              <Icon :name="strategy.icon" size="sm" />
-            </span>
+            <Icon :name="strategy.icon" size="sm" class="text-primary-600" />
             <span class="min-w-0 text-left">
               <span class="block text-sm font-semibold text-ink-strong dark:text-white">{{ t(strategy.label) }}</span>
               <span class="mt-0.5 block text-xs leading-5 text-ink-muted dark:text-ink-muted">{{ t(strategy.hint) }}</span>
@@ -181,24 +180,17 @@
         </div>
       </div>
 
-      <div class="rounded-lg border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-800 dark:bg-emerald-950/20">
+      <div class="border-t border-line pt-4">
         <div class="flex items-start justify-between gap-4">
           <div>
             <h3 class="text-sm font-semibold text-ink-strong dark:text-white">{{ t('smartRouting.rateGuard') }}</h3>
             <p class="mt-1 text-xs leading-5 text-ink-muted dark:text-ink-muted">{{ t('smartRouting.rateGuardHint') }}</p>
           </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="modelValue.rate_guard.enabled"
-            :class="[
-              'relative mt-0.5 inline-flex h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              modelValue.rate_guard.enabled ? 'bg-emerald-600' : 'bg-line-strong dark:bg-line-strong'
-            ]"
-            @click="setGuardEnabled(!modelValue.rate_guard.enabled)"
-          >
-            <span :class="['mt-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform', modelValue.rate_guard.enabled ? 'translate-x-5' : 'translate-x-0.5']" />
-          </button>
+          <Toggle
+            :model-value="modelValue.rate_guard.enabled"
+            :aria-label="t('smartRouting.rateGuard')"
+            @update:model-value="setGuardEnabled"
+          />
         </div>
         <div v-if="modelValue.rate_guard.enabled" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label>
@@ -228,7 +220,7 @@
         </div>
       </div>
 
-      <div class="flex items-start gap-2 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs leading-5 text-cyan-900 dark:border-cyan-900 dark:bg-cyan-950/25 dark:text-cyan-200">
+      <div class="flex items-start gap-2 py-2 text-xs leading-5 text-ink-muted">
         <Icon name="clock" size="sm" class="mt-0.5 shrink-0" />
         <span>{{ t('smartRouting.snapshotHint') }}</span>
       </div>
@@ -242,6 +234,7 @@ import { useI18n } from 'vue-i18n'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 import Select from '@/components/common/Select.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { smartRoutePresetWeights } from '@/composables/useSmartRouteForm'
 import type { Group, SelectOption } from '@/types'
@@ -264,12 +257,12 @@ type IconName = InstanceType<typeof Icon>['$props']['name']
 type WeightKey = keyof SmartRouteWeights
 type GroupSelectOption = SelectOption & { group: Group; userRate: number | null }
 
-const strategies: Array<{ value: SmartRouteStrategy; label: string; hint: string; icon: IconName; tone: string }> = [
-  { value: 'auto', label: 'smartRouting.auto', hint: 'smartRouting.autoHint', icon: 'sparkles', tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
-  { value: 'price', label: 'smartRouting.price', hint: 'smartRouting.priceHint', icon: 'dollar', tone: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300' },
-  { value: 'speed', label: 'smartRouting.speed', hint: 'smartRouting.speedHint', icon: 'bolt', tone: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' },
-  { value: 'success', label: 'smartRouting.success', hint: 'smartRouting.successHint', icon: 'shield', tone: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' },
-  { value: 'custom', label: 'smartRouting.custom', hint: 'smartRouting.customHint', icon: 'chart', tone: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300' }
+const strategies: Array<{ value: SmartRouteStrategy; label: string; hint: string; icon: IconName }> = [
+  { value: 'auto', label: 'smartRouting.auto', hint: 'smartRouting.autoHint', icon: 'sparkles' },
+  { value: 'price', label: 'smartRouting.price', hint: 'smartRouting.priceHint', icon: 'dollar' },
+  { value: 'speed', label: 'smartRouting.speed', hint: 'smartRouting.speedHint', icon: 'bolt' },
+  { value: 'success', label: 'smartRouting.success', hint: 'smartRouting.successHint', icon: 'shield' },
+  { value: 'custom', label: 'smartRouting.custom', hint: 'smartRouting.customHint', icon: 'chart' }
 ]
 
 const weightFields: Array<{ key: WeightKey; label: string }> = [
@@ -326,25 +319,12 @@ const isDisabled = (group: Group) => {
   return Boolean(disabledReason(group)) || props.modelValue.candidate_group_ids.length >= 20
 }
 
-const modeButtonClass = (active: boolean) => [
-  'tab disabled:cursor-not-allowed disabled:opacity-45',
-  active ? 'tab-active' : ''
-]
-
-const strategyClass = (strategy: SmartRouteStrategy) => [
-  'flex min-h-[76px] items-start gap-3 rounded-lg border p-3 text-left transition-colors',
-  props.modelValue.strategy === strategy
-    ? 'border-brand/40 bg-brand-soft'
-    : 'border-line bg-white hover:border-line-strong dark:border-line-strong dark:bg-surface dark:hover:border-line-strong',
-  strategy === 'custom' ? 'sm:col-span-2' : ''
-]
-
 const candidateClass = (group: Group) => [
-  'flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 transition-colors',
+  'flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 transition-colors',
   isSelected(group.id)
-    ? 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/20'
-    : 'border-line bg-white dark:border-line-strong dark:bg-surface',
-  isDisabled(group) ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:border-line-strong dark:hover:border-line-strong'
+    ? 'bg-brand-soft'
+    : 'bg-transparent',
+  isDisabled(group) ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:bg-surface-muted'
 ]
 
 const setMode = (mode: SmartRouteMode) => {

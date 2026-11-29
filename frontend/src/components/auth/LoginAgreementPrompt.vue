@@ -37,9 +37,9 @@
 
   <div
     v-else-if="!accepted && documents.length > 0"
-    class="rounded-lg border border-primary-100 bg-primary-50/70 p-3 text-sm text-primary-900 dark:border-primary-500/20 dark:bg-primary-500/10 dark:text-primary-100"
+    class="py-3 text-sm text-ink"
   >
-    <div class="flex items-start gap-3">
+    <div class="flex flex-wrap items-start gap-3">
       <Icon name="shield" size="sm" class="mt-0.5 flex-shrink-0 text-primary-600 dark:text-primary-300" />
       <div class="min-w-0 flex-1">
         <p class="font-medium">{{ t('legal.loginAgreementPrompt.noticeTitle') }}</p>
@@ -49,7 +49,7 @@
       </div>
       <button
         type="button"
-        class="flex-shrink-0 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-primary-700"
+        class="btn btn-secondary btn-sm shrink-0"
         @click="emit('open')"
       >
         {{ t('legal.loginAgreementPrompt.viewTerms') }}
@@ -61,7 +61,7 @@
     <Transition name="agreement-fade">
       <div
         v-if="dialogVisible"
-        class="fixed inset-0 z-[140] flex items-center justify-center overflow-y-auto bg-gray-950/60 p-4 backdrop-blur-sm"
+        class="fixed inset-0 z-[140] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
         :style="agreementDialog.zIndexStyle.value"
         :aria-labelledby="dialogTitleId"
         :aria-describedby="dialogDescriptionId"
@@ -72,23 +72,23 @@
       >
         <div
           ref="agreementDialogRef"
-          class="w-full max-w-[600px] overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/10 dark:bg-canvas dark:ring-white/10"
+          class="flex max-h-[calc(100dvh-2rem)] w-full max-w-[600px] flex-col overflow-hidden rounded-xl border border-line bg-surface"
           tabindex="-1"
           @click.stop
         >
-          <div class="border-b border-line bg-white px-6 py-6 dark:border-line dark:bg-canvas">
+          <div class="shrink-0 px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
             <div class="flex items-start gap-4">
-              <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center text-primary-600 dark:text-primary-300">
                 <Icon name="shield" size="md" />
               </span>
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h2 :id="dialogTitleId" class="text-xl font-bold tracking-normal text-gray-950 dark:text-white">
+                  <h2 :id="dialogTitleId" class="text-lg font-semibold text-ink-strong">
                     {{ t('legal.loginAgreementPrompt.dialogTitle') }}
                   </h2>
                   <span
                     v-if="updatedAt"
-                    class="rounded-full bg-surface-muted px-2.5 py-1 text-xs font-medium text-ink dark:bg-surface dark:text-ink"
+                    class="text-xs text-ink-muted"
                   >
                     {{ updatedAt }}
                   </span>
@@ -104,44 +104,44 @@
             </div>
           </div>
 
-          <div class="max-h-[58vh] overflow-y-auto px-6 py-5">
+          <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2 sm:px-6">
             <div class="mb-3 flex items-center justify-between gap-3">
               <p class="text-sm font-semibold text-ink-strong dark:text-white">{{ t('legal.loginAgreementPrompt.relatedDocuments') }}</p>
             </div>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="divide-y divide-line">
               <RouterLink
                 v-for="(doc, index) in documents"
                 :key="doc.id || doc.title"
                 :to="documentRoute(doc)"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="group flex min-h-[72px] w-full items-center gap-3 rounded-xl border border-line bg-surface-muted/70 px-4 py-3 text-left transition hover:-translate-y-0.5 hover:border-primary-200 hover:bg-white hover:shadow-sm dark:border-line dark:bg-surface/70 dark:hover:border-primary-500/30 dark:hover:bg-dark-800"
+                class="group flex min-h-14 w-full items-center gap-3 px-2 py-3 text-left transition-colors hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 focus-visible:-outline-offset-2"
               >
-                <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-white text-ink ring-1 ring-line transition group-hover:bg-primary-50 group-hover:text-primary-700 group-hover:ring-primary-100 dark:bg-canvas dark:text-ink-strong dark:ring-line dark:group-hover:bg-primary-500/10 dark:group-hover:text-primary-200 dark:group-hover:ring-primary-500/20">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center text-ink-muted group-hover:text-primary-600">
                   <Icon :name="documentIcon(index, doc.title)" size="sm" />
                 </span>
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-sm font-semibold text-gray-950 dark:text-white">{{ doc.title }}</span>
+                  <span class="block break-words text-sm font-medium text-ink-strong [overflow-wrap:anywhere]">{{ doc.title }}</span>
                 </span>
-                <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-ink-muted transition group-hover:bg-primary-50 group-hover:text-primary-600 dark:group-hover:bg-primary-500/10 dark:group-hover:text-primary-300">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center text-ink-muted group-hover:text-primary-600">
                   <Icon name="externalLink" size="sm" />
                 </span>
               </RouterLink>
             </div>
           </div>
 
-          <div class="border-t border-line bg-surface-muted/80 px-6 py-4 dark:border-line dark:bg-canvas/60">
+          <div class="shrink-0 px-5 py-4 sm:px-6">
             <div class="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                class="rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-ink transition hover:bg-surface-muted dark:border-line dark:bg-surface dark:text-ink-strong dark:hover:bg-dark-700"
+                class="btn btn-secondary"
                 @click="emit('reject')"
               >
                 {{ t('legal.loginAgreementPrompt.reject') }}
               </button>
               <button
                 type="button"
-                class="rounded-xl bg-primary-600 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-primary-600/20 transition hover:bg-primary-700"
+                class="btn btn-primary"
                 @click="emit('accept')"
               >
                 {{ t('legal.loginAgreementPrompt.accept') }}

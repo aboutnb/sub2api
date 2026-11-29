@@ -5,20 +5,20 @@
     width="normal"
     @close="handleClose"
   >
-    <div class="space-y-4">
+    <div class="account-test-workspace min-w-0 space-y-4">
       <!-- Account Info Card -->
       <div
         v-if="account"
-        class="flex items-center justify-between rounded-xl border-2 border-line-strong bg-surface-muted p-3 shadow-card dark:border-line-strong dark:bg-surface-muted"
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4"
       >
-        <div class="flex items-center gap-3">
+        <div class="flex min-w-0 flex-1 basis-48 items-center gap-3">
           <div
-            class="flex h-10 w-10 items-center justify-center rounded-lg border-2 border-primary-800 bg-primary-600 shadow-pixel-sm dark:border-primary-300"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-50 dark:bg-primary-900/20"
           >
-            <Icon name="play" size="md" class="text-white" :stroke-width="2" />
+            <Icon name="play" size="md" class="text-primary-600 dark:text-primary-400" :stroke-width="2" />
           </div>
-          <div>
-            <div class="font-semibold text-ink-strong dark:text-gray-100">{{ account.name }}</div>
+          <div class="min-w-0">
+            <div class="break-all font-semibold text-ink-strong dark:text-gray-100">{{ account.name }}</div>
             <div class="flex items-center gap-1.5 text-xs text-ink-muted dark:text-ink-muted">
               <span
                 class="rounded bg-line px-1.5 py-0.5 text-[10px] font-medium uppercase dark:bg-dark-500"
@@ -48,6 +48,7 @@
         </label>
         <Select
           v-model="grokTestMode"
+          :aria-label="t('admin.accounts.grok.testMode')"
           :options="grokTestModeOptions"
           :disabled="status === 'connecting'"
         />
@@ -62,6 +63,7 @@
         </label>
         <Select
           v-model="selectedModelId"
+          :aria-label="t('admin.accounts.selectTestModel')"
           :options="modelOptionsForMode"
           :disabled="loadingModels || status === 'connecting'"
           value-key="id"
@@ -76,6 +78,7 @@
         </label>
         <Select
           v-model="testMode"
+          :aria-label="t('admin.accounts.openai.testMode')"
           :options="openAITestModeOptions"
           :disabled="status === 'connecting'"
         />
@@ -129,7 +132,7 @@
           />
         </div>
         <p class="text-xs text-ink-muted dark:text-ink-muted">{{ imageUploadHint }}</p>
-        <div v-if="uploadImagePreview" class="overflow-hidden rounded-lg border border-line dark:border-line-strong">
+        <div v-if="uploadImagePreview" class="overflow-hidden rounded-lg">
           <img
             :src="uploadImagePreview"
             :alt="t('admin.accounts.grok.uploadPreviewAlt')"
@@ -171,10 +174,20 @@
       </div>
 
       <!-- Terminal Output -->
-      <div class="group relative">
+      <div class="space-y-2 border-t border-line pt-3">
+        <div v-if="outputLines.length > 0" class="flex justify-end">
+          <button
+            type="button"
+            @click="copyOutput"
+            class="btn btn-ghost btn-sm gap-2"
+          >
+            <Icon name="copy" size="sm" :stroke-width="2" />
+            {{ t('admin.accounts.copyOutput') }}
+          </button>
+        </div>
         <div
           ref="terminalRef"
-          class="max-h-[240px] min-h-[120px] overflow-y-auto rounded-xl border border-ink-strong bg-gray-900 p-4 font-mono text-sm dark:border-ink-strong dark:bg-black"
+          class="max-h-[240px] min-h-[96px] overflow-y-auto whitespace-pre-wrap break-all rounded-lg bg-gray-900 p-4 font-mono text-xs leading-5 dark:bg-black"
         >
           <!-- Status Line -->
           <div v-if="status === 'idle'" class="flex items-center gap-2 text-ink-muted">
@@ -213,15 +226,6 @@
           </div>
         </div>
 
-        <!-- Copy Button -->
-        <button
-          v-if="outputLines.length > 0"
-          @click="copyOutput"
-          class="absolute right-2 top-2 rounded-lg bg-gray-800/80 p-1.5 text-ink-muted opacity-0 transition-all hover:bg-gray-700 hover:text-white group-hover:opacity-100"
-          :title="t('admin.accounts.copyOutput')"
-        >
-          <Icon name="link" size="sm" :stroke-width="2" />
-        </button>
       </div>
 
       <div v-if="generatedImages.length > 0" class="space-y-2">
@@ -229,10 +233,12 @@
           {{ t('admin.accounts.imagePreview') }}
         </div>
         <div class="flex flex-wrap justify-center gap-3">
-          <div
+          <button
             v-for="(image, index) in generatedImages"
             :key="`${image.url}-${index}`"
-            class="group/img relative cursor-pointer overflow-hidden rounded-xl border border-line bg-white shadow-sm transition hover:border-primary-300 hover:shadow-md dark:border-line-strong dark:bg-surface-muted"
+            type="button"
+            :aria-label="t('admin.accounts.imagePreviewAlt', { index: index + 1 })"
+            class="group/img relative min-w-0 max-w-full overflow-hidden rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
             @click="previewImageUrl = image.url"
           >
             <img
@@ -241,12 +247,12 @@
               class="max-h-[360px] w-full object-contain"
             />
             <div class="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover/img:bg-black/20">
-              <Icon name="eye" size="lg" class="text-white opacity-0 drop-shadow-lg transition-opacity group-hover/img:opacity-100" :stroke-width="2" />
+              <Icon name="eye" size="lg" class="text-white opacity-0 drop-shadow-lg transition-opacity group-hover/img:opacity-100 group-focus-visible/img:opacity-100" :stroke-width="2" />
             </div>
-            <div class="border-t border-line px-3 py-1.5 text-xs text-ink-muted dark:border-line-strong dark:text-ink-muted">
+            <div class="py-1.5 text-xs text-ink-muted">
               {{ image.mimeType || 'image/*' }}
             </div>
-          </div>
+          </button>
         </div>
       </div>
 
@@ -257,7 +263,7 @@
         <div
           v-for="(audio, index) in generatedAudios"
           :key="`audio-${index}`"
-          class="rounded-xl border border-line bg-white p-3 dark:border-line-strong dark:bg-surface-muted"
+          class="space-y-2 border-b border-line py-3 last:border-b-0"
         >
           <audio :src="audio.url" controls class="w-full" :type="audio.mimeType" />
           <div class="mt-1 text-xs text-ink-muted dark:text-ink-muted">{{ audio.mimeType || 'audio/*' }}</div>
@@ -271,10 +277,10 @@
         <div
           v-for="(video, index) in generatedVideos"
           :key="`video-${index}`"
-          class="overflow-hidden rounded-xl border border-line bg-black dark:border-line-strong"
+          class="overflow-hidden rounded-lg"
         >
-          <video :src="video.url" controls class="max-h-[360px] w-full" :type="video.mimeType" />
-          <div class="border-t border-line bg-white px-3 py-1.5 text-xs text-ink-muted dark:border-line-strong dark:bg-surface-muted dark:text-ink-muted">
+          <video :src="video.url" controls class="max-h-[360px] w-full bg-black" :type="video.mimeType" />
+          <div class="py-1.5 text-xs text-ink-muted">
             {{ video.mimeType || 'video/*' }}
           </div>
         </div>
@@ -289,7 +295,9 @@
             @click.self="previewImageUrl = ''"
           >
             <button
-              class="absolute right-4 top-4 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
+              type="button"
+              :aria-label="t('common.close')"
+              class="btn btn-icon btn-overlay absolute right-4 top-4"
               @click="previewImageUrl = ''"
             >
               <Icon name="x" size="lg" :stroke-width="2" />
@@ -304,7 +312,7 @@
       </Teleport>
 
       <!-- Test Info -->
-      <div class="flex items-center justify-between px-1 text-xs text-ink-muted dark:text-ink-muted">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-ink-muted">
         <div class="flex items-center gap-3">
           <span class="flex items-center gap-1">
             <Icon name="grid" size="sm" :stroke-width="2" />
@@ -319,26 +327,17 @@
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
+      <div class="flex flex-wrap justify-end gap-3">
         <button
           @click="handleClose"
-          class="rounded-lg bg-surface-muted px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-line dark:bg-line-strong dark:text-ink-muted dark:hover:bg-dark-500"
+          class="btn btn-secondary"
         >
           {{ t('common.close') }}
         </button>
         <button
           @click="startTest"
           :disabled="!canStartTest"
-          :class="[
-            'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-            !canStartTest
-              ? 'cursor-not-allowed bg-primary-400 text-white'
-              : status === 'success'
-                ? 'bg-green-500 text-white hover:bg-green-600'
-                : status === 'error'
-                  ? 'bg-orange-500 text-white hover:bg-orange-600'
-                  : 'bg-primary-500 text-white hover:bg-primary-600'
-          ]"
+          class="btn btn-primary gap-2"
         >
           <Icon
             v-if="status === 'connecting'"

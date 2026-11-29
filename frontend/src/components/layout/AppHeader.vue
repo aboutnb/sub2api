@@ -1,12 +1,21 @@
 <template>
-  <header class="app-header glass sticky top-0 z-30 border-b-2 border-line dark:border-line">
+  <header ref="headerRef" class="app-header glass sticky top-0 z-30 border-b-2 border-line dark:border-line">
     <div class="app-header-inner flex h-16 items-center justify-between gap-2 px-2 sm:px-4 md:px-6">
+      <div class="rose-header-brand">
+        <button type="button" class="btn btn-ghost btn-icon lg:hidden" :aria-label="t('common.toggleMenu')" :aria-expanded="mobileOpen" aria-controls="app-sidebar" @click="toggleMobileSidebar">
+          <Icon name="menu" size="md" />
+        </button>
+      <router-link :to="route.path.startsWith('/admin') ? '/admin/dashboard' : '/dashboard'" class="flex min-w-0 items-center gap-2" :aria-label="appStore.siteName">
+        <img :src="resolveBrandLogo(appStore.siteLogo)" alt="" class="rose-header-logo" />
+        <span class="rose-header-name">{{ appStore.siteName || 'Sub2API' }}</span>
+      </router-link>
+      </div>
       <!-- Left: Mobile Menu Toggle + Page Title -->
       <div class="app-header-leading flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
         <button
           type="button"
           @click="toggleMobileSidebar"
-          class="btn-ghost btn-icon lg:hidden"
+          class="btn btn-ghost btn-icon lg:hidden"
           :aria-label="t('common.toggleMenu')"
           :aria-expanded="mobileOpen"
           aria-controls="app-sidebar"
@@ -39,7 +48,10 @@
         :aria-label="t('common.actions')"
       >
         <!-- Announcement Bell -->
-        <AnnouncementBell v-if="user" />
+        <div class="header-navigation-links">
+        <router-link v-if="user && !appStore.backendModeEnabled" to="/dashboard" class="rose-top-link"><Icon name="home" size="md" />{{ t('nav.dashboard') }}</router-link>
+        <CheckinShortcut v-if="user && !authStore.isSimpleMode && checkinEnabled" />
+        <router-link v-if="user && !appStore.backendModeEnabled && !authStore.isSimpleMode" to="/lottery" class="rose-top-link"><Icon name="lotteryWheel" size="sm" />{{ t('nav.lotteryShort') }}</router-link>
 
         <router-link
           v-if="user"
@@ -76,20 +88,21 @@
           :aria-label="t('nav.tickets')"
           :title="t('nav.tickets')"
         >
-          <Icon name="chat" size="sm" aria-hidden="true" />
+          <Icon name="messages" size="md" aria-hidden="true" />
           <span class="whitespace-nowrap leading-tight">{{ t('nav.tickets') }}</span>
         </router-link>
 
         <!-- Subscription Progress (for users with active subscriptions) -->
+        </div>
         <SubscriptionProgressMini
           v-if="user && !authStore.isSimpleMode && userSubscriptionsEnabled && subscriptionFeatureEnabled"
+          class="header-subscriptions"
         />
 
         <!-- Daily check-in shortcut sits immediately before the balance amount. -->
-        <CheckinShortcut v-if="user && !authStore.isSimpleMode && checkinEnabled" />
 
         <!-- Language Switcher -->
-        <LocaleSwitcher />
+        <LocaleSwitcher class="header-locale" />
 
         <!-- Balance and recharge share one wallet-shaped control so the primary
              action row gains a direct top-up path without another full chip. -->
@@ -114,20 +127,7 @@
             aria-controls="header-balance-details"
             @click="toggleBalanceDetails"
           >
-            <svg
-              class="h-4 w-4 flex-shrink-0 text-primary-600 dark:text-primary-400"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="1.5"
-              aria-hidden="true"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"
-              />
-            </svg>
+            <Icon name="wallet" size="md" aria-hidden="true" />
             <span class="header-balance-value max-w-10 truncate text-sm font-semibold leading-tight tabular-nums text-primary-700 dark:text-primary-300 sm:max-w-20">
               {{ formatHeaderMoney(availableBalance) }}
             </span>
@@ -136,7 +136,7 @@
           <div
             v-if="balanceDetailsOpen"
             id="header-balance-details"
-            class="absolute right-0 top-full z-50 mt-2 w-56 max-w-[calc(100vw-1rem)] rounded-xl border-2 border-line bg-white p-3 text-xs shadow-xl dark:border-line dark:bg-surface"
+            class="absolute right-0 top-full z-50 mt-1 w-56 max-w-[calc(100vw-1rem)] rounded-lg border border-line bg-surface p-3 text-xs"
             role="region"
             aria-labelledby="header-balance-trigger"
             @keydown.esc.stop.prevent="closeBalanceDetails(true)"
@@ -172,7 +172,14 @@
         </div>
       </div>
 
-      <!-- Secondary links may use More below the wide desktop breakpoint. -->
+      <AnnouncementBell v-if="user" class="header-announcements" />
+      <button type="button" class="header-theme-toggle btn btn-ghost btn-icon text-ink"
+        :aria-label="isDark ? t('nav.lightMode') : t('nav.darkMode')"
+        :title="isDark ? t('nav.lightMode') : t('nav.darkMode')" @click="toggleTheme">
+        <Icon :name="isDark ? 'sun' : 'moon'" size="md" />
+      </button>
+
+      <!-- Secondary links are also available in the sidebar. -->
       <div class="header-secondary-actions flex flex-shrink-0 items-center gap-1 sm:gap-3">
         <template v-if="isDesktopHeader">
 
@@ -204,7 +211,8 @@
       </div>
 
       <!-- User Dropdown -->
-      <div v-if="user" class="header-user-menu relative" ref="dropdownRef">
+      <div v-if="user" class="header-user-menu relative" ref="dropdownRef"
+        @pointerenter="openUserMenuOnHover" @pointerleave="scheduleUserMenuClose" @focusout="handleUserMenuFocusout">
           <button
             id="app-user-menu-trigger"
             ref="userMenuButtonRef"
@@ -215,7 +223,7 @@
             :aria-expanded="dropdownOpen"
             aria-controls="app-user-menu"
           >
-            <div class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg border-2 border-primary-800 bg-primary-600 text-sm font-bold text-white shadow-pixel-sm dark:border-primary-300">
+            <div class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-brand-soft text-sm font-semibold text-primary-700 dark:text-primary-300">
               <img
                 v-if="avatarUrl"
                 :src="avatarUrl"
@@ -254,6 +262,10 @@
               </div>
 
               <div class="py-1">
+                <a v-if="docUrl && !route.path.startsWith('/admin')" :href="docUrl" target="_blank" rel="noopener noreferrer" class="dropdown-item min-h-11" @click="closeDropdown">
+                  <Icon name="book" size="sm" />
+                  {{ t('nav.docs') }}
+                </a>
                 <router-link to="/profile" @click="closeDropdown" class="dropdown-item min-h-11">
                   <Icon name="user" size="sm" />
                   {{ t('nav.profile') }}
@@ -333,69 +345,13 @@
           </transition>
         </div>
 
-        <!-- Mobile/tablet overflow: secondary header actions stay keyboard reachable without crowding. -->
-        <div
-          v-if="!isDesktopHeader && hasSecondaryActions"
-          ref="moreDropdownRef"
-          class="header-more-menu relative"
-          @focusout="handleMoreFocusout"
-        >
-          <button
-            id="app-more-menu-trigger"
-            ref="moreMenuButtonRef"
-            type="button"
-            class="btn btn-ghost btn-icon"
-            :aria-label="t('common.more')"
-            :aria-expanded="moreOpen"
-            aria-controls="app-more-menu"
-            @click="toggleMore"
-          >
-            <Icon name="more" size="md" />
-          </button>
-
-          <transition name="dropdown">
-            <div
-              v-if="moreOpen"
-              id="app-more-menu"
-              ref="moreMenuRef"
-              class="dropdown right-0 mt-2 w-72 max-w-[calc(100vw-1rem)] space-y-1 p-2"
-              role="group"
-              aria-labelledby="app-more-menu-trigger"
-              @keydown="handleMoreKeydown"
-            >
-              <a
-                v-if="docUrl"
-                :href="docUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="dropdown-item min-h-11"
-                @click="closeMore"
-              >
-                <Icon name="book" size="sm" />
-                <span>{{ t('nav.docs') }}</span>
-                <Icon name="externalLink" size="xs" class="ml-auto" aria-hidden="true" />
-              </a>
-
-              <router-link
-                v-if="user && modelPlazaEnabled"
-                :to="{ path: '/model-plaza', query: { embedded: '1' } }"
-                class="dropdown-item min-h-11"
-                @click="closeMore"
-              >
-                <Icon name="grid" size="sm" />
-                {{ t('nav.modelPlaza') }}
-              </router-link>
-
-            </div>
-          </transition>
-        </div>
       </div>
     <SupportContact v-if="user && contactInfo" v-model:show="supportContactOpen" hide-trigger :contact-info="contactInfo" />
   </header>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore, useAuthStore, useOnboardingStore, usePaymentStore } from '@/stores'
@@ -407,6 +363,8 @@ import CheckinShortcut from '@/components/checkin/CheckinShortcut.vue'
 import SupportContact from './SupportContact.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeUrl } from '@/utils/url'
+import { resolveBrandLogo } from '@/utils/branding'
+import { useThemeMode } from '@/composables/useThemeMode'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveRouteMetaKeys } from '@/router/title'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
@@ -415,6 +373,7 @@ const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
 const appStore = useAppStore()
+const { isDark, toggleTheme } = useThemeMode()
 const authStore = useAuthStore()
 const adminSettingsStore = useAdminSettingsStore()
 const onboardingStore = useOnboardingStore()
@@ -424,19 +383,26 @@ const user = computed(() => authStore.user)
 const isHelpActive = computed(() => route.path === '/help' || route.path.startsWith('/help/'))
 const isTicketsActive = computed(() => route.path === '/tickets' || route.path.startsWith('/tickets/'))
 const supportContactOpen = ref(false)
+const headerRef = ref<HTMLElement | null>(null)
+let headerResizeObserver: ResizeObserver | undefined
+let headerShell: HTMLElement | null = null
+
+function syncHeaderHeight() {
+  const height = headerRef.value?.getBoundingClientRect().height
+  if (height && headerShell) {
+    headerShell.style.setProperty('--rose-header-height', `${height}px`)
+  }
+}
+
 const dropdownOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
 const userMenuButtonRef = ref<HTMLButtonElement | null>(null)
-const moreOpen = ref(false)
-const moreDropdownRef = ref<HTMLElement | null>(null)
-const moreMenuButtonRef = ref<HTMLButtonElement | null>(null)
-const moreMenuRef = ref<HTMLElement | null>(null)
 const walletRef = ref<HTMLElement | null>(null)
 const balanceButtonRef = ref<HTMLButtonElement | null>(null)
 const balanceDetailsOpen = ref(false)
 // The signed-in shell gains a sidebar at 1024px, so the fully expanded action
 // row waits until 1536px. At 1440px with the expanded sidebar there is only
-// 1176px of workspace, so tablet/standard-desktop layouts keep the More menu.
+// 1176px of workspace, so secondary links remain in the sidebar.
 const desktopHeaderQuery = '(min-width: 1536px)'
 const desktopHeaderMedia = typeof window === 'undefined' || typeof window.matchMedia !== 'function'
   ? null
@@ -449,9 +415,6 @@ const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.model
 const userSubscriptionsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.userSubscriptions))
 const checkinEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.checkin))
 const paymentEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.payment))
-const hasSecondaryActions = computed(() => Boolean(
-  docUrl.value || (user.value && modelPlazaEnabled.value),
-))
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
 const availableBalance = computed(() => Number(user.value?.balance || 0))
 const frozenBalance = computed(() => Number(user.value?.frozen_balance || 0))
@@ -539,12 +502,44 @@ function toggleMobileSidebar() {
   appStore.toggleMobileSidebar()
 }
 
-function toggleDropdown() {
-  moreOpen.value = false
+let userMenuCloseTimer: ReturnType<typeof setTimeout> | undefined
+function clearUserMenuCloseTimer() {
+  clearTimeout(userMenuCloseTimer)
+  userMenuCloseTimer = undefined
+}
+
+function openUserMenuOnHover(event: PointerEvent) {
+  if (event.pointerType !== 'mouse') return
+  clearUserMenuCloseTimer()
+  balanceDetailsOpen.value = false
+  dropdownOpen.value = true
+}
+
+function scheduleUserMenuClose(event: PointerEvent) {
+  if (event.pointerType !== 'mouse') return
+  clearUserMenuCloseTimer()
+  userMenuCloseTimer = setTimeout(() => {
+    if (!dropdownRef.value?.contains(document.activeElement)) closeDropdown()
+  }, 180)
+}
+
+function handleUserMenuFocusout(event: FocusEvent) {
+  if (dropdownRef.value?.contains(event.relatedTarget as Node | null)) return
+  if (!dropdownRef.value?.matches(':hover')) closeDropdown()
+}
+
+function toggleDropdown(event: MouseEvent) {
+  clearUserMenuCloseTimer()
+  // A mouse click after hover should keep the already visible menu open.
+  if (event.detail > 0 && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    dropdownOpen.value = true
+    return
+  }
   dropdownOpen.value = !dropdownOpen.value
 }
 
 function closeDropdown(restoreFocus: boolean | Event = false) {
+  clearUserMenuCloseTimer()
   dropdownOpen.value = false
   if (restoreFocus === true) {
     requestAnimationFrame(() => userMenuButtonRef.value?.focus())
@@ -558,38 +553,8 @@ function openSupportContact() {
   supportContactOpen.value = true
 }
 
-const OVERFLOW_FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',')
-
-function getMoreMenuItems() {
-  if (!moreMenuRef.value) return []
-  return Array.from(
-    moreMenuRef.value.querySelectorAll<HTMLElement>(OVERFLOW_FOCUSABLE_SELECTOR),
-  ).filter((element) => element.getAttribute('tabindex') !== '-1')
-}
-
-async function toggleMore() {
-  dropdownOpen.value = false
-  moreOpen.value = !moreOpen.value
-  if (moreOpen.value) {
-    await nextTick()
-    getMoreMenuItems()[0]?.focus()
-  }
-}
-
-function closeMore(restoreFocus: boolean | Event = false) {
-  moreOpen.value = false
-  if (restoreFocus === true) {
-    requestAnimationFrame(() => moreMenuButtonRef.value?.focus())
-  }
-}
-
 function toggleBalanceDetails() {
   dropdownOpen.value = false
-  moreOpen.value = false
   balanceDetailsOpen.value = !balanceDetailsOpen.value
 }
 
@@ -606,37 +571,8 @@ function handleWalletFocusout(event: FocusEvent) {
   balanceDetailsOpen.value = false
 }
 
-function handleMoreKeydown(event: KeyboardEvent) {
-  const items = getMoreMenuItems()
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    event.stopPropagation()
-    closeMore(true)
-    return
-  }
-  if (items.length === 0) return
-
-  const currentIndex = items.indexOf(document.activeElement as HTMLElement)
-  let nextIndex: number | null = null
-  if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1 + items.length) % items.length
-  if (event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + items.length) % items.length
-  if (event.key === 'Home') nextIndex = 0
-  if (event.key === 'End') nextIndex = items.length - 1
-  if (nextIndex === null) return
-
-  event.preventDefault()
-  items[nextIndex]?.focus()
-}
-
-function handleMoreFocusout(event: FocusEvent) {
-  const nextTarget = event.relatedTarget as Node | null
-  if (nextTarget && moreDropdownRef.value?.contains(nextTarget)) return
-  moreOpen.value = false
-}
-
 function handleDesktopHeaderChange(event: MediaQueryListEvent) {
   isDesktopHeader.value = event.matches
-  moreOpen.value = false
 }
 
 async function handleLogout() {
@@ -664,9 +600,6 @@ function handleClickOutside(event: MouseEvent) {
   if (dropdownRef.value && !dropdownRef.value.contains(event.target as Node)) {
     closeDropdown()
   }
-  if (moreDropdownRef.value && !moreDropdownRef.value.contains(event.target as Node)) {
-    closeMore()
-  }
   if (walletRef.value && !walletRef.value.contains(event.target as Node)) {
     closeBalanceDetails()
   }
@@ -677,10 +610,6 @@ function handleDocumentKeydown(event: KeyboardEvent) {
     event.preventDefault()
     closeDropdown(true)
   }
-  if (event.key === 'Escape' && moreOpen.value) {
-    event.preventDefault()
-    closeMore(true)
-  }
   if (event.key === 'Escape' && balanceDetailsOpen.value) {
     event.preventDefault()
     closeBalanceDetails(true)
@@ -688,6 +617,12 @@ function handleDocumentKeydown(event: KeyboardEvent) {
 }
 
 onMounted(() => {
+  headerShell = headerRef.value?.closest<HTMLElement>('.rose-shell') ?? null
+  syncHeaderHeight()
+  if (typeof ResizeObserver !== 'undefined' && headerRef.value) {
+    headerResizeObserver = new ResizeObserver(syncHeaderHeight)
+    headerResizeObserver.observe(headerRef.value)
+  }
   if (desktopHeaderMedia) {
     if (typeof desktopHeaderMedia.addEventListener === 'function') {
       desktopHeaderMedia.addEventListener('change', handleDesktopHeaderChange)
@@ -700,6 +635,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  headerResizeObserver?.disconnect()
+  headerShell?.style.removeProperty('--rose-header-height')
+  clearUserMenuCloseTimer()
   if (desktopHeaderMedia) {
     if (typeof desktopHeaderMedia.removeEventListener === 'function') {
       desktopHeaderMedia.removeEventListener('change', handleDesktopHeaderChange)
@@ -752,15 +690,15 @@ onBeforeUnmount(() => {
 
 /* At 1024px the desktop sidebar consumes 256px, leaving only 768px for the
    header. Keep the frequent actions on their own row through 1279px so long
-   labels, frozen balance, and the secondary More trigger never crowd title
+   labels and frozen balance never crowd title
    or account controls. */
 @media (max-width: 1279.98px) {
   .app-header-inner {
     display: grid;
     grid-template-areas:
-      'leading user more'
-      'primary primary primary';
-    grid-template-columns: minmax(0, 1fr) auto auto;
+      'leading user'
+      'primary primary';
+    grid-template-columns: minmax(0, 1fr) auto;
     height: auto;
     min-height: 4rem;
     padding-bottom: 0.5rem;
@@ -783,13 +721,10 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .header-user-menu {
+.header-user-menu {
     grid-area: user;
   }
 
-  .header-more-menu {
-    grid-area: more;
-  }
 }
 
 @media (max-width: 639.98px) {

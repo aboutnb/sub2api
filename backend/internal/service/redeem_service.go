@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -146,6 +147,15 @@ type RedeemService struct {
 	entClient            *dbent.Client
 	authCacheInvalidator APIKeyAuthCacheInvalidator
 	affiliateService     *AffiliateService
+	lotteryRecorder      interface {
+		RecordRechargeTx(context.Context, int64, string, string, float64) error
+	}
+}
+
+func (s *RedeemService) SetLotteryRechargeRecorder(recorder interface {
+	RecordRechargeTx(context.Context, int64, string, string, float64) error
+}) {
+	s.lotteryRecorder = recorder
 }
 
 // NewRedeemService 创建兑换码服务实例
@@ -484,6 +494,15 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 			}
 		} else if err := s.userRepo.UpdateBalance(txCtx, userID, amount); err != nil {
 			return nil, fmt.Errorf("update user balance: %w", err)
+		}
+		if amount > 0 && s.lotteryRecorder != nil {
+			source, sourceID := "redeem", strconv.FormatInt(int64(redeemCode.ID), 10)
+			if orderID, ok := ctx.Value(lotteryPaymentOrderIDContextKey{}).(int64); ok && orderID > 0 {
+				source, sourceID = "payment", strconv.FormatInt(orderID, 10)
+			}
+			if err := s.lotteryRecorder.RecordRechargeTx(txCtx, userID, source, sourceID, amount); err != nil {
+				return nil, fmt.Errorf("record lottery recharge: %w", err)
+			}
 		}
 		if amount > 0 && ctx.Value(paymentBonusBatchContextKey{}) == true {
 			if err := createPaymentBonusBatch(txCtx, tx.Client(), userID, redeemCode.Code); err != nil {

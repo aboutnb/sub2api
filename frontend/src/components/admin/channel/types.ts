@@ -139,12 +139,14 @@ export function validateTimePricing(value: TimePricingFormEntry, t: TranslateFn)
 
     const start = timeToSeconds(period.start_time, false)
     const end = timeToSeconds(period.end_time, true)
-    if (start >= end) return timePricingValidationMessage(t, 'range')
-
     if (!isValidTimePricingMultiplier(period.multiplier)) {
       return timePricingValidationMessage(t, 'multiplier')
     }
-    periods.push({ start, end })
+    if (start > end) {
+      periods.push({ start, end: 86400 }, { start: 0, end })
+    } else {
+      periods.push({ start, end })
+    }
   }
 
   const sorted = [...periods].sort((a, b) => a.start - b.start)
@@ -154,6 +156,15 @@ export function validateTimePricing(value: TimePricingFormEntry, t: TranslateFn)
     }
   }
   return null
+}
+
+// The two complementary windows use the existing wire format, so persistence,
+// billing and model-plaza display share the same schedule.
+export function peakValleyPeriods(start: string, end: string, peak: string, valley: string): TimePricingPeriodFormEntry[] {
+  return [
+    { start_time: start, end_time: end, multiplier: peak },
+    { start_time: end, end_time: start, multiplier: valley },
+  ]
 }
 
 export function formatTimezoneOffset(timezone: string, at = new Date()): string {

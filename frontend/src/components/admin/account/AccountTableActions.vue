@@ -1,12 +1,12 @@
 <template>
-  <div class="flex flex-wrap items-center gap-3">
+  <div class="flex min-w-0 flex-wrap items-center gap-2">
     <slot name="before"></slot>
-    <button @click="$emit('refresh')" :disabled="loading" class="btn btn-secondary">
+    <button type="button" @click="$emit('refresh')" :disabled="loading" class="btn btn-ghost btn-icon" :aria-label="t('common.refresh')" :title="t('common.refresh')">
       <Icon name="refresh" size="md" :class="[loading ? 'animate-spin' : '']" />
     </button>
     <slot name="after"></slot>
     <slot name="beforeCreate"></slot>
-    <button @click="$emit('create')" class="btn btn-primary">{{ t('admin.accounts.createAccount') }}</button>
+    <button type="button" @click="$emit('create')" class="btn btn-primary"><Icon name="plus" size="sm" />{{ t('admin.accounts.createAccount') }}</button>
     <slot name="afterCreate"></slot>
   </div>
 </template>

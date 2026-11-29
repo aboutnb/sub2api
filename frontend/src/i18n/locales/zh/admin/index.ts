@@ -1,4 +1,8 @@
 import overview from './overview'
+import harvestFlow from './harvestFlow'
+import safetyPromptAudit from './safetyPromptAudit'
+import requestCapture from './requestCapture'
+import groupCacheTest from './groupCacheTest'
 import channels from './channels'
 import accounts from './accounts'
 import resources from './resources'
@@ -14,6 +18,10 @@ import plugins from './plugins'
 import helpDocuments from './helpDocuments'
 
 export default {
+  ...harvestFlow,
+  ...safetyPromptAudit,
+  ...requestCapture,
+  ...groupCacheTest,
   ...overview,
   ...channels,
   ...accounts,

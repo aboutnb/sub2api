@@ -18,17 +18,17 @@
 
     <div v-else>
       <!-- 全选/全不选 -->
-      <div class="mb-2 flex items-center gap-3 text-xs">
+      <div class="mb-2 flex flex-wrap items-center gap-2 text-xs">
         <button
           type="button"
-          class="text-primary-600 hover:underline dark:text-primary-400"
+          class="btn btn-ghost btn-sm"
           @click="selectAll"
         >
           {{ t('common.selectAll') }}
         </button>
         <button
           type="button"
-          class="text-ink-muted hover:underline dark:text-ink-muted"
+          class="btn btn-ghost btn-sm"
           @click="selectNone"
         >
           {{ t('admin.channelMonitor.template.selectNone') }}
@@ -41,20 +41,21 @@
         </span>
       </div>
 
-      <ul class="max-h-80 divide-y divide-line overflow-y-auto rounded-lg border border-line dark:divide-line dark:border-line">
+      <ul class="monitor-picker-scroll max-h-80 divide-y divide-line overflow-y-auto border-y border-line" tabindex="0" :aria-label="t('admin.channelMonitor.template.applyPickerTitle', { name: templateName })">
         <li
           v-for="m in monitors"
           :key="m.id"
-          class="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-surface-muted dark:hover:bg-dark-800"
-          @click="toggle(m.id)"
         >
+          <label class="flex min-h-11 cursor-pointer items-center gap-3 py-3 hover:bg-surface-muted">
           <input
             type="checkbox"
             :checked="selectedSet.has(m.id)"
-            class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500"
-            @click.stop="toggle(m.id)"
+            :aria-label="m.name"
+            class="h-4 w-4 shrink-0 rounded border-line-strong accent-primary-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+            @change="toggle(m.id)"
           />
-          <span class="font-medium text-ink-strong dark:text-white">{{ m.name }}</span>
+          <span class="min-w-0 flex-1 break-words font-medium text-ink-strong dark:text-white">{{ m.name }}</span>
+          <span class="flex shrink-0 flex-col gap-1 text-right">
           <span class="text-xs text-ink-muted">{{ m.provider }}</span>
           <span v-if="m.provider === 'openai'" class="text-xs text-ink-muted">{{ m.api_mode }}</span>
           <span
@@ -63,6 +64,8 @@
           >
             {{ t('admin.channelMonitor.onlyDisabled').replace(/^仅|^Only /, '') }}
           </span>
+          </span>
+          </label>
         </li>
       </ul>
     </div>
@@ -179,3 +182,10 @@ async function handleApply() {
   }
 }
 </script>
+
+<style scoped>
+.monitor-picker-scroll:focus-visible {
+  outline: 2px solid var(--av-color-action);
+  outline-offset: 3px;
+}
+</style>

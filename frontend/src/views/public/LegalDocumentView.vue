@@ -43,7 +43,7 @@
         class="public-panel p-6"
       >
         <div class="flex items-start gap-3">
-          <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border-2 border-line-strong bg-surface-muted text-ink shadow-pixel-sm dark:border-line-strong dark:bg-surface dark:text-ink">
+          <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-surface-muted text-ink">
             <Icon name="document" size="sm" />
           </span>
           <div>
@@ -56,9 +56,9 @@
       </section>
 
       <article v-else class="public-panel p-5 sm:p-8">
-        <div class="mb-8 border-b-2 border-line pb-6 dark:border-line">
+        <div class="mb-8 border-b border-line pb-6">
           <div class="flex items-start gap-4">
-            <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl border-2 border-primary-700 bg-primary-50 text-primary-700 shadow-pixel-sm dark:border-primary-400 dark:bg-primary-500/10 dark:text-primary-300">
+            <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
               <Icon :name="documentIcon" size="md" />
             </span>
             <div class="min-w-0">
@@ -80,7 +80,7 @@
         ></div>
         <div
           v-else
-          class="rounded-xl border-2 border-dashed border-line-strong bg-surface-muted px-6 py-14 text-center text-sm text-ink-muted dark:border-line dark:bg-canvas dark:text-ink-muted"
+          class="px-6 py-14 text-center text-sm text-ink-muted"
         >
           {{ t('legal.empty') }}
         </div>

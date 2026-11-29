@@ -133,6 +133,9 @@ describe('user dashboard themed components', () => {
     expect(wrapper.text()).toContain('gpt-test')
     expect(wrapper.text()).toContain('$0.1000')
     expect(wrapper.get('a').attributes('href')).toBe('/usage')
+    expect(wrapper.find('.divide-y').exists()).toBe(true)
+    expect(wrapper.find('article').classes()).toContain('py-3')
+    expect(wrapper.html()).not.toContain('badge-warning')
   })
 
   it('retains chart filtering inputs and refresh emission', async () => {
@@ -147,10 +150,39 @@ describe('user dashboard themed components', () => {
       }
     })
 
-    await wrapper.get('button').trigger('click')
+    expect(wrapper.get('.dashboard-refresh').classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon']))
+    for (const button of wrapper.findAll('.dashboard-granularity button')) {
+      expect(button.classes()).toEqual(['btn', 'btn-ghost'])
+    }
+    await wrapper.get('.dashboard-refresh').trigger('click')
 
     expect(wrapper.emitted('refresh')).toHaveLength(1)
     expect(wrapper.text()).toContain('dashboard.timeRange')
     expect(wrapper.text()).toContain('dashboard.granularity')
+    await wrapper.findAll('.dashboard-granularity button')[1].trigger('click')
+    expect(wrapper.emitted('update:granularity')).toEqual([['hour']])
+    expect(wrapper.emitted('granularityChange')).toHaveLength(1)
+    await wrapper.setProps({ granularity: 'hour' })
+    await wrapper.findAll('.dashboard-granularity button')[1].trigger('click')
+    expect(wrapper.emitted('granularityChange')).toHaveLength(1)
+    await wrapper.setProps({ loading: true })
+    expect(wrapper.get('.dashboard-refresh').attributes('disabled')).toBeDefined()
+  })
+
+  it('shows token shares and handles models with zero usage', async () => {
+    const wrapper = shallowMount(UserDashboardCharts, {
+      props: {
+        loading: false, startDate: '2026-09-01', endDate: '2026-09-04',
+        granularity: 'day', trend: [],
+        models: [
+          { model: 'first', total_tokens: 300, requests: 3, actual_cost: 1, cost: 2 },
+          { model: 'second', total_tokens: 100, requests: 1, actual_cost: 1, cost: 2 }
+        ] as any
+      }
+    })
+    expect(wrapper.findAll('.model-ranking-item').map(item => item.text())).toEqual(['first75.0%', 'second25.0%'])
+    await wrapper.setProps({ models: [{ model: 'empty', total_tokens: 0, requests: 0, actual_cost: 0, cost: 0 }] as any })
+    expect(wrapper.get('.model-ranking-item').text()).toBe('empty0.0%')
+    expect(wrapper.get('.model-track > div').attributes('style')).toContain('width: 0%')
   })
 })

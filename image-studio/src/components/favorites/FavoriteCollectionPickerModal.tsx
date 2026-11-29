@@ -312,14 +312,14 @@ export function FavoriteCollectionPickerModal() {
 
   return createPortal(
     <div data-no-drag-select className="fixed inset-0 z-[105] flex items-center justify-center p-4 sm:p-0" onClick={closePicker}>
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-overlay-in" />
-      <div ref={modalRef} className="relative z-10 flex max-h-[85vh] w-full max-w-[400px] flex-col overflow-hidden rounded-3xl bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border border-white/50 dark:border-white/[0.08] shadow-[0_8px_40px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_40px_rgb(0,0,0,0.4)] ring-1 ring-black/5 dark:ring-white/10 animate-modal-in" onClick={(e) => e.stopPropagation()}>
-        <div className="px-6 pt-6 pb-4 shrink-0 relative border-b border-gray-100 dark:border-[#333]">
-          <FavoriteActionButton tooltip="关闭" onClick={closePicker} wrapperClassName="absolute right-5 top-5 inline-flex" className="shrink-0 rounded-full p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/[0.06] dark:hover:text-gray-200">
+      <div className="absolute inset-0 bg-black/20 dark:bg-black/40 animate-overlay-in" />
+      <div ref={modalRef} role="dialog" aria-label="保存到收藏夹" className="studio-dialog-surface studio-collections-dialog studio-collection-picker relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-[480px] flex-col overflow-hidden animate-modal-in" onClick={(e) => e.stopPropagation()}>
+        <div className="px-6 pt-6 pb-4 shrink-0 relative">
+          <FavoriteActionButton tooltip="关闭" onClick={closePicker} wrapperClassName="absolute right-5 top-5 inline-flex" className="studio-quiet-action studio-icon-action">
             <CloseIcon className="h-5 w-5" />
           </FavoriteActionButton>
           <h2 className="mb-2 pr-8 flex items-center gap-2.5 text-lg font-semibold text-gray-800 dark:text-gray-100 leading-snug">
-            <FavoriteIcon filled className="h-5 w-5 shrink-0 text-yellow-500" />
+            <FavoriteIcon filled className="h-5 w-5 shrink-0 text-blue-500" />
             保存到收藏夹
           </h2>
           <p className="text-[13px] text-gray-500 dark:text-gray-400 leading-relaxed">
@@ -327,11 +327,11 @@ export function FavoriteCollectionPickerModal() {
           </p>
         </div>
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden pt-3 pb-1">
-          <div className="flex items-center justify-between mb-1.5 px-6 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1.5 px-6 shrink-0">
             <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400">选择要保存的收藏夹</span>
-            <div className="flex gap-4">
-              <button type="button" onClick={() => setCheckedIds(selectableCollections.map((collection) => collection.id))} className="text-[13px] font-medium text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 transition-colors">全选</button>
-              <button type="button" onClick={() => setCheckedIds([])} className="text-[13px] font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 transition-colors">取消</button>
+            <div className="flex gap-1">
+              <button type="button" onClick={() => setCheckedIds(selectableCollections.map((collection) => collection.id))} className="studio-quiet-action">全选</button>
+              <button type="button" onClick={() => setCheckedIds([])} className="studio-quiet-action">取消</button>
             </div>
           </div>
           <div className="flex-1 overflow-y-auto custom-scrollbar relative">
@@ -368,7 +368,7 @@ export function FavoriteCollectionPickerModal() {
                 {dragOverId === collection.id && dragDropPosition === 'after' && draggedId !== collection.id && (
                   <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-blue-500 z-40 pointer-events-none" />
                 )}
-                <div className="flex h-12 cursor-pointer items-center flex-1 min-w-0 gap-3 pl-4 pr-3">
+                <div className="studio-collection-picker-name flex h-12 cursor-pointer items-center flex-1 min-w-0 gap-3 pl-4 pr-3">
                   <div
                     data-drag-handle
                     className="flex cursor-grab active:cursor-grabbing items-center justify-center text-gray-400 opacity-60 transition-opacity hover:opacity-100 dark:text-gray-500 shrink-0"
@@ -378,6 +378,7 @@ export function FavoriteCollectionPickerModal() {
                   </div>
                   <div onClick={(e) => e.stopPropagation()}>
                     <Checkbox
+                      aria-label={collection.name}
                       checked={checkedIds.includes(collection.id)}
                       onChange={(checked) => toggleChecked(collection.id, checked)}
                       className="shrink-0 scale-110"
@@ -386,6 +387,7 @@ export function FavoriteCollectionPickerModal() {
                   {editingId === collection.id ? (
                     <input
                       type="text"
+                      aria-label="收藏夹名称"
                       className="h-6 min-w-0 flex-1 rounded border border-blue-400/50 bg-white px-1.5 py-0 text-[15px] leading-6 text-gray-900 shadow-sm outline-none focus:border-blue-500 dark:border-white/20 dark:bg-black/20 dark:text-white dark:focus:border-white/40"
                       value={editingName}
                       onChange={(e) => setEditingName(e.target.value)}
@@ -398,7 +400,7 @@ export function FavoriteCollectionPickerModal() {
                     <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-gray-700 dark:text-gray-200" title={collection.name}>{collection.name}</span>
                   )}
                 </div>
-                <div className={`flex shrink-0 items-center justify-end gap-2 overflow-hidden pr-4 transition-all duration-150 ${editingId === collection.id ? 'w-12' : 'w-28'}`}>
+                <div className="flex shrink-0 items-center justify-end gap-1 pr-4">
                     {editingId === collection.id ? (
                       <FavoriteActionButton
                         tooltip="确认"
@@ -407,7 +409,7 @@ export function FavoriteCollectionPickerModal() {
                           e.stopPropagation()
                           confirmRename()
                         }}
-                        className="p-1.5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-md text-green-500 dark:text-green-400 hover:text-green-600 dark:hover:text-green-300 transition-colors"
+                        className="studio-quiet-action studio-icon-action"
                       >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -415,9 +417,9 @@ export function FavoriteCollectionPickerModal() {
                       </FavoriteActionButton>
                     ) : (
                       <>
-                        <FavoriteActionButton tooltip={isDefault ? '取消默认收藏夹' : '设为默认收藏夹'} onClick={(e) => handleSetDefault(e, collection)} className={`p-1.5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-md transition-colors ${isDefault ? 'text-yellow-500 dark:text-yellow-400' : 'text-gray-400 hover:text-yellow-500 dark:hover:text-yellow-400'}`}><FavoriteIcon filled={isDefault} className="w-3.5 h-3.5" /></FavoriteActionButton>
-                        <FavoriteActionButton tooltip="重命名" onClick={(e) => startRename(e, collection)} className="p-1.5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-md text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"><EditIcon className="w-3.5 h-3.5" /></FavoriteActionButton>
-                        <FavoriteActionButton tooltip={canDelete ? '删除' : '至少保留一个收藏夹'} disabled={!canDelete} onClick={(e) => handleDelete(e, collection)} className={`p-1.5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-md transition-colors ${canDelete ? 'text-gray-400 hover:text-red-500 dark:hover:text-red-400' : 'text-gray-300 dark:text-gray-600 cursor-not-allowed'}`}><TrashIcon className="w-3.5 h-3.5" /></FavoriteActionButton>
+                        <FavoriteActionButton tooltip={isDefault ? '取消默认收藏夹' : '设为默认收藏夹'} onClick={(e) => handleSetDefault(e, collection)} className="studio-quiet-action studio-icon-action"><FavoriteIcon filled={isDefault} className="w-3.5 h-3.5" /></FavoriteActionButton>
+                        <FavoriteActionButton tooltip="重命名" onClick={(e) => startRename(e, collection)} className="studio-quiet-action studio-icon-action"><EditIcon className="w-3.5 h-3.5" /></FavoriteActionButton>
+                        <FavoriteActionButton tooltip={canDelete ? '删除' : '至少保留一个收藏夹'} disabled={!canDelete} onClick={(e) => handleDelete(e, collection)} className="studio-quiet-action studio-icon-action studio-danger-action"><TrashIcon className="w-3.5 h-3.5" /></FavoriteActionButton>
                       </>
                     )}
                   </div>
@@ -425,7 +427,7 @@ export function FavoriteCollectionPickerModal() {
             )})}
           </div>
         </div>
-        <div className="border-t border-gray-200 p-6 dark:border-[#333] shrink-0">
+        <div className="mx-6 border-t border-gray-200 py-5 dark:border-gray-700 shrink-0">
           <div className="flex gap-3">
             <input
               value={draft}
@@ -434,6 +436,7 @@ export function FavoriteCollectionPickerModal() {
                 if (event.key === 'Enter') handleCreate()
               }}
               type="text"
+              aria-label="新建收藏夹名称"
               placeholder="新建收藏夹..."
               className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-transparent px-4 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-white/10 dark:text-white dark:focus:border-white/30 dark:focus:ring-white/30"
             />
@@ -441,14 +444,14 @@ export function FavoriteCollectionPickerModal() {
               type="button"
               onClick={handleCreate}
               disabled={!draft.trim()}
-              className="inline-flex items-center justify-center rounded-xl bg-gray-200 px-5 py-2 text-sm font-medium text-gray-800 transition hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-white/10 dark:text-gray-300 dark:hover:bg-white/20"
+              className="studio-quiet-action"
             >
               新建
             </button>
           </div>
           <div className="mt-5 flex gap-4">
-            <button type="button" onClick={closePicker} className="flex-1 rounded-xl border border-gray-200 bg-transparent px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/[0.04]">取消</button>
-            <button type="button" onClick={handleConfirm} className="flex-1 rounded-xl bg-blue-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-600 transition-colors shadow-sm border border-transparent">确认</button>
+            <button type="button" onClick={closePicker} className="studio-quiet-action flex-1">取消</button>
+            <button type="button" onClick={handleConfirm} className="studio-quiet-action studio-primary-action flex-1">确认</button>
           </div>
         </div>
       </div>

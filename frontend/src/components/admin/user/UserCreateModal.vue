@@ -2,49 +2,50 @@
   <BaseDialog
     :show="show"
     :title="t('admin.users.createUser')"
-    width="normal"
+    width="wide"
     @close="$emit('close')"
   >
-    <form id="create-user-form" @submit.prevent="submit" class="space-y-5">
+    <form id="create-user-form" @submit.prevent="submit" class="query-controls user-create-layout grid grid-cols-1 gap-5 sm:grid-cols-2">
       <div>
-        <label class="input-label">{{ t('admin.users.email') }}</label>
-        <input v-model="form.email" type="email" required class="input" :placeholder="t('admin.users.enterEmail')" />
+        <label for="create-user-email" class="input-label">{{ t('admin.users.email') }}</label>
+        <input id="create-user-email" v-model="form.email" type="email" required class="input" :placeholder="t('admin.users.enterEmail')" />
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.password') }}</label>
+        <label for="create-user-password" class="input-label">{{ t('admin.users.password') }}</label>
         <div class="flex gap-2">
-          <div class="relative flex-1">
-            <input v-model="form.password" type="text" required class="input pr-10" :placeholder="t('admin.users.enterPassword')" />
+          <div class="relative min-w-0 flex-1">
+            <input id="create-user-password" v-model="form.password" type="text" required class="input" :placeholder="t('admin.users.enterPassword')" />
           </div>
-          <button type="button" @click="generateRandomPassword" class="btn btn-secondary px-3">
+          <button type="button" @click="generateRandomPassword" class="btn btn-ghost btn-icon shrink-0" :aria-label="t('admin.users.generatePassword')" :title="t('admin.users.generatePassword')">
             <Icon name="refresh" size="md" />
           </button>
         </div>
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.username') }}</label>
-        <input v-model="form.username" type="text" class="input" :placeholder="t('admin.users.enterUsername')" />
+        <label for="create-user-name" class="input-label">{{ t('admin.users.username') }}</label>
+        <input id="create-user-name" v-model="form.username" type="text" class="input" :placeholder="t('admin.users.enterUsername')" />
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
-        <select v-model="form.role" class="input">
+        <label for="create-user-role" class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
+        <select id="create-user-role" v-model="form.role" class="input">
           <option value="user">{{ t('admin.users.roles.user') }}</option>
           <option value="admin">{{ t('admin.users.roles.admin') }}</option>
         </select>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 sm:col-span-2 sm:grid-cols-2 gap-4">
         <div>
-          <label class="input-label">{{ t('admin.users.columns.balance') }}</label>
-          <input v-model="form.balance" type="number" step="any" class="input" />
+          <label for="create-user-balance" class="input-label">{{ t('admin.users.columns.balance') }}</label>
+          <input id="create-user-balance" v-model="form.balance" type="number" step="any" class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
-          <input v-model.number="form.concurrency" type="number" class="input" />
+          <label for="create-user-concurrency" class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
+          <input id="create-user-concurrency" v-model.number="form.concurrency" type="number" class="input" />
         </div>
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
+        <label for="create-user-rpm" class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
         <input
+          id="create-user-rpm"
           v-model.number="form.rpm_limit"
           type="number"
           min="0"
@@ -56,8 +57,8 @@
       </div>
     </form>
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button @click="$emit('close')" type="button" class="btn btn-secondary">{{ t('common.cancel') }}</button>
+      <div class="flex flex-wrap justify-end gap-3">
+        <button @click="$emit('close')" type="button" class="btn btn-ghost">{{ t('common.cancel') }}</button>
         <button type="submit" form="create-user-form" :disabled="loading" class="btn btn-primary">
           {{ loading ? t('admin.users.creating') : t('common.create') }}
         </button>

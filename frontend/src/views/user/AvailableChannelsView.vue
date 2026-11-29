@@ -2,9 +2,9 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-          <div class="flex flex-1 flex-wrap items-center gap-3">
-            <div class="relative w-full sm:w-80">
+        <div class="flex min-w-0 items-center gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="relative w-full sm:max-w-sm">
               <Icon
                 name="search"
                 size="md"
@@ -12,18 +12,21 @@
               />
               <input
                 v-model="searchQuery"
-                type="text"
+                type="search"
+                :aria-label="t('availableChannels.searchPlaceholder')"
                 :placeholder="t('availableChannels.searchPlaceholder')"
                 class="input pl-10"
               />
             </div>
           </div>
 
-          <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
+          <div class="shrink-0">
             <button
+              type="button"
               @click="loadChannels"
               :disabled="loading"
-              class="btn btn-secondary"
+              class="btn btn-ghost btn-icon"
+              :aria-label="t('common.refresh')"
               :title="t('common.refresh', 'Refresh')"
             >
               <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
@@ -33,7 +36,12 @@
       </template>
 
       <template #table>
+        <div v-if="loadError" role="alert" class="mb-4 flex flex-wrap items-center justify-between gap-3 border-l-2 border-red-400 py-2 pl-4">
+          <p class="min-w-0 text-sm text-ink [overflow-wrap:anywhere]">{{ loadError }}</p>
+          <button type="button" class="btn btn-ghost" :disabled="loading" @click="loadChannels">{{ t('common.retry') }}</button>
+        </div>
         <AvailableChannelsTable
+          v-if="!loadError || channels.length > 0"
           :columns="columnLabels"
           :rows="filteredChannels"
           :loading="loading"
@@ -66,6 +74,7 @@ const appStore = useAppStore()
 const channels = ref<UserAvailableChannel[]>([])
 const userGroupRates = ref<Record<number, number>>({})
 const loading = ref(false)
+const loadError = ref('')
 const searchQuery = ref('')
 
 const columnLabels = computed(() => ({
@@ -103,7 +112,9 @@ const filteredChannels = computed(() => {
 })
 
 async function loadChannels() {
+  if (loading.value) return
   loading.value = true
+  loadError.value = ''
   try {
     // 渠道列表和用户专属倍率并发拉取。专属倍率失败不阻塞渠道展示——
     // 失败时只是无法渲染专属倍率角标，降级为仅显示默认倍率。
@@ -117,7 +128,8 @@ async function loadChannels() {
     channels.value = list
     userGroupRates.value = rates
   } catch (err: unknown) {
-    appStore.showError(extractApiErrorMessage(err, t('common.error')))
+    loadError.value = extractApiErrorMessage(err, t('common.error'))
+    appStore.showError(loadError.value)
   } finally {
     loading.value = false
   }

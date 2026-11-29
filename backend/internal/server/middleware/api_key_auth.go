@@ -106,7 +106,16 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 
 		// ── 2. 验证 Key 存在 ─────────────────────────────────────────
 
-		apiKey, err := apiKeyService.GetByKey(c.Request.Context(), apiKeyString)
+		apiKey, release, lookupPerformed, rejected, err := admitKeyCredential(c, apiKeyString, apiKeyService.RefreshQueuedKey, AnthropicErrorWriter)
+		if rejected {
+			return
+		}
+		if release != nil {
+			defer release()
+		}
+		if !lookupPerformed {
+			apiKey, err = apiKeyService.GetByKey(c.Request.Context(), apiKeyString)
+		}
 		if err != nil {
 			if errors.Is(err, service.ErrAPIKeyNotFound) {
 				recordInvalidAuthFailure(c, apiKeyService)

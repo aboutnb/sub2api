@@ -22,6 +22,8 @@ func TestExtractPromptSnapshotProtocols(t *testing.T) {
 		{"anthropic_messages", `{"messages":[{"role":"user","content":[{"type":"text","text":"claude"}]}]}`, "claude", 1},
 		{"gemini", `{"contents":[{"role":"user","parts":[{"text":"gemini"},{"inline_data":{"data":"BASE64"}}]}]}`, "gemini", 1},
 		{"openai_images", `{"prompt":"draw a cat","image":"BASE64SECRET"}`, "draw a cat", 1},
+		{"deepseek_tools", `{"query":"search me","file":"BASE64SECRET"}`, "search me", 1},
+		{"deepseek_tools", `{"text":"read aloud","file":"BASE64SECRET"}`, "read aloud", 1},
 		{"responses_websocket", `{"type":"response.create","response":{"input":"turn two"}}`, "turn two", 1},
 	}
 	for _, tt := range tests {

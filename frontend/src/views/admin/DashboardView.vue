@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
+    <div class="admin-overview-workspace space-y-6">
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-12">
         <LoadingSpinner />
@@ -8,7 +8,7 @@
 
       <template v-else-if="stats">
         <!-- Row 1: Core Stats -->
-        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div class="admin-overview-primary grid grid-cols-2 lg:grid-cols-4">
           <!-- Total API Keys -->
           <div class="card p-4">
             <div class="flex items-center gap-3">
@@ -96,7 +96,7 @@
         </div>
 
         <!-- Row 2: Token Stats -->
-        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div class="admin-overview-secondary grid grid-cols-2 lg:grid-cols-4">
           <!-- Today Tokens -->
           <div class="card p-4">
             <div class="flex items-center gap-3">
@@ -217,7 +217,7 @@
         </div>
 
         <!-- Quick Actions -->
-        <div class="card p-4">
+        <div class="admin-overview-actions">
           <div class="mb-3 flex items-center justify-between">
             <h2 class="text-sm font-semibold text-ink-strong dark:text-white">
               {{ t('admin.dashboard.quickActions') }}
@@ -227,10 +227,10 @@
             <button
               v-if="canUseBatchImage"
               type="button"
-              class="group flex items-center gap-3 rounded-lg bg-surface-muted p-3 text-left transition-colors hover:bg-sky-50 dark:bg-surface/50 dark:hover:bg-sky-900/20"
+              class="btn btn-ghost w-full text-left"
               @click="router.push('/batch-image')"
             >
-              <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400">
+              <span class="flex shrink-0 items-center justify-center text-primary-600">
                 <Icon name="sparkles" size="md" :stroke-width="2" />
               </span>
               <span class="min-w-0 flex-1">
@@ -241,14 +241,14 @@
                   {{ t('admin.dashboard.batchImageDesc') }}
                 </span>
               </span>
-              <Icon name="chevronRight" size="sm" class="text-ink-muted group-hover:text-sky-500" />
+              <Icon name="chevronRight" size="sm" class="text-ink-muted" />
             </button>
             <button
               type="button"
-              class="group flex items-center gap-3 rounded-lg bg-surface-muted p-3 text-left transition-colors hover:bg-emerald-50 dark:bg-surface/50 dark:hover:bg-emerald-900/20"
+              class="btn btn-ghost w-full text-left"
               @click="router.push('/admin/groups')"
             >
-              <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400">
+              <span class="flex shrink-0 items-center justify-center text-primary-600">
                 <Icon name="grid" size="md" :stroke-width="2" />
               </span>
               <span class="min-w-0 flex-1">
@@ -259,7 +259,7 @@
                   {{ t('admin.dashboard.groupPricingDesc') }}
                 </span>
               </span>
-              <Icon name="chevronRight" size="sm" class="text-ink-muted group-hover:text-emerald-500" />
+              <Icon name="chevronRight" size="sm" class="text-ink-muted" />
             </button>
           </div>
         </div>
@@ -267,10 +267,10 @@
         <!-- Charts Section -->
         <div class="space-y-6">
           <!-- Date Range Filter -->
-          <div class="card p-4">
-            <div class="flex flex-wrap items-center gap-4">
+          <div class="usage-chart-toolbar">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-4">
               <div class="flex items-center gap-2">
-                <span class="text-sm font-medium text-ink dark:text-ink-muted"
+                <span class="sr-only"
                   >{{ t('admin.dashboard.timeRange') }}:</span
                 >
                 <DateRangePicker
@@ -279,11 +279,11 @@
                   @change="onDateRangeChange"
                 />
               </div>
-              <button @click="loadDashboardStats" :disabled="chartsLoading" class="btn btn-secondary">
-                {{ t('common.refresh') }}
+              <button @click="loadDashboardStats" :disabled="chartsLoading" class="btn btn-ghost btn-icon btn-sm" :aria-label="t('common.refresh')" :title="t('common.refresh')">
+                <Icon name="refresh" size="sm" :class="{ 'animate-spin': chartsLoading }" />
               </button>
               <div class="ml-auto flex items-center gap-2">
-                <span class="text-sm font-medium text-ink dark:text-ink-muted"
+                <span class="sr-only"
                   >{{ t('admin.dashboard.granularity') }}:</span
                 >
                 <div class="w-28">
@@ -298,7 +298,8 @@
           </div>
 
           <!-- Charts Grid -->
-          <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div class="admin-overview-charts grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" refined />
             <ModelDistributionChart
               :model-stats="modelStats"
               :enable-ranking-view="true"
@@ -313,16 +314,15 @@
               :end-date="endDate"
               @ranking-click="goToUserUsage"
             />
-            <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
           </div>
 
           <!-- User Usage Trend (Full Width) -->
-          <div class="card p-4">
+          <div class="admin-overview-history py-4">
             <div class="mb-4 flex items-center justify-between gap-3">
               <h3 class="text-sm font-semibold text-ink-strong dark:text-white">{{ t('admin.dashboard.recentUsage') }} (Top 12)</h3>
               <div class="flex gap-1" role="group" :aria-label="t('admin.dashboard.recentUsage')">
                 <button v-for="metric in (['tokens', 'actual_cost'] as const)" :key="metric" type="button"
-                  class="rounded px-2 py-1 text-xs" :class="userTrendMetric === metric ? 'bg-primary-600 text-white' : 'text-ink-muted dark:text-ink-muted'"
+                  class="btn btn-ghost"
                   :aria-pressed="userTrendMetric === metric" @click="setUserTrendMetric(metric)">
                   {{ t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending') }}
                 </button>

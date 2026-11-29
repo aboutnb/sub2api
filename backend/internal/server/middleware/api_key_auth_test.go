@@ -1606,6 +1606,140 @@ func newAuthTestRouter(apiKeyService *service.APIKeyService, subscriptionService
 	return router
 }
 
+func TestAPIKeyAuthQueuesBeforeLookupAndRejectsRevocationAfterWait(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var lookupCalls atomic.Int32
+	var revoked atomic.Bool
+	repo := &stubApiKeyRepo{
+		getByKey: func(_ context.Context, key string) (*service.APIKey, error) {
+			lookupCalls.Add(1)
+			if revoked.Load() {
+				return nil, service.ErrAPIKeyNotFound
+			}
+			return &service.APIKey{
+				ID: 1, Key: key, Status: service.StatusAPIKeyActive,
+				User: &service.User{ID: 2, Status: service.StatusActive, Concurrency: 1},
+			}, nil
+		},
+	}
+	cfg := &config.Config{RunMode: config.RunModeSimple}
+	apiKeyService := service.NewAPIKeyService(repo, nil, nil, nil, nil, nil, cfg)
+	queue := NewAPIKeyQueue(1, 1, time.Second)
+	router := gin.New()
+	router.Use(queue.BeforeAuth(gin.HandlerFunc(NewAPIKeyAuthMiddleware(apiKeyService, nil, cfg))))
+	firstHandlerEntered := make(chan struct{}, 1)
+	releaseFirstHandler := make(chan struct{})
+	router.POST("/v1/responses", func(c *gin.Context) {
+		if lookupCalls.Load() == 1 {
+			firstHandlerEntered <- struct{}{}
+			<-releaseFirstHandler
+		}
+		c.Status(http.StatusOK)
+	})
+
+	request := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{}`))
+		req.Header.Set("x-api-key", "known-credential")
+		router.ServeHTTP(w, req)
+		return w
+	}
+	firstDone := make(chan *httptest.ResponseRecorder, 1)
+	go func() { firstDone <- request() }()
+	select {
+	case <-firstHandlerEntered:
+	case <-time.After(time.Second):
+		t.Fatal("first request did not reach its handler")
+	}
+
+	secondDone := make(chan *httptest.ResponseRecorder, 1)
+	go func() { secondDone <- request() }()
+	require.Eventually(t, func() bool { return queuedUsers(queue) == 2 }, time.Second, time.Millisecond)
+	require.Equal(t, int32(1), lookupCalls.Load(), "queued request must not perform an auth lookup before admission")
+
+	revoked.Store(true)
+	close(releaseFirstHandler)
+	require.Equal(t, http.StatusOK, (<-firstDone).Code)
+	second := <-secondDone
+	require.Equal(t, http.StatusUnauthorized, second.Code)
+	require.Equal(t, int32(2), lookupCalls.Load())
+	require.Zero(t, queueKeyCount(queue))
+}
+
+func TestAPIKeyAuthUsesFreshQueuedKeyForBillingContext(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var lookupCalls atomic.Int32
+	makeKey := func(id, groupID int64, quota float64) *service.APIKey {
+		group := &service.Group{
+			ID: groupID, Name: "queue-test", Status: service.StatusActive,
+			Platform: service.PlatformAnthropic, RateMultiplier: 1.25, Hydrated: true,
+		}
+		return &service.APIKey{
+			ID: id, Key: "shared-credential", UserID: 3, GroupID: &groupID,
+			Status: service.StatusAPIKeyActive, Quota: quota, QuotaUsed: 2,
+			User:  &service.User{ID: 3, Status: service.StatusActive, Balance: 20, Concurrency: 2},
+			Group: group,
+		}
+	}
+	repo := &stubApiKeyRepo{
+		getByKey: func(context.Context, string) (*service.APIKey, error) {
+			if lookupCalls.Add(1) == 1 {
+				return makeKey(1, 10, 5), nil
+			}
+			return makeKey(2, 42, 17.5), nil
+		},
+	}
+	cfg := &config.Config{RunMode: config.RunModeSimple}
+	apiKeyService := service.NewAPIKeyService(repo, nil, nil, nil, nil, nil, cfg)
+	queue := NewAPIKeyQueue(1, 1, time.Second)
+	router := gin.New()
+	router.Use(queue.BeforeAuth(gin.HandlerFunc(NewAPIKeyAuthMiddleware(apiKeyService, nil, cfg))))
+	firstHandlerEntered := make(chan struct{}, 1)
+	releaseFirstHandler := make(chan struct{})
+	router.POST("/v1/responses", func(c *gin.Context) {
+		value, exists := c.Get(string(ContextKeyAPIKey))
+		key, ok := value.(*service.APIKey)
+		if !exists || !ok || key == nil {
+			c.Status(http.StatusInternalServerError)
+			return
+		}
+		if key.ID == 1 {
+			firstHandlerEntered <- struct{}{}
+			<-releaseFirstHandler
+			c.Status(http.StatusOK)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"key_id": key.ID, "group_id": *key.GroupID, "quota": key.Quota,
+			"quota_used": key.QuotaUsed, "rate_multiplier": key.Group.RateMultiplier,
+		})
+	})
+	request := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{}`))
+		req.Header.Set("x-api-key", "shared-credential")
+		router.ServeHTTP(w, req)
+		return w
+	}
+	firstDone := make(chan *httptest.ResponseRecorder, 1)
+	go func() { firstDone <- request() }()
+	select {
+	case <-firstHandlerEntered:
+	case <-time.After(time.Second):
+		t.Fatal("first request did not reach its handler")
+	}
+	secondDone := make(chan *httptest.ResponseRecorder, 1)
+	go func() { secondDone <- request() }()
+	require.Eventually(t, func() bool { return queuedUsers(queue) == 2 }, time.Second, time.Millisecond)
+	close(releaseFirstHandler)
+	require.Equal(t, http.StatusOK, (<-firstDone).Code)
+	second := <-secondDone
+	require.Equal(t, http.StatusOK, second.Code, second.Body.String())
+	require.JSONEq(t, `{"key_id":2,"group_id":42,"quota":17.5,"quota_used":2,"rate_multiplier":1.25}`, second.Body.String())
+	require.Equal(t, int32(2), lookupCalls.Load())
+	require.Zero(t, queueKeyCount(queue))
+}
+
 func requireAPIKeyAuthError(t *testing.T, w *httptest.ResponseRecorder, code, message string) {
 	t.Helper()
 
