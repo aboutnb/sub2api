@@ -10,14 +10,12 @@ export function Minimap({ nodes, viewport, viewportSize, onViewportChange }: { n
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const containerRef = useRef<HTMLDivElement>(null);
     const [isDragging, setIsDragging] = useState(false);
-    const bottom = viewportSize.width < 768 ? 168 : 96;
-    const width = Math.min(240, Math.max(32, viewportSize.width - 32));
-    const height = Math.min(160, Math.max(32, viewportSize.height - bottom - 88));
+    const width = 240;
+    const height = 160;
 
     const { worldBounds, scale, offset } = useMemo(() => {
         if (!nodes.length) {
-            const scale = Math.min(width, height) / 1000;
-            return { worldBounds: { x: -500, y: -500, w: 1000, h: 1000 }, scale, offset: { x: (width - 1000 * scale) / 2, y: (height - 1000 * scale) / 2 } };
+            return { worldBounds: { x: -500, y: -500, w: 1000, h: 1000 }, scale: 0.16, offset: { x: 40, y: 0 } };
         }
 
         let minX = Infinity;
@@ -48,7 +46,7 @@ export function Minimap({ nodes, viewport, viewportSize, onViewportChange }: { n
             scale: nextScale,
             offset: { x: (width - mapContentW) / 2, y: (height - mapContentH) / 2 },
         };
-    }, [nodes, width, height]);
+    }, [nodes]);
 
     const toMinimap = useCallback(
         (worldX: number, worldY: number) => {
@@ -99,7 +97,7 @@ export function Minimap({ nodes, viewport, viewportSize, onViewportChange }: { n
     };
 
     return (
-        <div aria-label="画布小地图" className="absolute left-3 z-50 overflow-hidden rounded-lg border shadow-2xl backdrop-blur-sm" style={{ bottom, width, height, background: theme.toolbar.panel, borderColor: theme.toolbar.border }}>
+        <div className="absolute bottom-24 left-6 z-50 overflow-hidden rounded-lg border shadow-2xl backdrop-blur-sm" style={{ width, height, background: theme.toolbar.panel, borderColor: theme.toolbar.border }}>
             <div
                 ref={containerRef}
                 className="relative h-full w-full cursor-crosshair"

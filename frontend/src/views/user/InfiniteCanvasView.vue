@@ -4,7 +4,7 @@
       <p>{{ t('imageStudio.sessionChanged') }}</p>
       <button class="btn btn-primary" @click="reload">{{ t('imageStudio.reload') }}</button>
     </div>
-    <iframe v-else-if="ready && auth.user && auth.token" :key="auth.user.id" :name="`aivoza-canvas-${auth.user.id}`" src="/infinite-canvas-app/#/canvas" :title="t('nav.infiniteCanvas')" class="block w-full border-0" style="height: max(0px, calc(100dvh - var(--rose-header-height, 65px) - var(--rose-main-vertical-space, 64px)))" />
+    <iframe v-else-if="ready && auth.user && auth.token" :key="auth.user.id" :name="`aivoza-canvas-${auth.user.id}`" src="/infinite-canvas-app/#/canvas" :title="t('nav.infiniteCanvas')" class="block w-full rounded-xl border border-gray-200 dark:border-gray-700" style="height: max(0px, calc(100dvh - var(--rose-header-height, 65px) - var(--rose-main-vertical-space, 64px)))" />
   </AppLayout>
 </template>
 

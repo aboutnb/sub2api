@@ -12,7 +12,6 @@ import { CanvasNodeType, type CanvasNodeData } from "@infinite-canvas/shared/can
 import { type ViewportTransform } from "@workbench/types/canvas";
 import type { CanvasNodeToolbarItem, PluginMenuItem } from "@infinite-canvas/plugin-sdk";
 import { CanvasToolbarContent } from "./canvas-toolbar-content";
-import { CanvasFloatingPanel } from "./canvas-floating-panel";
 import { ImageToolSettingsModal } from "./canvas-image-toolbar-settings-modal";
 import { IMAGE_TOOLBAR_PREFERENCES_KEY, isImageToolbarToolVisible, type ImageToolbarPreferences } from "./canvas-image-toolbar-preferences";
 
@@ -41,7 +40,7 @@ export function CanvasNodeHoverToolbar({ node, viewport, onKeep, onLeave, extraT
 
     const activeNode = node;
     const left = viewport.x + (node.position.x + node.width / 2) * viewport.k;
-    const top = viewport.y + node.position.y * viewport.k;
+    const top = viewport.y + node.position.y * viewport.k - 14;
     const isImage = node.type === CanvasNodeType.Image;
     const hasImage = isImage && readNodeResource(node, "render")?.kind === "image";
 
@@ -73,11 +72,10 @@ export function CanvasNodeHoverToolbar({ node, viewport, onKeep, onLeave, extraT
 
     return (
         <>
-            <CanvasFloatingPanel
-                x={left} anchorTop={top} anchorBottom={top + node.height * viewport.k}
-                className="thin-scrollbar z-[70] flex h-12 items-center overflow-x-auto rounded-[18px] border text-[15px] shadow-lg"
+            <div
+                className="absolute z-[70] flex h-12 -translate-x-1/2 -translate-y-full items-center overflow-visible rounded-[18px] border text-[15px] shadow-lg"
                 data-node-toolbar={node.id}
-                style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.text }}
+                style={{ left, top, background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.text }}
                 onMouseEnter={() => onKeep(node.id)}
                 onMouseLeave={() => {
                     if (!imageToolSettingsOpen) onLeave();
@@ -86,7 +84,7 @@ export function CanvasNodeHoverToolbar({ node, viewport, onKeep, onLeave, extraT
                 onPointerDown={(event) => event.stopPropagation()}
             >
                 <CanvasToolbarContent target={{ location: "canvas.nodeToolbar", nodeId: node.id }} items={toolbarTools} showLabels={!isImage || preferences.showLabels} />
-            </CanvasFloatingPanel>
+            </div>
             {isImage ? (
                 <ImageToolSettingsModal
                     open={imageToolSettingsOpen}
