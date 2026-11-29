@@ -2,6 +2,7 @@ import { studioText } from '../lib/studioLocale'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { clearFailedTasks, useStore, taskMatchesFilterStatus, taskMatchesSearchQuery } from '../store'
 import { ALL_FAVORITES_COLLECTION_ID, getTaskFavoriteCollectionIds } from '../lib/favoriteState'
+import { isPrivacyHiddenTask } from '../lib/privacyMode'
 import { useTooltip } from '../hooks/useTooltip'
 import Select from './Select'
 import { ChevronLeftIcon, CollectionManageIcon, FavoriteIcon, TrashIcon } from './icons'
@@ -60,7 +61,7 @@ export default function SearchBar() {
   const failedCount = useStore((s) => {
     const q = s.searchQuery.trim().toLowerCase()
     return s.tasks.filter((task) => {
-      if (!taskMatchesFilterStatus(task, 'error')) return false
+      if (!taskMatchesFilterStatus(task, 'error') || isPrivacyHiddenTask(s.privacyMode, task)) return false
       if (s.filterFavorite) {
         if (!task.isFavorite) return false
         if (s.activeFavoriteCollectionId && s.activeFavoriteCollectionId !== ALL_FAVORITES_COLLECTION_ID && !getTaskFavoriteCollectionIds(task, s.defaultFavoriteCollectionId).includes(s.activeFavoriteCollectionId)) return false
@@ -69,6 +70,7 @@ export default function SearchBar() {
     }).length
   })
   const setConfirmDialog = useStore((s) => s.setConfirmDialog)
+  const privacyMode = useStore((s) => Boolean(s.privacyMode))
   const inCollectionOverview = filterFavorite && !activeFavoriteCollectionId
   const isFailedFilter = filterStatus === 'error'
   const favoriteTooltip = activeFavoriteCollectionId ? studioText('返回收藏夹') : filterFavorite ? studioText('退出收藏夹') : studioText('收藏夹')
@@ -103,7 +105,7 @@ export default function SearchBar() {
     const q = state.searchQuery.trim().toLowerCase()
     const failedTaskIds = state.tasks
       .filter((task) => {
-        if (!taskMatchesFilterStatus(task, 'error')) return false
+        if (!taskMatchesFilterStatus(task, 'error') || isPrivacyHiddenTask(state.privacyMode, task)) return false
         if (state.filterFavorite) {
           if (!task.isFavorite) return false
           if (state.activeFavoriteCollectionId && state.activeFavoriteCollectionId !== ALL_FAVORITES_COLLECTION_ID && !getTaskFavoriteCollectionIds(task, state.defaultFavoriteCollectionId).includes(state.activeFavoriteCollectionId)) return false
@@ -133,22 +135,24 @@ export default function SearchBar() {
   return (
     <div ref={rootRef} data-no-drag-select className="studio-search mt-6 mb-4 flex gap-3">
       <div className="flex gap-2 flex-shrink-0 z-20">
-        <SearchActionButton
-          tooltip={favoriteTooltip}
-          onClick={handleFavoriteClick}
-          className={`studio-quiet-action studio-icon-action studio-search-action ${
-            filterFavorite
-              ? 'is-active'
-              : ''
-          }`}
-        >
-          {activeFavoriteCollectionId ? <ChevronLeftIcon className="w-5 h-5" /> : <FavoriteIcon filled={filterFavorite} className="w-5 h-5" />}
-        </SearchActionButton>
+        {!privacyMode && (
+          <SearchActionButton
+            tooltip={favoriteTooltip}
+            onClick={handleFavoriteClick}
+            className={`p-2.5 rounded-xl border transition-all ${
+              filterFavorite
+                ? 'border-transparent bg-yellow-400/[0.15] dark:bg-yellow-500/[0.15] text-yellow-500'
+                : 'border-transparent bg-black/[0.04] dark:bg-white/[0.06] text-gray-400 hover:bg-black/[0.07] dark:hover:bg-white/[0.1]'
+            }`}
+          >
+            {activeFavoriteCollectionId ? <ChevronLeftIcon className="w-5 h-5" /> : <FavoriteIcon filled={filterFavorite} className="w-5 h-5" />}
+          </SearchActionButton>
+        )}
         {inCollectionOverview && (
           <SearchActionButton
             tooltip={studioText("管理收藏夹")}
             onClick={openManageCollectionsModal}
-            className="studio-quiet-action studio-icon-action"
+            className="p-2.5 rounded-xl border border-transparent bg-black/[0.04] dark:bg-white/[0.06] text-gray-400 hover:bg-black/[0.07] dark:hover:bg-white/[0.1] transition-all"
           >
             <CollectionManageIcon className="w-5 h-5" />
           </SearchActionButton>
@@ -165,7 +169,7 @@ export default function SearchBar() {
                   { label: studioText('生成中'), value: 'running' },
                   { label: studioText('失败'), value: 'error' },
                 ]}
-                className="studio-quiet-action"
+                className="px-3 py-2.5 rounded-xl border border-transparent bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.07] dark:hover:bg-white/[0.1] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition"
               />
             </div>
             {isFailedFilter && (
@@ -173,9 +177,9 @@ export default function SearchBar() {
                 type="button"
                 onClick={handleClearFailed}
                 disabled={failedCount === 0}
-                title={failedCount > 0 ? `清除 ${failedCount} 条失败记录` : studioText('没有失败记录')}
-                aria-label={failedCount > 0 ? `清除 ${failedCount} 条失败记录` : studioText('没有失败记录')}
-                className="studio-quiet-action studio-icon-action studio-danger-action"
+                title={failedCount > 0 ? `清除 ${failedCount} 条失败记录` : '没有失败记录'}
+                aria-label={failedCount > 0 ? `清除 ${failedCount} 条失败记录` : '没有失败记录'}
+                className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-transparent bg-black/[0.04] text-gray-400 transition-all hover:bg-black/[0.07] hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-black/[0.07] disabled:hover:text-gray-400 dark:bg-white/[0.06] dark:text-gray-500 dark:hover:bg-white/[0.1] dark:hover:text-gray-300 dark:disabled:hover:bg-gray-900 dark:disabled:hover:text-gray-500"
               >
                 <TrashIcon className="h-[18px] w-[18px]" />
               </button>
@@ -202,9 +206,8 @@ export default function SearchBar() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           type="text"
-          aria-label={inCollectionOverview ? studioText('搜索收藏夹名称...') : studioText('搜索提示词、参数...')}
-          placeholder={inCollectionOverview ? studioText('搜索收藏夹名称...') : studioText('搜索提示词、参数...')}
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-white/[0.08] bg-white dark:bg-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition"
+          placeholder={inCollectionOverview ? '搜索收藏夹名称...' : '搜索提示词、参数...'}
+          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-transparent bg-black/[0.04] dark:bg-white/[0.06] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition"
         />
       </div>
     </div>

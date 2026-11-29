@@ -17,6 +17,7 @@ interface Props {
 }
 
 export default function StudioModelPanel({ config, profiles, activeProfileId, onSelect }: Props) {
+  const [settingsError, setSettingsError] = useState('')
   const [optimizationEnabled, setOptimizationEnabled] = useState(() => studioPromptOptimizationEnabled())
   const [optimizer, setOptimizer] = useState(() => {
     const stored = localStorage.getItem(`${studioStorageNamespace()}:prompt-optimizer`) || ''
@@ -36,15 +37,25 @@ export default function StudioModelPanel({ config, profiles, activeProfileId, on
   const promptChannel = !validOptimizer ? 'unavailable' : optimizer.includes(':') ? optimizer.split(':')[0] : optimizer
   const promptGroup = promptGroups.get(Number(promptChannel))
   const chooseOptimizer = (value: string) => {
-    if (value) localStorage.setItem(`${studioStorageNamespace()}:prompt-optimizer`, value)
-    else localStorage.removeItem(`${studioStorageNamespace()}:prompt-optimizer`)
-    setOptimizer(value)
+    try {
+      if (value) localStorage.setItem(`${studioStorageNamespace()}:prompt-optimizer`, value)
+      else localStorage.removeItem(`${studioStorageNamespace()}:prompt-optimizer`)
+      setOptimizer(value)
+      setSettingsError('')
+    } catch {
+      setSettingsError(studioText('无法保存优化设置，请检查浏览器存储权限后重试。'))
+    }
   }
   const disabled = !config.enabled || !profiles.length
   const toggleOptimization = () => {
-    const next = !optimizationEnabled
-    setStudioPromptOptimizationEnabled(next)
-    setOptimizationEnabled(next)
+    try {
+      const next = !optimizationEnabled
+      setStudioPromptOptimizationEnabled(next)
+      setOptimizationEnabled(next)
+      setSettingsError('')
+    } catch {
+      setSettingsError(studioText('无法保存优化设置，请检查浏览器存储权限后重试。'))
+    }
   }
 
   return <section className="studio-model-panel" aria-label={studioText('模型与渠道')}>
@@ -124,6 +135,7 @@ export default function StudioModelPanel({ config, profiles, activeProfileId, on
         ? '按原文生成，不产生提示词优化调用。'
         : '优化按所选渠道计费；任务中可查看前后提示词及模型。')}</p>
     </div>
+    {settingsError && <p role="alert" className="studio-notice">{settingsError}</p>}
     {config.prompt_route && <p className="studio-route-note">{studioText('已创建生图智能路由，可在密钥页修改渠道')}</p>}
     {!config.enabled && <p role="status" className="studio-notice">{studioText('AI 绘图暂未开放，已有作品仍可查看和下载。')}</p>}
   </section>

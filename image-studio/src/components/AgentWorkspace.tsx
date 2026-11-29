@@ -1,22 +1,27 @@
-import { useEffect, useMemo, useState, useRef, useCallback, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { Fragment, useEffect, useMemo, useState, useRef, useCallback, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import type { AgentMessage, AgentRound, TaskRecord } from '../types'
-import { editOutputs, regenerateAgentAssistantMessage, removeMultipleTasks, removeTask, reuseConfig, useStore } from '../store'
-import { getActiveAgentRounds, getAgentBranchLeafId, getConversationSearchText, getAgentRoundTaskIds, getAgentSiblingRounds } from '../lib/agentConversationState'
+import { editAgentRoundMessage, editOutputs, retryAgentMessage, removeTask, reuseConfig, useStore } from '../store'
+import { getActiveAgentRounds, getAgentAssistantMessage, getAgentBranchLeafId, getAgentRoundPath, getConversationSearchText, getAgentConversationTaskIds, getAgentSiblingRounds } from '../lib/agentConversationState'
 import { ensureImageCached, getCachedImage } from '../lib/imageCache'
-import { getPromptMentionParts } from '../lib/promptImageMentions'
+import { getImageComments, getPromptMentionParts } from '../lib/promptImageMentions'
+import { replaceAgentPromptImageReferencesForApi } from '../lib/agentImageReferences'
 import { copyTextToClipboard, getClipboardFailureMessage } from '../lib/clipboard'
+import { getPageScroller, getPageScrollTop } from '../lib/pageScroll'
 import type { AgentWebSearchStatus } from '../lib/agentWebSearch'
 import { getAgentAssistantBlocks, getAgentAssistantCopyContent, getRoundTaskSlots } from '../lib/agentAssistantBlocks'
 import { createMaskPreviewDataUrl } from '../lib/canvasImage'
-import { downloadImageEntriesAsZip, downloadImageIds, getImageZipEntries } from '../lib/downloadImages'
+import { downloadImageEntriesAsZip, downloadImageIds, getDownloadErrorMessage, getImageZipEntries, withSaveLocation } from '../lib/downloadImages'
+import { useVisibleAgentConversations } from '../hooks/usePrivacyMode'
 import TaskCard from './TaskCard'
+import { CommentBadge } from './CommentMarks'
 import MarkdownRenderer from './MarkdownRenderer'
 import { TooltipButton as AgentActionButton } from './TooltipButton'
 import { TrashIcon, DownloadIcon, EditIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SidebarLeftIcon, FavoriteIcon, CloseIcon, CopyIcon, RefreshIcon, ArrowDownIcon } from './icons'
 
-function ChatImageThumb({ imageId, imageIndex, maskImageId }: { imageId: string; imageIndex: number; maskImageId?: string | null }) {
+function ChatImageThumb({ imageId, imageIndex, maskImageId, round }: { imageId: string; imageIndex: number; maskImageId?: string | null; round: AgentRound }) {
   const [src, setSrc] = useState<string>(() => getCachedImage(imageId) || '')
   const setLightboxImageId = useStore((s) => s.setLightboxImageId)
+  const commentCount = getImageComments(round.prompt, imageIndex).length
 
   useEffect(() => {
     let cancelled = false
@@ -50,9 +55,9 @@ function ChatImageThumb({ imageId, imageIndex, maskImageId }: { imageId: string;
   return (
     <div
       className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg shadow-sm cursor-pointer transition-opacity hover:opacity-90 ${
-        maskImageId ? 'border-2 border-blue-500' : 'border border-gray-200 dark:border-white/[0.08]'
+        maskImageId || commentCount > 0 ? 'border-2 border-blue-500' : 'border border-gray-200 dark:border-white/[0.08]'
       }`}
-      onClick={() => setLightboxImageId(imageId, [imageId])}
+      onClick={() => setLightboxImageId(imageId, round.inputImageIds, round.prompt, {}, { type: 'history', maskTargetImageId: round.maskTargetImageId ?? round.inputImageIds[0], maskImageId: round.maskImageId })}
     >
       {src ? <img src={src} className="h-full w-full object-cover" alt="" /> : <div className="h-full w-full bg-gray-100 dark:bg-white/[0.04]" />}
       {maskImageId && (
@@ -60,6 +65,7 @@ function ChatImageThumb({ imageId, imageIndex, maskImageId }: { imageId: string;
           MASK
         </span>
       )}
+      {commentCount > 0 && <CommentBadge count={commentCount} className={maskImageId ? 'left-1 top-[18px]' : 'left-1 top-1'} />}
       <span className="absolute bottom-1 left-1 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-[9px] font-semibold text-white backdrop-blur-sm pointer-events-none">
         {imageIndex + 1}
       </span>
@@ -105,12 +111,8 @@ const MOBILE_HEADER_PULL_THRESHOLD = 24
 const MOBILE_HEADER_PULL_MAX_OFFSET = 48
 const MOBILE_HEADER_EDGE_GUARD = 24
 
-function getPageScrollTop() {
-  return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0
-}
-
 export default function AgentWorkspace() {
-  const conversations = useStore((s) => s.agentConversations)
+  const conversations = useVisibleAgentConversations()
   const conversationsLoaded = useStore((s) => s.agentConversationsLoaded)
   const activeConversationId = useStore((s) => s.activeAgentConversationId)
   const createConversation = useStore((s) => s.createAgentConversation)
@@ -127,10 +129,6 @@ export default function AgentWorkspace() {
   const tasks = useStore((s) => s.tasks)
   const setConfirmDialog = useStore((s) => s.setConfirmDialog)
   const setDetailTaskId = useStore((s) => s.setDetailTaskId)
-  const setPrompt = useStore((s) => s.setPrompt)
-  const setInputImages = useStore((s) => s.setInputImages)
-  const setMaskDraft = useStore((s) => s.setMaskDraft)
-  const clearMaskDraft = useStore((s) => s.clearMaskDraft)
   const setAppMode = useStore((s) => s.setAppMode)
   const agentScrollToBottomAfterSubmit = useStore((s) => s.settings.agentScrollToBottomAfterSubmit)
   const agentEditingRoundId = useStore((s) => s.agentEditingRoundId)
@@ -140,14 +138,15 @@ export default function AgentWorkspace() {
   const setActiveAgentRoundId = useStore((s) => s.setActiveAgentRoundId)
   const showToast = useStore((s) => s.showToast)
   const openFavoritePicker = useStore((s) => s.openFavoritePicker)
+  const privacyMode = useStore((s) => Boolean(s.privacyMode))
   const agentGeneratingTitleIds = useStore((s) => s.agentGeneratingTitleIds)
   const conversation = conversations.find((item) => item.id === activeConversationId) ?? null
   const [editingConversationTitle, setEditingConversationTitle] = useState('')
 
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const bottomSentinelRef = useRef<HTMLDivElement>(null)
-  const messageRefs = useRef(new Map<string, HTMLElement>())
-  const [scrollTargetRoundId, setScrollTargetRoundId] = useState<string | null>(null)
+  const branchControls = useRef(new Map<string, HTMLElement>())
+  const [scrollTarget, setScrollTarget] = useState<string | null>(null)
   const [pullDownOffset, setPullDownOffset] = useState(0)
   const [mobileTopBarVisible, setMobileTopBarVisible] = useState(true)
   const [conversationSearchQuery, setConversationSearchQuery] = useState('')
@@ -170,8 +169,8 @@ export default function AgentWorkspace() {
   }, [appMode])
 
   const scrollToAgentBottom = useCallback(() => {
-    const scrollingElement = document.scrollingElement ?? document.documentElement
-    window.scrollTo({ top: scrollingElement.scrollHeight, behavior: 'smooth' })
+    // 超出可滚动范围时浏览器会停在底部
+    getPageScroller().scrollTo({ top: Number.MAX_SAFE_INTEGER, behavior: 'smooth' })
   }, [])
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -254,18 +253,36 @@ export default function AgentWorkspace() {
     }
   }, [agentMobileHeaderVisible, appMode, setAgentMobileHeaderVisible])
 
+  // 鼠标没有下拉手势：页面已在顶部时继续向上滚动滚轮展示顶栏，向下滚动收起。
+  // 只认页面上的滚动：弹窗、大图和输入栏不在 [data-page-scroll] 里，窄屏的对话列表抽屉在里面，打开时不处理；Ctrl+滚轮与触控板捏合是缩放
+  useEffect(() => {
+    if (appMode !== 'agent' || !sidebarCollapsed) return
+
+    const handleWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || !(e.target instanceof Element) || !e.target.closest('[data-page-scroll]')) return
+      if (agentMobileHeaderVisible) {
+        if (e.deltaY > 0 && !e.target.closest('header[data-no-drag-select]')) setAgentMobileHeaderVisible(false)
+        return
+      }
+      if (e.deltaY < 0 && getPageScrollTop() <= 0) setAgentMobileHeaderVisible(true)
+    }
+
+    window.addEventListener('wheel', handleWheel, { passive: true })
+    return () => window.removeEventListener('wheel', handleWheel)
+  }, [agentMobileHeaderVisible, appMode, setAgentMobileHeaderVisible, sidebarCollapsed])
+
   useEffect(() => {
     if (appMode !== 'agent') return
 
     setMobileTopBarVisible(true)
-    let lastScrollY = window.scrollY
+    let lastScrollY = getPageScrollTop()
     let ticking = false
 
     const handleScroll = () => {
       if (ticking) return
 
       window.requestAnimationFrame(() => {
-        const currentScrollY = window.scrollY
+        const currentScrollY = getPageScrollTop()
         if (currentScrollY < 20) {
           setMobileTopBarVisible(true)
         } else if (currentScrollY > lastScrollY + 10) {
@@ -284,13 +301,14 @@ export default function AgentWorkspace() {
 
     const initialFrame = window.requestAnimationFrame(updateIsScrolledToBottom)
     const visualViewport = window.visualViewport
-    window.addEventListener('scroll', handleScroll, { passive: true })
+    const scroller = getPageScroller()
+    scroller.addEventListener('scroll', handleScroll, { passive: true })
     window.addEventListener('resize', updateIsScrolledToBottom)
     visualViewport?.addEventListener('resize', updateIsScrolledToBottom)
 
     return () => {
       window.cancelAnimationFrame(initialFrame)
-      window.removeEventListener('scroll', handleScroll)
+      scroller.removeEventListener('scroll', handleScroll)
       window.removeEventListener('resize', updateIsScrolledToBottom)
       visualViewport?.removeEventListener('resize', updateIsScrolledToBottom)
     }
@@ -334,9 +352,7 @@ export default function AgentWorkspace() {
     for (const round of activeRounds) {
       const userMessage = conversation.messages.find((message) => message.id === round.userMessageId)
       if (userMessage) messages.push(userMessage)
-      const assistantMessage = round.assistantMessageId
-        ? conversation.messages.find((message) => message.id === round.assistantMessageId)
-        : conversation.messages.find((message) => message.roundId === round.id && message.role === 'assistant')
+      const assistantMessage = getAgentAssistantMessage(conversation, round)
       if (assistantMessage) messages.push(assistantMessage)
     }
     return messages
@@ -371,36 +387,46 @@ export default function AgentWorkspace() {
   }, [activeMessages, activeRounds, updateIsScrolledToBottom])
 
   useEffect(() => {
-    if (!scrollTargetRoundId) return
+    if (!scrollTarget) return
     const id = window.requestAnimationFrame(() => {
-      messageRefs.current.get(scrollTargetRoundId)?.scrollIntoView({ block: 'center' })
-      setScrollTargetRoundId(null)
+      branchControls.current.get(scrollTarget)?.scrollIntoView({ block: 'center' })
+      setScrollTarget(null)
     })
     return () => window.cancelAnimationFrame(id)
-  }, [activeMessages, scrollTargetRoundId])
+  }, [activeMessages, scrollTarget])
 
-  const handleSwitchBranch = (round: AgentRound, direction: -1 | 1) => {
-    if (!conversation) return
-    const siblings = getAgentSiblingRounds(conversation, round)
-    if (siblings.length <= 1) return
-    const currentIndex = siblings.findIndex((item) => item.id === round.id)
-    const nextRound = siblings[(currentIndex + direction + siblings.length) % siblings.length]
-    const nextLeafId = getAgentBranchLeafId(conversation, nextRound.id)
-    setActiveAgentRoundId(conversation.id, nextLeafId)
-    setAgentEditingRoundId(null)
-    setScrollTargetRoundId(nextRound.id)
+  const renderBranchControls = (round: AgentRound, role: AgentMessage['role'], siblings: AgentRound[]) => {
+    if (!conversation || siblings.length < 2) return null
+    const index = siblings.findIndex((item) => item.id === round.id)
+    const switchBranch = (direction: -1 | 1) => {
+      const next = siblings[(index + direction + siblings.length) % siblings.length]
+      setActiveAgentRoundId(conversation.id, getAgentBranchLeafId(conversation, next.id))
+      setScrollTarget(`${role}:${next.id}`)
+    }
+    const key = `${role}:${round.id}`
+    const buttonClass = 'p-1 rounded-md hover:bg-gray-200/50 dark:hover:bg-white/10 hover:text-gray-800 dark:hover:text-gray-200 transition-colors'
+    return (
+      <div
+        ref={(node) => {
+          if (node) branchControls.current.set(key, node)
+          else branchControls.current.delete(key)
+        }}
+        className="inline-flex items-center text-sm font-bold text-gray-400 dark:text-gray-500 mr-1"
+      >
+        <AgentActionButton tooltip="上一分支" className={buttonClass} onClick={() => switchBranch(-1)}>
+          <ChevronLeftIcon className="w-4 h-4" />
+        </AgentActionButton>
+        <span className="px-1 tabular-nums tracking-widest">{index + 1}/{siblings.length}</span>
+        <AgentActionButton tooltip="下一分支" className={buttonClass} onClick={() => switchBranch(1)}>
+          <ChevronRightIcon className="w-4 h-4" />
+        </AgentActionButton>
+      </div>
+    )
   }
 
   const handleDeleteConversation = (id: string) => {
     const targetConversation = conversations.find((item) => item.id === id) ?? null
-    const roundIds = new Set(targetConversation?.rounds.map((round) => round.id) ?? [])
-    const roundTaskIds = targetConversation?.rounds.flatMap((round) => round.outputTaskIds) ?? []
-    const relatedTasks = tasks.filter((task) =>
-      task.agentConversationId === id || Boolean(task.agentRoundId && roundIds.has(task.agentRoundId)),
-    )
-    const existingTaskIds = new Set(tasks.map((task) => task.id))
-    const relatedTaskIds = Array.from(new Set([...roundTaskIds, ...relatedTasks.map((task) => task.id)]))
-      .filter((taskId) => existingTaskIds.has(taskId))
+    const relatedTaskIds = getAgentConversationTaskIds(targetConversation, tasks, useStore.getState().agentConversations)
     const relatedTaskIdSet = new Set(relatedTaskIds)
     const generatedImageCount = new Set(
       tasks
@@ -417,9 +443,9 @@ export default function AgentWorkspace() {
             tone: 'danger',
           }
         : undefined,
+      awaitAction: true,
       action: async (deleteGeneratedImages = false) => {
-        deleteConversation(id)
-        if (deleteGeneratedImages && relatedTaskIds.length > 0) await removeMultipleTasks(relatedTaskIds)
+        await deleteConversation(id, deleteGeneratedImages)
       },
     })
   }
@@ -500,7 +526,7 @@ export default function AgentWorkspace() {
     setConfirmDialog({
       title: isUserMessage ? '删除轮次' : '删除消息',
       message: isUserMessage
-        ? '确定要删除这轮任务吗？这会删除这条消息和它的输出，后续消息会被保留。'
+        ? '确定要删除这条用户消息及其所有回复和生成的图片吗？后续消息会被保留。'
         : '确定要删除这条消息吗？这会同时删除这条回复生成的图片。',
       awaitAction: true,
       action: async () => {
@@ -510,7 +536,7 @@ export default function AgentWorkspace() {
             ? await deleteAgentRound(conversationId, round.id)
             : await deleteAgentAssistantMessage(conversationId, message.id)
           if (result === 'running') {
-            showToast('该轮次仍在生成，请先停止生成后再删除', 'info')
+            showToast('相关轮次仍在生成，请等待完成或先停止生成', 'info')
             return true
           }
           if (result === 'not-found') {
@@ -543,31 +569,6 @@ export default function AgentWorkspace() {
         void reuseConfig(task)
       },
     })
-  }
-
-  const handleEditRoundMessage = async (round: AgentRound, content: string) => {
-    setAgentEditingRoundId(round.id)
-    clearMaskDraft()
-
-    const inputImages = await Promise.all(
-      round.inputImageIds.map(async (id) => ({
-        id,
-        dataUrl: await ensureImageCached(id) || '',
-      })),
-    )
-    setInputImages(inputImages)
-    const maskTargetImageId = round.maskTargetImageId ?? (round.maskImageId ? round.inputImageIds[0] : null)
-    if (maskTargetImageId && round.maskImageId && inputImages.some((img) => img.id === maskTargetImageId)) {
-      const maskDataUrl = await ensureImageCached(round.maskImageId)
-      if (maskDataUrl) {
-        setMaskDraft({
-          targetImageId: maskTargetImageId,
-          maskDataUrl,
-          updatedAt: Date.now(),
-        })
-      }
-    }
-    setPrompt(content)
   }
 
   const handleCopyMessage = async (content: string, successMessage = '提示词已复制', failureMessage = '复制提示词失败') => {
@@ -640,7 +641,7 @@ export default function AgentWorkspace() {
               value={conversationSearchQuery}
               onChange={(e) => setConversationSearchQuery(e.target.value)}
               placeholder="搜索聊天..."
-              className="w-full rounded-xl border border-gray-200 bg-gray-100/80 px-3 py-2 text-sm text-gray-900 outline-none transition-colors placeholder:text-gray-400 focus:border-blue-400 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:focus:border-blue-400 dark:focus:bg-white/[0.07]"
+              className="w-full rounded-xl border border-transparent bg-black/[0.04] px-3 py-2 text-sm text-gray-900 outline-none transition-colors placeholder:text-gray-400 focus:border-blue-400 focus:bg-white dark:bg-white/[0.06] dark:text-white dark:focus:border-blue-400 dark:focus:bg-white/[0.07]"
             />
           </div>
           <div className="space-y-1 overflow-y-auto flex-1 px-4 pb-4">
@@ -698,7 +699,7 @@ export default function AgentWorkspace() {
                       <AgentActionButton tooltip="编辑标题" className="studio-quiet-action studio-icon-action" onClick={(e) => startRenameConversation(e, item.id, item.title)} disabled={isGeneratingTitle}>
                         <EditIcon className="w-4 h-4" />
                       </AgentActionButton>
-                      <AgentActionButton tooltip="删除" className="studio-quiet-action studio-icon-action studio-danger-action" onClick={(e) => { e.stopPropagation(); handleDeleteConversation(item.id) }}>
+                      <AgentActionButton tooltip="删除" className="p-1.5 text-gray-400 hover:text-red-600" onClick={(e) => { e.stopPropagation(); handleDeleteConversation(item.id) }}>
                         <TrashIcon className="w-4 h-4" />
                       </AgentActionButton>
                     </>
@@ -765,13 +766,12 @@ export default function AgentWorkspace() {
                 )
               }
 
-              const renderedMessages = activeMessages.map((message) => {
+              return activeMessages.map((message, index) => {
                 const round = conversation.rounds.find((item) => item.id === message.roundId)
                 const isAssistant = message.role === 'assistant'
                 const isStreamingAssistant = isAssistant && round?.status === 'running'
                 const isEditing = !isAssistant && round?.id === agentEditingRoundId
-                const siblingRounds = !isAssistant && round ? getAgentSiblingRounds(conversation, round) : []
-                const siblingIndex = round ? siblingRounds.findIndex((item) => item.id === round.id) : -1
+                const siblingRounds = round ? getAgentSiblingRounds(conversation, round, message.role) : []
                 const hasBranches = siblingRounds.length > 1
                 const taskSlotsForRound = isAssistant ? getRoundTaskSlots(round ?? null, tasks) : []
                 const tasksForRound = taskSlotsForRound.map((slot) => slot.task).filter(Boolean) as TaskRecord[]
@@ -782,19 +782,15 @@ export default function AgentWorkspace() {
                 const assistantBlocks = isAssistant ? getAgentAssistantBlocks(round ?? null, taskSlotsForRound, tasks, Boolean(message.content.trim())) : []
                 const inputImagesForRound = (round?.inputImageIds || []).map(id => ({ id, dataUrl: '' }))
                 const parts = getPromptMentionParts(message.content, inputImagesForRound)
-                return (
+                const card = (
                   <div key={message.id} className={`flex w-full mb-6 ${isAssistant ? 'justify-start' : 'justify-end'}`}>
                     <div
-                      ref={(node) => {
-                        if (!isAssistant && node) messageRefs.current.set(message.roundId, node)
-                        else if (!isAssistant) messageRefs.current.delete(message.roundId)
-                      }}
                       className={`group flex max-w-[95%] flex-col md:max-w-[85%] lg:max-w-[75%] ${isAssistant ? 'items-start' : 'items-end'}`}
                     >
                       <article
                         className={`relative flex min-w-[16rem] max-w-full flex-col rounded-2xl p-4 transition-all duration-200 ${
                         isAssistant
-                          ? 'bg-white/70 dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.08] rounded-tl-sm hover:bg-white dark:hover:bg-white/[0.04]'
+                          ? 'bg-black/[0.04] dark:bg-white/[0.06] border border-transparent rounded-tl-sm hover:bg-black/[0.07] dark:hover:bg-white/[0.08]'
                           : `bg-gray-100 dark:bg-[#2A2D31] rounded-tr-sm ${isEditing ? 'ring-2 ring-blue-500/50 dark:ring-blue-400/50' : ''}`
                       }`}
                       >
@@ -812,6 +808,7 @@ export default function AgentWorkspace() {
                               imageId={imgId}
                               imageIndex={imageIndex}
                               maskImageId={imgId === (round.maskTargetImageId ?? round.inputImageIds[0]) ? round.maskImageId : null}
+                              round={round}
                             />
                           ))}
                       </div>
@@ -820,7 +817,7 @@ export default function AgentWorkspace() {
                     {round?.status === 'error' && isAssistant && message.content.startsWith('请求失败：') ? (
                       <div
                         data-selectable-text
-                        className="-m-2 flex cursor-copy select-text flex-col rounded-xl p-2 transition-colors hover:bg-red-50/60 dark:hover:bg-red-500/5"
+                        className="-m-2 flex cursor-copy select-text flex-col rounded-xl p-2 transition-colors hover:bg-red-500/[0.1] dark:hover:bg-red-500/[0.16]"
                         title="点击复制完整报错"
                         onPointerDown={handleErrorCopyPointerDown}
                         onClick={(e) => handleErrorCopyClick(e, message.content)}
@@ -897,7 +894,7 @@ export default function AgentWorkspace() {
 
                       </article>
 
-                    {!isStreamingAssistant && <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-2 px-1" onClick={e => e.stopPropagation()}>
+                    {(!isStreamingAssistant || hasBranches) && <div className={`mt-2 flex w-full min-w-fit items-center justify-between gap-3 px-1 transition-opacity duration-200 ${isEditing || hasBranches ? 'opacity-100' : 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100'}`} onClick={(e) => e.stopPropagation()}>
                       <div className="flex min-w-0 items-center gap-2">
                         {isEditing && (
                           <div className="inline-flex items-center gap-1 text-sm text-[rgb(var(--av-rgb-brand-primary))]">
@@ -906,11 +903,8 @@ export default function AgentWorkspace() {
                               tooltip="取消编辑"
                               className="studio-quiet-action studio-icon-action"
                               onClick={(e) => {
-                                e.stopPropagation();
-                                setPrompt('');
-                                setInputImages([]);
-                                clearMaskDraft();
-                                setAgentEditingRoundId(null);
+                                e.stopPropagation()
+                                setAgentEditingRoundId(null)
                               }}
                             >
                               <CloseIcon className="w-3 h-3" />
@@ -918,61 +912,55 @@ export default function AgentWorkspace() {
                           </div>
                         )}
                       </div>
-                      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
-                        {!isAssistant && round && hasBranches && siblingIndex >= 0 && (
-                          <div className="inline-flex items-center text-sm font-bold text-gray-400 dark:text-gray-500 mr-1">
-                            <AgentActionButton tooltip="上一分支" className="studio-quiet-action studio-icon-action" onClick={() => handleSwitchBranch(round, -1)}>
-                              <ChevronLeftIcon className="w-4 h-4" />
-                            </AgentActionButton>
-                            <span className="px-1 tabular-nums tracking-widest">{siblingIndex + 1}/{siblingRounds.length}</span>
-                            <AgentActionButton tooltip="下一分支" className="studio-quiet-action studio-icon-action" onClick={() => handleSwitchBranch(round, 1)}>
-                              <ChevronRightIcon className="w-4 h-4" />
-                            </AgentActionButton>
-                          </div>
-                        )}
-                        {isAssistant ? (
+                      <div className="flex items-center gap-2 ml-auto text-gray-400">
+                        {round && renderBranchControls(round, message.role, siblingRounds)}
+                        {isStreamingAssistant ? null : isAssistant ? (
                           <>
                             <AgentActionButton tooltip="复制输出文本" className="studio-quiet-action studio-icon-action" disabled={!message.content.trim()} onClick={() => {
                               void handleCopyMessage(getAgentAssistantCopyContent(message.content, assistantBlocks), '输出文本已复制', '复制输出文本失败');
                             }}>
                               <CopyIcon className="w-4 h-4" />
                             </AgentActionButton>
-                            <AgentActionButton tooltip="重新生成" className="studio-quiet-action studio-icon-action" onClick={() => {
-                              if (conversation && round) void regenerateAgentAssistantMessage(conversation.id, round.id);
+                            <AgentActionButton tooltip="重新生成" className="p-1.5 rounded-md text-gray-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors" onClick={() => {
+                              if (round) void retryAgentMessage(conversation.id, round.id, 'assistant')
                             }}>
                               <RefreshIcon className="w-4 h-4" />
                             </AgentActionButton>
-                            <AgentActionButton tooltip={allRoundTasksFavorited ? '编辑收藏夹' : '收藏所有图片'} className="studio-quiet-action studio-icon-action" disabled={!hasRoundFavoriteTasks} onClick={() => {
-                              if (!hasRoundFavoriteTasks) return;
-                              openFavoritePicker(favoriteTasksForRound.map((task) => task.id));
-                            }}>
-                              <FavoriteIcon className="w-4 h-4" filled={allRoundTasksFavorited} />
-                            </AgentActionButton>
-                            <AgentActionButton tooltip="下载所有图片" className="studio-quiet-action studio-icon-action" disabled={!hasRoundTasks} onClick={async () => {
+                            {!privacyMode && (
+                              <AgentActionButton tooltip={allRoundTasksFavorited ? '编辑收藏夹' : '收藏所有图片'} className={`p-1.5 rounded-md transition-colors ${hasRoundFavoriteTasks ? (allRoundTasksFavorited ? 'text-yellow-500 hover:bg-yellow-50 dark:hover:bg-yellow-500/10' : 'text-gray-400 hover:text-yellow-500 hover:bg-yellow-50 dark:hover:bg-yellow-500/10') : 'text-gray-300 dark:text-gray-600 opacity-50 cursor-not-allowed'}`} disabled={!hasRoundFavoriteTasks} onClick={() => {
+                                if (!hasRoundFavoriteTasks) return;
+                                openFavoritePicker(favoriteTasksForRound.map((task) => task.id));
+                              }}>
+                                <FavoriteIcon className="w-4 h-4" filled={allRoundTasksFavorited} />
+                              </AgentActionButton>
+                            )}
+                            <AgentActionButton tooltip="下载所有图片" className={`p-1.5 rounded-md transition-colors ${hasRoundTasks ? 'text-gray-400 hover:text-green-500 hover:bg-green-50 dark:hover:bg-green-500/10' : 'text-gray-300 dark:text-gray-600 opacity-50 cursor-not-allowed'}`} disabled={!hasRoundTasks} onClick={async () => {
                                const imageIds = tasksForRound.flatMap(t => t.outputImages || []);
                                if (imageIds.length === 0) return;
                                try {
                                   const roundIndex = round?.index ?? 0;
                                   const fileNameBase = 'agent-round-' + roundIndex;
                                   const settings = useStore.getState().settings;
-                                  const { successCount, failCount } = settings.zipDownloadRoutes.includes('agent-round-all')
+                                  const result = settings.zipDownloadRoutes.includes('agent-round-all')
                                     ? await downloadImageEntriesAsZip(getImageZipEntries(imageIds, fileNameBase), fileNameBase)
                                     : await downloadImageIds(imageIds, fileNameBase);
+                                 const { successCount, failCount, canceled } = result;
+                                 if (canceled) return;
                                  if (successCount === 0) {
-                                   useStore.getState().showToast('下载失败', 'error');
+                                   useStore.getState().showToast(getDownloadErrorMessage(result.error), 'error');
                                  } else if (failCount > 0) {
                                    useStore.getState().showToast('部分下载失败：成功 ' + successCount + '，失败 ' + failCount, 'error');
                                  } else {
-                                   useStore.getState().showToast(successCount > 1 ? '下载成功：' + successCount + ' 张图片' : '下载成功', 'success');
+                                   useStore.getState().showToast(withSaveLocation(successCount > 1 ? '下载成功：' + successCount + ' 张图片' : '下载成功', result.location), 'success');
                                  }
                                } catch (err) {
                                  console.error(err);
-                                 useStore.getState().showToast('下载失败', 'error');
+                                 useStore.getState().showToast(getDownloadErrorMessage(err), 'error');
                                }
                              }}>
                                <DownloadIcon className="w-4 h-4" />
                              </AgentActionButton>
-                            <AgentActionButton tooltip="删除消息" className="studio-quiet-action studio-icon-action studio-danger-action" onClick={() => {
+                            <AgentActionButton tooltip="删除消息" className="p-1.5 hover:text-red-600 hover:bg-red-500/[0.1] dark:hover:bg-red-500/[0.16] rounded-md transition-colors" onClick={() => {
                               if (round) handleDeleteMessage(message, round);
                             }}>
                               <TrashIcon className="w-4 h-4" />
@@ -980,17 +968,23 @@ export default function AgentWorkspace() {
                           </>
                         ) : (
                           <>
-                            <AgentActionButton tooltip="复制提示词" className="studio-quiet-action studio-icon-action" onClick={() => {
-                              void handleCopyMessage(message.content);
+                            <AgentActionButton tooltip="复制提示词" className="p-1.5 rounded-md hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-200/50 dark:hover:bg-white/[0.04] transition-colors" onClick={() => {
+                              // 与画廊一致，复制实际发送给接口的文字
+                              void handleCopyMessage(round ? replaceAgentPromptImageReferencesForApi(message.content, round, getAgentRoundPath(conversation, round.id), tasks) : message.content);
                             }}>
                               <CopyIcon className="w-4 h-4" />
                             </AgentActionButton>
-                            <AgentActionButton tooltip="编辑" className="studio-quiet-action studio-icon-action" onClick={() => {
-                               if (round) void handleEditRoundMessage(round, message.content);
+                            <AgentActionButton tooltip="重新发送" className="p-1.5 rounded-md hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors" onClick={() => {
+                              if (round) void retryAgentMessage(conversation.id, round.id, 'user')
+                            }}>
+                              <RefreshIcon className="w-4 h-4" />
+                            </AgentActionButton>
+                            <AgentActionButton tooltip="编辑" className="p-1.5 rounded-md hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-200/50 dark:hover:bg-white/[0.04] transition-colors" onClick={() => {
+                              if (round) void editAgentRoundMessage(conversation.id, round, message.content)
                             }}>
                               <EditIcon className="w-4 h-4" />
                             </AgentActionButton>
-                            <AgentActionButton tooltip="删除" className="studio-quiet-action studio-icon-action studio-danger-action" onClick={() => {
+                            <AgentActionButton tooltip="删除" className="p-1.5 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/[0.1] dark:hover:bg-red-500/[0.16] rounded-md transition-colors" onClick={() => {
                               if (round) handleDeleteMessage(message, round);
                             }}>
                               <TrashIcon className="w-4 h-4" />
@@ -1000,39 +994,41 @@ export default function AgentWorkspace() {
                       </div>
                     </div>}
                     </div>
-                </div>
+                  </div>
                 )
-              })
+                if (!round || isAssistant || activeMessages[index + 1]?.roundId === round.id) return card
 
-              const runningRounds = activeRounds.filter((round) =>
-                round.status === 'running' &&
-                !conversation.messages.some((message) => message.roundId === round.id && message.role === 'assistant'),
-              )
-
-              return (
-                <>
-                  {renderedMessages}
-                  {runningRounds.map((round) => (
-                    <div key={`running-${round.id}`} className="flex w-full justify-start mb-6">
-                      <article className="flex min-w-[16rem] max-w-[95%] flex-col rounded-2xl rounded-tl-sm border border-gray-200 bg-white/70 p-4 dark:border-white/[0.08] dark:bg-white/[0.03] md:max-w-[85%] lg:max-w-[75%]">
-                        <div className="mb-2 text-sm text-gray-500 dark:text-gray-400">
-                          <span className="text-blue-600 dark:text-blue-400 font-semibold">Agent</span> <span className="ml-1 font-normal opacity-60">· 第 {round.index} 轮</span>
-                        </div>
-                        <div className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400">
-                          <span className="inline-flex items-center gap-1.5">
-                            <span>正在生成回复</span>
+                const controls = renderBranchControls(round, 'assistant', getAgentSiblingRounds(conversation, round, 'assistant'))
+                if (round.status !== 'running' && !controls) return card
+                return (
+                  <Fragment key={message.id}>
+                    {card}
+                    {round.status === 'running' ? (
+                      <div className="mb-6 flex w-full flex-col items-start gap-2">
+                        <article className="flex min-w-[16rem] max-w-[95%] flex-col rounded-2xl rounded-tl-sm border border-transparent bg-black/[0.04] p-4 dark:bg-white/[0.06] md:max-w-[85%] lg:max-w-[75%]">
+                          <div className="mb-2 text-sm text-gray-500 dark:text-gray-400">
+                            <span className="text-blue-600 dark:text-blue-400 font-semibold">Agent</span> <span className="ml-1 font-normal opacity-60">· 第 {round.index} 轮</span>
+                          </div>
+                          <div className="inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
+                            正在生成回复
                             <span className="flex gap-1">
                               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
                               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current [animation-delay:150ms]" />
                               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current [animation-delay:300ms]" />
                             </span>
-                          </span>
-                        </div>
-                      </article>
-                    </div>
-                  ))}
-                </>
-              )
+                          </div>
+                        </article>
+                        {controls}
+                      </div>
+                    ) : (
+                      <div className="mb-6 flex items-center gap-2 px-1 text-sm text-gray-500">
+                        此分支暂无回复
+                        {controls}
+                      </div>
+                    )}
+                  </Fragment>
+                )
+              })
             })()
           )}
           <div ref={bottomSentinelRef} aria-hidden="true" />
@@ -1041,8 +1037,8 @@ export default function AgentWorkspace() {
         <button
           type="button"
           onClick={scrollToAgentBottom}
-          className={`studio-quiet-action studio-icon-action studio-primary-action fixed bottom-[calc(var(--input-bar-clearance,12rem)+1.5rem)] left-1/2 -translate-x-1/2 z-30 ${
-            !isScrolledToBottom && activeMessages.length > 0 ? '' : 'invisible pointer-events-none'
+          className={`fixed bottom-[calc(var(--input-bar-clearance,12rem)+1.5rem)] left-[calc((100%-var(--page-scrollbar-width))/2)] -translate-x-1/2 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur shadow-[0_2px_12px_rgba(0,0,0,0.1)] border border-gray-200/50 text-gray-500 transition-all duration-300 hover:bg-gray-50 hover:text-gray-800 dark:border-white/[0.08] dark:bg-gray-800/90 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 ${
+            !isScrolledToBottom && activeMessages.length > 0 ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0 pointer-events-none'
           }`}
           aria-label="滚动到底部"
         >

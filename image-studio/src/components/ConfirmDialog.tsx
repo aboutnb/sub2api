@@ -1,13 +1,14 @@
 import { studioText } from '../lib/studioLocale'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
-import { useCloseOnEscape } from '../hooks/useCloseOnEscape'
-import { usePreventBackgroundScroll } from '../hooks/usePreventBackgroundScroll'
+import { createPortal } from 'react-dom'
+import { useDialogLayer } from '../hooks/useDialogLayer'
 import { useModalFocus } from '../hooks/useModalFocus'
 import { Checkbox } from './Checkbox'
 import { CopyIcon } from './icons'
 
-function renderMessage(message: string) {
+/** 「」中的内容连同括号加粗，**…** 中的内容去掉星号加粗，反引号中的内容显示为代码；启动提示的补充说明也用它 */
+export function renderMessage(message: string) {
   return message.split(/(`[^`]+`|「[^」]+」|\*\*[^*]+\*\*)/g).map((part, index) => {
     if (part.startsWith('`') && part.endsWith('`')) {
       return (
@@ -39,7 +40,7 @@ function renderMessage(message: string) {
 
 function getActionButtonClass(tone: 'primary' | 'secondary' | 'danger' | 'warning' = 'primary') {
   if (tone === 'secondary') {
-    return ''
+    return 'border border-transparent bg-black/[0.04] text-gray-600 hover:bg-black/[0.07] dark:bg-white/[0.06] dark:text-gray-400 dark:hover:bg-white/[0.1]'
   }
   if (tone === 'warning') return 'studio-warning-action'
   if (tone === 'danger') return 'studio-danger-action'
@@ -80,10 +81,8 @@ export default function ConfirmDialog() {
     handleClose()
   }
 
-  useCloseOnEscape(Boolean(confirmDialog) && canConfirm, handleClose)
-  usePreventBackgroundScroll(Boolean(confirmDialog), modalRef)
+  const layer = useDialogLayer(handleClose, 'confirm-dialogs', Boolean(confirmDialog))
   useModalFocus(Boolean(confirmDialog), modalRef)
-
   if (!confirmDialog) return null
   const isDestructive = confirmDialog.title.includes('删除') || confirmDialog.title.includes(studioText('清空'))
   const confirmTone = confirmDialog.tone ?? (isDestructive ? 'danger' : undefined)
@@ -92,20 +91,17 @@ export default function ConfirmDialog() {
   const cancelText = confirmDialog.cancelText ?? studioText('取消')
   const customButtons = confirmDialog.buttons?.filter((button) => button.label.trim()) ?? []
 
-  return (
+  return createPortal(
     <div
       data-no-drag-select
-      className="fixed inset-0 z-[110] flex items-center justify-center p-4"
+      className="fixed inset-0 flex items-center justify-center p-4"
       onClick={handleClose}
     >
       <div className="absolute inset-0 bg-black/20 dark:bg-black/40 animate-overlay-in" />
       <div
         ref={modalRef}
-        role="alertdialog"
-        aria-modal="true"
-        aria-label={confirmDialog.title}
-        tabIndex={-1}
-        className="studio-dialog-surface relative max-w-sm w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 z-10 animate-confirm-in"
+        role="alertdialog" aria-modal="true" aria-label={confirmDialog.title}
+        className={`relative bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border border-white/50 dark:border-white/[0.08] rounded-3xl shadow-[0_8px_40px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_40px_rgb(0,0,0,0.4)] ${confirmDialog.content ? 'max-w-md' : 'max-w-sm'} w-full max-h-full flex flex-col p-6 z-10 ring-1 ring-black/5 dark:ring-white/10 animate-confirm-in`}
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="mb-2 flex items-center gap-2 text-base font-bold text-gray-800 dark:text-gray-100">
@@ -121,9 +117,16 @@ export default function ConfirmDialog() {
           )}
           {confirmDialog.title}
         </h3>
-        <p className={`text-sm text-gray-500 dark:text-gray-400 ${confirmDialog.checkbox ? 'mb-4' : 'mb-6'} leading-relaxed whitespace-pre-line ${confirmDialog.messageAlign === 'center' ? 'text-center' : ''}`}>
-          {renderMessage(confirmDialog.message)}
-        </p>
+        {/* 空行分段；text-pretty 避免末行只剩一两个字 */}
+        <div className={`space-y-2 text-sm text-gray-500 dark:text-gray-400 ${confirmDialog.content ? 'mb-3' : confirmDialog.checkbox ? 'mb-4' : 'mb-6'} leading-relaxed whitespace-pre-line text-pretty ${confirmDialog.messageAlign === 'center' ? 'text-center' : ''}`}>
+          {confirmDialog.message.split(/\n{2,}/).map((para, idx) => <p key={idx}>{renderMessage(para)}</p>)}
+        </div>
+        {confirmDialog.content && (
+          // 内容过长时只滚动这一区域，标题和按钮始终可见
+          <div className={`custom-scrollbar -mx-2 max-h-[min(60vh,32rem)] min-h-0 overflow-y-auto overscroll-contain px-2 ${confirmDialog.checkbox ? 'mb-4' : 'mb-6'}`}>
+            {confirmDialog.content}
+          </div>
+        )}
         {confirmDialog.checkbox && (
           <Checkbox
             checked={checkboxChecked}
@@ -159,7 +162,7 @@ export default function ConfirmDialog() {
                 type="button"
                 onClick={handleCancel}
                 disabled={isSubmitting}
-                className="studio-quiet-action flex-1"
+                className="flex-1 py-2 rounded-xl border border-transparent bg-black/[0.04] dark:bg-white/[0.06] text-sm text-gray-600 dark:text-gray-400 hover:bg-black/[0.07] dark:hover:bg-white/[0.1] transition disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {cancelText}
               </button>
@@ -186,11 +189,12 @@ export default function ConfirmDialog() {
               disabled={!canConfirm || isSubmitting}
               className={`studio-quiet-action flex-1 ${confirmClassName}`}
             >
-              {confirmText}
+              {isSubmitting && confirmDialog.busyText ? confirmDialog.busyText : confirmText}
             </button>
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    layer,
   )
 }

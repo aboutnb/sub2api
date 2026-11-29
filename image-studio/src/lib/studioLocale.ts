@@ -60,6 +60,7 @@ const english: Record<string, string> = {
   '请选择有效图片': 'Select a valid image', '原参考图已不存在': 'Reference image no longer exists', '参考图未变化': 'Reference image is unchanged',
   '这张图片已在参考图中': 'This image is already included', '参考图已替换': 'Reference image replaced',
   '编辑遮罩': 'Edit mask', '遮罩编辑说明': 'About mask editing', '移除遮罩': 'Remove mask', '已移除遮罩': 'Mask removed',
+  '无法保存优化设置，请检查浏览器存储权限后重试。': 'Could not save optimization settings. Check browser storage permissions and try again.',
   '保存': 'Save', '保存中...': 'Saving...', '遮罩已保存': 'Mask saved', '正在载入图片...': 'Loading image...',
   '画笔': 'Brush', '橡皮': 'Eraser', '调节笔刷大小': 'Brush size', '撤销': 'Undo', '重做': 'Redo', '重置视图': 'Reset view', '清空遮罩': 'Clear mask',
   '当前浏览器不支持 Canvas': 'Canvas is unavailable', '遮罩尺寸与当前图片不一致': 'Mask dimensions do not match the image',

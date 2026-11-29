@@ -14,6 +14,9 @@ import Lightbox from './components/Lightbox'
 import ConfirmDialog from './components/ConfirmDialog'
 import Toast from './components/Toast'
 import MaskEditorModal from './components/MaskEditorModal'
+import SketchBoardModal from './components/SketchBoardModal'
+import DbBlockedNotice from './components/DbBlockedNotice'
+import DataProgressDialog from './components/DataProgressDialog'
 import ImageContextMenu from './components/ImageContextMenu'
 import { FavoriteCollectionPickerModal, FavoriteCollectionsView, ManageCollectionsModal } from './components/FavoriteCollections'
 import { useGlobalClickSuppression } from './lib/clickSuppression'
@@ -44,7 +47,7 @@ export default function StudioApp() {
   useGlobalClickSuppression()
   useEffect(() => { initialize().then(() => setReady(true)).catch((error: Error) => setError(error.message)) }, [])
   if (error) return <StudioStatus error={error} />
-  if (!ready) return <StudioStatus />
+  if (!ready) return <><StudioStatus /><DbBlockedNotice /></>
   return <Fragment key={locale}>
     <header className="studio-toolbar safe-area-x">
       <div className="studio-heading">
@@ -60,7 +63,8 @@ export default function StudioApp() {
       </div>
     </main>
     {config.enabled && profiles.length > 0 && <InputBar />}
-    <DetailModal /><Lightbox /><ConfirmDialog /><Toast /><MaskEditorModal /><ImageContextMenu />
+    <DetailModal /><Lightbox /><ConfirmDialog /><Toast /><MaskEditorModal /><SketchBoardModal /><ImageContextMenu />
+    <DataProgressDialog /><DbBlockedNotice />
     <FavoriteCollectionPickerModal /><ManageCollectionsModal />
   </Fragment>
 }

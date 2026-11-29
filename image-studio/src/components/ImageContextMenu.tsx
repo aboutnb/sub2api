@@ -1,16 +1,17 @@
 import { studioText } from '../lib/studioLocale'
 import React, { useEffect, useState, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { getAppLayer, getTopDialog } from '../lib/dialogLayers'
 import { useStore, addImageFromUrl } from '../store'
 import { canCopyImageToClipboard, copyImageSourceToClipboard, getClipboardFailureMessage } from '../lib/clipboard'
-import { downloadImageEntriesAsZip, downloadImageIds, formatExportFileTime, getImageZipEntries } from '../lib/downloadImages'
+import { downloadImageEntriesAsZip, downloadImageIds, formatExportFileTime, getDownloadErrorMessage, getImageZipEntries, withSaveLocation } from '../lib/downloadImages'
 import { suppressGlobalClicks } from '../lib/clickSuppression'
 import { ensureImageCached } from '../lib/imageCache'
 import { CopyIcon, DownloadIcon, EditIcon } from './icons'
 
 export default function ImageContextMenu() {
-  const [menuInfo, setMenuInfo] = useState<{ src: string; imageId?: string; outputImageIds: string[]; canCopyImage: boolean; x: number; y: number } | null>(null)
+  const [menuInfo, setMenuInfo] = useState<{ layer: Element; src: string; imageId?: string; outputImageIds: string[]; canCopyImage: boolean; x: number; y: number } | null>(null)
   const showToast = useStore((s) => s.showToast)
-  const inputImages = useStore((s) => s.inputImages)
   const setDetailTaskId = useStore((s) => s.setDetailTaskId)
   const setLightboxImageId = useStore((s) => s.setLightboxImageId)
   const setMaskEditorImageId = useStore((s) => s.setMaskEditorImageId)
@@ -37,6 +38,7 @@ export default function ImageContextMenu() {
 
         e.preventDefault()
         setMenuInfo({
+          layer: getTopDialog() ?? getAppLayer(),
           src: imgTarget.src,
           imageId: imgTarget.dataset.imageId,
           outputImageIds: imgTarget.dataset.outputImageIds?.split(',').filter(Boolean) ?? [],
@@ -59,6 +61,10 @@ export default function ImageContextMenu() {
     if (!menuInfo) return
     const close = (e: Event) => {
       if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
+        return
+      }
+      if (menuInfo.layer !== (getTopDialog() ?? getAppLayer())) {
+        setMenuInfo(null)
         return
       }
       if (e.target instanceof Element && e.target.closest('[data-lightbox-root]')) {
@@ -127,14 +133,15 @@ export default function ImageContextMenu() {
       }
 
       const result = await downloadImageIds([imageId || src], fileNameBase)
+      if (result.canceled) return
       if (result.successCount === 0) {
-        showToast(studioText('下载失败'), 'error')
+        showToast(getDownloadErrorMessage(result.error), 'error')
       } else {
-        showToast(studioText('下载成功'), 'success')
+        showToast(withSaveLocation('下载成功', result.location), 'success')
       }
     } catch (err) {
       console.error(err)
-      showToast(studioText('下载失败'), 'error')
+      showToast(getDownloadErrorMessage(err), 'error')
     }
   }
 
@@ -162,26 +169,23 @@ export default function ImageContextMenu() {
       const result = settings.zipDownloadRoutes.includes('image-context-menu-all')
         ? await downloadImageEntriesAsZip(getImageZipEntries(outputImageIds, fileNameBase), fileNameBase)
         : await downloadImageIds(outputImageIds, fileNameBase)
+      if (result.canceled) return
       if (result.successCount === 0) {
-        showToast(studioText('下载失败'), 'error')
+        showToast(getDownloadErrorMessage(result.error), 'error')
       } else if (result.failCount > 0) {
         showToast(`部分下载失败：成功 ${result.successCount}，失败 ${result.failCount}`, 'error')
       } else {
-        showToast(result.successCount > 1 ? `下载成功：${result.successCount} 张图片` : studioText('下载成功'), 'success')
+        showToast(withSaveLocation(result.successCount > 1 ? `下载成功：${result.successCount} 张图片` : '下载成功', result.location), 'success')
       }
     } catch (err) {
       console.error(err)
-      showToast(studioText('下载失败'), 'error')
+      showToast(getDownloadErrorMessage(err), 'error')
     }
   }
 
   const handleEdit = async (e: React.MouseEvent) => {
     e.stopPropagation()
     setMenuInfo(null)
-    if (inputImages.length >= 16) {
-      showToast('参考图数量已达上限（16 张），无法继续添加', 'error')
-      return
-    }
 
     try {
       const src = await getOriginalImageSrc()
@@ -205,7 +209,7 @@ export default function ImageContextMenu() {
   const left = Math.max(margin, Math.min(menuInfo.x, window.innerWidth - menuWidth - margin))
   const top = Math.max(margin, Math.min(menuInfo.y, window.innerHeight - menuHeight - margin))
 
-  return (
+  return createPortal(
     <div
       ref={menuRef}
       className="studio-menu-surface fixed z-[9999] p-1 overflow-y-auto animate-fade-in"
@@ -240,7 +244,8 @@ export default function ImageContextMenu() {
         <EditIcon className="w-4 h-4 flex-shrink-0" />
         编辑
       </button>
-    </div>
+    </div>,
+    menuInfo.layer,
   )
 }
 

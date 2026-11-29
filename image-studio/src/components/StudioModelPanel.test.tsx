@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StudioBootstrap } from '../../../shared/image-studio'
 import { studioProfiles } from '../lib/studioProfiles'
 import StudioModelPanel from './StudioModelPanel'
+import { setStudioPromptOptimizationEnabled } from '../lib/studioBridge'
 
 vi.mock('../lib/studioBridge', () => ({
   studioStorageNamespace: () => 'image-studio-user-8',
@@ -39,6 +40,8 @@ describe('studio channel and model picker', () => {
     onSelect.mockClear()
   })
   afterEach(() => {
+    vi.restoreAllMocks()
+    vi.mocked(setStudioPromptOptimizationEnabled).mockReset()
     act(() => root.unmount())
     container.remove()
     vi.unstubAllGlobals()
@@ -91,6 +94,28 @@ describe('studio channel and model picker', () => {
     expect(container.querySelector<HTMLSelectElement>('#studio-prompt-channel')?.value).toBe('unavailable')
     expect(container.textContent).toContain('原优化模型已不可用')
     expect(localStorage.getItem('image-studio-user-8:prompt-optimizer')).toBe('9:removed')
+  })
+  it('keeps optimization enabled and reports a failed save, then permits retry', () => {
+    render()
+    const toggle = container.querySelector<HTMLButtonElement>('[role="switch"]')!
+    vi.mocked(setStudioPromptOptimizationEnabled).mockImplementationOnce(() => { throw new Error('storage denied') })
+    act(() => toggle.click())
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('无法保存优化设置')
+    act(() => toggle.click())
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+  })
+  it('preserves the optimizer channel when storage rejects a change', () => {
+    localStorage.setItem('image-studio-user-8:prompt-optimizer', '4:gemini-flash')
+    render()
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('quota exceeded') })
+    select('studio-prompt-channel', '3')
+    expect(container.querySelector<HTMLSelectElement>('#studio-prompt-channel')?.value).toBe('4')
+    expect(localStorage.getItem('image-studio-user-8:prompt-optimizer')).toBe('4:gemini-flash')
+    expect(container.querySelector('[role="alert"]')).not.toBeNull()
+    select('studio-prompt-channel', '3')
+    expect(container.querySelector('[role="alert"]')).toBeNull()
   })
   it('disables creation controls when there are no image models or the feature is off', () => {
     render({ ...config, groups: [] })

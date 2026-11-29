@@ -25,7 +25,7 @@ it('downloads cached images and ZIP files under a restrictive connect-src policy
   const blobs: Blob[] = []
   vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { blobs.push(blob as Blob); return 'blob:test' })
   const click = vi.fn()
-  vi.stubGlobal('document', { createElement: () => ({ click }), body: { appendChild: vi.fn(), removeChild: vi.fn() } })
+  vi.stubGlobal('document', { createElement: () => ({ click, remove: vi.fn() }), body: { appendChild: vi.fn(), removeChild: vi.fn() } })
   vi.stubGlobal('window', { setTimeout: vi.fn() })
   expect(await downloadImageIds(['cached-image'])).toEqual({ successCount: 1, failCount: 0 })
   expect(await downloadImageEntriesAsZip([{ imageId: 'cached-image' }])).toEqual({ successCount: 1, failCount: 0 })

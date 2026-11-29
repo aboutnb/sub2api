@@ -22,10 +22,10 @@ function CoverThumbnail({ task }: { task?: TaskRecord }) {
     if (!imageId) return
     let cancelled = false
     const unsubscribe = subscribeImageThumbnail(imageId, (thumbnail) => {
-      if (!cancelled) setSrc(thumbnail.dataUrl)
+      if (!cancelled) setSrc(thumbnail.src)
     })
     ensureImageThumbnailCached(imageId).then((thumbnail) => {
-      if (!cancelled && thumbnail) setSrc(thumbnail.dataUrl)
+      if (!cancelled && thumbnail) setSrc(thumbnail.src)
     }).catch(() => {})
     return () => {
       cancelled = true
@@ -297,7 +297,7 @@ export function FavoriteCollectionOverviewCard({
                       e.stopPropagation()
                       handleDelete(card.collection!, card.tasks)
                     }}
-                    className="studio-quiet-action studio-icon-action studio-danger-action"
+                    className={`p-1.5 rounded-md transition ${canDelete ? 'hover:bg-red-500/[0.1] dark:hover:bg-red-500/[0.16] text-gray-400 hover:text-red-600' : 'text-gray-300 dark:text-gray-600 cursor-not-allowed'}`}
                   >
                     <TrashIcon className="w-4 h-4" />
                   </FavoriteActionButton>

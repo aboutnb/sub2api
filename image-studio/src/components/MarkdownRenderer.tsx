@@ -1,5 +1,5 @@
-import { memo, useEffect, useState } from 'react'
-import type { Components, MathPlugin, StreamdownTranslations } from 'streamdown'
+import { memo, useEffect, useState, type ComponentProps } from 'react'
+import type { Components, ExtraProps, MathPlugin, StreamdownTranslations } from 'streamdown'
 import type { Components as ReactMarkdownComponents } from 'react-markdown'
 
 type MarkdownRendererProps = {
@@ -20,11 +20,28 @@ type MathMarkdownModule = {
 }
 type MarkdownRendererState =
   | { type: 'loading' }
-  | { type: 'modern'; Component: StreamdownComponent; math: MathMarkdownModule }
+  | { type: 'modern'; Component: StreamdownComponent; math: MathMarkdownModule; rehypePlugins: ComponentProps<StreamdownComponent>['rehypePlugins'] }
   | { type: 'legacy'; module: LegacyMarkdownModule }
   | { type: 'plain' }
 
 const allowedUrlProtocols = new Set(['http:', 'https:', 'mailto:', 'tel:'])
+
+// streamdown 2.5 的图片组件自带下载按钮且没有关闭选项，这里渲染为普通图片；src 已经过 urlTransform 与 sanitize 处理
+function MarkdownImage({ node: _node, src, onError, ...props }: ComponentProps<'img'> & ExtraProps) {
+  const [failedSrc, setFailedSrc] = useState<typeof src>()
+  if (!src) return null
+  if (failedSrc === src) return <span className="text-muted-foreground text-xs italic">图片不可用</span>
+  return (
+    <img
+      {...props}
+      src={src}
+      onError={(event) => {
+        setFailedSrc(src)
+        onError?.(event)
+      }}
+    />
+  )
+}
 
 function safeUrl(url: string) {
   try {
@@ -49,6 +66,7 @@ const markdownComponents: Components = {
       </a>
     )
   },
+  img: MarkdownImage,
 }
 
 const legacyMarkdownComponents: ReactMarkdownComponents = {
@@ -102,6 +120,8 @@ const canLoadStreamdown = (() => {
 
 let streamdownPromise: Promise<MarkdownRendererState> | null = null
 let legacyMarkdownPromise: Promise<MarkdownRendererState> | null = null
+// 加载完成后新挂载的组件直接用它渲染，不再先显示一帧原文
+let loadedRenderer: MarkdownRendererState | null = null
 
 function loadLegacyMarkdown() {
   legacyMarkdownPromise ??= Promise.all([import('react-markdown'), import('remark-gfm')])
@@ -121,8 +141,15 @@ function loadLegacyMarkdown() {
 }
 
 function loadMarkdownRenderer() {
-  if (!canLoadStreamdown) return loadLegacyMarkdown()
+  return (canLoadStreamdown ? loadStreamdown() : loadLegacyMarkdown()).then((next) => (loadedRenderer = next))
+}
 
+/** 渲染库较大，不放进首屏；页面空闲时预加载，打开公告、更新日志或 Agent 对话时可以直接渲染 */
+export function preloadMarkdownRenderer() {
+  void loadMarkdownRenderer()
+}
+
+function loadStreamdown() {
   streamdownPromise ??= Promise.all([
     import('streamdown'),
     import('@streamdown/math'),
@@ -130,6 +157,11 @@ function loadMarkdownRenderer() {
     .then(([streamdown, math]) => ({
       type: 'modern' as const,
       Component: streamdown.Streamdown,
+      rehypePlugins: Object.entries(streamdown.defaultRehypePlugins).map(([name, plugin]) =>
+        name === 'sanitize' && Array.isArray(plugin)
+          ? [plugin[0], { ...plugin[1], clobberPrefix: 'user-content-' }] as typeof plugin
+          : plugin,
+      ),
       math: {
         math: math.createMathPlugin({
           errorColor: 'var(--muted-foreground)',
@@ -145,12 +177,12 @@ function loadMarkdownRenderer() {
   return streamdownPromise!
 }
 
-function PlainTextMarkdown({ content, className = '' }: MarkdownRendererProps) {
+function PlainTextMarkdown({ content, className = '', hidden = false }: MarkdownRendererProps & { hidden?: boolean }) {
   return (
     <div
       className={`markdown-renderer ${className}`.trim()}
       dir="auto"
-      style={{ whiteSpace: 'pre-wrap' }}
+      style={{ whiteSpace: 'pre-wrap', visibility: hidden ? 'hidden' : undefined }}
     >
       {content}
     </div>
@@ -162,10 +194,14 @@ const MarkdownRenderer = memo(function MarkdownRenderer({
   streaming = false,
   className = '',
 }: MarkdownRendererProps) {
-  const [renderer, setRenderer] = useState<MarkdownRendererState>({ type: 'loading' })
+  const [renderer, setRenderer] = useState<MarkdownRendererState>(() => loadedRenderer ?? { type: 'loading' })
+  const [showRawText, setShowRawText] = useState(false)
 
   useEffect(() => {
+    if (renderer.type !== 'loading') return
     let disposed = false
+    // 渲染库通常很快就能加载完，先隐藏原文并保留占位，加载较慢时再显示原文
+    const timer = setTimeout(() => setShowRawText(true), 300)
 
     loadMarkdownRenderer().then((nextRenderer) => {
       if (!disposed) setRenderer(nextRenderer)
@@ -173,8 +209,9 @@ const MarkdownRenderer = memo(function MarkdownRenderer({
 
     return () => {
       disposed = true
+      clearTimeout(timer)
     }
-  }, [])
+  }, [renderer.type])
 
   if (renderer.type === 'legacy') {
     const { ReactMarkdown, remarkGfm } = renderer.module
@@ -192,15 +229,17 @@ const MarkdownRenderer = memo(function MarkdownRenderer({
   }
 
   if (renderer.type !== 'modern') {
-    return <PlainTextMarkdown content={content} className={className} />
+    return <PlainTextMarkdown content={content} className={className} hidden={renderer.type === 'loading' && !showRawText} />
   }
 
   const StreamdownComponent = renderer.Component
 
+  // 保留完整清洗链，只给用户 HTML 的 ID 增加隔离前缀。
   return (
     <StreamdownComponent
       className={`markdown-renderer ${className}`.trim()}
       components={markdownComponents}
+      rehypePlugins={renderer.rehypePlugins}
       controls={{
         code: { copy: true, download: false },
         mermaid: false,
@@ -212,7 +251,6 @@ const MarkdownRenderer = memo(function MarkdownRenderer({
       mode={streaming ? 'streaming' : 'static'}
       parseIncompleteMarkdown={streaming}
       plugins={{ math: renderer.math.math }}
-      skipHtml
       translations={translations}
       urlTransform={safeUrl}
     >

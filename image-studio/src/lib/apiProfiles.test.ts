@@ -1,31 +1,40 @@
+import { shouldReturnBase64 } from './apiProfiles'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_FAL_BASE_URL,
-  DEFAULT_FAL_MODEL,
+  DEFAULT_FAL_MODEL_LIST,
   DEFAULT_IMAGES_MODEL,
   DEFAULT_RESPONSES_MODEL,
   DEFAULT_OPENAI_PROFILE_ID,
   DEFAULT_SETTINGS,
   createDefaultOpenAIProfile,
   createDefaultFalProfile,
+  getApiProfileContentKey,
+  getApiProfileModelGroups,
   getApiProviderLabel,
   getActiveApiProfile,
+  getAgentImageApiProfile,
   getCustomProviderDefinition,
   findEquivalentApiProfile,
-  importCustomProviderDefinitionFromJson,
   importCustomProviderSettingsFromJson,
   getDefaultApiProfileId,
   mergePresetImportedSettings as mergeDefaultImportedSettings,
   mergeImportedSettings,
   normalizeApiProfile,
   normalizeSettings,
+  resolveApiProfileModel,
+  splitModelList,
   switchApiProfileProvider,
   validateApiProfile,
 } from './apiProfiles'
-import { CUSTOM_PROVIDER_LLM_PROMPT, DEFAULT_CUSTOM_PROVIDER_JSON } from './settingsCustomProvider'
+import { CUSTOM_PROVIDER_LLM_PROMPT, DEFAULT_CUSTOM_PROVIDER_JSON, serializeCustomProviderManifest } from './settingsCustomProvider'
+
+const platform = vi.hoisted(() => ({ isTauri: false }))
+vi.mock('./platform', () => platform)
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  platform.isTauri = false
 })
 
 describe('validateApiProfile', () => {
@@ -79,6 +88,24 @@ describe('normalizeApiProfile', () => {
 })
 
 describe('normalizeSettings', () => {
+  it('falls back to creating a new task for unknown retry modes', () => {
+    expect(normalizeSettings({}).retryMode).toBe('new')
+    expect(normalizeSettings({ retryMode: 'bogus' }).retryMode).toBe('new')
+    expect(normalizeSettings({ retryMode: 'overwriteFailed' }).retryMode).toBe('overwriteFailed')
+  })
+
+  it('only keeps overwriting any task while successful tasks show the retry button', () => {
+    expect(normalizeSettings({ retryMode: 'overwriteAll' }).retryMode).toBe('overwriteFailed')
+    expect(normalizeSettings({ retryMode: 'overwriteAll', alwaysShowRetryButton: true }).retryMode).toBe('overwriteAll')
+  })
+
+  it('defaults the save location mode to asking and drops invalid values', () => {
+    expect(DEFAULT_SETTINGS.saveLocationMode).toBe('ask')
+    expect(normalizeSettings({}).saveLocationMode).toBe('ask')
+    expect(normalizeSettings({ saveLocationMode: 'bogus' }).saveLocationMode).toBe('ask')
+    expect(normalizeSettings({ saveLocationMode: 'default' }).saveLocationMode).toBe('default')
+  })
+
   it('preserves a non-empty profile description and removes an empty one', () => {
     const settings = normalizeSettings({
       profiles: [
@@ -89,6 +116,32 @@ describe('normalizeSettings', () => {
 
     expect(settings.profiles[0].description).toBe('支持 **Markdown**')
     expect(settings.profiles[1].description).toBeUndefined()
+  })
+
+  it('keeps valid color modes and falls back to following the system', () => {
+    expect(normalizeSettings({ enterSubmit: true }).colorMode).toBe('system')
+    expect(normalizeSettings({ colorMode: 'light' }).colorMode).toBe('light')
+    expect(normalizeSettings({ colorMode: 'dark' }).colorMode).toBe('dark')
+    expect(normalizeSettings({ colorMode: 'bogus' }).colorMode).toBe('system')
+  })
+
+  it('defaults font settings to following the deployment for old data', () => {
+    const settings = normalizeSettings({ enterSubmit: true })
+
+    expect(settings.uiFont).toBe('default')
+    expect(settings.uiFontName).toBe('')
+    expect(settings.monoFont).toBe('default')
+    expect(settings.monoFontName).toBe('')
+  })
+
+  it('keeps valid font settings and drops invalid ones', () => {
+    const settings = normalizeSettings({ uiFont: 'custom', uiFontName: '  Source Han Sans SC ', monoFont: 'bogus', monoFontName: 42 })
+
+    expect(settings.uiFont).toBe('custom')
+    expect(settings.uiFontName).toBe('Source Han Sans SC')
+    expect(settings.monoFont).toBe('default')
+    expect(settings.monoFontName).toBe('')
+    expect(normalizeSettings({ monoFont: 'builtin' }).monoFont).toBe('builtin')
   })
 })
 
@@ -224,7 +277,7 @@ describe('mergeImportedSettings', () => {
           provider: 'fal',
           baseUrl: DEFAULT_FAL_BASE_URL,
           apiKey: 'fal-key',
-          model: DEFAULT_FAL_MODEL,
+          model: DEFAULT_FAL_MODEL_LIST,
           timeout: 300,
           apiMode: 'images',
           codexCli: false,
@@ -323,7 +376,7 @@ describe('mergeImportedSettings', () => {
           provider: 'fal',
           baseUrl: DEFAULT_FAL_BASE_URL,
           apiKey: 'fal-key',
-          model: DEFAULT_FAL_MODEL,
+          model: DEFAULT_FAL_MODEL_LIST,
           timeout: 300,
           apiMode: 'images',
           codexCli: false,
@@ -367,7 +420,7 @@ describe('mergeImportedSettings', () => {
           provider: 'fal',
           baseUrl: DEFAULT_FAL_BASE_URL,
           apiKey: 'fal-key',
-          model: DEFAULT_FAL_MODEL,
+          model: DEFAULT_FAL_MODEL_LIST,
           timeout: 300,
           apiMode: 'images',
           codexCli: false,
@@ -379,7 +432,7 @@ describe('mergeImportedSettings', () => {
     expect(merged.profiles).toHaveLength(3)
     expect(merged.profiles[0]).toMatchObject({ apiKey: 'current-key', model: 'current-model' })
     expect(merged.profiles[1]).toMatchObject({ id: 'duplicate-openai', apiKey: 'current-key', model: 'current-model' })
-    expect(merged.profiles[2]).toMatchObject({ provider: 'fal', apiKey: 'fal-key', model: DEFAULT_FAL_MODEL })
+    expect(merged.profiles[2]).toMatchObject({ provider: 'fal', apiKey: 'fal-key', model: DEFAULT_FAL_MODEL_LIST })
   })
 
   it('preserves an imported custom profile ID when its connection matches an existing profile', () => {
@@ -635,7 +688,7 @@ describe('mergePresetImportedSettings', () => {
     const changedAgain = mergeDefaultImportedSettings(repeated.settings, lastConfig, { previousPresetConfig: repeated.presetConfig })
 
     expect(merged.activeProfileId).toBe('source-profile')
-    expect(merged.profiles.map((profile) => profile.model)).toEqual(['later-local-model', DEFAULT_FAL_MODEL])
+    expect(merged.profiles.map((profile) => profile.model)).toEqual(['later-local-model', DEFAULT_FAL_MODEL_LIST])
     expect(merged.profiles[0]).toMatchObject({
       id: 'source-profile',
       baseUrl: 'https://later-local.example.com/v1',
@@ -668,6 +721,21 @@ describe('mergePresetImportedSettings', () => {
 
     expect(merged.profiles[0]).toMatchObject({ id: 'source-profile', model: 'model-v2' })
     expect(merged.customProviders[0]).toMatchObject({ id: 'source-provider', submit: { path: 'v2/generate' } })
+  })
+
+  it('syncs a changed SVG authoring model from the deployment', () => {
+    const withSvgModel = (svgModel: string) => {
+      const config = createConfig('model-v1', 'old/generate')
+      return { ...config, profiles: [{ ...config.profiles[0], provider: 'openai', svgModel }], customProviders: [] }
+    }
+    const initial = mergeDefaultImportedSettings(DEFAULT_SETTINGS, withSvgModel('svg-v1'))
+    expect(initial.settings.profiles[0].svgModel).toBe('svg-v1')
+
+    const unlocked = mergeDefaultImportedSettings(initial.settings, withSvgModel('svg-v2'), { previousPresetConfig: initial.presetConfig })
+    expect(unlocked.settings.profiles[0].svgModel).toBe('svg-v2')
+
+    const locked = mergeDefaultImportedSettings(unlocked.settings, withSvgModel('svg-v3'), { previousPresetConfig: unlocked.presetConfig, lockPresetParams: true })
+    expect(locked.settings.profiles[0].svgModel).toBe('svg-v3')
   })
 
   it('keeps the local API key while updating other locked preset parameters', () => {
@@ -799,7 +867,7 @@ describe('mergePresetImportedSettings', () => {
     expect(merged.profiles[0]).toMatchObject({
       provider: 'fal',
       baseUrl: DEFAULT_FAL_BASE_URL,
-      model: DEFAULT_FAL_MODEL,
+      model: DEFAULT_FAL_MODEL_LIST,
     })
   })
 
@@ -1379,7 +1447,7 @@ describe('custom providers', () => {
   })
 
   it('normalizes an Apimart-style task manifest', () => {
-    const provider = importCustomProviderDefinitionFromJson(JSON.stringify({
+    const [provider] = importCustomProviderSettingsFromJson(JSON.stringify({
       name: 'Apimart GPT-Image-2',
       template: 'http-image',
       submit: {
@@ -1407,7 +1475,7 @@ describe('custom providers', () => {
           imageUrlPaths: ['data.result.images.*.url.*'],
         },
       },
-    }))
+    })).customProviders
 
     expect(provider).toMatchObject({
       template: 'http-image',
@@ -1492,11 +1560,11 @@ describe('custom providers', () => {
   })
 
   it('does not inherit fal URL and model when switching to a custom provider', () => {
-    const provider = importCustomProviderDefinitionFromJson(JSON.stringify({
+    const [provider] = importCustomProviderSettingsFromJson(JSON.stringify({
       name: 'Custom Provider',
       template: 'http-image',
       submit: { path: 'images/generations' },
-    }))
+    })).customProviders
     const profile = switchApiProfileProvider(createDefaultFalProfile(), provider.id, provider)
 
     expect(profile.provider).toBe(provider.id)
@@ -1506,7 +1574,7 @@ describe('custom providers', () => {
   })
 
   it('rejects task mappings without poll configuration', () => {
-    expect(() => importCustomProviderDefinitionFromJson(JSON.stringify({
+    expect(() => importCustomProviderSettingsFromJson(JSON.stringify({
       name: 'Invalid Async',
       submit: {
         path: 'images/generations',
@@ -1516,10 +1584,10 @@ describe('custom providers', () => {
   })
 
   it('restores custom provider draft settings', () => {
-    const provider = importCustomProviderDefinitionFromJson(JSON.stringify({
+    const [provider] = importCustomProviderSettingsFromJson(JSON.stringify({
       name: 'Custom Provider',
       submit: { path: 'images/generations' },
-    }))
+    })).customProviders
     const customProfile = switchApiProfileProvider(createDefaultOpenAIProfile(), provider.id, provider)
     const openAIProfile = switchApiProfileProvider({ ...customProfile, codexCli: true, transparentBackgroundMethod: 'local' }, 'openai')
     const restoredProfile = switchApiProfileProvider(openAIProfile, provider.id, provider)
@@ -1602,7 +1670,7 @@ describe('custom providers', () => {
       ],
     })
 
-    expect(settings.providerOrder).toEqual(['fal', 'openai', 'sb2api-async', 'custom-alpha', 'custom-beta'])
+    expect(settings.providerOrder).toEqual(['fal', 'openai', 'google', 'xai', 'bytedance', 'sb2api-async', 'custom-alpha', 'custom-beta'])
   })
 
   it('keeps active custom providers in Images API mode when legacy apiMode is responses', () => {
@@ -1662,6 +1730,12 @@ describe('custom providers', () => {
     expect(normalizeSettings({ allowPromptRewrite: true }).allowPromptRewrite).toBe(true)
   })
 
+  it('defaults imagePromptHints to true and preserves explicit false', () => {
+    expect(DEFAULT_SETTINGS.imagePromptHints).toBe(true)
+    expect(normalizeSettings({}).imagePromptHints).toBe(true)
+    expect(normalizeSettings({ imagePromptHints: false }).imagePromptHints).toBe(false)
+  })
+
   it('restores OpenAI-compatible URL after switching through fal.ai', () => {
     const openaiProfile = createDefaultOpenAIProfile({
       baseUrl: 'https://api.compat.example.com/v1',
@@ -1677,4 +1751,169 @@ describe('custom providers', () => {
     expect(restoredProfile.model).toBe('custom-openai-model')
     expect(restoredProfile.apiProxy).toBe(false)
   })
+})
+
+describe('model list', () => {
+  it('normalizes comma separated models', () => {
+    expect(splitModelList('a,b ，c, a,')).toEqual(['a', 'b', 'c'])
+    expect(normalizeApiProfile({ model: 'a,b ，c' }).model).toBe('a, b, c')
+  })
+
+  it('resolves selected model and falls back to the first one', () => {
+    const profile = normalizeApiProfile({ model: 'a, b', selectedModel: 'b' })
+    expect(resolveApiProfileModel(profile).model).toBe('b')
+    expect(resolveApiProfileModel(profile, 'a').model).toBe('a')
+    expect(resolveApiProfileModel({ ...profile, selectedModel: 'x' }).model).toBe('a')
+  })
+
+  it('returns the selected model for the active profile', () => {
+    const profile = normalizeApiProfile({ id: 'p1', model: 'a,b', selectedModel: 'b' })
+    expect(getActiveApiProfile({ profiles: [profile], activeProfileId: 'p1' }).model).toBe('b')
+  })
+})
+
+describe('homepage model groups', () => {
+  const profile = (id: string, model: string, extra: Record<string, unknown> = {}) => normalizeApiProfile({ id, name: id, model, apiKey: `${id}-key`, ...extra })
+
+  it('lists the active profile and the profiles with quick switch enabled', () => {
+    const groups = getApiProfileModelGroups({
+      profiles: [profile('a', 'm1,m2'), profile('b', 'm3'), profile('c', 'm4', { showInModelList: true })],
+      activeProfileId: 'b',
+    })
+
+    expect(groups.map((group) => group.profileId)).toEqual(['b', 'c'])
+    expect(groups[0]).toMatchObject({ name: 'b', models: ['m3'], providerLabel: 'OpenAI' })
+    expect(groups[1].models).toEqual(['m4'])
+  })
+
+  it('keeps the active profile first and keeps configuration order for the rest', () => {
+    const groups = getApiProfileModelGroups({
+      profiles: [profile('a', 'm1', { showInModelList: true }), profile('b', 'm2'), profile('c', 'm3', { showInModelList: true })],
+      activeProfileId: 'b',
+    })
+
+    expect(groups.map((group) => group.profileId)).toEqual(['b', 'a', 'c'])
+  })
+
+  it('only stores showInModelList when enabled and keeps it out of the content key', () => {
+    expect(normalizeApiProfile({ id: 'a', showInModelList: false }).showInModelList).toBeUndefined()
+    expect(normalizeApiProfile({ id: 'a' }).showInModelList).toBeUndefined()
+    expect(normalizeApiProfile({ id: 'a', showInModelList: true }).showInModelList).toBe(true)
+
+    const base = normalizeApiProfile({ id: 'a', model: 'm1' })
+    expect(getApiProfileContentKey({ ...base, showInModelList: true })).toBe(getApiProfileContentKey(base))
+  })
+
+  it.each(['native', 'hybrid'] as const)('keeps every model of an unlisted Agent profile in %s mode', (mode) => {
+    const settings = normalizeSettings({
+      profiles: [profile('a', 'm1', { showInModelList: true }), profile('b', 'm2,m3', { selectedModel: 'm3', apiMode: 'responses' })],
+      activeProfileId: 'a',
+      agentApiConfigMode: mode,
+      agentTextProfileId: 'b',
+      agentImageProfileId: 'b',
+    })
+    const active = getAgentImageApiProfile(settings)!
+
+    expect(active.model).toBe('m3')
+    expect(getApiProfileModelGroups(settings, active.id, false)).toEqual([
+      { profileId: 'b', name: 'b', providerLabel: 'OpenAI', models: ['m2', 'm3'] },
+    ])
+  })
+
+  it('keeps every model of a temporarily reused profile regardless of homepage visibility', () => {
+    const settings = normalizeSettings({
+      profiles: [profile('a', 'm1', { showInModelList: true }), profile('b', 'm2,m3')],
+      activeProfileId: 'a',
+    })
+    const active = resolveApiProfileModel(settings.profiles[1], 'm3')
+
+    expect(active.model).toBe('m3')
+    expect(getApiProfileModelGroups(settings, active.id, false)).toEqual([
+      { profileId: 'b', name: 'b', providerLabel: 'OpenAI', models: ['m2', 'm3'] },
+    ])
+  })
+})
+
+describe('native provider Base64 defaults', () => {
+  it.each(['xai', 'bytedance'] as const)('enables Base64 for a new %s configuration without leaking into other providers', (provider) => {
+    const profile = switchApiProfileProvider(createDefaultOpenAIProfile(), provider)
+    expect(shouldReturnBase64(profile)).toBe(true)
+    expect(switchApiProfileProvider(profile, 'openai').responseFormatB64Json).toBeUndefined()
+    expect(switchApiProfileProvider(profile, 'custom-test', { id: 'custom-test', name: '测试', submit: { path: 'images/generations' } }).responseFormatB64Json).toBeUndefined()
+    const disabled = normalizeApiProfile({ ...profile, responseFormatB64Json: false })
+    const other = switchApiProfileProvider(disabled, 'openai')
+    expect(switchApiProfileProvider(other, provider).responseFormatB64Json).toBeFalsy()
+  })
+})
+
+it('defaults Base64 by official domain and preserves explicit choices', () => {
+  for (const baseUrl of ['https://api.x.ai/v1', 'https://ark.cn-beijing.volces.com/api/v3', 'https://ark.ap-southeast.bytepluses.com/api/v3', 'https://ark.eu-west.bytepluses.com/api/v3']) {
+    expect(shouldReturnBase64({ baseUrl })).toBe(true)
+    expect(shouldReturnBase64(normalizeApiProfile({ baseUrl, responseFormatB64Json: false }))).toBe(false)
+  }
+  for (const baseUrl of ['https://example.com/v1', 'https://api.x.ai.example.com/v1', 'https://fakevolces.com', 'https://bytepluses.com.example.org', 'invalid']) {
+    expect(shouldReturnBase64({ baseUrl })).toBe(false)
+  }
+})
+
+it('keeps automatic defaults and explicit choices distinct across repeated URL changes and reloads', () => {
+  for (const choice of [undefined, true, false]) {
+    let profile = createDefaultOpenAIProfile({ responseFormatB64Json: choice })
+    for (const [baseUrl, automatic] of [
+      ['https://example.com/v1', false],
+      ['https://ark.eu-west.bytepluses.com/api/v3', true],
+      ['https://other.example.com/v1', false],
+      ['https://api.x.ai/v1', true],
+      ['', false],
+      ['https://ark.cn-beijing.volces.com/api/v3', true],
+    ] as const) {
+      profile = normalizeApiProfile(JSON.parse(JSON.stringify({ ...profile, baseUrl })))
+      expect(profile.responseFormatB64Json).toBe(choice)
+      expect(shouldReturnBase64(profile)).toBe(choice ?? automatic)
+    }
+  }
+})
+
+it('keeps streaming independent of Base64 domain defaults', () => {
+  for (const apiMode of ['images', 'responses'] as const) {
+    for (const streamImages of [undefined, true, false]) {
+      let profile = createDefaultOpenAIProfile({ apiMode, streamImages })
+      for (const baseUrl of ['https://api.x.ai/v1', 'https://ark.cn-beijing.volces.com/api/v3', 'https://ark.ap-southeast.bytepluses.com/api/v3', 'https://example.com/v1']) {
+        profile = normalizeApiProfile(JSON.parse(JSON.stringify({ ...profile, baseUrl })))
+        expect(profile.streamImages).toBe(streamImages ?? (apiMode === 'responses'))
+        expect(shouldReturnBase64(profile)).toBe(!baseUrl.includes('example.com'))
+      }
+    }
+  }
+})
+
+it('does not default to Base64 on desktop but preserves explicit choices', () => {
+  platform.isTauri = true
+  for (const baseUrl of ['https://api.x.ai/v1', 'https://ark.cn-beijing.volces.com/api/v3', 'https://ark.ap-southeast.bytepluses.com/api/v3']) {
+    expect(shouldReturnBase64({ baseUrl })).toBe(false)
+    expect(shouldReturnBase64({ baseUrl, responseFormatB64Json: true })).toBe(true)
+    expect(shouldReturnBase64({ baseUrl, responseFormatB64Json: false })).toBe(false)
+  }
+})
+
+it('initializes additional default URL configuration fields', async () => {
+  vi.resetModules()
+  vi.stubEnv('VITE_DEFAULT_API_URL', 'https://example.com?svgModel=svg-author&svgReasoningEffort=high&responseFormatB64Json=false&timeout=120')
+  const mod = await import('./apiProfiles')
+  for (const profile of [mod.createDefaultOpenAIProfile(), mod.DEFAULT_SETTINGS.profiles[0]]) {
+    expect(profile).toMatchObject({ svgModel: 'svg-author', svgReasoningEffort: 'high', responseFormatB64Json: false, timeout: 120 })
+  }
+})
+
+it('编辑或粘贴单份 Manifest 后再保存会保留尺寸和模型覆盖', () => {
+  const manifest = {
+    id: 'custom-example', name: '示例', submit: { path: 'generate' },
+    imageSize: { mode: 'aspect-ratio', ratios: ['1:1'], resolutions: ['2K'] },
+    modelOverrides: [{ models: ['example-*'], submit: { path: 'other' } }],
+  }
+  const [provider] = importCustomProviderSettingsFromJson(JSON.stringify(manifest)).customProviders
+  const draft = JSON.parse(serializeCustomProviderManifest(provider))
+  const modelList = { path: 'models', listPath: 'data', idPath: 'id' }
+  const [saved] = importCustomProviderSettingsFromJson(JSON.stringify({ ...draft, id: provider.id, modelList })).customProviders
+  expect(saved).toEqual({ ...provider, modelList })
 })

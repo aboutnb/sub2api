@@ -2,7 +2,7 @@
 
 ## Architecture
 
-- Upstream: aboutnb/gpt_image_playground at `da4fda85b59ecacc51d6a1e2ef680e3abb9e29b8` (see UPSTREAM.md). MIT license remains in LICENSE and is shipped as LICENSE.txt.
+- Upstream: aboutnb/gpt_image_playground at `a37198e5be7680913707e2120f8fc943dda68b98`, merging CookSleep v0.9.8 at `d1ecdaea88c9597687ca9a347e26987cc74e6720` (see UPSTREAM.md). MIT and bundled font/dependency licenses are retained. Browser functionality and tests are synchronized; desktop packaging and standalone entry points are excluded from the embedded build.
 - Vue owns `/image-studio`, site authentication and the fixed sidebar item. React is built separately under `/image-studio-app/`; it does not register a service worker.
 - `shared/image-studio.ts` defines the versioned, same-origin postMessage protocol. Only bootstrap, fixed Images operations, prompt optimization and request cancellation are supported. No credentials, arbitrary URLs or headers are passed into React. The parent checks account continuity before sending requests and delivering responses, including account changes in another tab.
 - The iframe is trusted same-origin application code, not a sandbox boundary against compromised scripts. JWT never crosses the bridge; normal site XSS protections still matter.

@@ -16,6 +16,11 @@ vi.mock('../store', () => ({ useStore: (selector: (value: typeof state) => unkno
 
 const host = document.createElement('div')
 document.body.append(host)
+for (const id of ['app-dialogs', 'confirm-dialogs']) {
+  const layer = document.createElement('div')
+  layer.id = id
+  document.body.append(layer)
+}
 let root = createRoot(host)
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -35,7 +40,7 @@ afterEach(() => {
 
 it('names the confirmation and initially focuses cancel', () => {
   act(() => root.render(<ConfirmDialog />))
-  const dialog = host.querySelector('[role="alertdialog"]')!
+  const dialog = document.querySelector('[role="alertdialog"]')!
   expect(dialog.getAttribute('aria-label')).toBe('Delete test item')
   expect(dialog.getAttribute('aria-modal')).toBe('true')
   expect(document.activeElement?.textContent).toBe('Cancel')
@@ -48,7 +53,7 @@ it('keeps the pending action guarded against repeated confirmation and Escape', 
   let finish!: () => void
   state.confirmDialog.action.mockImplementation(() => new Promise<void>(resolve => { finish = resolve }))
   act(() => root.render(<ConfirmDialog />))
-  const confirm = Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Delete')!
+  const confirm = Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Delete')!
   act(() => confirm.click())
   expect(confirm.disabled).toBe(true)
   act(() => { confirm.click(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
