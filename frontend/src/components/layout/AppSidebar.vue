@@ -646,7 +646,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
     { path: '/image-studio', label: t('nav.imageStudio'), icon: { render: () => h(Icon, { name: 'imageFrame', size: 'md' }) }, hideInSimpleMode: true },
-    { path: '/infinite-canvas', label: t('nav.infiniteCanvas'), icon: { render: () => h(Icon, { name: 'imageFrame', size: 'md' }) }, hideInSimpleMode: true },
+    { path: '/infinite-canvas', label: t('nav.infiniteCanvas'), icon: { render: () => h(Icon, { name: 'infiniteCanvas', size: 'md' }) }, hideInSimpleMode: true },
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
     { path: '/usage', label: t('nav.usage'), icon: { render: () => h(Icon, { name: 'history', size: 'md' }) }, hideInSimpleMode: true },
     { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels },

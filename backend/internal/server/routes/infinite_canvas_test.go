@@ -1,8 +1,10 @@
 package routes
 
 import (
+	"bytes"
 	"context"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,6 +16,51 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
+
+func TestCanvasBridgePreservesMultipartAndGatewayErrors(t *testing.T) {
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	require.NoError(t, form.WriteField("model", "gpt-image-1"))
+	file, err := form.CreateFormFile("image", "reference.png")
+	require.NoError(t, err)
+	_, err = file.Write([]byte{0x89, 'P', 'N', 'G', 0, 0xff})
+	require.NoError(t, err)
+	require.NoError(t, form.Close())
+	keys := &canvasKeysStub{}
+	gateway := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/v1/images/edits", r.URL.Path)
+		require.NoError(t, r.ParseMultipartForm(1<<20))
+		defer r.MultipartForm.RemoveAll()
+		require.Equal(t, "gpt-image-1", r.FormValue("model"))
+		image, header, err := r.FormFile("image")
+		require.NoError(t, err)
+		defer image.Close()
+		require.Equal(t, "reference.png", header.Filename)
+		data, err := io.ReadAll(image)
+		require.NoError(t, err)
+		require.Equal(t, []byte{0x89, 'P', 'N', 'G', 0, 0xff}, data)
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Retry-After", "5")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"error":{"message":"Concurrency limit reached"}}`)
+	})
+	router := gin.New()
+	jwt := middleware.JWTAuthMiddleware(func(c *gin.Context) {
+		c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 42})
+		c.Next()
+	})
+	cfg := &config.Config{}
+	cfg.Gateway.MaxBodySize = 1 << 20
+	registerInfiniteCanvasRoutes(router.Group("/api/v1"), jwt, nil, keys, nil, gateway, cfg)
+	request := httptest.NewRequest("POST", "/api/v1/infinite-canvas/groups/7/v1/images/edits", &body)
+	request.Header.Set("Content-Type", form.FormDataContentType())
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, request)
+	require.Equal(t, http.StatusTooManyRequests, w.Code)
+	require.Equal(t, "5", w.Header().Get("Retry-After"))
+	require.JSONEq(t, `{"error":{"message":"Concurrency limit reached"}}`, w.Body.String())
+	require.Equal(t, 1, keys.created)
+}
 
 type canvasKeysStub struct {
 	users   []int64
@@ -42,6 +89,8 @@ func TestCanvasBridgeAuthorizationAndForwarding(t *testing.T) {
 		{"admin path", "GET", "/groups/7/api/v1/admin/users", true, 404},
 		{"stream", "POST", "/groups/7/v1/chat/completions", true, 200},
 		{"image", "POST", "/groups/7/v1/images/generations", true, 200},
+		{"gemini stream", "POST", "/groups/7/v1beta/models/gemini-3:streamGenerateContent", true, 200},
+		{"invalid group", "POST", "/groups/0/v1/images/generations", true, 400},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			keys := &canvasKeysStub{}
@@ -52,11 +101,15 @@ func TestCanvasBridgeAuthorizationAndForwarding(t *testing.T) {
 				require.Equal(t, "Bearer studio-internal-test", r.Header.Get("Authorization"))
 				require.Empty(t, r.Header.Get("X-API-Key"))
 				require.Empty(t, r.Header.Get("X-Goog-API-Key"))
+				require.Empty(t, r.URL.Query().Get("key"))
+				require.Empty(t, r.URL.Query().Get("api_key"))
+				require.Equal(t, "sse", r.URL.Query().Get("alt"))
 				body, err := io.ReadAll(r.Body)
 				require.NoError(t, err)
 				require.Equal(t, `{"model":"test"}`, string(body))
 				w.Header().Set("Content-Type", "text/event-stream")
 				_, _ = io.WriteString(w, "data: test\n\n")
+				w.(http.Flusher).Flush()
 			})
 			router := gin.New()
 			jwt := middleware.JWTAuthMiddleware(func(c *gin.Context) {
@@ -68,7 +121,7 @@ func TestCanvasBridgeAuthorizationAndForwarding(t *testing.T) {
 			cfg := &config.Config{}
 			cfg.Gateway.MaxBodySize = 1 << 20
 			registerInfiniteCanvasRoutes(router.Group("/api/v1"), jwt, nil, keys, nil, gateway, cfg)
-			request := httptest.NewRequest(tc.method, "/api/v1/infinite-canvas"+tc.path, strings.NewReader(`{"model":"test"}`))
+			request := httptest.NewRequest(tc.method, "/api/v1/infinite-canvas"+tc.path+"?key=untrusted&api_key=untrusted&alt=sse", strings.NewReader(`{"model":"test"}`))
 			request.Header.Set("Authorization", "Bearer session")
 			request.Header.Set("X-API-Key", "untrusted")
 			request.Header.Set("X-Goog-API-Key", "untrusted")
@@ -79,6 +132,7 @@ func TestCanvasBridgeAuthorizationAndForwarding(t *testing.T) {
 			if tc.status == 200 && tc.name != "bootstrap" {
 				require.True(t, forwarded)
 				require.Equal(t, "data: test\n\n", w.Body.String())
+				require.True(t, w.Flushed)
 				require.Equal(t, 1, keys.created)
 			} else {
 				require.False(t, forwarded)
