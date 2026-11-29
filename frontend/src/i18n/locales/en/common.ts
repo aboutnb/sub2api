@@ -219,6 +219,7 @@ export default {
     apiKeys: 'API Keys',
     batchImage: 'Batch Images',
     imageStudio: 'AI Image Studio',
+    infiniteCanvas: 'Infinite Canvas',
     usage: 'Usage',
     redeem: 'Redemption Center',
     checkin: 'Check-in Center',

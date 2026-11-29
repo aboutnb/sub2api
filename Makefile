@@ -44,6 +44,7 @@ build-backend:
 build-frontend:
 	@pnpm --dir frontend run build
 	@npm --prefix image-studio run build
+	@cd infinite-canvas && pnpm build:web
 
 # 运行测试（后端 + 前端）
 test: test-backend test-frontend

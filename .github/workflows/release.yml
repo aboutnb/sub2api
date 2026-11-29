@@ -106,7 +106,16 @@ jobs:
         working-directory: image-studio
         run: npm ci --ignore-scripts && npm run build
 
+      - name: Build infinite canvas
+        working-directory: infinite-canvas
+        run: |
+          npm install --global pnpm@12.6.0 --force
+          export PATH="$(npm prefix -g)/bin:$PATH"
+          pnpm install --frozen-lockfile --filter @infinite-canvas/web...
+          pnpm build:web
+
       - name: Upload frontend artifact
+        # All embedded applications are built before uploading the shared directory.
         uses: actions/upload-artifact@v7
         with:
           name: frontend-dist

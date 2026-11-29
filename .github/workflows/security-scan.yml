@@ -61,3 +61,11 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm audit --omit=dev --audit-level=high
+      - name: Check infinite canvas production dependencies
+        working-directory: infinite-canvas
+        run: |
+          npm install --global pnpm@12.6.0 --force
+          export PATH="$(npm prefix -g)/bin:$PATH"
+          pnpm install --frozen-lockfile --filter @infinite-canvas/web...
+          pnpm audit --prod --json > audit.json || true
+          python ../tools/check_pnpm_audit_exceptions.py --audit audit.json --exceptions ../.github/canvas-audit-exceptions.yml

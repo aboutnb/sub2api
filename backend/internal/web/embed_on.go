@@ -103,7 +103,7 @@ func (s *FrontendServer) Middleware() gin.HandlerFunc {
 		}
 
 		// For index.html or SPA routes, serve with injected settings
-		if strings.HasPrefix(cleanPath, "image-studio-app/") && !s.fileExists(cleanPath) {
+		if (strings.HasPrefix(cleanPath, "image-studio-app/") || strings.HasPrefix(cleanPath, "infinite-canvas-app/")) && !s.fileExists(cleanPath) {
 			c.AbortWithStatus(http.StatusNotFound)
 			return
 		}
@@ -346,7 +346,7 @@ func ServeEmbeddedFrontend() gin.HandlerFunc {
 			return
 		}
 
-		if strings.HasPrefix(cleanPath, "image-studio-app/") {
+		if strings.HasPrefix(cleanPath, "image-studio-app/") || strings.HasPrefix(cleanPath, "infinite-canvas-app/") {
 			c.AbortWithStatus(http.StatusNotFound)
 			return
 		}

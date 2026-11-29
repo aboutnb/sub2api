@@ -165,6 +165,7 @@ export default defineConfig(({ mode }) => {
       host: '0.0.0.0',
       port: devPort,
       proxy: {
+        '/infinite-canvas-app': { target: 'http://127.0.0.1:5175', changeOrigin: true, ws: true },
         '/image-studio-app': {
           target: env.VITE_IMAGE_STUDIO_DEV_URL || 'http://127.0.0.1:5174',
           changeOrigin: true,

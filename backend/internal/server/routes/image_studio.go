@@ -43,6 +43,7 @@ func RegisterImageStudioRoutes(v1 *gin.RouterGroup, h *handler.Handlers, jwt mid
 		_ = gateway.SetTrustedProxies(nil)
 	}
 	RegisterGatewayRoutes(gateway, h, apiAuth, resolver, keys, subscriptions, ops, settings, composite, cfg)
+	registerInfiniteCanvasRoutes(v1, jwt, limiter, keys, settings, gateway, cfg)
 	routes := v1.Group("/image-studio", gin.HandlerFunc(jwt), middleware.BackendModeUserGuard(settings), limiter.Global())
 	routes.GET("/bootstrap", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")

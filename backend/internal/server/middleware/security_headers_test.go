@@ -17,6 +17,27 @@ func init() {
 	gin.SetMode(gin.TestMode)
 }
 
+func TestCanvasSecurityHeadersAreScoped(t *testing.T) {
+	for _, path := range []string{"/infinite-canvas-app/", "/infinite-canvas-app/assets/main.js", "/infinite-canvas", "/image-studio-app/", "/admin"} {
+		t.Run(path, func(t *testing.T) {
+			router := gin.New()
+			router.Use(SecurityHeaders(config.CSPConfig{Enabled: true}, nil))
+			router.GET(path, func(c *gin.Context) { c.Status(http.StatusOK) })
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+			policy := w.Header().Get("Content-Security-Policy")
+			if strings.HasPrefix(path, "/infinite-canvas-app/") {
+				require.Equal(t, "SAMEORIGIN", w.Header().Get("X-Frame-Options"))
+				require.Contains(t, policy, "frame-ancestors 'self'")
+				require.Contains(t, policy, "'unsafe-eval'")
+				require.Contains(t, policy, "media-src 'self' blob: data: https:")
+			} else {
+				require.NotContains(t, policy, "'unsafe-eval'")
+			}
+		})
+	}
+}
+
 func TestGenerateNonce(t *testing.T) {
 	t.Run("generates_valid_base64_string", func(t *testing.T) {
 		nonce, err := GenerateNonce()

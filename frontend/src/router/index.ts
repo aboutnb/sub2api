@@ -247,6 +247,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, requiresAdmin: false, title: 'AI Image Studio', titleKey: 'nav.imageStudio' }
   },
   {
+    path: '/infinite-canvas',
+    name: 'InfiniteCanvas',
+    component: () => import('@/views/user/InfiniteCanvasView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Infinite Canvas', titleKey: 'nav.infiniteCanvas' }
+  },
+  {
     path: '/batch-image',
     name: 'BatchImageGuide',
     alias: '/docs/batch-image',

@@ -219,6 +219,7 @@ export default {
     apiKeys: 'API 密钥',
     batchImage: '批量生图',
     imageStudio: 'AI 绘图',
+    infiniteCanvas: '无限画布',
     usage: '使用记录',
     redeem: '兑换中心',
     checkin: '签到中心',

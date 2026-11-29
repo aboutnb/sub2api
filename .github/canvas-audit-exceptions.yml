@@ -1,0 +1,9 @@
+version: 1
+exceptions:
+  - package: zod
+    advisory: "GHSA-mrhx-c7xc-m3w5"
+    severity: high
+    reason: "Embedded Web-only artifact: Zod 3 validates browser-local canvas data. The advisory can exhaust the importing tab's memory with oversized constrained collections; no canvas Node server, CLI or SSR is deployed. Zod 4 is a breaking schema migration."
+    mitigation: "Keep deployment restricted to static Web assets and the Go gateway; do not deploy the vendored Node server. Import trusted canvas archives only. Migrate schema contracts to patched Zod 4 before expiry; browser memory exhaustion remains a known risk."
+    expires_on: "2026-12-29"
+    owner: "aboutnb"

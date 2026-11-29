@@ -2,19 +2,7 @@ import apiClient from '@/api/client'
 import axios, { CanceledError } from 'axios'
 import { STUDIO_CHANNEL, isStudioRequest } from '../../../../shared/image-studio'
 import type { StudioThemeTokens } from '../../../../shared/image-studio-theme'
-
-function storedUserID(): number | null {
-  try {
-    const token = localStorage.getItem('auth_token')
-    if (!token) return null
-    const user = JSON.parse(localStorage.getItem('auth_user') || 'null')
-    const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-    // This checks account continuity only; the server still authenticates every JWT.
-    return Number.isSafeInteger(user?.id) && user.id > 0 && claims.user_id === user.id ? user.id : null
-  } catch {
-    return null
-  }
-}
+import { storedUserID } from '@/utils/storedSession'
 
 export function installStudioBridge(
   frame: HTMLIFrameElement,

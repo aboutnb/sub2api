@@ -129,7 +129,7 @@ func SecurityHeaders(cfg config.CSPConfig, getFrameSrcOrigins func() []string) g
 
 		c.Header("X-Content-Type-Options", "nosniff")
 		c.Header("X-Frame-Options", "DENY")
-		if strings.HasPrefix(c.Request.URL.Path, "/image-studio-app/") {
+		if strings.HasPrefix(c.Request.URL.Path, "/image-studio-app/") || strings.HasPrefix(c.Request.URL.Path, "/infinite-canvas-app/") {
 			c.Header("X-Frame-Options", "SAMEORIGIN")
 			parts := strings.Split(finalPolicy, ";")
 			kept := parts[:0]
@@ -143,6 +143,16 @@ func SecurityHeaders(cfg config.CSPConfig, getFrameSrcOrigins func() []string) g
 			finalPolicy = strings.Join(kept, ";") + "; frame-ancestors 'self'"
 		}
 		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
+		if strings.HasPrefix(c.Request.URL.Path, "/infinite-canvas-app/") {
+			// Canvas model scripts are executed locally by the vendored runtime.
+			finalPolicy = addToDirective(finalPolicy, "script-src", "'unsafe-eval'")
+			finalPolicy = addToDirective(finalPolicy, "script-src", "blob:")
+			for _, source := range []string{"'self'", "blob:", "data:", "https:"} {
+				finalPolicy = addToDirective(finalPolicy, "media-src", source)
+			}
+			finalPolicy = addToDirective(finalPolicy, "connect-src", "blob:")
+			finalPolicy = addToDirective(finalPolicy, "connect-src", "data:")
+		}
 		if isAPIRoutePath(c) {
 			c.Next()
 			return

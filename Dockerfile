@@ -53,6 +53,11 @@ COPY image-studio/ ./
 COPY shared/ /app/shared/
 RUN npm run build
 
+WORKDIR /app/infinite-canvas
+COPY infinite-canvas/ ./
+RUN npm install --global pnpm@12.6.0 --force && \
+    pnpm install --frozen-lockfile --filter @infinite-canvas/web... && pnpm build:web
+
 # -----------------------------------------------------------------------------
 # Stage 2: Backend Builder
 # -----------------------------------------------------------------------------
