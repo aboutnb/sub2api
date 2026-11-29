@@ -107,7 +107,7 @@ export default function UserLayout({ children }: { children: ReactNode }) {
         </div>
     </div>;
     return <NavigationCatalogContext.Provider value={entries}>
-        <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+        <div className="relative flex h-dvh overflow-hidden bg-background text-foreground">
             <div className="h-full min-w-0 flex-1 overflow-hidden">
                 {!canvas && layout && binding ? <PluginBoundary resetKey={layout} pluginId={layout.pluginId} contributionId={`${layout.point}/${layout.id}`} callbackName="Frame" fallback={standard}>
                     <LayoutFrame entry={layout} parentSignal={binding.signal} fallback={standard} items={items} actions={actions} navigation={navigation}>{page}</LayoutFrame>

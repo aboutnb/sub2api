@@ -1,4 +1,5 @@
 import { Puzzle } from "lucide-react";
+import { CanvasFloatingPanel } from "./canvas-floating-panel";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@infinite-canvas/plugin-sdk/ui/tooltip";
 import type { PluginMenuItem } from "@infinite-canvas/plugin-sdk";
 
@@ -39,9 +40,10 @@ export function CanvasSelectionToolbar({ nodes, viewport, showToolbar }: { nodes
                 />
             </svg>
             {showActions ? (
-                <div
-                    className="absolute z-[70] flex h-12 -translate-x-1/2 -translate-y-full items-center overflow-visible rounded-[18px] border text-[15px] shadow-[0_8px_28px_rgba(15,23,42,.12)]"
-                    style={{ left: left + width / 2, top: top - 8, background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.toolbar.item }}
+                <CanvasFloatingPanel
+                    x={left + width / 2} anchorTop={top} anchorBottom={top + height}
+                    className="thin-scrollbar z-[70] flex h-12 items-center overflow-x-auto rounded-[18px] border text-[15px] shadow-[0_8px_28px_rgba(15,23,42,.12)] [&>*]:shrink-0"
+                    style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.toolbar.item }}
                     onMouseDown={(event) => event.stopPropagation()}
                     onPointerDown={(event) => event.stopPropagation()}
                 >
@@ -49,7 +51,7 @@ export function CanvasSelectionToolbar({ nodes, viewport, showToolbar }: { nodes
                         ? <div key={item.id} role="separator" className="mx-1 h-5 border-l" style={{ borderColor: theme.toolbar.border }} />
                         : item.type === "content" ? <div key={item.id} className="inline-flex min-w-0 items-center" data-canvas-content={item.id}>{renderItemContent(item)}</div>
                         : <SelectionAction key={item.id} item={item} onClick={() => execute(item)} />)}</TooltipProvider>
-                </div>
+                </CanvasFloatingPanel>
             ) : null}
         </>
     );

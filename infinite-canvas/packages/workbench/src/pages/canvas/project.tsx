@@ -19,6 +19,7 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { ActiveConnectionPath, ConnectionPath } from "@workbench/components/canvas/canvas-connections";
 import { CanvasNodeContextMenu } from "@workbench/components/canvas/canvas-context-menu";
 import { CanvasNodeHoverToolbar, CanvasNodeInfoModal } from "@workbench/components/canvas/canvas-node-hover-toolbar";
+import { CanvasFloatingPanel } from "@workbench/components/canvas/canvas-floating-panel";
 import { CanvasSelectionToolbar } from "@workbench/components/canvas/canvas-selection-toolbar";
 import { InfiniteCanvas } from "@workbench/components/canvas/infinite-canvas";
 import { Minimap } from "@workbench/components/canvas/canvas-mini-map";
@@ -490,6 +491,7 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
     const singleSelectedNodeId = selectedNodeIds.size === 1 ? Array.from(selectedNodeIds)[0] : null;
     const toolbarNode = (toolbarNodeId ? nodeById.get(toolbarNodeId) || null : null) || (singleSelectedNodeId ? nodeById.get(singleSelectedNodeId) || null : null);
     const panelNode = dialogNodeId ? nodeById.get(dialogNodeId) : undefined;
+    const createMenuPosition = pendingConnectionCreate?.position ?? nodeCreatePosition;
     const fullscreenNode = panelNode && getNodeDefinition(panelNode.type)?.panelPresentation === "fullscreen" ? panelNode : null;
     const infoNode = nodeInfo ? nodeById.get(nodeInfo.nodeId) || null : null;
     const hasMultipleSelectedNodes = selectedNodeIds.size > 1;
@@ -1090,9 +1092,9 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
     }, []);
 
     return (
-        <main className="isolate flex h-full min-h-0 overflow-hidden" style={{ background: theme.canvas.background, color: theme.node.text }}>
+        <main className="relative isolate flex h-full min-h-0 overflow-hidden" style={{ background: theme.canvas.background, color: theme.node.text }}>
             {view ? <CanvasSidePanel view={view} /> : null}
-            <section className="relative min-w-0 flex-1 overflow-hidden">
+            <section className="@container/canvas relative min-w-0 flex-1 overflow-hidden">
                 {view ? <CanvasChrome session={session} view={view} /> : null}
 
                 <InfiniteCanvas
@@ -1150,11 +1152,9 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                             isConnectionTarget={connectionTargetNodeId === node.id}
                             isConnecting={Boolean(connectingParams)}
                             referenceSelectionState={!referenceConnectedNodeIds ? undefined : node.id === referencePickerNodeId ? "target" : referenceConnectedNodeIds.has(node.id) || !isCanvasReferenceNode(node, nodes) ? "disabled" : "available"}
-                            showPanel={!fullscreenNode && !isNodeResizing && dialogNodeId === node.id && !selectionBox && !getNodeDefinition(node.type)?.hidePanel}
                             isGroupDropTarget={dropTargetGroupId === node.id}
                             pluginHost={pluginHost}
                             registryVersion={nodeRegistryVersion}
-                            renderPanel={dialogNodeId === node.id ? renderPluginPanel : undefined}
                             onMouseDown={handleNodeMouseDown}
                             onSelectCapture={handleNodeSelectCapture}
                             onHoverStart={handleNodeHoverStart}
@@ -1182,19 +1182,33 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                             <rect width="100%" height="100%" fill={theme.canvas.selectionFill} stroke={theme.canvas.selectionStroke} strokeOpacity={0.55} strokeWidth={1 / viewport.k} strokeDasharray={`${6 / viewport.k} ${4 / viewport.k}`} />
                         </svg>
                     ) : null}
-                    {pendingConnectionCreate ? <ConnectionCreateMenu pending={pendingConnectionCreate} scale={viewport.k} onClose={cancelPendingConnectionCreate} /> : null}
-                    {nodeCreatePosition ? (
-                        <NodeCreateMenu
-                            position={nodeCreatePosition}
-                            scale={viewport.k}
-                            onClose={() => setNodeCreatePosition(null)}
-                        />
-                    ) : null}
                 </InfiniteCanvas>
+
+                {createMenuPosition ? <CanvasFloatingPanel placement="menu" x={viewport.x + createMenuPosition.x * viewport.k + 120} anchorTop={viewport.y + createMenuPosition.y * viewport.k} anchorBottom={viewport.y + createMenuPosition.y * viewport.k} className="thin-scrollbar z-[90] w-[240px] overflow-auto rounded-xl" role="dialog" aria-label="创建节点">
+                    {pendingConnectionCreate ? <ConnectionCreateMenu pending={pendingConnectionCreate} onClose={cancelPendingConnectionCreate} /> : <NodeCreateMenu position={createMenuPosition} onClose={() => setNodeCreatePosition(null)} />}
+                </CanvasFloatingPanel> : null}
 
                 {referencePickerNodeId ? <button type="button" className="absolute left-1/2 top-4 z-[90] -translate-x-1/2 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border }} onClick={exitNodeReferenceSelection}>从画布选择参考 · ESC 返回输入框</button> : null}
 
                 <CanvasHoverPreview node={hoverNodeId ? nodeById.get(hoverNodeId) ?? null : null} size={size} />
+
+                {panelNode && panelNode.type !== CanvasNodeType.Group && !fullscreenNode && !isNodeResizing && !selectionBox && !getNodeDefinition(panelNode.type)?.hidePanel ? (
+                    <CanvasFloatingPanel
+                        x={viewport.x + (panelNode.position.x + panelNode.width / 2) * viewport.k}
+                        anchorTop={viewport.y + panelNode.position.y * viewport.k}
+                        anchorBottom={viewport.y + (panelNode.position.y + panelNode.height) * viewport.k}
+                        placement="below"
+                        className="group/node-editor thin-scrollbar z-[75] w-[600px] overflow-auto rounded-2xl"
+                        data-node-panel={panelNode.id}
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onMouseDown={(event) => event.stopPropagation()}
+                    >
+                        <div className="sticky top-0 z-10 hidden justify-end border-b px-3 py-1 group-data-[expanded=true]/node-editor:flex" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border }}>
+                            <button type="button" className="rounded px-2 py-1 text-sm hover:bg-black/5 dark:hover:bg-white/10" onClick={() => setDialogNodeId(null)}>收起节点面板</button>
+                        </div>
+                        {renderPluginPanel(panelNode)}
+                    </CanvasFloatingPanel>
+                ) : null}
 
                 <CanvasNodeHoverToolbar
                     node={isNodeDragging || isNodeResizing || nodeImageSettingsOpen || Boolean(referencePickerNodeId) || expandedBatchNodeIds.has(toolbarNode?.id || "") ? null : toolbarNode}

@@ -52,7 +52,7 @@ export function AgentPanel() {
     if (!projectId) return null;
     return (
         <motion.div
-            className="relative z-[70] flex h-full max-w-full shrink-0"
+            className="absolute inset-y-0 right-0 z-[80] flex h-full max-w-full shrink-0 xl:relative xl:inset-auto xl:max-w-[35%]"
             inert={!panelOpen || panelClosing}
             aria-hidden={!panelOpen || panelClosing}
             initial={{ width: 0, opacity: 0 }}
@@ -61,7 +61,7 @@ export function AgentPanel() {
             style={{ overflow: "clip", pointerEvents: panelOpen && !panelClosing ? undefined : "none" }}
         >
             <motion.aside
-                className="relative flex h-full max-w-[100dvw] shrink-0 flex-col border-l"
+                className="relative flex h-full max-w-full shrink-0 flex-col border-l"
                 data-canvas-shortcuts-ignore
                 initial={{ x: 48 }}
                 animate={{ x: panelClosing ? 28 : 0 }}
