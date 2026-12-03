@@ -20,6 +20,11 @@ on:
         required: false
         type: boolean
         default: false
+      allow_version_mismatch:
+        description: 'Re-release an older tag whose committed VERSION predates the tag (builds with the tag version)'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.repository }}
@@ -65,10 +70,14 @@ jobs:
         id: plan
         env:
           REQUESTED_REF: ${{ inputs.tag || github.ref_name }}
+          ALLOW_VERSION_MISMATCH: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_version_mismatch == true }}
         run: |
           args=(--ref "$REQUESTED_REF")
           if [[ "$SIMPLE_RELEASE" == true ]]; then args+=(--simple); fi
           if [[ "$DRY_RUN" == true ]]; then args+=(--dry-run); fi
+          # The tagged commit must already carry the release VERSION. Only an explicit
+          # manual re-release of an older tag may bypass this.
+          if [[ "$ALLOW_VERSION_MISMATCH" == true ]]; then args+=(--allow-version-mismatch); fi
           python "$RUNNER_TEMP/release-tools/release_matrix.py" plan "${args[@]}"
       - uses: actions/upload-artifact@v7
         with:

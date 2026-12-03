@@ -3530,6 +3530,7 @@ by the coverage contract test so new overlays cannot ship unrecorded.
 - `frontend/src/components/keys/BulkEditKeysModal.vue`
 - `frontend/src/components/layout/AppSidebar.vue`
 - `frontend/src/views/user/ImageStudioView.vue`
+- `frontend/src/views/user/InfiniteCanvasView.vue`：同源授权画布入口；宿主会话通过受限桥接调用本站网关，布局按可用视口适配。
 - `frontend/src/components/layout/SupportContact.vue`
 - `frontend/src/components/admin/SupportContactsEditor.vue`
 - `frontend/src/components/payment/PaymentProviderDialog.vue`
