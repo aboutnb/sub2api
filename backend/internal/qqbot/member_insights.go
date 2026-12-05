@@ -54,7 +54,7 @@ func (s *Service) todayUsage(ctx context.Context, c Config, j Job, now time.Time
 	if err != nil {
 		return "", err
 	}
-	text := fmt.Sprintf("📊 **今日用量**\n%s（北京时间）\n\n请求：%d 次\n费用：USD %.4f\n余额扣费：USD %.4f\n套餐消耗：USD %.4f\n\n**Token 明细**\n输入：%s\n输出：%s\n缓存读取：%s\n缓存写入：%s", local.Format("2006-01-02"), count, cost, wallet, subscription, formatUsageTokens(input), formatUsageTokens(output), formatUsageTokens(read), formatUsageTokens(write))
+	text := fmt.Sprintf("📊 **今日用量**\n%s（北京时间）\n\n请求：%d 次\n费用：$ %.4f\n余额扣费：$ %.4f\n套餐消耗：$ %.4f\n\n**Token 明细**\n输入：%s\n输出：%s\n缓存读取：%s\n缓存写入：%s", local.Format("2006-01-02"), count, cost, wallet, subscription, formatUsageTokens(input), formatUsageTokens(output), formatUsageTokens(read), formatUsageTokens(write))
 	if count == 0 {
 		return text, nil
 	}
@@ -73,7 +73,7 @@ func (s *Service) todayUsage(ctx context.Context, c Config, j Job, now time.Time
 			return "", err
 		}
 		rank++
-		text += fmt.Sprintf("\n\n**%d. %s**\nUSD %.4f（%d 次）", rank, replyPlainLabel(limitText(model, 100)), amount, requests)
+		text += fmt.Sprintf("\n\n**%d. %s**\n$ %.4f（%d 次）", rank, replyPlainLabel(limitText(model, 100)), amount, requests)
 	}
 	return text, rows.Err()
 }

@@ -4,7 +4,7 @@
     <p class="text-xs text-gray-500">{{ t('upstreamEntities.history') }}</p>
     <div class="flex flex-wrap gap-2"><input v-model="search" class="input min-w-0 flex-1" :placeholder="t('upstreamEntities.search')" /><button type="button" class="btn btn-secondary" :disabled="loading || disabled" @click="load(1)">{{ t('upstreamEntities.load') }}</button><a href="/admin/upstream-channels" target="_blank" rel="noopener" class="btn btn-secondary">{{ t('upstreamEntities.manage') }}</a></div>
     <Select :disabled="disabled" :model-value="modelValue" :options="channelOptions" :aria-label="t('upstreamEntities.accountChannel')" data-testid="upstream-channel-select" @focusin="ensureLoaded" @update:model-value="emit('update:modelValue', Number($event))" />
-    <div v-if="loaded" class="flex flex-wrap items-center gap-2 text-sm"><button type="button" class="btn btn-ghost" :disabled="loading || page <= 1" @click="load(page - 1)">{{ t('profitOps.previous') }}</button><span>{{ page }} / {{ total }}</span><button type="button" class="btn btn-ghost" :disabled="loading || page * 20 >= total" @click="load(page + 1)">{{ t('profitOps.next') }}</button></div>
+    <div v-if="loaded" class="flex flex-wrap items-center gap-2 text-sm"><button type="button" class="btn btn-ghost" :disabled="loading || page <= 1" @click="load(page - 1)">{{ t('upstreamEntities.previous') }}</button><span>{{ page }} / {{ total }}</span><button type="button" class="btn btn-ghost" :disabled="loading || page * 20 >= total" @click="load(page + 1)">{{ t('upstreamEntities.next') }}</button></div>
     <p v-if="error" role="alert" class="text-red-600">{{ t('upstreamEntities.failed') }}</p>
   </section>
 </template>

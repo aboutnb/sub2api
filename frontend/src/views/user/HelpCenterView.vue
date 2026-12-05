@@ -85,7 +85,7 @@
               <section v-if="!sections.some(s => isConfiguration(s.title))" id="guide-config" class="guide-step"><span class="step-number">＋</span><div class="step-body"><h3>{{ t('helpCenter.generatedConfig') }}</h3><p>{{ t('helpCenter.writeConfig') }}</p><template v-if="compatible"><HelpCodeBlock v-for="file in configFiles" :key="file.path" :content="file.content" :label="file.path" /></template><p v-else>{{ t('helpCenter.unsupported') }}</p></div></section>
             </template>
             <div v-else-if="activeDocument.category === 'faq'" class="faq-list"><details v-for="(section, index) in sections" :key="index" :open="index === 0"><summary>{{ section.title || activeDocument.title }}</summary><HelpMarkdown :content="section.markdown" :show-toc="false" /></details></div>
-            <template v-else-if="activeDocument.category === 'api'"><HelpApiProbe :groups="groups" :base-url="baseUrl" /><HelpMarkdown :content="activeDocument.content_markdown" :show-toc="false" /></template>
+            <template v-else-if="activeDocument.category === 'api'"><HelpApiProbe :groups="groups" :base-url="baseUrl" /><HelpMarkdown :content="articleMarkdown" :show-toc="false" /></template>
             <HelpMarkdown v-else :content="activeDocument.content_markdown" :show-toc="false" />
             <footer class="article-footer"><span v-if="activeDocument.published_at">{{ t('helpCenter.updatedAt') }} {{ new Date(activeDocument.updated_at).toLocaleDateString() }}</span><span>v1</span><RouterLink to="/keys">{{ t('helpCenter.openKeys') }} ↗</RouterLink></footer>
           </main>
@@ -112,6 +112,8 @@ import HelpClaudeTerminal from '@/components/help/HelpClaudeTerminal.vue'
 import HelpOpenCodeTerminal from '@/components/help/HelpOpenCodeTerminal.vue'
 import HelpTerminalClientScene from '@/components/help/HelpTerminalClientScene.vue'
 import HelpApiProbe from '@/components/help/HelpApiProbe.vue'
+import videoApiZh from '@/components/help/video-api.zh.md?raw'
+import videoApiEn from '@/components/help/video-api.en.md?raw'
 import { desktopClientNames, isDesktopClient } from '@/utils/desktopClients'
 import { extendedClients, isExtendedClient } from '@/utils/extendedClients'
 import { sortHelpModels } from '@/utils/helpModels'
@@ -122,7 +124,7 @@ import { helpSections, clientInstall, clientCommand, clientPrepare } from '@/uti
 import helpDocs, { type HelpDocument } from '@/api/helpDocs'
 import { userGroupsAPI } from '@/api/groups'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const appStore = useAppStore()
@@ -169,7 +171,13 @@ const systems = [{ id: 'macos', label: 'macOS' }, { id: 'windows', label: 'Windo
 const aliases: Record<string, string> = { 'claude-code': 'claude', 'gemini-cli': 'gemini', 'grok-cli': 'grok', codex: 'codex', opencode: 'opencode', ...Object.fromEntries([...Object.keys(desktopClientNames), ...Object.keys(extendedClients)].map(id => [id, id])) }
 const activeDocument = computed(() => documents.value.find(d => d.slug === String(route.params.slug || route.query.slug || 'quick-start')) || null)
 const isClientArticle = computed(() => Boolean(activeDocument.value && aliases[activeDocument.value.category]))
-const searchResults = computed(() => documents.value.filter(d => (d.title + d.summary + d.content_markdown).toLowerCase().includes(search.value.trim().toLowerCase())))
+function documentMarkdown(doc: HelpDocument) {
+  if (doc.slug !== 'api' || doc.category !== 'api') return doc.content_markdown
+  const videoGuide = locale.value.startsWith('zh') ? videoApiZh : videoApiEn
+  return `${doc.content_markdown}\n\n${videoGuide}`
+}
+const articleMarkdown = computed(() => activeDocument.value ? documentMarkdown(activeDocument.value) : '')
+const searchResults = computed(() => documents.value.filter(d => (d.title + d.summary + documentMarkdown(d)).toLowerCase().includes(search.value.trim().toLowerCase())))
 // Native guides stay discoverable before the account receives group access.
 const nativePlatforms: GroupPlatform[] = ['anthropic', 'openai', 'gemini', 'grok']
 const hiddenHelpPlatforms = new Set<GroupPlatform>(['deepseek', 'minimax', 'kimi', 'zhipu'])
@@ -198,7 +206,7 @@ const openCodeProvider = computed(() => {
   } catch { return '' }
 })
 const sections = computed(() => helpSections(activeDocument.value?.content_markdown || ''))
-const articleHeadings = computed(() => renderHelpMarkdown(activeDocument.value?.content_markdown || '').headings)
+const articleHeadings = computed(() => renderHelpMarkdown(articleMarkdown.value).headings)
 function isTavernClient(id: string) { return id === 'sillytavern' || id === 'tavernai' }
 function clientsForPlatform(platform: string): ClientId[] {
   if (platform === 'tavern') return (['sillytavern', 'tavernai'] as const).filter(id => documents.value.some(d => clientFor(d) === id && matchesHelpSelectors(d.selector_schema, { platform, client: id })))

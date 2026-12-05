@@ -8,7 +8,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/qqbot"
 )
 
-func ProvideQQBotService(db *sql.DB, encryptor SecretEncryptor, cfg *config.Config, invalidator APIKeyAuthCacheInvalidator, billing *BillingCacheService, email *EmailService, settings *SettingService, users UserRepository, monitor *ChannelMonitorV2Service, groups GroupRepository, channels ChannelRepository, channelService *ChannelService, priceResolver *ModelPricingResolver, billingService *BillingService, rates UserGroupRateRepository, keys *APIKeyService, accounts AccountRepository) *qqbot.Service {
+func ProvideQQBotService(db *sql.DB, encryptor SecretEncryptor, cfg *config.Config, invalidator APIKeyAuthCacheInvalidator, billing *BillingCacheService, email *EmailService, settings *SettingService, users UserRepository, monitor *ChannelMonitorV2Service, groups GroupRepository, channels ChannelRepository, channelService *ChannelService, priceResolver *ModelPricingResolver, billingService *BillingService, rates UserGroupRateRepository, keys *APIKeyService, accounts AccountRepository, checkin *CheckinService, lottery *LotteryService, fontLoader qqbot.StatusCardFontLoader) *qqbot.Service {
 	s := qqbot.New(db, encryptor, cfg.Totp.EncryptionKeyConfigured, func(ctx context.Context, user int64) {
 		if invalidator != nil {
 			invalidator.InvalidateAuthCacheByUserID(ctx, user)
@@ -19,6 +19,10 @@ func ProvideQQBotService(db *sql.DB, encryptor SecretEncryptor, cfg *config.Conf
 	})
 	s.SetBindingEmailDelivery(&qqBotBindingEmail{email: email, settings: settings, users: users})
 	s.SetActivationHook(activateQQBotCommunity)
+	s.SetSiteCheckinProvider(&qqBotCheckin{service: checkin})
+	if lottery != nil {
+		s.SetSiteLotteryProvider(NewQQSiteLotteryProvider(lottery))
+	}
 	s.SetLegacyEventChecker(func(ctx context.Context, app, event string) (bool, error) {
 		var handled bool
 		err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM qq_community_event_receipts WHERE app_id=$1 AND event_id=$2)`, app, event).Scan(&handled)
@@ -27,6 +31,7 @@ func ProvideQQBotService(db *sql.DB, encryptor SecretEncryptor, cfg *config.Conf
 	s.SetManagedSiteOrigin(qqBotInternalBaseURL(cfg.Server.Port))
 	status := &qqBotChannelStatus{monitor: monitor, settings: settings, groups: groups}
 	s.SetChannelStatusProvider(status)
+	s.SetStatusCardFont(fontLoader)
 	s.SetHealthSnapshotProvider(status)
 	s.SetModelPriceProvider(&qqBotModelPrices{groups: groups, users: users, rates: rates, channels: channelService, billing: billingService, resolver: priceResolver})
 	s.SetPriceSnapshotProvider(&qqBotPriceSource{channels: channels, groups: groups})

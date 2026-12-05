@@ -31,7 +31,8 @@ function integer(value: unknown): number {
 }
 
 function entry(value: unknown, t: Translate): PricingFormEntry {
-  const row = object(value, [...priceFields, 'models', 'billing_mode', 'fast_multiplier', 'flex_multiplier', 'reasoning_effort_multipliers', 'image_input_price', 'image_output_price', 'intervals', 'time_pricing'])
+  const row = object(value, [...priceFields, 'models', 'billing_mode', 'publish_custom_price', 'fast_multiplier', 'flex_multiplier', 'reasoning_effort_multipliers', 'image_input_price', 'image_output_price', 'intervals', 'time_pricing'])
+  if (row.publish_custom_price != null && typeof row.publish_custom_price !== 'boolean') return invalid()
   if (!Array.isArray(row.models) || !row.models.length || row.models.some(m => typeof m !== 'string' || !m.trim())) return invalid()
   if (!['token', 'per_request', 'image', 'video'].includes(String(row.billing_mode))) return invalid()
   if (!Array.isArray(row.intervals)) return invalid()
@@ -62,6 +63,7 @@ function entry(value: unknown, t: Translate): PricingFormEntry {
     ...Object.fromEntries(priceFields.map(key => [key, number(row[key])])),
     models: row.models.map(m => (m as string).trim()),
     billing_mode: row.billing_mode as PricingFormEntry['billing_mode'],
+    ...(row.publish_custom_price !== undefined ? { publish_custom_price: row.publish_custom_price as boolean } : {}),
     image_input_price: number(row.image_input_price),
     image_output_price: number(row.image_output_price),
     fast_multiplier: number(row.fast_multiplier, true),

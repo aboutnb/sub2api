@@ -43,7 +43,7 @@ func bindOpenAIPriorityObservation(c *gin.Context, apiKey *service.APIKey, model
 		id := *apiKey.GroupID
 		groupID = &id
 	}
-	ctx := service.WithPrioritySchedulingObservation(c.Request.Context(), groupID, clientRequestedModel(c, model), GetInboundEndpoint(c))
+	ctx := service.WithSchedulerObservation(c.Request.Context(), groupID, clientRequestedModel(c, model), GetInboundEndpoint(c))
 	ctx = service.WithObservationRequestEffort(ctx, body)
 	c.Request = c.Request.WithContext(ctx)
 }

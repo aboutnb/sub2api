@@ -23,6 +23,9 @@ const CandyPrompt = `在一个黑色的袋子里放有三种口味的糖果，�
 
 const PelicanDeliveryContract = "所有账号使用相同交付约定：直接返回独立 HTML，不使用 Markdown 代码块或外部依赖。只输出 HTML，不要解释。"
 
+// Preserve the interpretation of stored probe plans after retiring the unused V3 prober.
+const legacyMonitorProbeQuestionKind = "monitor_probe"
+
 var pelicanHTMLPattern = regexp.MustCompile(`(?i)<(?:!doctype\s+html|html|svg)[\s>]`)
 
 // Failures that describe the model's output rather than the account; group tests keep
@@ -506,7 +509,7 @@ func intelligenceTestPrompt(cfg *PelicanTestConfig) string {
 	if cfg.Quality != nil {
 		return cfg.Prompt + "\n\n只输出最终答案，不要解释。"
 	}
-	if cfg.QuestionKind == ChannelMonitorV3ProbeQuestionKind {
+	if cfg.QuestionKind == legacyMonitorProbeQuestionKind {
 		// The V1 challenge already asks for the bare number.
 		return cfg.Prompt
 	}
@@ -527,8 +530,8 @@ func intelligenceTestOutputError(cfg *PelicanTestConfig, output string) string {
 	if strings.TrimSpace(output) == "" {
 		return pelicanErrEmptyOutput
 	}
-	if cfg.QuestionKind == ChannelMonitorV3ProbeQuestionKind {
-		// The V3 prober checks the arithmetic answer itself.
+	if cfg.QuestionKind == legacyMonitorProbeQuestionKind {
+		// Legacy probe plans accept a non-empty answer rather than HTML.
 		return ""
 	}
 	if isBuiltinCandyPlan(cfg) && !CandyAnswerCorrect(output) {

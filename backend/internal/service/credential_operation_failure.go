@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -65,27 +64,6 @@ func credentialOperationRefreshMarker(code string) string {
 
 type CredentialOperationRefreshRecorder interface {
 	RecordRefreshFailure(context.Context, int64, string, time.Time) error
-}
-
-func refreshOperationFailure(err error, at *time.Time) *CredentialOperationFailure {
-	var operationError *CredentialOperationError
-	var networkError interface{ Timeout() bool }
-	code := "unknown"
-	if errors.As(err, &operationError) {
-		code = operationError.Code
-	} else if errors.Is(err, context.DeadlineExceeded) {
-		code = "timeout"
-	} else if errors.As(err, &networkError) {
-		code = "transport_error"
-		if networkError.Timeout() {
-			code = "timeout"
-		}
-	} else if infraerrors.Reason(err) == "OPENAI_OAUTH_REQUEST_FAILED" || infraerrors.Reason(err) == "OPENAI_OAUTH_PROXY_REQUIRED" {
-		code = "transport_error"
-	} else if err != nil {
-		code = credentialOperationText(err.Error())
-	}
-	return credentialOperationFailure(code, "refresh_token", at)
 }
 
 // Keep provider aliases at the input boundary; only canonical codes are stored.

@@ -40,6 +40,7 @@ func NewAPIKeyHandler(apiKeyService *service.APIKeyService) *APIKeyHandler {
 // CreateAPIKeyRequest represents the create API key request payload
 type CreateAPIKeyRequest struct {
 	Name          string   `json:"name" binding:"required"`
+	GroupIDs      []int64  `json:"group_ids"`
 	GroupID       *int64   `json:"group_id"`        // nullable
 	CustomKey     *string  `json:"custom_key"`      // 可选的自定义key
 	IPWhitelist   []string `json:"ip_whitelist"`    // IP 白名单
@@ -57,6 +58,7 @@ type CreateAPIKeyRequest struct {
 // UpdateAPIKeyRequest represents the update API key request payload
 type UpdateAPIKeyRequest struct {
 	Name        string    `json:"name"`
+	GroupIDs    []int64   `json:"group_ids"`
 	GroupID     *int64    `json:"group_id"`
 	Status      string    `json:"status" binding:"omitempty,oneof=active inactive"`
 	IPWhitelist *[]string `json:"ip_whitelist"` // IP 白名单（nil 不修改，空数组清空）
@@ -76,6 +78,7 @@ type UpdateAPIKeyRequest struct {
 func (h *APIKeyHandler) withRouting(ctx context.Context, key *service.APIKey, config *service.SmartRouteConfig, language string) (*dto.APIKey, error) {
 	out := dto.APIKeyFromService(key).Localized(language)
 	if out == nil || h.smartRouteService == nil {
+		setAPIKeyRouting(out, nil)
 		return out, nil
 	}
 	if config == nil {
@@ -85,7 +88,7 @@ func (h *APIKeyHandler) withRouting(ctx context.Context, key *service.APIKey, co
 			return nil, err
 		}
 	}
-	out.Routing = config
+	setAPIKeyRouting(out, config)
 	return out, nil
 }
 
@@ -181,7 +184,7 @@ func (h *APIKeyHandler) List(c *gin.Context) {
 	}
 	for i := range keys {
 		mapped := dto.APIKeyFromService(&keys[i]).Localized(c.GetHeader("Accept-Language"))
-		mapped.Routing = configs[keys[i].ID]
+		setAPIKeyRouting(mapped, configs[keys[i].ID])
 		out = append(out, *mapped)
 	}
 	response.Paginated(c, out, result.Total, page, pageSize)
@@ -240,8 +243,14 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 		response.BadRequest(c, "Invalid request: numeric limits must be finite and non-negative, and expires_in_days must be greater than zero")
 		return
 	}
-	if req.Routing != nil && req.GroupID != nil {
-		response.BadRequest(c, "routing and top-level group_id are mutually exclusive")
+	normalizedRouting, err := normalizeAPIKeyRouting(req.GroupID, req.GroupIDs, req.Routing)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	req.Routing = normalizedRouting
+	if normalizedRouting != nil && h.smartRouteService == nil {
+		response.ErrorFrom(c, service.ErrSmartRouteUnavailable)
 		return
 	}
 
@@ -352,8 +361,14 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 		response.BadRequest(c, "Invalid request: numeric limits must be finite and non-negative")
 		return
 	}
-	if req.Routing != nil && req.GroupID != nil {
-		response.BadRequest(c, "routing and top-level group_id are mutually exclusive")
+	normalizedRouting, err := normalizeAPIKeyRouting(req.GroupID, req.GroupIDs, req.Routing)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	req.Routing = normalizedRouting
+	if normalizedRouting != nil && h.smartRouteService == nil {
+		response.ErrorFrom(c, service.ErrSmartRouteUnavailable)
 		return
 	}
 

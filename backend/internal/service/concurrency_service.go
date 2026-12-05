@@ -231,8 +231,6 @@ const (
 type ConcurrencyService struct {
 	cache             ConcurrencyCache
 	performancePauses PerformancePauseReader
-	apiKeyQueuePolicy atomic.Pointer[APIKeyQueuePolicy]
-	apiKeyQueueStop   *apiKeyQueueStopState
 
 	accountLoadCacheTTL atomic.Int64
 	accountLoadCacheMu  sync.RWMutex
@@ -248,12 +246,17 @@ type cachedAccountLoadBatch struct {
 // NewConcurrencyService 创建并发控制服务。
 func NewConcurrencyService(cache ConcurrencyCache) *ConcurrencyService {
 	svc := &ConcurrencyService{
-		apiKeyQueueStop:  newAPIKeyQueueStopState(),
 		cache:            cache,
 		accountLoadCache: make(map[string]cachedAccountLoadBatch),
 	}
 	svc.SetAccountLoadBatchCacheTTL(defaultAccountLoadBatchCacheTTL)
 	return svc
+}
+
+func (s *ConcurrencyService) StopRegionalRuntime() {
+	if runtime, ok := s.cache.(interface{ StopRegionalRuntime() }); ok {
+		runtime.StopRegionalRuntime()
+	}
 }
 
 // AcquireOpenAIWSIngressLease atomically reserves one live ingress connection

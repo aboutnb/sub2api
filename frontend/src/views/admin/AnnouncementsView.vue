@@ -120,6 +120,7 @@
 
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1" data-testid="announcement-row-actions">
+              <button v-if="canNotifyQQ(row)" type="button" class="btn btn-ghost btn-icon" :aria-label="t('qqbot.siteAnnouncement.send')" :title="t('qqbot.siteAnnouncement.send')" @click="qqAnnouncement = row"><Icon name="messages" size="sm" /></button>
               <button
                 @click="openEditDialog(row)"
                 type="button"
@@ -234,6 +235,8 @@
           v-model="form.targeting"
           :groups="subscriptionGroups"
         />
+        <label class="flex items-center gap-2 text-sm"><input v-model="notifyQQAfterSave" type="checkbox" />{{ t('qqbot.siteAnnouncement.afterSave') }}</label>
+        <p class="text-xs text-ink-muted">{{ t('qqbot.siteAnnouncement.help') }}</p>
       </form>
 
       <template #footer>
@@ -264,6 +267,7 @@
       @cancel="showDeleteDialog = false"
     />
 
+    <AnnouncementQQDialog v-if="qqAnnouncement" :key="qqAnnouncement.id" :announcement="qqAnnouncement" @close="qqAnnouncement = null" />
     <!-- Read Status Dialog -->
     <AnnouncementReadStatusDialog
       :show="showReadStatusDialog"
@@ -302,9 +306,22 @@ import Icon from '@/components/icons/Icon.vue'
 import AnnouncementTargetingEditor from '@/components/admin/announcements/AnnouncementTargetingEditor.vue'
 import AnnouncementReadStatusDialog from '@/components/admin/announcements/AnnouncementReadStatusDialog.vue'
 import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
+import AnnouncementQQDialog from '@/components/admin/announcements/AnnouncementQQDialog.vue'
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const qqAnnouncement = ref<Announcement | null>(null)
+const notifyQQAfterSave = ref(false)
+function canNotifyQQ(row: Announcement) {
+  const now = Date.now()
+  return row.status === 'active' && !(row.targeting?.any_of?.length) &&
+    (!row.starts_at || Date.parse(row.starts_at) <= now) && (!row.ends_at || Date.parse(row.ends_at) > now)
+}
+function offerQQNotification(row: Announcement) {
+  if (!notifyQQAfterSave.value) return
+  if (canNotifyQQ(row)) qqAnnouncement.value = row
+  else appStore.showError(t('qqbot.siteAnnouncement.ineligible'))
+}
 
 const announcements = ref<Announcement[]>([])
 const loading = ref(false)
@@ -496,12 +513,14 @@ function fillFormFromAnnouncement(a: Announcement) {
 }
 
 function openCreateDialog() {
+  notifyQQAfterSave.value = false
   editingAnnouncement.value = null
   resetForm()
   showEditDialog.value = true
 }
 
 function openEditDialog(row: Announcement) {
+  notifyQQAfterSave.value = false
   editingAnnouncement.value = row
   fillFormFromAnnouncement(row)
   showEditDialog.value = true
@@ -576,18 +595,20 @@ async function handleSave() {
   try {
     if (!editingAnnouncement.value) {
       const payload = buildCreatePayload()
-      await adminAPI.announcements.create(payload)
+      const saved = await adminAPI.announcements.create(payload)
       appStore.showSuccess(t('common.success'))
       showEditDialog.value = false
+      offerQQNotification(saved)
       await loadAnnouncements()
       return
     }
 
     const original = editingAnnouncement.value
     const payload = buildUpdatePayload(original)
-    await adminAPI.announcements.update(original.id, payload)
+    const saved = await adminAPI.announcements.update(original.id, payload)
     appStore.showSuccess(t('common.success'))
     showEditDialog.value = false
+    offerQQNotification(saved)
     editingAnnouncement.value = null
     await loadAnnouncements()
   } catch (error: any) {

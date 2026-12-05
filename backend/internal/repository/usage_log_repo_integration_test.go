@@ -37,6 +37,7 @@ func (s *UsageLogRepoSuite) SetupTest() {
 }
 
 func TestUsageLogRepoSuite(t *testing.T) {
+	resetIntegrationFixtures(t)
 	suite.Run(t, new(UsageLogRepoSuite))
 }
 

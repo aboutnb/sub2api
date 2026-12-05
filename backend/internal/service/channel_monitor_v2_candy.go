@@ -73,18 +73,6 @@ type ChannelMonitorV2CandyService struct {
 	now      func() time.Time
 }
 
-func newChannelMonitorV2CandyService(repo ChannelMonitorV2Repository, groups *PelicanGroupTestService, settings channelMonitorRuntimeReader) *ChannelMonitorV2CandyService {
-	store, ok := repo.(ChannelMonitorV2CandyRepository)
-	if !ok || groups == nil {
-		return nil
-	}
-	return &ChannelMonitorV2CandyService{config: repo, repo: store, groups: groups, settings: settings, now: time.Now}
-}
-
-func candyProbeIdentity(p ChannelMonitorV2CandyProbe) string {
-	return fmt.Sprintf("%d\x00%s\x00%s", p.GroupID, p.Model, p.ReasoningEffort)
-}
-
 func normalizeChannelMonitorV2CandyHistoryLimit(limit int) (int, error) {
 	if limit == 0 {
 		return ChannelMonitorV2CandyHistoryDefault, nil
@@ -103,51 +91,6 @@ func EffectiveChannelMonitorV2CandyHistoryLimit(limit int) int {
 		return ChannelMonitorV2CandyHistoryDefault
 	}
 	return normalized
-}
-
-func normalizeChannelMonitorV2CandyProbes(probes []ChannelMonitorV2CandyProbe) error {
-	if len(probes) > channelCandyMaxProbes {
-		return fmt.Errorf("%w: at most %d candy probes", ErrChannelMonitorV2InvalidConfig, channelCandyMaxProbes)
-	}
-	seen := map[string]bool{}
-	for i := range probes {
-		p := &probes[i]
-		if p.GroupID <= 0 {
-			return fmt.Errorf("%w: invalid candy group", ErrChannelMonitorV2InvalidConfig)
-		}
-		p.Model = strings.TrimSpace(p.Model)
-		if p.Model == "" || len(p.Model) > 100 {
-			return fmt.Errorf("%w: candy model is required (maximum 100 bytes)", ErrChannelMonitorV2InvalidConfig)
-		}
-		if p.ReasoningEffort == "" {
-			p.ReasoningEffort = "medium"
-		}
-		p.ReasoningEffort = normalizePelicanReasoningEffort(p.ReasoningEffort)
-		if p.ReasoningEffort == "" {
-			return fmt.Errorf("%w: invalid candy reasoning effort", ErrChannelMonitorV2InvalidConfig)
-		}
-		if seen[candyProbeIdentity(*p)] {
-			return fmt.Errorf("%w: duplicate candy model %q for group %d", ErrChannelMonitorV2InvalidConfig, p.Model, p.GroupID)
-		}
-		seen[candyProbeIdentity(*p)] = true
-		if p.IntervalMinutes == 0 {
-			p.IntervalMinutes = 1
-		}
-		if p.IntervalMinutes < 1 || p.IntervalMinutes > 1440 {
-			return fmt.Errorf("%w: candy interval must be 1-1440 minutes", ErrChannelMonitorV2InvalidConfig)
-		}
-	}
-	return nil
-}
-
-func (s *ChannelMonitorV2CandyService) validateGroups(ctx context.Context, probes []ChannelMonitorV2CandyProbe) error {
-	for _, p := range probes {
-		group, err := s.groups.groups.GetByID(ctx, p.GroupID)
-		if err != nil || group == nil {
-			return fmt.Errorf("%w: candy group %d is unavailable", ErrChannelMonitorV2InvalidConfig, p.GroupID)
-		}
-	}
-	return nil
 }
 
 // RunDue uses the same group scheduler, model mapping, account concurrency and
@@ -266,78 +209,4 @@ func (s *ChannelMonitorV2CandyService) runOne(ctx context.Context, probe Channel
 	if CandyAnswerCorrect(answer) {
 		result.Verdict = "correct"
 	}
-}
-
-func (s *ChannelMonitorV2CandyService) attachHistory(ctx context.Context, matrix *ChannelMonitorV2Matrix, cfg *ChannelMonitorV2Config, admin bool) error {
-	enabled := make([]ChannelMonitorV2CandyProbe, 0, len(cfg.CandyProbes))
-	for _, p := range cfg.CandyProbes {
-		if p.Enabled {
-			enabled = append(enabled, p)
-		}
-	}
-	present := map[int64]bool{}
-	for _, row := range matrix.Items {
-		if row.GroupID != nil {
-			present[*row.GroupID] = true
-		}
-	}
-	scopes := make([]ChannelMonitorV2CandyScope, 0, len(enabled))
-	byGroup := map[int64][]ChannelMonitorV2CandyProbe{}
-	for _, p := range enabled {
-		if !present[p.GroupID] {
-			continue
-		}
-		scopes = append(scopes, ChannelMonitorV2CandyScope{GroupID: p.GroupID, ConfigKey: p.key()})
-		byGroup[p.GroupID] = append(byGroup[p.GroupID], p)
-	}
-	if len(scopes) == 0 {
-		return nil
-	}
-	limit := EffectiveChannelMonitorV2CandyHistoryLimit(cfg.CandyHistoryLimit)
-	// Only groups already admitted by the matrix's server-side scope are read.
-	history, err := s.repo.CandyHistory(ctx, scopes, s.now().Add(-ChannelMonitorV2CandyRetention), limit)
-	if err != nil {
-		return err
-	}
-	allowed := map[string]bool{}
-	for _, scope := range scopes {
-		allowed[fmt.Sprintf("%d\x00%s", scope.GroupID, scope.ConfigKey)] = true
-	}
-	byProbe := map[string][]ChannelMonitorV2CandyResult{}
-	for _, r := range history {
-		key := fmt.Sprintf("%d\x00%s", r.GroupID, r.ConfigKey)
-		if !allowed[key] {
-			continue
-		}
-		if !admin {
-			r.AnswerPreview = ""
-			r.Reason = ""
-		}
-		byProbe[key] = append(byProbe[key], r)
-	}
-	for i := range matrix.Items {
-		row := &matrix.Items[i]
-		if row.GroupID == nil {
-			continue
-		}
-		probes := byGroup[*row.GroupID]
-		if len(probes) == 0 {
-			continue
-		}
-		checks := make([]ChannelMonitorV2CandyHistory, 0, len(probes))
-		for _, p := range probes {
-			results := byProbe[fmt.Sprintf("%d\x00%s", p.GroupID, p.key())]
-			if results == nil {
-				results = []ChannelMonitorV2CandyResult{}
-			}
-			checks = append(checks, ChannelMonitorV2CandyHistory{
-				Model: p.Model, ReasoningEffort: p.ReasoningEffort, IntervalMinutes: p.IntervalMinutes,
-				HistoryLimit: limit, Results: results,
-			})
-		}
-		row.CandyChecks = checks
-		first := checks[0]
-		row.Candy = &first
-	}
-	return nil
 }

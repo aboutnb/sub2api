@@ -45,7 +45,7 @@ func TestProviderPricingHandlerReturnsHvoyDocument(t *testing.T) {
 		GroupIDs: []int64{7},
 		ModelPricing: []service.ChannelModelPricing{{
 			Platform:    service.PlatformOpenAI,
-			Models:      []string{"gpt-test"},
+			Models:      []string{"gpt-6-astra"},
 			BillingMode: service.BillingModeToken,
 			InputPrice:  &input,
 			OutputPrice: &output,
@@ -54,10 +54,11 @@ func TestProviderPricingHandlerReturnsHvoyDocument(t *testing.T) {
 	groupRepo := &providerPricingGroupRepoStub{groups: []service.Group{{
 		ID: 7, Name: "公开分组", Platform: service.PlatformOpenAI, Status: service.StatusActive, RateMultiplier: 0.25,
 	}}}
+	billing := service.NewBillingService(nil, nil)
 	pricingService := service.NewProviderPricingService(
 		channelRepo,
 		groupRepo,
-		nil, nil, nil,
+		nil, billing, service.NewModelPricingResolver(nil, billing),
 	)
 	h := NewProviderPricingHandler(pricingService)
 	r := gin.New()
@@ -95,10 +96,10 @@ func TestProviderPricingHandlerReturnsHvoyDocument(t *testing.T) {
 		t.Fatalf("models = %+v", payload.Data.Models)
 	}
 	model := payload.Data.Models[0]
-	if model.ModelName != "gpt-test" || model.GroupName != "公开分组" || !model.Enabled {
+	if model.ModelName != "gpt-6-astra" || model.GroupName != "公开分组" || !model.Enabled {
 		t.Fatalf("unexpected model row: %+v", model)
 	}
-	if model.InputPrice == nil || *model.InputPrice != 1.5 || model.OutputPrice == nil || *model.OutputPrice != 7.5 {
+	if model.InputPrice == nil || *model.InputPrice != 2.5 || model.OutputPrice == nil || *model.OutputPrice != 12.5 {
 		t.Fatalf("unexpected CNY prices after group multiplier: %+v", model)
 	}
 

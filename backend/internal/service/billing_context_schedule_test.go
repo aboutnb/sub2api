@@ -524,13 +524,20 @@ func sonnetChannelWithTimePricing(tp *ChannelTimePricing) []ChannelModelPricing 
 }
 
 func TestResolveContextPricingSchedule_TimePricing(t *testing.T) {
+	t.Run("one second window", func(t *testing.T) {
+		cfg := &ChannelTimePricing{Timezone: "UTC", Periods: []ChannelTimePricingPeriod{{StartTime: "11:59:59", EndTime: "12:00", Multiplier: 0.5}}}
+		resolved := &ResolvedPricing{Source: PricingSourceChannel, channelPricing: &ChannelModelPricing{TimePricing: cfg}}
+		schedule := resolvedTimePricingSchedule(resolved)
+		require.NotNil(t, schedule)
+		require.Equal(t, 0.5, schedule.Periods[0].Multiplier)
+	})
 	valid := &ChannelTimePricing{Timezone: "Asia/Shanghai", Periods: []ChannelTimePricingPeriod{
 		{StartTime: "18:00", EndTime: "22:00:00", Multiplier: 1.2},
 		{StartTime: "00:30", EndTime: "08:30", Multiplier: 0.5},
 		{StartTime: "12:00", EndTime: "13:00", Multiplier: 1},
 	}}
 
-	t.Run("渠道分时按开始时间升序列出且跳过倍率 1 的时段", func(t *testing.T) {
+	t.Run("渠道分时按开始时间升序列出含标准时段", func(t *testing.T) {
 		bs, resolver := newTokenCostTestEnv(t, PlatformAnthropic, sonnetChannelWithTimePricing(valid), nil)
 		sched, err := bs.ResolveContextPricingSchedule(context.Background(), resolver, ContextPricingScheduleInput{
 			Model: "claude-sonnet-4", Group: enabledGroup(PlatformAnthropic), Platform: PlatformAnthropic,
@@ -541,6 +548,7 @@ func TestResolveContextPricingSchedule_TimePricing(t *testing.T) {
 		require.False(t, sched.TimePricing.WeekdaysOnly)
 		require.Equal(t, []TimePricingPeriod{
 			{StartTime: "00:30", EndTime: "08:30", Multiplier: 0.5},
+			{StartTime: "12:00", EndTime: "13:00", Multiplier: 1},
 			{StartTime: "18:00", EndTime: "22:00:00", Multiplier: 1.2},
 		}, sched.TimePricing.Periods)
 		// 阶梯表单价是标准时段价，不含分时倍率

@@ -689,6 +689,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	if s == nil {
 		return errors.New("service is nil")
 	}
+	if s.regionalMetering != nil {
+		return errors.New("regional metering requires the bounded native WebSocket route")
+	}
 	if clientConn == nil {
 		return errors.New("client websocket is nil")
 	}
@@ -1130,6 +1133,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			//     覆盖（Store(nil)），因为 OpenAI 上游对该帧实际不传
 			//     service_tier 时按 default 处理，billing 应如实反映。
 			if policyErr == nil && blocked == nil && isResponseCreate {
+				if err := s.admitOpenAIWSBoundTurn(ctx, c, account, out); err != nil {
+					return payload, nil, err
+				}
 				usageMeta.updateFromResponseCreate(out, model, requestModelForThisFrame)
 				_, actualModel := usageMeta.turnModels(requestModelForThisFrame)
 				SetOpsUpstreamModel(c, actualModel)
@@ -1154,6 +1160,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		},
 	}
 	upstreamFirstMessageSent := false
+	if err := s.admitOpenAIWSBoundTurn(ctx, c, account, firstClientMessage); err != nil {
+		return err
+	}
 	firstWriteCtx, cancelFirstWrite := context.WithTimeout(ctx, s.openAIWSWriteTimeout())
 	firstWriteErr := relayUpstreamFrameConn.WriteFrame(firstWriteCtx, coderws.MessageText, firstClientMessage)
 	cancelFirstWrite()
@@ -1439,6 +1448,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	)
 
 	relayErr := relayExit.Err
+	if relayExit.Stage == "read_upstream" {
+		markOpenAIWSUpstreamClose(c, relayErr)
+	}
 	var firstOutputTimeoutErr *openAIWSPassthroughFirstOutputTimeoutError
 	if errors.As(relayErr, &firstOutputTimeoutErr) {
 		deadline := firstOutputTimeoutErr.deadline
@@ -1600,6 +1612,10 @@ func openaiwsv2RelayMessageTypeName(msgType coderws.MessageType) string {
 func relayErrorText(err error) string {
 	if err == nil {
 		return ""
+	}
+	var closeErr coderws.CloseError
+	if errors.As(err, &closeErr) {
+		return fmt.Sprintf("websocket closed (code=%d)", closeErr.Code)
 	}
 	return err.Error()
 }

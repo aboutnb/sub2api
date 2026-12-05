@@ -28,19 +28,6 @@ func (e *openAIWSUnsentTurnError) Error() string {
 }
 func (e *openAIWSUnsentTurnError) Unwrap() error { return e.cause }
 
-func openAIWSUnsentTurn(err error, body []byte, model string, turn int) error {
-	var denied *OpenAITurnAdmissionError
-	if turn <= 1 || !errors.As(err, &denied) || !gjson.ValidBytes(body) {
-		return err
-	}
-	switch denied.Reason {
-	case "account_ineligible", "account_unavailable", "account_binding_changed", "credential_parent_ineligible", "group_membership_changed":
-	default:
-		return err // Auth, quota, model policy, store failures and sent work stay terminal.
-	}
-	return &openAIWSUnsentTurnError{cause: err, body: append([]byte(nil), body...), model: model, turn: turn}
-}
-
 // Retains send-boundary evidence even when the specific guard is terminal.
 type openAIWSRecoveryBeforeSendError struct{ cause error }
 
@@ -68,34 +55,6 @@ type openAIWSOwnerRouteError struct {
 
 func (e *openAIWSOwnerRouteError) Error() string { return e.cause.Error() }
 func (e *openAIWSOwnerRouteError) Unwrap() error { return e.cause }
-
-// Called only before the current generation's first physical write. A guard
-// refusal on an internal retry is not proof that earlier work was unsent.
-func openAIWSUnsentAgentTurn(err error, body []byte, model string, turn int) error {
-	closed := openAIWSAgentRecoveryClose(&openAIWSRecoveryBeforeSendError{cause: err})
-	var lost *openAIWSLostOwnerEvidenceError
-	if errors.As(err, &lost) {
-		return closed
-	}
-	var route *openAIWSOwnerRouteError
-	var recovery *OpenAIAgentRecoveryError
-	if turn < 1 || !errors.As(err, &route) || !errors.As(err, &recovery) || !gjson.ValidBytes(body) {
-		return closed
-	}
-	switch recovery.Reason {
-	case "owner_conflict":
-		if !route.completedMixedOwners {
-			return closed
-		}
-	case "owner_unavailable", "route_changed":
-		// Rebuild still checks completed ownership, delivery fences, readable
-		// intent, tool results and final payload integrity. Do not turn wire
-		// mutation, pending/failed/conflicting ownership or store errors into retries.
-	default:
-		return closed
-	}
-	return &openAIWSUnsentTurnError{cause: closed, body: append([]byte(nil), body...), model: model, turn: turn, keepAccount: true, completedSource: route.completedSource}
-}
 
 type openAIWSUnsentOwnerProofKey struct{}
 

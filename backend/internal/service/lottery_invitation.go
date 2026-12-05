@@ -14,7 +14,6 @@ import (
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
-	"github.com/Wei-Shaw/sub2api/ent/lotterycontribution"
 	"github.com/Wei-Shaw/sub2api/ent/lotteryinvitation"
 	"github.com/Wei-Shaw/sub2api/ent/lotteryinvitelink"
 	"github.com/Wei-Shaw/sub2api/ent/lotterypool"
@@ -244,44 +243,6 @@ func (s *LotteryService) RegisterInvitedUser(ctx context.Context, uid int64) err
 	}
 	s.invitationAfterCommit(tx, uid)
 	return tx.Commit()
-}
-
-func (s *LotteryService) recordInvitationRechargeTx(ctx context.Context, c *dbent.Client, p *dbent.LotteryPool, uid int64, source, sourceID string, units int64) error {
-	i, err := c.LotteryInvitation.Query().Where(lotteryinvitation.PoolIDEQ(p.ID), lotteryinvitation.InviteeIDEQ(uid)).Only(ctx)
-	if dbent.IsNotFound(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	exists, err := c.LotteryContribution.Query().Where(lotterycontribution.PoolIDEQ(p.ID), lotterycontribution.SourceTypeEQ(source), lotterycontribution.SourceIDEQ(sourceID)).Exist(ctx)
-	if err != nil || exists {
-		return err
-	}
-	if units > math.MaxInt64-i.NetUnits {
-		return fmt.Errorf("invitation amount overflow")
-	}
-	if _, err = c.LotteryContribution.Create().SetPoolID(p.ID).SetUserID(uid).SetSourceType(source).SetSourceID(sourceID).SetAmountUnits(units).SetNetUnits(units).Save(ctx); err != nil {
-		return err
-	}
-	_, err = c.LotteryInvitation.UpdateOneID(i.ID).AddNetUnits(units).SetQualified(i.NetUnits+units >= p.ThresholdUnits).Save(ctx)
-	return err
-}
-
-func (s *LotteryService) refundInvitationTx(ctx context.Context, c *dbent.Client, p *dbent.LotteryPool, contribution *dbent.LotteryContribution, net int64) error {
-	i, err := c.LotteryInvitation.Query().Where(lotteryinvitation.PoolIDEQ(p.ID), lotteryinvitation.InviteeIDEQ(contribution.UserID)).Only(ctx)
-	if err != nil {
-		return err
-	}
-	total := i.NetUnits - (contribution.NetUnits - net)
-	if total < 0 {
-		return fmt.Errorf("invalid invitation refund accounting")
-	}
-	if _, err = c.LotteryContribution.UpdateOneID(contribution.ID).SetNetUnits(net).Save(ctx); err != nil {
-		return err
-	}
-	_, err = c.LotteryInvitation.UpdateOneID(i.ID).SetNetUnits(total).SetQualified(total >= p.ThresholdUnits).Save(ctx)
-	return err
 }
 
 // Qualification is durable in the source transaction. Recipient settlement runs

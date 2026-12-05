@@ -85,7 +85,7 @@ func (h *ChannelHandler) checkMatureProviderPricing(ctx context.Context, p *serv
 		out.Reason = "unavailable"
 		return out
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		out.Reason = "unsupported"
 		return out

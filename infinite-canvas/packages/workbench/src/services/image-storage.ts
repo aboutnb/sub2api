@@ -25,6 +25,16 @@ const IMAGE_TIMEOUT_ERROR = "ImageTimeoutError";
 
 type ImageReadOptions = { signal?: AbortSignal };
 
+export async function imagePreviewSource(storageKey: string | undefined, url: string | undefined, signal: AbortSignal, read?: (signal: AbortSignal) => Promise<Blob>) {
+    signal.throwIfAborted();
+    // 外链可直接用于 img，即使图片服务不允许浏览器读取响应字节。
+    if (!read && !storageKey && url && /^https?:\/\//i.test(url)) return { src: url };
+    const blob = read ? await read(signal) : await readImageBlob(storageKey, url, { signal });
+    signal.throwIfAborted();
+    const src = URL.createObjectURL(blob);
+    return { src, release: () => URL.revokeObjectURL(src) };
+}
+
 export async function readImageBlob(storageKey: string | undefined, url: string | undefined, options?: ImageReadOptions): Promise<Blob> {
     throwIfAborted(options?.signal);
     if (!storageKey && !url) throw new PluginError("PLUGIN_NOT_FOUND");
@@ -33,6 +43,17 @@ export async function readImageBlob(storageKey: string | undefined, url: string 
     finally { throwIfAborted(options?.signal); }
     if (!blob) throw new PluginError("PLUGIN_NOT_FOUND");
     return blob;
+}
+
+/** A saved asset must own original bytes, not just a temporary remote URL. */
+export async function persistImageOriginal(storageKey: string | undefined, url: string | undefined, options?: ImageReadOptions) {
+    const blob = await readImageBlob(storageKey, url, options);
+    throwIfAborted(options?.signal);
+    return {
+        storageKey: storageKey || await saveImageBlob(blob),
+        bytes: blob.size,
+        mimeType: blob.type.startsWith("image/") ? blob.type : "",
+    };
 }
 
 export async function resolveImageInput(input: string | Blob, options?: ImageReadOptions): Promise<{ blob: Blob } | { storageKey: string; url: string } | { external: UploadedImage }> {

@@ -21,12 +21,55 @@ type CustomCommand struct {
 
 var customCommandPattern = regexp.MustCompile(`^/[\p{L}\p{N}_-]{1,32}$`)
 
+const statusCardAction = "渠道状态图"
+
+func (c Config) statusCardAlias() string {
+	if c.StatusCardCommand != "" {
+		return c.StatusCardCommand
+	}
+	// Existing installations may already have an unrelated /status reply.
+	for _, cmd := range c.CustomCommands {
+		if cmd.Command == "/status" {
+			return "/" + statusCardAction
+		}
+	}
+	return "/status"
+}
+
+func (c Config) validateStatusCardCommand() error {
+	alias := c.StatusCardCommand
+	if alias == "" {
+		return nil
+	}
+	name := strings.TrimPrefix(alias, "/")
+	if !customCommandPattern.MatchString(alias) || isRetiredCommand(name) || isBuiltinCommand(name) && name != statusCardAction {
+		return errors.New("渠道状态图指令名称无效或与内置指令重名")
+	}
+	for _, cmd := range c.CustomCommands {
+		if cmd.Command == alias {
+			return errors.New("渠道状态图指令与自定义回复重名")
+		}
+	}
+	return nil
+}
+
+func (c Config) statusCardEvent(e Event) Event {
+	content := strings.TrimSpace(e.Content)
+	prefix := mentionPrefix.FindString(content)
+	body := strings.TrimSpace(strings.TrimPrefix(content, prefix))
+	name, arg := command(body)
+	if strings.HasPrefix(body, "/") && "/"+name == c.statusCardAlias() {
+		e.Content = prefix + "/" + statusCardAction + " " + arg
+	}
+	return e
+}
+
 func isBuiltinCommand(cmd string) bool {
-	if cmd == "我的优惠券" {
+	if cmd == "我的优惠券" || cmd == statusCardAction {
 		return true
 	}
 	switch cmd {
-	case "帮助", "签到", "今日用量", "成长任务", "邀请奖励", "邀请活动", "我的邀请", "我的余额", "余额", "我的奖励", "抽奖", "抽奖次数", "我的抽奖", "抽奖活动", "渠道状态", "生图", "价格", "绑定", "转账", "今日排行榜", "今日排行版":
+	case "帮助", "签到", "运气签到", "今日用量", "成长任务", "邀请奖励", "邀请活动", "我的邀请", "我的余额", "余额", "我的奖励", "抽奖", "抽奖次数", "我的抽奖", "抽奖活动", "渠道状态", "生图", "价格", "绑定", "转账", "今日排行榜", "今日排行版":
 		return true
 	}
 	return false

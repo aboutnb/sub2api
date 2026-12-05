@@ -1,9 +1,10 @@
 <template>
-  <div v-if="entryVisible" ref="rootRef" class="rose-checkin relative shrink-0" @keydown.esc="closeMenu">
+  <div v-if="entryVisible" ref="rootRef" class="rose-checkin relative shrink-0" @keydown.esc="closeMenu"
+    @pointerenter="hoverMenu.enter" @pointerleave="hoverMenu.leave">
     <button
       type="button"
       data-testid="checkin-shortcut"
-      class="btn btn-ghost"
+      class="btn btn-ghost inline-flex min-h-11 items-center gap-2 rounded-xl"
       :disabled="submitting"
       :aria-label="shortcutLabel"
       :title="shortcutLabel"
@@ -130,6 +131,7 @@ import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import type { CheckinStatus } from '@/types'
 import { checkinErrorMessage } from '@/utils/checkinError'
+import { useHoverDisclosure } from '@/composables/useHoverDisclosure'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -158,6 +160,7 @@ const quickActionAvailable = computed(() => Boolean(
   && status.value?.eligible
   && hasAvailableMode.value,
 ))
+const hoverMenu = useHoverDisclosure(menuOpen, () => quickActionAvailable.value && Boolean(status.value?.can_check_in) && !submitting.value && !confirmOpen.value)
 const shortcutLabel = computed(() => {
   if (submitting.value) return t('checkin.submitting')
   if (status.value?.checked_in_today) return t('checkin.checkedToday')

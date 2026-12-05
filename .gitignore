@@ -1,5 +1,7 @@
 # 本地杂项文档、测试数据和外部项目副本
 /docs-local/
+/data/
+/work/
 .codex
 
 # ===================
@@ -120,6 +122,8 @@ backend/.installed
 tests
 !deploy/tests/
 !deploy/tests/**
+!infinite-canvas/packages/workbench/tests/
+!infinite-canvas/packages/workbench/tests/**
 CLAUDE.md
 .claude
 scripts
@@ -145,7 +149,17 @@ docs/*
 !docs/FLOWAI_BRANCH_CONTRACT.md
 !docs/FLOWAI_RELEASE_CHECKLIST.md
 !docs/FLOWAI_CHANGELOG.md
+!docs/RELEASE_BLOCKERS_REMEDIATION_20261205.md
+!docs/UNUSED_DECLARATIONS_AUDIT_20261205.md
+!docs/UNUSED_DECLARATIONS_AUDIT_20261205.tsv
+!docs/UNUSED_DECLARATIONS_AUDIT_20261205.json
+!docs/UNWIRED_CLEANUP_20261206.md
+!docs/WORKTREE_INTEGRITY_REVIEW_20261206.md
+!docs/UNWIRED_CANDIDATES_REVIEWED_20261206.json
+!docs/CHANNEL_PLAZA_UPSTREAM_RESTORE_20261204.md
 !docs/MODEL_PLAZA_BILLING_ACCEPTANCE_20261129.md
+!docs/FEATURE_INTEGRATION_AUDIT_20261130.md
+!docs/QQBOT_OPERATIONS_INTEGRATION_AUDIT.md
 !docs/DAILY_CHECK_IN_PRD.md
 !docs/RECHARGE_BONUS_WRITEOFF_PRD.md
 !docs/COMMUNITY_PAYMENTS_CHANNEL_GUARD.md

@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -37,118 +36,12 @@ func IsOpenAITurnAdmissionError(err error) bool {
 	return errors.As(err, &denied)
 }
 
-// markOpenAIInitialAdmissionError is used only at the entry to an HTTP forward,
-// before any upstream work. Later per-send/WS admission failures must stay
-// unmarked: an earlier send may already have executed the request.
-func markOpenAIInitialAdmissionError(err error) error {
-	var denied *OpenAITurnAdmissionError
-	if !errors.As(err, &denied) || denied.Reason != "account_binding_changed" {
-		return err
-	}
-	copy := *denied
-	copy.initialHTTPForward = true
-	return &copy
-}
-
 // IsOpenAIInitialAdmissionRejection identifies a route change before this HTTP
 // forward started. Callers must still check cancellation, downstream writes,
 // continuation state and their account-switch budget before reselecting.
 func IsOpenAIInitialAdmissionRejection(err error) bool {
 	var denied *OpenAITurnAdmissionError
 	return errors.As(err, &denied) && denied.initialHTTPForward
-}
-
-// invalidateOpenAIWSTurnStateAfterAdmissionFailure removes only the sticky
-// state that can route the current conversation back to an account which has
-// just failed the authoritative pre-send check.  It deliberately does not
-// touch account data, tickets, quotas, or unrelated sessions.
-//
-// A database/read failure is not evidence that the account became ineligible,
-// so callers must not invoke this helper for latest_state_unavailable.  Keeping
-// that distinction prevents a transient control-plane outage from destroying
-// otherwise valid continuation state.
-func (s *OpenAIGatewayService) invalidateOpenAIWSTurnStateAfterAdmissionFailure(
-	ctx context.Context,
-	groupID int64,
-	sessionHash string,
-	responseID string,
-	accountID int64,
-	err error,
-) {
-	var denied *OpenAITurnAdmissionError
-	if !errors.As(err, &denied) || denied == nil || denied.Reason == "latest_state_unavailable" || errors.Is(err, ErrPriorityLatencyUnavailable) {
-		return
-	}
-
-	sessionHash = strings.TrimSpace(sessionHash)
-	responseID = strings.TrimSpace(responseID)
-	stateStore := s.getOpenAIWSStateStore()
-	if stateStore != nil {
-		if responseID != "" {
-			// Delete both routing and connection affinity for the exact response
-			// that was rejected.  Redis deletion errors are intentionally not
-			// promoted to a request failure: the authoritative admission check
-			// already prevented the send, and the next scheduler read will
-			// revalidate the account.
-			_ = stateStore.DeleteResponseAccount(ctx, groupID, responseID)
-			stateStore.DeleteResponseConn(responseID)
-		}
-		if sessionHash != "" {
-			stateStore.DeleteSessionTurnState(groupID, sessionHash)
-			stateStore.DeleteSessionConn(groupID, sessionHash)
-		}
-	}
-
-	if groupID != 0 && sessionHash != "" {
-		group := groupID
-		_ = s.deleteStickySessionAccountID(ctx, &group, sessionHash)
-	}
-
-	logOpenAIWSModeInfo(
-		"openai_ws_admission_state_invalidated account_id=%d group_id=%d session_hash=%s response_binding_removed=%v reason=%s",
-		accountID,
-		groupID,
-		truncateOpenAIWSLogValue(sessionHash, 12),
-		responseID != "",
-		normalizeOpenAIWSLogValue(denied.Reason),
-	)
-}
-
-// invalidateOpenAIWSTurnStateAfterAdmissionFailureForRequest derives the
-// request-scoped state keys used by all WS ingress variants.  Hooks may wrap a
-// turn-admission error in a client-close error before it reaches the transport
-// adapter, so the cleanup helper must accept the wrapped error as well.
-func (s *OpenAIGatewayService) invalidateOpenAIWSTurnStateAfterAdmissionFailureForRequest(
-	ctx context.Context,
-	c *gin.Context,
-	payload []byte,
-	accountID int64,
-	err error,
-) {
-	if !IsOpenAITurnAdmissionError(err) {
-		return
-	}
-
-	groupID := getOpenAIGroupIDFromContext(c)
-	sessionHash := ""
-	if c != nil {
-		sessionHash = strings.TrimSpace(c.GetString(openAIWSIngressSessionHashContextKey))
-	}
-	if sessionHash == "" && len(payload) > 0 {
-		sessionHash = s.GenerateSessionHash(c, payload)
-		if scope, _ := resolveOpenAIWSExecutionScope(c, payload, getAPIKeyIDFromContext(c)); scope != "" {
-			sessionHash = scope
-		}
-	}
-	responseID := openAIWSPayloadStringFromRaw(payload, "previous_response_id")
-	s.invalidateOpenAIWSTurnStateAfterAdmissionFailure(
-		ctx,
-		groupID,
-		sessionHash,
-		responseID,
-		accountID,
-		err,
-	)
 }
 
 // AdmitOpenAITurn performs the authoritative, pre-send eligibility check for
@@ -162,6 +55,30 @@ func (s *OpenAIGatewayService) AdmitOpenAITurn(
 	outboundModel string,
 ) (*Account, error) {
 	return s.admitOpenAITurn(ctx, c, selected, outboundModel)
+}
+
+// A WS connection (or its HTTP bridge request) already carries credentials.
+// Rechecking admission must never silently replace that credential binding.
+func (s *OpenAIGatewayService) admitOpenAIWSBoundTurn(ctx context.Context, c *gin.Context, selected *Account, payload []byte) error {
+	if selected == nil || !selected.IsOpenAI() {
+		return nil
+	}
+	var request struct {
+		Model string `json:"model"`
+	}
+	if err := json.Unmarshal(payload, &request); err != nil {
+		return denyOpenAITurn("invalid_payload")
+	}
+	latest, err := s.admitOpenAITurn(ctx, c, selected, request.Model, payload)
+	if err != nil {
+		return err
+	}
+	if latest.AuthConnectionID != selected.AuthConnectionID ||
+		openAITurnRouteFingerprint(latest) != openAITurnRouteFingerprint(selected) ||
+		(selected.Type == AccountTypeAPIKey && latest.GetCredential("api_key") != selected.GetCredential("api_key")) {
+		return denyOpenAITurn("account_binding_changed")
+	}
+	return nil
 }
 
 func denyOpenAITurn(reason string) error { return &OpenAITurnAdmissionError{Reason: reason} }
@@ -239,11 +156,6 @@ func openAITurnAdmissionGroupFromContext(c *gin.Context) (int64, bool) {
 		return 0, false
 	}
 	return getOpenAIGroupIDFromContext(c), true
-}
-
-func (s *OpenAIGatewayService) latestOpenAITurnAccount(ctx context.Context, c *gin.Context, selected *Account) (*Account, error) {
-	groupID, enforceGroup := openAITurnAdmissionGroupFromContext(c)
-	return s.latestOpenAITurnAccountForGroup(ctx, selected, groupID, enforceGroup)
 }
 
 func (s *OpenAIGatewayService) latestOpenAITurnAccountForGroup(
@@ -381,26 +293,6 @@ func (s *OpenAIGatewayService) admitOpenAITurn(ctx context.Context, c *gin.Conte
 	return s.prepareAuthConnection(ctx, c, latest, selected, outboundModel)
 }
 
-// admitOpenAITurnForGroup is used by connection-pool callbacks, which run
-// after the request's gin context has been reduced to a plain context.  The
-// group scope is captured up front with openAITurnAdmissionGroupFromContext,
-// so a stale account cannot still complete a new handshake after it has been
-// removed from the API key's group, while keyless account tests stay unscoped
-// exactly as on the HTTP path.
-func (s *OpenAIGatewayService) admitOpenAITurnForGroup(
-	ctx context.Context,
-	groupID int64,
-	enforceGroup bool,
-	selected *Account,
-	outboundModel string,
-	payload ...[]byte,
-) (*Account, error) {
-	if len(payload) > 0 {
-		ctx = WithOpenAIImageGenerationRequest(ctx, outboundModel, payload[0])
-	}
-	return s.admitOpenAITurnWithGroup(ctx, selected, outboundModel, groupID, enforceGroup)
-}
-
 func (s *OpenAIGatewayService) admitOpenAITurnWithGroup(
 	ctx context.Context,
 	selected *Account,
@@ -448,56 +340,4 @@ func (s *OpenAIGatewayService) admitOpenAITurnWithGroup(
 		return nil, denyOpenAITicket()
 	}
 	return latest, nil
-}
-
-// A connection is bound to the ticket actually sent at handshake, not the
-// response's turn-state header and not the most recently harvested standby.
-type openAIWSTurnBinding struct {
-	model       string
-	ticket      *openAICodexTicket
-	fingerprint [32]byte
-	createdAt   time.Time
-}
-
-func (s *OpenAIGatewayService) bindOpenAIWSHandshake(account *Account, model string, headers http.Header) *openAIWSTurnBinding {
-	b := &openAIWSTurnBinding{model: strings.TrimSpace(model), fingerprint: openAITurnRouteFingerprint(account), createdAt: time.Now()}
-	ticket := s.lookupOpenAICodexTicket(account, b.model)
-	if ticket != nil && ticket.State == headers.Get(openAICodexTurnStateHeader) {
-		copy := *ticket
-		copy.Standby = nil
-		b.ticket = &copy
-	}
-	return b
-}
-
-func (s *OpenAIGatewayService) checkOpenAIWSBinding(account *Account, model string, b *openAIWSTurnBinding) error {
-	if account.isPrismBrowserUpstreamModelEnabled(model) {
-		return denyOpenAITurn("prism_requires_http")
-	}
-	if account.isExcelBPSUpstreamModelEnabled(model) {
-		return denyOpenAITurn("excel_bps_requires_http")
-	}
-	if b == nil || openAITurnRouteFingerprint(account) != b.fingerprint ||
-		time.Since(b.createdAt) >= openAIWSConnMaxAge {
-		return denyOpenAITurn("connection_binding_expired")
-	}
-	if !isOpenAICodexTicketAccount(account) || !s.openAICodexTicketEnabled() ||
-		!s.openAICodexTicketConfig().FailClosed || !s.openAICodexTicketGatedModel(model) {
-		return nil
-	}
-	if b.ticket == nil {
-		return denyOpenAITurn("connection_ticket_missing")
-	}
-	if b.model != strings.TrimSpace(model) || !b.ticket.valid(time.Now(), openAICodexTicketTargetLength(account, s.openAICodexTicketConfig())) ||
-		!ticketIdentityMatches(account, b.ticket) {
-		return denyOpenAITurn("connection_ticket_expired")
-	}
-	// Require the bound ticket still to be known to the authoritative inventory.
-	// A new standby does not retire an otherwise valid primary binding.
-	current := s.lookupOpenAICodexTicket(account, model)
-	if current == nil || current.Revoked ||
-		(current.State != b.ticket.State && (current.Standby == nil || current.Standby.Revoked || current.Standby.State != b.ticket.State)) {
-		return denyOpenAITurn("connection_ticket_revoked")
-	}
-	return nil
 }

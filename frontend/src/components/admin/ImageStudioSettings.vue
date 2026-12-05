@@ -10,7 +10,9 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Toggle from '@/components/common/Toggle.vue'
 import apiClient from '@/api/client'
+import { useAppStore } from '@/stores/app'
 const { t } = useI18n()
+const appStore = useAppStore()
 const enabled = ref(false)
 const busy = ref(true)
 const error = ref('')
@@ -22,7 +24,13 @@ onMounted(async () => {
 async function save(value: boolean) {
   busy.value = true
   error.value = ''
-  try { enabled.value = (await apiClient.put('/admin/image-studio/settings', { enabled: value })).data.enabled }
+  try {
+    enabled.value = (await apiClient.put('/admin/image-studio/settings', { enabled: value })).data.enabled
+    if (appStore.cachedPublicSettings) {
+      appStore.cachedPublicSettings.image_studio_enabled = enabled.value
+    }
+    await appStore.fetchPublicSettings(true)
+  }
   catch (e) { error.value = (e as Error).message }
   finally { busy.value = false }
 }

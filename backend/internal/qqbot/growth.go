@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 	"time"
 )
 
@@ -19,10 +20,19 @@ type GrowthConfig struct {
 }
 
 func checkinProgress(ctx context.Context, db queryRower, uid int64, at time.Time) (total, streak int, err error) {
-	err = db.QueryRowContext(ctx, `WITH dates AS (
- SELECT DISTINCT (created_at AT TIME ZONE 'Asia/Shanghai')::date AS d FROM qq_bot_rewards WHERE user_id=$1 AND kind='checkin' AND created_at <= $2
-), ordered AS (SELECT d,ROW_NUMBER() OVER(ORDER BY d DESC)::int AS n,MAX(d) OVER() AS last_day FROM dates)
-SELECT COUNT(*),COUNT(*) FILTER(WHERE last_day >= $3::date-1 AND d=last_day-(n-1)) FROM ordered`, uid, at, day(at)).Scan(&total, &streak)
+	cfg, err := loadCheckinConfig(ctx, db, 0)
+	if err != nil {
+		return 0, 0, err
+	}
+	dates := `SELECT DISTINCT (created_at AT TIME ZONE 'Asia/Shanghai')::date AS d FROM qq_bot_rewards WHERE user_id=$1 AND kind='checkin' AND created_at <= $2`
+	businessDate := day(at)
+	if cfg.UseSiteRules {
+		businessDate = at.In(timezone.Location()).Format("2006-01-02")
+		// Preserve legacy days, but never count a site and QQ check-in twice.
+		dates += ` UNION SELECT checkin_date FROM checkin_records WHERE user_id=$1 AND checked_in_at <= $2 AND checkin_date <= $3::date`
+	}
+	err = db.QueryRowContext(ctx, `WITH dates AS (`+dates+`), ordered AS (SELECT d,ROW_NUMBER() OVER(ORDER BY d DESC)::int AS n,MAX(d) OVER() AS last_day FROM dates)
+SELECT COUNT(*),COUNT(*) FILTER(WHERE last_day >= $3::date-1 AND d=last_day-(n-1)) FROM ordered`, uid, at, businessDate).Scan(&total, &streak)
 	return
 }
 

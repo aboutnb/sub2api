@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -27,7 +28,9 @@ func persistOAuthRefreshedCredentials(ctx context.Context, repo AccountRepositor
 	}
 	applied, err := merger.MergeOAuthRefreshCredentialsIfTokensUnchanged(ctx, attempted, credentials)
 	if err != nil {
-		return nil, false, err
+		// The provider may already have consumed the old refresh token. Do not
+		// retry it after an ambiguous local write or replace the whole snapshot.
+		return nil, false, &providerCycleContainmentRefreshError{err: fmt.Errorf("%w: %v", errOAuthRefreshCredentialPersist, err)}
 	}
 	// Read the durable row even after a CAS miss: another refresher or admin may
 	// have replaced the identity. Never publish the pre-refresh account snapshot

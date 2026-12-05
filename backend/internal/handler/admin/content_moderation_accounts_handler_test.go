@@ -93,7 +93,7 @@ func TestContentModerationHandler_ExcludedAccountsConfigAndSearch(t *testing.T) 
 		},
 	}
 	svc := service.NewContentModerationService(settingRepo, modRepo, nil, nil, nil, nil, nil, nil)
-	h := NewContentModerationHandler(svc)
+	h := NewContentModerationHandler(svc, nil, nil)
 
 	router := gin.New()
 	router.GET("/config", h.GetConfig)

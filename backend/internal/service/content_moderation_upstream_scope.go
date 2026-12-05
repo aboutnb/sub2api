@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 
-	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/gin-gonic/gin"
 )
 
@@ -48,53 +46,6 @@ func ModerationUpstreamAccountEligible(a *Account) bool {
 	default:
 		return false
 	}
-}
-
-func (s *ContentModerationService) updateUpstreamScope(ctx context.Context, cfg *ContentModerationConfig, input UpdateContentModerationConfigInput) error {
-	previousIDs := append([]int64(nil), cfg.UpstreamAccountIDs...)
-	if input.UpstreamAccountScope != nil {
-		if *input.UpstreamAccountScope != ModerationUpstreamAll && *input.UpstreamAccountScope != ModerationUpstreamSelected {
-			return infraerrors.BadRequest("INVALID_MODERATION_UPSTREAM_SCOPE", "Unknown upstream account scope")
-		}
-		cfg.UpstreamAccountScope = *input.UpstreamAccountScope
-	}
-	if cfg.UpstreamAccountScope == "" {
-		cfg.UpstreamAccountScope = ModerationUpstreamAll
-	}
-	if cfg.UpstreamAccountScope != ModerationUpstreamAll && cfg.UpstreamAccountScope != ModerationUpstreamSelected {
-		return infraerrors.BadRequest("INVALID_MODERATION_UPSTREAM_SCOPE", "Unknown upstream account scope")
-	}
-	if input.UpstreamAccountIDs != nil {
-		for _, id := range *input.UpstreamAccountIDs {
-			if id <= 0 {
-				return infraerrors.BadRequest("INVALID_MODERATION_UPSTREAM_ACCOUNT", "Account IDs must be positive")
-			}
-		}
-		cfg.UpstreamAccountIDs = normalizeInt64IDs(*input.UpstreamAccountIDs)
-	}
-	if len(cfg.UpstreamAccountIDs) > 10000 {
-		return infraerrors.BadRequest("INVALID_MODERATION_UPSTREAM_ACCOUNT", "At most 10000 accounts may be selected")
-	}
-	bindings := make(map[int64]ModerationUpstreamBinding, len(cfg.UpstreamAccountIDs))
-	for _, id := range cfg.UpstreamAccountIDs {
-		if s.accountRepo == nil {
-			return infraerrors.BadRequest("INVALID_MODERATION_UPSTREAM_ACCOUNT", "Account validation unavailable")
-		}
-		a, err := s.accountRepo.GetByID(ctx, id)
-		if err != nil || !ModerationUpstreamAccountEligible(a) {
-			return infraerrors.BadRequest("INVALID_MODERATION_UPSTREAM_ACCOUNT", fmt.Sprintf("Upstream account %d is missing or has an unsupported platform/type", id))
-		}
-		binding := moderationUpstreamBinding(a)
-		if slices.Contains(previousIDs, id) {
-			previous, ok := cfg.UpstreamAccountBindings[id]
-			if !ok || previous.Platform != binding.Platform || previous.Type != binding.Type || !slices.Equal(previous.GroupIDs, binding.GroupIDs) {
-				return infraerrors.BadRequest("STALE_MODERATION_UPSTREAM_ACCOUNT", fmt.Sprintf("Remove and save before reselecting changed upstream account %d", id))
-			}
-		}
-		bindings[id] = binding
-	}
-	cfg.UpstreamAccountBindings = bindings
-	return nil
 }
 
 // UpstreamModerationConfig returns an owned snapshot for one logical request or
@@ -145,15 +96,6 @@ func (s *ContentModerationService) UpstreamModerationApplies(ctx context.Context
 		}
 	}
 	return true, nil
-}
-
-func moderationUpstreamUnavailable(input ContentModerationCheckInput, err error) *ContentModerationDecision {
-	var accountID int64
-	if input.UpstreamAccount != nil {
-		accountID = input.UpstreamAccount.ID
-	}
-	slog.Error("content_moderation.upstream_scope_unavailable", "account_id", accountID, "request_id", input.RequestID, "error", err)
-	return &ContentModerationDecision{Blocked: true, Action: ContentModerationActionBlock, StatusCode: 503, Message: "Upstream moderation scope is unavailable; administrator review required"}
 }
 
 const upstreamModerationGateKey = "content_moderation.selected_upstream_gate"

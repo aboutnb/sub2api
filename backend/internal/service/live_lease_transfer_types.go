@@ -51,8 +51,3 @@ type UserSlotTracker interface {
 	TrackUserSlot(context.Context, int64, string) error
 	ReleaseTrackedUserSlot(context.Context, int64, string) error
 }
-
-type TempUnschedTriggerCounter interface {
-	Increment(context.Context, string, int) (int64, string, error)
-	Reset(context.Context, string, string) error
-}

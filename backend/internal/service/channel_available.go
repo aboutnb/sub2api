@@ -93,6 +93,9 @@ func (s *ChannelService) ListAvailable(ctx context.Context) ([]AvailableChannel,
 		ch.normalizeBillingModelSource()
 
 		supported := ch.SupportedModels()
+		for i := range supported {
+			supported[i].Pricing = nil
+		}
 		fillGlobalPricingFallback(s.pricingService, supported)
 
 		out = append(out, AvailableChannel{
@@ -126,6 +129,7 @@ func fillGlobalPricingFallback(pricingService *PricingService, models []Supporte
 	for i := range models {
 		if pricingService != nil && pricingNeedsFallback(models[i].Pricing) {
 			if lp := pricingService.GetModelPricing(models[i].Name); lp != nil {
+				lp = domesticBalanceDisplayCatalog(models[i].Name, lp)
 				models[i].Pricing = synthesizePricingFromLiteLLM(lp, models[i].Pricing)
 			}
 		}

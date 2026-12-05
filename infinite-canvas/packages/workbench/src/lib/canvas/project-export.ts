@@ -2,6 +2,8 @@ import { PluginError } from "@infinite-canvas/shared/plugins";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
 import { exportCanvasNodes, exportCanvasProjects } from "./canvas-export";
 import type { CanvasSession } from "./canvas-session";
+import type { ReadonlySnapshot } from "@infinite-canvas/plugin-sdk/readonly-snapshot";
+import type { CanvasProject } from "@workbench/stores/canvas/use-canvas-store";
 import { bindHostActions } from "./host-actions";
 import { readNodeResource } from "./node-registry";
 
@@ -13,7 +15,9 @@ export function registerCanvasProjectExport(session: CanvasSession) {
             const snapshot = canvas.getSnapshot();
             const project = useCanvasStore.getState().projects.find((item) => item.id === session.projectId);
             if (!project) throw new PluginError("PLUGIN_NOT_FOUND");
-            await exportCanvasProjects([{ ...project, nodes: snapshot.nodes, connections: snapshot.connections, viewport: snapshot.viewport }], project.title || "无限画布", canvas.signal);
+            // Snapshot fields have the same schema; avoid recursively expanding Zod's JSON metadata type.
+            const exportProject = { ...project, nodes: snapshot.nodes, connections: snapshot.connections, viewport: snapshot.viewport } as ReadonlySnapshot<CanvasProject>;
+            await exportCanvasProjects([exportProject], project.title || "无限画布", canvas.signal);
         },
         canvasExportNodes: async ({ nodeIds }, context) => {
             context.signal.throwIfAborted();

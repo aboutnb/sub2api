@@ -136,7 +136,7 @@ func validateActivityRewardCadences(current, next CheckinConfig) error {
 // Called while holding the configuration and account locks. All reached tiers
 // settle independently in the same transaction, including historical catch-up.
 func settleCheckinMilestones(ctx context.Context, tx *sql.Tx, c Config, j Job, uid int64, cfg CheckinConfig, at time.Time) (string, int, bool, error) {
-	if !cfg.Enabled || len(cfg.Milestones) == 0 {
+	if cfg.UseSiteRules || !cfg.Enabled || len(cfg.Milestones) == 0 {
 		return "", 0, false, nil
 	}
 	total, streak, err := checkinProgress(ctx, tx, uid, at)

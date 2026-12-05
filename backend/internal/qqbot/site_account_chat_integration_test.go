@@ -65,7 +65,7 @@ func TestQQSiteAccountChatReturnsBackendResultDirectly(t *testing.T) {
 			require.Equal(t, "completed", status)
 			require.Equal(t, "site_query:account_balance", reason)
 			require.Equal(t, 1, chats, "a query result is sent without a second chat request")
-			require.Contains(t, strings.Join(replies, "\n"), "余额：USD 12.50")
+			require.Contains(t, strings.Join(replies, "\n"), "余额：$ 12.50")
 			var shareable bool
 			require.NoError(t, db.QueryRow(`SELECT shareable FROM qq_bot_message_references WHERE message_id='personal-query-reply'`).Scan(&shareable))
 			require.False(t, shareable)

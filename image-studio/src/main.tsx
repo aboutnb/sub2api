@@ -6,7 +6,9 @@ import './index.css'
 import './studioTheme.css'
 import { installMobileViewportGuards } from './lib/viewport'
 import StudioStatus from './components/StudioStatus'
+import { installRandomUUID } from '../../shared/browser-crypto'
 
+installRandomUUID()
 installMobileViewportGuards()
 
 initializeStudio().then(async () => {

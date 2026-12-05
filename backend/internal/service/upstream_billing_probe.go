@@ -859,33 +859,7 @@ func (s *UpstreamBillingProbeService) persistProbeFailure(
 	reason string,
 	retryAfterDuration time.Duration,
 ) (*UpstreamBillingProbeSnapshot, error) {
-	previous := decodeUpstreamBillingProbeSnapshot(account.Extra)
-	failureCount := 1
-	if previous != nil {
-		failureCount = previous.FailureCount + 1
-	}
-	status := UpstreamBillingProbeStatusFailed
-	delay := nextProbeDelay(intervalMinutes, retryAfterDuration)
-	if reason == "unsupported" {
-		status = UpstreamBillingProbeStatusUnsupported
-		delay = unsupportedProbeDelay(intervalMinutes, retryAfterDuration)
-	}
-	snapshot := &UpstreamBillingProbeSnapshot{
-		Status:        status,
-		LastAttemptAt: now,
-		NextProbeAt:   now.Add(delay),
-		FailureCount:  failureCount,
-		HTTPStatus:    statusCode,
-		LastError:     reason,
-	}
-	if previous != nil {
-		snapshot.Data = previous.Data
-		snapshot.ReceivedAt = previous.ReceivedAt
-		snapshot.FreshUntil = previous.FreshUntil
-		if snapshot.FreshUntil == nil && previous.Status == UpstreamBillingProbeStatusOK && previous.ReceivedAt != nil {
-			snapshot.FreshUntil = probeTimePtr(previous.ReceivedAt.Add(2 * time.Duration(intervalMinutes) * time.Minute))
-		}
-	}
+	snapshot := upstreamBillingProbeFailureSnapshot(account, intervalMinutes, now, statusCode, reason, retryAfterDuration)
 	if err := s.updateSnapshot(ctx, account, snapshot, nil, BillingGroupInfo{}); err != nil {
 		return nil, err
 	}
@@ -1280,11 +1254,4 @@ func safeProbeError(err error) string {
 		return ErrUpstreamBillingProbeUnavailable.Error()
 	}
 	return "probe_failed"
-}
-
-type upstreamBillingProbeHTTPResult struct {
-	statusCode int
-	header     http.Header
-	body       []byte
-	failure    string
 }

@@ -13,8 +13,6 @@ import (
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
-const maxAPIKeyGroups = 20
-
 // APIKeyGroupAvailability describes a snapshot, not a reservation. The selected
 // group's normal admission and account scheduler still own the final checks.
 type APIKeyGroupAvailability struct {
@@ -41,26 +39,6 @@ func (k *APIKey) ConfiguredGroupIDs() []int64 {
 		return []int64{*k.GroupID}
 	}
 	return []int64{}
-}
-
-func normalizeAPIKeyGroupIDs(primary *int64, ids []int64) ([]int64, error) {
-	if len(ids) > maxAPIKeyGroups {
-		return nil, infraerrors.BadRequest("INVALID_API_KEY_GROUPS", "At most 20 groups may be selected")
-	}
-	if len(ids) == 0 && primary != nil {
-		ids = []int64{*primary}
-	}
-	seen := make(map[int64]bool, len(ids))
-	for _, id := range ids {
-		if id <= 0 || seen[id] {
-			return nil, infraerrors.BadRequest("INVALID_API_KEY_GROUPS", "Group IDs must be positive and unique")
-		}
-		seen[id] = true
-	}
-	if primary != nil && len(ids) > 0 && ids[0] != *primary {
-		return nil, infraerrors.BadRequest("INVALID_API_KEY_GROUPS", "group_id must match the first group_ids entry")
-	}
-	return append([]int64(nil), ids...), nil
 }
 
 func (s *APIKeyService) validateAPIKeyGroups(ctx context.Context, user *User, ids []int64) error {
@@ -100,6 +78,9 @@ func (s *APIKeyService) PinAPIKeyGroup(ctx context.Context, key *APIKey, id int6
 }
 
 func (s *APIKeyService) apiKeyWithGroup(ctx context.Context, key *APIKey, group *Group) (*APIKey, error) {
+	if key == nil || key.User == nil || group == nil {
+		return nil, ErrInsufficientPerms
+	}
 	copyKey := *key
 	copyKey.ModelMapping = maps.Clone(key.ModelMapping)
 	copyUser := *key.User

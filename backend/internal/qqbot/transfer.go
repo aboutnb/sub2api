@@ -125,12 +125,12 @@ func (s *Service) prepareTransfer(ctx context.Context, c Config, e Event, arg st
 		minAmt = decimal.NewFromFloat(0.01)
 	}
 	if amount.LessThan(minAmt) {
-		return fmt.Sprintf("最小转账金额为 **USD %s**。", minAmt.StringFixed(4)), nil
+		return fmt.Sprintf("最小转账金额为 **$ %s**。", minAmt.StringFixed(4)), nil
 	}
 	if c.TransferMaxAmount > 0 {
 		maxAmt := decimal.NewFromFloat(c.TransferMaxAmount)
 		if amount.GreaterThan(maxAmt) {
-			return fmt.Sprintf("单笔转账上限为 **USD %s**。", maxAmt.StringFixed(4)), nil
+			return fmt.Sprintf("单笔转账上限为 **$ %s**。", maxAmt.StringFixed(4)), nil
 		}
 	}
 
@@ -199,7 +199,7 @@ func (s *Service) prepareTransfer(ctx context.Context, c Config, e Event, arg st
 	}
 	balance, _ := decimal.NewFromString(balanceStr)
 	if balance.LessThan(amount) {
-		return fmt.Sprintf("余额不足：当前 USD %s，需 USD %s",
+		return fmt.Sprintf("余额不足：当前 $ %s，需 $ %s",
 			balance.StringFixed(4), amount.StringFixed(4)), nil
 	}
 
@@ -237,7 +237,7 @@ func (s *Service) prepareTransfer(ctx context.Context, c Config, e Event, arg st
 		return "转账申请失败，请稍后重试。", nil
 	}
 
-	message := fmt.Sprintf("✉️ **转账申请已受理**\n转账金额：USD %s\n手续费：%s%%（USD %s）\n对方到账：USD %s\n\n15 分钟内邮件确认后扣款。\n手续费从转账金额中扣除。",
+	message := fmt.Sprintf("✉️ **转账申请已受理**\n转账金额：$ %s\n手续费：%s%%（$ %s）\n对方到账：$ %s\n\n15 分钟内邮件确认后扣款。\n手续费从转账金额中扣除。",
 		amount.StringFixed(4), decimal.NewFromFloat(c.TransferFeePercent).String(), fee.StringFixed(4), netAmount.StringFixed(4))
 	return message, &preparedTransferEmail{
 		recipient: fromEmail,

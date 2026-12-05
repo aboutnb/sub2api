@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/lib/pq"
+	"golang.org/x/image/font/opentype"
 )
 
 type Service struct {
@@ -21,12 +22,15 @@ type Service struct {
 	legacyEventChecker    func(context.Context, string, string) (bool, error)
 	managedSiteBase       string
 	siteAI                SiteAIProvider
+	siteCheckin           SiteCheckinProvider
+	siteLottery           SiteLotteryProvider
 	db                    *sql.DB
 	encryptor             Encryptor
 	encryptionReady       bool
 	invalidate            func(context.Context, int64)
 	bindingEmail          BindingEmailDelivery
 	channelStatus         ChannelStatusProvider
+	statusFont            func() (*opentype.Font, error)
 	modelPrices           ModelPriceProvider
 	healthSource          HealthSnapshotProvider
 	priceSource           PriceSnapshotProvider
@@ -112,6 +116,7 @@ func (s *Service) Stop() {
 	s.http.CloseIdleConnections()
 }
 func (s *Service) maintenance(ctx context.Context) {
+	_ = s.prunePushEvents(ctx)
 	_, _ = s.db.ExecContext(ctx, `DELETE FROM qq_bot_pending_image_plans WHERE expires_at<NOW() OR EXISTS(SELECT 1 FROM qq_bot_jobs j WHERE j.id=job_id AND j.status NOT IN ('running','completed'))`)
 	s.maintainModeration(ctx)
 	s.maintainSpamReports(ctx)
@@ -447,6 +452,7 @@ func command(content string, customCommands ...CustomCommand) (string, string) {
 	return name, arg
 }
 func (s *Service) message(ctx context.Context, c Config, j *Job, e Event) error {
+	e = c.statusCardEvent(e)
 	ref, err := s.referencedMessage(ctx, c, j.GroupID, e.referenceID())
 	if err != nil {
 		return err
@@ -491,7 +497,7 @@ func (s *Service) message(ctx context.Context, c Config, j *Job, e Event) error 
 	}
 	if arg != "" {
 		switch cmd {
-		case "签到", "我的余额", "今日用量", "我的奖励", "抽奖次数", "我的抽奖", "邀请奖励", "邀请活动", "我的邀请":
+		case "签到", "运气签到", "我的余额", "今日用量", "我的奖励", "抽奖次数", "我的抽奖", "邀请奖励", "邀请活动", "我的邀请":
 			return s.send(ctx, c, *j, "用法："+cmd+"。", nil, 1)
 		}
 	}
@@ -541,7 +547,7 @@ func (s *Service) message(ctx context.Context, c Config, j *Job, e Event) error 
 		} else if err != nil {
 			text = "账户信息查询失败，请稍后重试。"
 		} else {
-			text = fmt.Sprintf("💳 **我的余额**\n余额：USD %.2f", balance)
+			text = fmt.Sprintf("💳 **我的余额**\n余额：$ %.2f", balance)
 		}
 	case "今日用量":
 		var err error
@@ -609,6 +615,8 @@ func (s *Service) message(ctx context.Context, c Config, j *Job, e Event) error 
 		}
 	case "渠道状态":
 		return s.sendChannelStatus(ctx, c, *j, arg)
+	case statusCardAction:
+		return s.channelStatusReply(ctx, c, *j, arg, true)
 	case "绑定":
 		if arg == "" {
 			text = "用法：绑定 邮箱或绑定码"
@@ -634,9 +642,9 @@ func (s *Service) message(ctx context.Context, c Config, j *Job, e Event) error 
 		} else {
 			text = s.claimBinding(ctx, c, e, arg)
 		}
-	case "签到":
+	case "签到", "运气签到":
 		var err error
-		text, err = s.reward(ctx, c, *j, "checkin")
+		text, err = s.checkinCommand(ctx, c, *j, cmd)
 		if err != nil {
 			text = "签到失败，请稍后重试。"
 		}

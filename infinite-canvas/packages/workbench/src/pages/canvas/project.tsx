@@ -36,7 +36,7 @@ import type { CanvasAssetInput, CommandContext, PluginCommand } from "@infinite-
 import { executeCommand } from "@workbench/lib/plugins/commands";
 import { registerChangedCanvasAssets } from "@workbench/lib/canvas/register-canvas-asset";
 import { builtinPlugin, pluginRegistry, workspaceBinding } from "@workbench/lib/plugins/registry";
-import { readImageBlob } from "@workbench/services/image-storage";
+import { imagePreviewSource, readImageBlob } from "@workbench/services/image-storage";
 import { readMediaBlob } from "@workbench/services/file-storage";
 import { readVideoPlayhead } from "@workbench/components/media-player";
 import type { CanvasDocumentOp } from "@infinite-canvas/shared/canvas/ops/apply";
@@ -277,12 +277,13 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                 const access = capture(input, context);
                 if (access.media.kind !== "image") { access.close(); throw new PluginError("PLUGIN_NOT_FOUND"); }
                 let closed = false;
+                let release: (() => void) | undefined;
                 const record: ImagePreviewRecord = { nodeId: input.nodeId, title: access.node.title || "图片", close: () => {
                     if (closed) return;
                     closed = true;
                     access.signal.removeEventListener("abort", record.close);
                     access.close();
-                    if (record.url) URL.revokeObjectURL(record.url);
+                    release?.();
                     if (imagePreviewRef.current === record) { imagePreviewRef.current = null; setImagePreview(null); }
                 } };
                 const previous = imagePreviewRef.current;
@@ -291,9 +292,10 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                 access.signal.addEventListener("abort", record.close, { once: true });
                 setImagePreview(record);
                 try {
-                    const blob = await readImageBlob(access.media.storageKey, access.media.url, { signal: access.signal });
-                    access.signal.throwIfAborted();
-                    record.url = URL.createObjectURL(blob);
+                    const source = await imagePreviewSource(access.media.storageKey, access.media.url, access.signal);
+                    if (closed) return source.release?.();
+                    release = source.release;
+                    record.url = source.src;
                     setImagePreview({ ...record });
                 } catch (error) { record.close(); throw error; }
             } },

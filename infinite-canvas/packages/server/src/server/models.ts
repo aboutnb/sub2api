@@ -111,7 +111,7 @@ export function mountModels(app: Express, storage: FsStorage, tasks: ModelTasks)
         }
     });
     app.post("/api/models/agent", async (req, res) => {
-        const input = z.object({ groupId: z.string(), model: z.string(), protocol: z.enum(["responses", "chat-completions", "anthropic", "gemini"]), protocolHeaders: z.object({ "anthropic-version": z.string().optional(), "anthropic-beta": z.string().optional(), "openai-beta": z.string().optional() }), stream: z.boolean(), body: z.record(z.unknown()) }).safeParse(req.body);
+        const input = z.object({ groupId: z.string(), model: z.string(), protocol: z.enum(["responses", "chat-completions", "anthropic", "gemini"]), protocolHeaders: z.object({ "anthropic-version": z.string().optional(), "anthropic-beta": z.string().optional(), "openai-beta": z.string().optional() }), stream: z.boolean(), body: z.record(z.string(), z.unknown()) }).safeParse(req.body);
         if (!input.success) return void res.sendStatus(400);
         const signal = requestSignal(res);
         const { groupId, model, protocol, stream, body } = input.data;

@@ -42,15 +42,17 @@ scripts use `new Function`. Other application pages keep their existing CSP.
 Protocol tests use mock model responses and do not incur generation charges:
 
 ```sh
-pnpm --filter @infinite-canvas/workbench exec node --import tsx --test --test-skip-pattern='构建后的插件共享宿主' tests/call-scripts.test.ts
+pnpm --filter @infinite-canvas/web exec tsc --noEmit
+pnpm --filter @infinite-canvas/workbench test
 ```
 
-The pinned upstream Web source has 23 TypeScript diagnostics (readonly snapshot
-types, plugin script state and related existing contracts). They also reproduce
-against the original source; this integration adds no new diagnostic. Production
-Vite build and protocol tests pass. Typecheck is not represented as a passing
-release gate. Real paid model generation and production deployment require
-separate acceptance.
+The inherited 23 Web TypeScript diagnostics have been repaired. Full Web
+typecheck, production Vite build and all 224 workbench tests pass locally.
+Backend CI runs the typecheck and full workbench suite, including the plugin
+build/runtime test. Agent/model icons resolve under the embedded asset prefix;
+channel setup does not display sponsor cards or referral links. Local browser
+acceptance uses simulated model responses. Real paid model generation and
+production deployment require separate acceptance.
 
 Dependency patches are pinned in `pnpm-workspace.yaml`. The remaining Zod 3
 collection validation advisory is tracked with an expiring exception in

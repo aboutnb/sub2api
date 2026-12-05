@@ -1,5 +1,18 @@
 # Aivoza visual coverage ledger
 
+- 2026-12-04: restored upstream channel/model-plaza functionality while retaining
+  the shared public shell, heading scale, theme colors and explicit Toggle names.
+  Removed the retired GlobalPricingDialog; shared overlay inventory is now 90.
+  Source/interaction regression is recorded separately from live visual acceptance.
+
+- 2026-12-02: retired Channel Operations, Priority Scheduling and Profit
+  Operations, including the unused UpstreamChannelOperations wrapper. Current
+  view inventory is 127; historical entries below describe earlier versions.
+- Existing announcement integration includes
+  `frontend/src/components/admin/announcements/AnnouncementQQDialog.vue`.
+  It uses the shared dialog and form controls; live visual acceptance remains
+  separate from source coverage. Current shared overlay inventory is 90.
+
 - Profile edit/password/passkey forms, TOTP setup/disable dialogs, user-attribute
   editor and MCP consent form now reuse query-controls. Native consent booleans,
   permission choices and security validation are unchanged. Thirteen related

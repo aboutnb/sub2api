@@ -13,7 +13,7 @@ import (
 func TestScheduledTestResultBudgetRoundTrip(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	repo := NewScheduledTestResultRepository(db)
 	now := time.Now().UTC()
 	input := &service.ScheduledTestResult{PlanID: 9, Status: "success", LatencyMs: 110, LatencyBudgetMs: 100, StartedAt: now, FinishedAt: now.Add(110 * time.Millisecond)}

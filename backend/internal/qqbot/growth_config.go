@@ -111,7 +111,7 @@ func validateGrowth(c CheckinConfig) error {
 				return errors.New("金额达标天数目标须为 1～3650 的整数")
 			}
 			if task.DailyAmount < .01 || !validRechargeThreshold(task.DailyAmount) {
-				return errors.New("每日金额门槛须为 0.01～1000000000 USD，最多两位小数")
+				return errors.New("每日金额门槛须为 0.01～1000000000 $，最多两位小数")
 			}
 		case "binding":
 			if task.Target != 1 {
@@ -139,7 +139,7 @@ func validateGrowth(c CheckinConfig) error {
 			}
 		case "recharge_total", "usage_amount":
 			if task.Target < .01 || !validRechargeThreshold(task.Target) {
-				return errors.New("累计金额目标须为 0.01～1000000000 USD，最多两位小数")
+				return errors.New("累计金额目标须为 0.01～1000000000 $，最多两位小数")
 			}
 		default:
 			return errors.New("成长任务类型不支持")
@@ -176,7 +176,7 @@ func (p growthProgress) task(task GrowthTask) (bool, string) {
 		if growthAmountDaySource(task.Kind) == "recharge" {
 			action = "有效充值"
 		}
-		return eligible, fmt.Sprintf("%s %d/%.0f 天（每日%s满 USD %.2f%s）", label, count, task.Target, action, task.DailyAmount, history)
+		return eligible, fmt.Sprintf("%s %d/%.0f 天（每日%s满 $ %.2f%s）", label, count, task.Target, action, task.DailyAmount, history)
 	case "binding":
 		return true, "已完成"
 	case "usage_count":
@@ -194,9 +194,9 @@ func (p growthProgress) task(task GrowthTask) (bool, string) {
 	case "usage_tokens":
 		return p.tokens.GreaterThanOrEqual(decimal.NewFromFloat(task.Target)), fmt.Sprintf("%s/%.0f Token", p.tokens.StringFixed(0), task.Target)
 	case "usage_amount":
-		return p.spent.GreaterThanOrEqual(decimal.NewFromFloat(task.Target)), fmt.Sprintf("USD %s/%.2f", p.spent.Truncate(2).StringFixed(2), task.Target)
+		return p.spent.GreaterThanOrEqual(decimal.NewFromFloat(task.Target)), fmt.Sprintf("$ %s/%.2f", p.spent.Truncate(2).StringFixed(2), task.Target)
 	case "recharge_total":
-		return p.recharge.GreaterThanOrEqual(decimal.NewFromFloat(task.Target)), fmt.Sprintf("USD %s/%.2f", p.recharge.Truncate(2).StringFixed(2), task.Target)
+		return p.recharge.GreaterThanOrEqual(decimal.NewFromFloat(task.Target)), fmt.Sprintf("$ %s/%.2f", p.recharge.Truncate(2).StringFixed(2), task.Target)
 	default:
 		return false, "任务类型不支持"
 	}

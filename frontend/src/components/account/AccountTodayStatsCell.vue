@@ -13,7 +13,7 @@
     </div>
 
     <!-- Stats data -->
-    <div v-else-if="props.stats" class="space-y-0.5 text-xs">
+    <div v-else-if="props.stats" class="space-y-0.5 text-xs" :class="{ 'today-stats-compact': compact }">
       <!-- Requests -->
       <div class="flex items-center gap-1">
         <span class="text-ink-muted dark:text-ink-muted"
@@ -82,6 +82,7 @@ const props = withDefaults(
     stats?: WindowStats | null
     loading?: boolean
     error?: string | null
+    compact?: boolean
   }>(),
   {
     stats: null,
@@ -102,3 +103,16 @@ const formatTokens = (tokens: number): string => {
   return tokens.toString()
 }
 </script>
+
+<style scoped>
+.today-stats-compact {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 0.125rem 1rem;
+}
+.today-stats-compact > div {
+  margin-top: 0;
+  min-height: 1.5rem;
+  justify-content: space-between;
+}
+</style>

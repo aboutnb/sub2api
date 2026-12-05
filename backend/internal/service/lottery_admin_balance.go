@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"time"
 
@@ -35,16 +34,41 @@ func (s *adminServiceImpl) updateUserBalanceLottery(ctx context.Context, uid int
 		return nil, err
 	}
 	code, _ := ctx.Value(adminBalanceOperationKey{}).(string)
+	fingerprint, err := BuildIdempotencyFingerprint("POST", "admin.balance", "", struct {
+		UserID    int64
+		Amount    float64
+		Operation string
+		Notes     string
+	}{uid, amount, operation, notes})
+	if err != nil {
+		return nil, err
+	}
+	operationKey := code
 	if code != "" {
-		existing, e := s.redeemCodeRepo.GetByCode(txCtx, code)
+		rows, e := tx.Client().QueryContext(txCtx, "SELECT request_fingerprint FROM admin_balance_operations WHERE operation_key=$1", code)
+		if e != nil {
+			return nil, e
+		}
+		exists := rows.Next()
+		var previous string
+		if exists {
+			e = rows.Scan(&previous)
+		}
 		if e == nil {
-			if existing.UsedBy == nil || *existing.UsedBy != uid {
-				return nil, fmt.Errorf("balance operation key was already used for another user")
+			e = rows.Err()
+		}
+		closeErr := rows.Close()
+		if e != nil {
+			return nil, e
+		}
+		if closeErr != nil {
+			return nil, closeErr
+		}
+		if exists {
+			if previous != fingerprint {
+				return nil, ErrIdempotencyKeyConflict
 			}
 			return s.userRepo.GetByID(txCtx, uid)
-		}
-		if !errors.Is(e, ErrRedeemCodeNotFound) {
-			return nil, e
 		}
 	} else {
 		code, err = GenerateRedeemCode()
@@ -71,6 +95,11 @@ func (s *adminServiceImpl) updateUserBalanceLottery(ctx context.Context, uid int
 	record := &RedeemCode{Code: code, Type: AdjustmentTypeAdminBalance, Value: delta, Status: StatusUsed, UsedBy: &uid, UsedAt: &now, Notes: notes}
 	if err = s.redeemCodeRepo.Create(txCtx, record); err != nil {
 		return nil, err
+	}
+	if operationKey != "" {
+		if _, err = tx.Client().ExecContext(txCtx, "INSERT INTO admin_balance_operations(operation_key,request_fingerprint,user_id,redeem_code_id) VALUES($1,$2,$3,$4)", operationKey, fingerprint, uid, record.ID); err != nil {
+			return nil, err
+		}
 	}
 	if delta > 0 {
 		if err = s.lottery.RecordRechargeTx(txCtx, uid, "admin", fmt.Sprint(record.ID), delta); err != nil {

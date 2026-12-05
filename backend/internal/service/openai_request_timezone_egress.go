@@ -34,16 +34,6 @@ type openAIRequestTimezoneEgress struct {
 	flight  singleflight.Group
 }
 
-func (s *OpenAIGatewayService) withRequestTimezoneEgress(ctx context.Context, account *Account) context.Context {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	if s == nil || account == nil || !account.IsOpenAI() {
-		return ctx
-	}
-	return context.WithValue(ctx, requestTimezoneEgressKey{}, &requestTimezoneBinding{s, account})
-}
-
 func (b *requestTimezoneBinding) enabled(ctx context.Context) bool {
 	return b != nil && b.service.settingService.GetOpenAIRequestTimezoneEnabled(ctx, false) &&
 		b.service.settingService.GetOpenAIRequestTimezoneAuto(ctx, false)
@@ -171,23 +161,4 @@ func (b *requestTimezoneBody) Close() error {
 		return b.original.Close()
 	}
 	return nil
-}
-
-// Keep the timezone headers alongside the existing client header allowlist only
-// while timezone binding is enabled. No header is invented when none is sent.
-func (s *OpenAIGatewayService) requestTimezoneHeaders(ctx context.Context, account *Account, source, target http.Header) {
-	if s == nil || account == nil || !account.IsOpenAI() || !s.settingService.GetOpenAIRequestTimezoneEnabled(ctx, false) {
-		return
-	}
-	for key, values := range source {
-		switch http.CanonicalHeaderKey(key) {
-		case "Oai-Client-Timezone", "X-Openai-Timezone", "X-Timezone":
-			if target.Get(key) == "" {
-				target[http.CanonicalHeaderKey(key)] = append([]string(nil), values...)
-			}
-		}
-	}
-	if !s.settingService.GetOpenAIRequestTimezoneAuto(ctx, false) {
-		rewriteRequestTimezoneHeaders(target, account.OpenAIRequestTimezone())
-	}
 }

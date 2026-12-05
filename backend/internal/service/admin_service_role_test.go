@@ -66,6 +66,23 @@ func TestAdminService_UpdateUser_PromoteToAdmin(t *testing.T) {
 	require.Equal(t, []int64{42}, invalidator.userIDs, "角色变更应失效认证缓存")
 }
 
+func TestAdminService_UpdateUser_RoleChangePreservesResources(t *testing.T) {
+	base := &userRepoStub{user: &User{
+		ID: 42, Email: "resource-guard@example.com", Role: RoleUser,
+		Balance: 12.5, Concurrency: 3, AllowedGroups: []int64{7}, RestrictPublicGroups: true,
+	}}
+	redeems := &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}}
+	svc := &adminServiceImpl{userRepo: &rpmUserRepoStub{userRepoStub: base}, redeemCodeRepo: redeems}
+	updated, err := svc.UpdateUser(context.Background(), 42, &UpdateUserInput{Role: RoleAdmin})
+	require.NoError(t, err)
+	require.Equal(t, RoleAdmin, updated.Role)
+	require.Equal(t, 12.5, updated.Balance)
+	require.Equal(t, 3, updated.Concurrency)
+	require.Equal(t, []int64{7}, updated.AllowedGroups)
+	require.True(t, updated.RestrictPublicGroups)
+	require.Empty(t, redeems.created, "role changes must not grant balances or concurrency")
+}
+
 func TestAdminService_UpdateUser_RoleOmittedKeepsExisting(t *testing.T) {
 	base := &userRepoStub{user: &User{ID: 42, Email: "u@example.com", Role: RoleAdmin}}
 	repo := &rpmUserRepoStub{userRepoStub: base}

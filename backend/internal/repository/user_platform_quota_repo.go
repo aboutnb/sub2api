@@ -136,40 +136,37 @@ func (r *userPlatformQuotaRepository) BulkInsertInitial(ctx context.Context, rec
 
 // GetByUserPlatform 通过 ent 查询单条配额（排除软删除）。未找到返回 (nil, nil)。
 func (r *userPlatformQuotaRepository) GetByUserPlatform(ctx context.Context, userID int64, platform string) (*UserPlatformQuotaRecord, error) {
-	client := clientFromContext(ctx, r.client)
-	entity, err := client.UserPlatformQuota.Query().
-		Where(
-			userplatformquota.UserIDEQ(userID),
-			userplatformquota.PlatformEQ(platform),
-			userplatformquota.DeletedAtIsNil(),
-		).
-		Only(ctx)
-	if dbent.IsNotFound(err) {
-		return nil, nil
-	}
-	if err != nil {
+	rows, err := r.effectiveQuotaRecords(ctx, userID, platform)
+	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	return entQuotaToRecord(entity), nil
+	return &rows[0], nil
 }
 
 // ListByUser 查询用户的所有平台配额记录（排除软删除）。
 func (r *userPlatformQuotaRepository) ListByUser(ctx context.Context, userID int64) ([]UserPlatformQuotaRecord, error) {
+	return r.effectiveQuotaRecords(ctx, userID, "")
+}
+
+func (r *userPlatformQuotaRepository) effectiveQuotaRecords(ctx context.Context, userID int64, platform string) ([]UserPlatformQuotaRecord, error) {
 	client := clientFromContext(ctx, r.client)
-	rows, err := client.UserPlatformQuota.Query().
-		Where(
-			userplatformquota.UserIDEQ(userID),
-			userplatformquota.DeletedAtIsNil(),
-		).
-		All(ctx)
+	rows, err := client.QueryContext(ctx, `SELECT user_id,platform,daily_limit_usd,weekly_limit_usd,monthly_limit_usd,
+		daily_usage_usd,weekly_usage_usd,monthly_usage_usd,daily_window_start,weekly_window_start,monthly_window_start
+		FROM usage_platform_quota_effective WHERE user_id=$1 AND deleted_at IS NULL AND ($2='' OR platform=$2)`, userID, platform)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]UserPlatformQuotaRecord, 0, len(rows))
-	for _, e := range rows {
-		out = append(out, *entQuotaToRecord(e))
+	defer func() { _ = rows.Close() }()
+	out := make([]UserPlatformQuotaRecord, 0)
+	for rows.Next() {
+		var rec UserPlatformQuotaRecord
+		if err := rows.Scan(&rec.UserID, &rec.Platform, &rec.DailyLimitUSD, &rec.WeeklyLimitUSD, &rec.MonthlyLimitUSD,
+			&rec.DailyUsageUSD, &rec.WeeklyUsageUSD, &rec.MonthlyUsageUSD, &rec.DailyWindowStart, &rec.WeeklyWindowStart, &rec.MonthlyWindowStart); err != nil {
+			return nil, err
+		}
+		out = append(out, rec)
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 // IncrementUsageWithReset 原子累加 cost 到 (user, platform) 三个窗口的 *_usage_usd。
@@ -274,24 +271,6 @@ func (r *userPlatformQuotaRepository) withTx(ctx context.Context, fn func(txCtx 
 		return fmt.Errorf("commit user_platform_quota transaction: %w", err)
 	}
 	return nil
-}
-
-// entQuotaToRecord 将 ent entity 映射为 repository record。
-// 注意 ent 生成字段名为 DailyLimitUsd（非 DailyLimitUSD）。
-func entQuotaToRecord(e *dbent.UserPlatformQuota) *UserPlatformQuotaRecord {
-	return &UserPlatformQuotaRecord{
-		UserID:             e.UserID,
-		Platform:           e.Platform,
-		DailyLimitUSD:      e.DailyLimitUsd,
-		WeeklyLimitUSD:     e.WeeklyLimitUsd,
-		MonthlyLimitUSD:    e.MonthlyLimitUsd,
-		DailyUsageUSD:      e.DailyUsageUsd,
-		WeeklyUsageUSD:     e.WeeklyUsageUsd,
-		MonthlyUsageUSD:    e.MonthlyUsageUsd,
-		DailyWindowStart:   e.DailyWindowStart,
-		WeeklyWindowStart:  e.WeeklyWindowStart,
-		MonthlyWindowStart: e.MonthlyWindowStart,
-	}
 }
 
 // maybeReset 判断是否需要重置窗口用量：

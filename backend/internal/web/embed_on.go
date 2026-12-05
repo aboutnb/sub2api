@@ -32,6 +32,14 @@ var faviconLinkPattern = regexp.MustCompile(`(?is)<link\b[^>]*\brel\s*=\s*["']ic
 //go:embed all:dist
 var frontendFS embed.FS
 
+func ReadStatusCardFont() ([]byte, error) {
+	paths, err := fs.Glob(frontendFS, "dist/image-studio-app/assets/HarmonyOS_Sans_SC_Medium-*.ttf")
+	if err != nil || len(paths) != 1 {
+		return nil, fs.ErrNotExist
+	}
+	return frontendFS.ReadFile(paths[0])
+}
+
 // PublicSettingsProvider is an interface to fetch public settings
 type PublicSettingsProvider interface {
 	GetPublicSettingsForInjection(ctx context.Context) (any, error)

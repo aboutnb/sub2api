@@ -20,7 +20,7 @@ import { useCreateGeneration } from "./use-create-generation";
 import { isRuntimeOptionKey, type RuntimeOptions } from "./create-runtime-config";
 import { GenerationRecordDeletion, readGenerationRecords } from "@workbench/services/generation-records";
 import { storage } from "@workbench/services/storage/runtime";
-import { readImageBlob } from "@workbench/services/image-storage";
+import { persistImageOriginal, readImageBlob } from "@workbench/services/image-storage";
 import { readMediaBlob } from "@workbench/services/file-storage";
 import { saveGeneratedAsset } from "@workbench/stores/use-asset-store";
 import { findGroupModel, useConfigStore, useEffectiveConfig, type AiConfig } from "@workbench/stores/use-config-store";
@@ -291,16 +291,19 @@ export default function CreatePage() {
     }, [runParam, loaded, agent.ready, prompt, referenceFilesReady]);
 
     const saveImage = async (log: ImageLog, image: StoredOutputImage) => {
+        const signal = pageAbort();
         try {
+            const original = await persistImageOriginal(image.storageKey, image.dataUrl, { signal });
+            signal.throwIfAborted();
             const saved = await saveGeneratedAsset({
                 kind: "image", title: log.title || "生成结果", coverUrl: "", source: "创作",
-                data: { dataUrl: image.dataUrl, storageKey: image.storageKey, width: image.width, height: image.height, bytes: image.bytes, mimeType: image.mimeType },
+                data: { ...original, width: image.width, height: image.height },
                 metadata: { source: "create-page", prompt: log.prompt },
             });
             if (saved) toast.success("已加入我的资产", workbenchMessageOptions.success);
             else toast.error("资产已发生变化，请重新确认。", workbenchMessageOptions.error);
         } catch {
-            toast.error("图片尚未保存到我的资产，请重试。", workbenchMessageOptions.error);
+            if (!signal.aborted) toast.error("未能保存原图；远程链接可能已失效，请导入已下载的原图。", workbenchMessageOptions.error);
         }
     };
 

@@ -37,6 +37,7 @@ const (
 
 var (
 	ErrBatchImageLegacyMoneyPrecision = infraerrors.New(http.StatusConflict, "BATCH_IMAGE_MONEY_REVIEW_REQUIRED", "legacy batch hold requires explicit monetary reconciliation")
+	ErrBatchImageTerminalConflict     = infraerrors.New(http.StatusConflict, "BATCH_IMAGE_TERMINAL_CONFLICT", "batch image balance transition conflicts with its existing state")
 	ErrBatchImageJobNotFound          = infraerrors.New(http.StatusNotFound, "BATCH_IMAGE_JOB_NOT_FOUND", "batch image job not found")
 	ErrBatchImageJobExists            = infraerrors.New(http.StatusConflict, "BATCH_IMAGE_JOB_EXISTS", "batch image job already exists")
 	ErrBatchImageItemExists           = infraerrors.New(http.StatusConflict, "BATCH_IMAGE_ITEM_EXISTS", "batch image item already exists")

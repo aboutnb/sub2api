@@ -303,7 +303,7 @@ func (s *OpenAIQuotaService) cacheResetCreditsSnapshot(ctx context.Context, acco
 		updates = make(map[string]any, 1)
 	}
 	updates[openaiQuotaResetCreditsKey] = credits
-	if err := s.accountRepo.UpdateExtra(ctx, accountID, updates); err != nil {
+	if _, err := persistCodexUsageUpdates(ctx, s.accountRepo, accountID, updates); err != nil {
 		return infraerrors.New(
 			http.StatusInternalServerError,
 			"OPENAI_QUOTA_CACHE_WRITE_FAILED",
@@ -755,7 +755,7 @@ func buildCodexSparkWindowExtraUpdates(usage *OpenAIQuotaUsage, now time.Time) m
 	if len(updates) == 0 {
 		return nil
 	}
-	updates["codex_usage_updated_at"] = now.Format(time.RFC3339)
+	updates["codex_usage_updated_at"] = now.Format(time.RFC3339Nano)
 	return updates
 }
 

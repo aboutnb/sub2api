@@ -9,10 +9,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
@@ -93,8 +91,6 @@ func TestProviderHTTPWalletRefreshPersistsEncryptedCredentialAndSpend(t *testing
 	r := gin.New()
 	r.POST("/providers", h.MutateMatureProvider)
 	r.POST("/providers/:id/refresh", h.RefreshMatureProvider)
-	r.GET("/profit", h.ProfitOperations)
-	r.PUT("/providers/:id/profit-channel", h.SetProviderProfitLink)
 	call := func(path, body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest("POST", path, strings.NewReader(body))
@@ -134,66 +130,6 @@ func TestProviderHTTPWalletRefreshPersistsEncryptedCredentialAndSpend(t *testing
 	})
 	require.NoError(t, err)
 
-	// Exercise the same wallet refresh/report path used by the profit page,
-	// including current provider attribution and its automatic channel link.
-	user := mustCreateUser(t, integrationEntClient, &service.User{Email: fmt.Sprintf("wallet-profit-%d@test.invalid", p.ID)})
-	key := mustCreateApiKey(t, integrationEntClient, &service.APIKey{UserID: user.ID, Key: fmt.Sprintf("wallet-profit-fixture-%d", p.ID), Name: "fixture"})
-	account := mustCreateAccount(t, integrationEntClient, &service.Account{Name: "wallet-profit", Platform: service.PlatformOpenAI, Type: service.AccountTypeAPIKey,
-		Credentials: map[string]any{"base_url": "https://wallet.example.com/v1", "api_key": "synthetic"}})
-	t.Cleanup(func() {
-		_, _ = integrationDB.Exec(`DELETE FROM usage_logs WHERE account_id=$1`, account.ID)
-		_, _ = integrationDB.Exec(`DELETE FROM accounts WHERE id=$1`, account.ID)
-		_, _ = integrationDB.Exec(`DELETE FROM users WHERE id=$1`, user.ID)
-	})
-	now := time.Now().UTC()
-	from, _ := service.ProfitConsumptionDay(now)
-	_, err = integrationDB.Exec(`INSERT INTO usage_logs(user_id,api_key_id,account_id,request_id,model,total_cost,actual_cost,input_tokens,created_at) VALUES($1,$2,$3,$4,'test-model',10,4,100,$5)`, user.ID, key.ID, account.ID, fmt.Sprintf("wallet-profit-%d", p.ID), now.Add(-time.Second))
-	require.NoError(t, err)
-	var channelID, linkRevision int64
-	require.NoError(t, integrationDB.QueryRow(`SELECT channel_id,revision FROM provider_profit_links WHERE provider_id=$1`, p.ID).Scan(&channelID, &linkRevision))
-	link := func(revision int64) *httptest.ResponseRecorder {
-		w := httptest.NewRecorder()
-		req := httptest.NewRequest("PUT", fmt.Sprintf("/providers/%d/profit-channel", p.ID), strings.NewReader(fmt.Sprintf(`{"channel_id":%d,"revision":%d,"confirm":true}`, channelID, revision)))
-		req.Header.Set("Content-Type", "application/json")
-		r.ServeHTTP(w, req)
-		return w
-	}
-	require.Equal(t, 200, link(linkRevision).Code)
-	require.Equal(t, 409, link(linkRevision+1).Code)
-	query := "/profit?from=" + url.QueryEscape(from.Format(time.RFC3339Nano)) + "&until=" + url.QueryEscape(now.Format(time.RFC3339Nano)) + fmt.Sprintf("&channel_id=%d&dimension=upstream", channelID)
-	readProfit := func(force bool, expectedSpend float64) {
-		w := httptest.NewRecorder()
-		path := query
-		if force {
-			path += "&refresh_spend=1"
-		}
-		r.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
-		require.Equal(t, 200, w.Code, w.Body.String())
-		var report struct {
-			Data struct {
-				Usage struct {
-					Summary struct {
-						Income float64  `json:"request_income"`
-						Cost   *float64 `json:"upstream_cost"`
-						Profit *float64 `json:"gross_profit"`
-					} `json:"summary"`
-				} `json:"usage"`
-			} `json:"data"`
-		}
-		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &report))
-		require.Equal(t, 4.0, report.Data.Usage.Summary.Income)
-		require.NotNil(t, report.Data.Usage.Summary.Cost)
-		require.NotNil(t, report.Data.Usage.Summary.Profit)
-		require.InDelta(t, expectedSpend, *report.Data.Usage.Summary.Cost, 1e-9)
-		require.InDelta(t, 4-expectedSpend, *report.Data.Usage.Summary.Profit, 1e-9)
-	}
-	readProfit(false, 0.7)
-	cachedCalls := calls
-	walletSpend = 1.2
-	readProfit(false, 0.7)
-	require.Equal(t, cachedCalls, calls, "same-window fresh wallet snapshot should be reused")
-	readProfit(true, 1.2)
-	require.Greater(t, calls, cachedCalls, "explicit refresh must fetch the upstream wallet again")
 }
 
 func TestProviderHTTPPriceAuditPersistenceAndConflict(t *testing.T) {

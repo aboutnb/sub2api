@@ -57,6 +57,6 @@ func TestInviteRulesAndRecordStatusRespectIndependentSwitch(t *testing.T) {
 	// Existing credits retain their status when future awards are switched off.
 	require.Equal(t, "rewarded", invitationRecordStatus(c, r, 1, true, 0, true))
 	c.InviteEnabled = true
-	require.Contains(t, siteInviteRules(c), "USD 1.25")
+	require.Contains(t, siteInviteRules(c), "$ 1.25")
 	require.Equal(t, "pending_reward", invitationRecordStatus(c, r, 0, false, 0, true))
 }

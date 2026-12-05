@@ -35,6 +35,26 @@ type botMessageReference struct {
 	ImageJobID string
 }
 
+// A successful HTTP response is not proof that QQ accepted a notification.
+// Store only its receipt, not the announcement text or group-chat context.
+func recordNotificationReceipt(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, c Config, j Job, raw []byte) error {
+	var receipt struct {
+		ID   string `json:"id"`
+		Code int    `json:"code"`
+	}
+	if json.Unmarshal(raw, &receipt) != nil || strings.TrimSpace(receipt.ID) == "" || len(receipt.ID) > 1024 || receipt.Code != 0 {
+		return errors.New("QQ 未返回有效消息回执，送达状态未确认；为避免重复通知，不会自动重试")
+	}
+	_, err := db.ExecContext(ctx, `INSERT INTO qq_bot_message_references(app_id,group_id,message_id,source_job_id,shareable)
+ VALUES($1,$2,$3,$4,FALSE)`, c.AppID, j.GroupID, receipt.ID, j.ID)
+	if err != nil {
+		return errors.New("QQ 已返回消息回执，但回执保存失败；送达状态需人工核对，不会自动重试")
+	}
+	return nil
+}
+
 func (s *Service) referencedMessage(ctx context.Context, c Config, group, id string) (*botMessageReference, error) {
 	if id == "" || s.db == nil {
 		return nil, nil

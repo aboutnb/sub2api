@@ -267,7 +267,6 @@ export default {
     channelStatus: '渠道状态',
     qqCommunity: 'QQ 群运营',
     qqTransfer: '群成员转账',
-    channelOperations: '渠道运维',
     riskControl: '风控中心',
     securityAudit: '安全审计',
     contentModeration: '内容审计',

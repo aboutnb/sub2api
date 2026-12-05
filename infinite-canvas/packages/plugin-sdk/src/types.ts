@@ -563,7 +563,7 @@ export type PluginContext = {
 export type PluginMenuTarget =
     | { location: "canvas.projectMenu" | "canvas.toolbar" | "canvas.extensions" | "canvas.zoomControls" }
     | { location: "canvas.nodeToolbar"; nodeId: string }
-    | { location: "canvas.selectionToolbar"; nodeIds: string[] }
+    | { location: "canvas.selectionToolbar"; nodeIds: readonly string[] }
     | { location: "canvas.create"; position: Position; /** 为 true 时列出插件提供的扩展节点（二级菜单）。 */ extensions?: boolean }
     | { location: "canvas.connectionCreate"; position: Position; nodeId: string; handleType: "source" | "target" }
     | { location: "canvas.nodeContext"; position: Position; nodeId: string }

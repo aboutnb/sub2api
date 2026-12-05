@@ -36,7 +36,7 @@ func TestNaturalBalanceRequestsReadSenderWithoutChatQuotaOrModels(t *testing.T) 
 				require.NoError(t, err)
 				t.Cleanup(func() { _ = db.Close() })
 				query := mock.ExpectQuery(regexp.QuoteMeta(`SELECT u.balance FROM qq_bot_bindings b JOIN users u ON u.id=b.user_id WHERE b.app_id=$1 AND b.member_id=$2 AND u.deleted_at IS NULL AND u.status='active'`)).WithArgs("app", "sender")
-				want := "USD 12.50"
+				want := "$ 12.50"
 				switch state {
 				case "bound":
 					query.WillReturnRows(sqlmock.NewRows([]string{"balance"}).AddRow(12.5))

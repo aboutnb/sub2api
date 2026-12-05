@@ -1,7 +1,6 @@
 package service
 
 import (
-	"errors"
 	"net/http"
 )
 
@@ -34,38 +33,4 @@ func (e *UpstreamFailoverError) WithGrokForbiddenPolicy(account *Account) *Upstr
 	e.RetryableOnSameAccount = false
 	e.RequestScopedTransient = true
 	return e
-}
-
-type grokContentPolicyError struct {
-	message string
-}
-
-func grokRequestScopedResponseError(account *Account, status int, body []byte, message string) error {
-	if account == nil || !account.IsGrok() {
-		return nil
-	}
-	if isGrokContentPolicyRejection(status, body) {
-		return &grokContentPolicyError{message: message}
-	}
-	err := (&UpstreamFailoverError{StatusCode: status, ResponseBody: body}).WithGrokForbiddenPolicy(account)
-	if err.Reason == GrokUnknownForbiddenReason {
-		// The caller has already communicated this error. Keep its health
-		// classification, but never replay after semantic output.
-		err.NextAccountAction = NextAccountStop
-		return err
-	}
-	return nil
-}
-
-func (e *grokContentPolicyError) Error() string {
-	return "grok content policy rejection: " + e.message
-}
-
-func isGrokRequestScopedFailure(err error) bool {
-	var contentErr *grokContentPolicyError
-	if errors.As(err, &contentErr) {
-		return true
-	}
-	var failoverErr *UpstreamFailoverError
-	return errors.As(err, &failoverErr) && failoverErr.Reason == GrokUnknownForbiddenReason
 }

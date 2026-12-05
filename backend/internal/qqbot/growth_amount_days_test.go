@@ -88,7 +88,7 @@ func TestGrowthAmountDaysHistoricalEligibilityAndCurrentStreak(t *testing.T) {
 		eligible, text := p.task(task)
 		require.True(t, eligible, "historical longest run can settle after a monitor outage")
 		require.Contains(t, text, "当前连续 2/4 天")
-		require.Contains(t, text, "USD 5.00")
+		require.Contains(t, text, "$ 5.00")
 		p.at = at.AddDate(0, 0, 1)
 		eligible, text = p.task(task)
 		require.True(t, eligible)

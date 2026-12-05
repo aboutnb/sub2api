@@ -6,6 +6,18 @@
     <p v-if="dirty" class="text-sm text-amber-700">{{ t('qqbot.workspace.unsaved') }}</p>
     <form v-if="form" class="space-y-5 border-t border-line pt-5" @submit.prevent="save">
       <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-lg font-semibold">{{ t('qqbot.lotteryRules') }}</h2><label class="flex items-center gap-2"><input v-model="form.enabled" type="checkbox" />{{ t('common.enabled') }}</label></div>
+      <label class="flex items-center gap-2"><input v-model="form.use_site_rules" data-testid="use-site-lottery" type="checkbox" @change="loadSitePools" />{{ t('qqbot.siteLottery.toggle') }}</label>
+      <section v-if="form.use_site_rules" class="space-y-3 rounded-lg bg-primary-50 p-4 dark:bg-primary-950">
+        <p class="text-sm">{{ t('qqbot.siteLottery.help') }}</p>
+        <label class="block space-y-1">{{ t('qqbot.siteLottery.pool') }}
+          <select v-model.number="form.site_pool_id" class="input" required data-testid="site-lottery-pool">
+            <option :value="0" disabled>{{ t('qqbot.siteLottery.select') }}</option>
+            <option v-for="pool in sitePools" :key="pool.id" :value="pool.id">{{ pool.name }} (#{{ pool.id }})</option>
+          </select>
+        </label>
+        <RouterLink to="/admin/lottery" class="text-primary-600 underline">{{ t('qqbot.siteLottery.manage') }}</RouterLink>
+      </section>
+      <template v-else>
       <label class="block space-y-1">{{ t('qqbot.activityName') }}<input v-model.trim="form.title" class="input" maxlength="60" required /></label>
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="space-y-1">{{ t('qqbot.rechargeStep') }}<input v-model.number="form.recharge_step" data-testid="recharge-step" class="input" type="number" min="0.01" max="1000000000" step="0.01" required /></label>
@@ -40,21 +52,23 @@
       <p class="text-sm text-gray-500">{{ t('qqbot.lotteryCommand') }}</p>
       <p class="border-l-2 border-primary-300 pl-3 text-sm text-ink">{{ t('qqbot.workspace.lotteryCost', { amount: expectedCost.toFixed(6), draws: 1000, cost: (expectedCost * 1000).toFixed(2) }) }}</p>
       <p class="text-sm text-gray-500" data-testid="lottery-chances-expected">{{ t('qqbot.expectedChanceReward', { count: expectedChances.toFixed(3) }) }}</p>
-      <button type="submit" class="btn btn-primary" :disabled="saving || probabilityTotal !== 10000 || (form.guarantee_enabled && guaranteeProbabilityTotal !== 10000)">{{ t('common.save') }}</button>
+      </template>
+      <button type="submit" class="btn btn-primary" :disabled="saving || (form.use_site_rules ? !sitePools.some(p => p.id === form?.site_pool_id) : probabilityTotal !== 10000 || (form.guarantee_enabled && guaranteeProbabilityTotal !== 10000))">{{ t('common.save') }}</button>
     </form>
     <p v-else-if="!error">{{ t('common.loading') }}</p>
     <section class="space-y-4 border-t border-line pt-5">
       <h2 class="text-lg font-semibold">{{ t('qqbot.chanceLookup') }}</h2>
       <form class="flex flex-wrap gap-3" @submit.prevent="lookup"><label class="min-w-0 flex-1"><span class="sr-only">{{ t('qqbot.userID') }}</span><input v-model="userID" class="input" :placeholder="t('qqbot.userID')" type="number" min="1" step="1" required /></label><button class="btn btn-secondary" :disabled="lookingUp">{{ t('common.search') }}</button></form>
       <p v-if="lookupError" role="alert" class="text-red-600">{{ lookupError }}</p>
-      <dl v-if="state" class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+      <p v-if="state?.uses_site_rules">{{ t('qqbot.remainingChances') }}: {{ state.remaining }}</p>
+      <dl v-if="state && !state.uses_site_rules" class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
         <div><dt class="text-gray-500">{{ t('qqbot.eligibleRecharge') }}</dt><dd class="mt-1 font-semibold">${{ state.recharge_total.toFixed(2) }}</dd></div>
         <div><dt class="text-gray-500">{{ t('qqbot.earnedChances') }}</dt><dd class="mt-1 font-semibold">{{ state.earned }}</dd></div>
         <div><dt class="text-gray-500">{{ t('qqbot.directRechargeChances') }}</dt><dd class="mt-1 font-semibold">{{ state.bonus_chances || 0 }}</dd></div>
         <div><dt class="text-gray-500">{{ t('qqbot.usedChances') }}</dt><dd class="mt-1 font-semibold">{{ state.used }}</dd></div>
         <div><dt class="text-gray-500">{{ t('qqbot.remainingChances') }}</dt><dd class="mt-1 font-semibold">{{ state.remaining }}</dd></div>
       </dl>
-      <p v-if="state" class="text-sm text-gray-500">{{ t('qqbot.nextRecharge', { amount: state.next_recharge.toFixed(2) }) }}</p>
+      <p v-if="state && !state.uses_site_rules" class="text-sm text-gray-500">{{ t('qqbot.nextRecharge', { amount: state.next_recharge.toFixed(2) }) }}</p>
       <p v-if="state && state.draws_until_guarantee > 0" class="text-sm text-primary-600 dark:text-primary-400">{{ t('qqbot.guaranteeProgress', { every: state.guarantee_every, count: state.draws_until_guarantee }) }}</p>
     </section>
 
@@ -64,11 +78,19 @@
 import QQBotLotteryPrize from './QQBotLotteryPrize.vue'
 import { useQQDraft } from './useQQDraft'
 import { computed, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import { adminLotteryAPI, type LotteryPool } from '@/api/lottery'
 import { useI18n } from 'vue-i18n'
 import { qqbotAPI, type QQLotteryConfig, type QQLotteryState } from '@/api/qqbot'
 import { validCouponReward } from './rewardItems'
 const { t } = useI18n()
 const form = ref<QQLotteryConfig | null>(null)
+const sitePools = ref<LotteryPool[]>([])
+async function loadSitePools() {
+  if (!form.value?.use_site_rules) return
+  try { sitePools.value = await adminLotteryAPI.pools() }
+  catch (e) { error.value = message(e) }
+}
 const { dirty, markSaved } = useQQDraft(form)
 const saving = ref(false)
 const error = ref('')
@@ -113,8 +135,12 @@ function normalizeConfig(config: QQLotteryConfig): QQLotteryConfig {
   }
 }
 async function save() {
-  if (!form.value || saving.value || probabilityTotal.value !== 10000) return
+  if (!form.value || saving.value) return
   error.value = ''; notice.value = ''
+  if (form.value.use_site_rules) {
+    if (!sitePools.value.some(p => p.id === form.value?.site_pool_id)) { error.value = t('qqbot.siteLottery.select'); return }
+  } else {
+  if (probabilityTotal.value !== 10000) return
   if (form.value.prizes.length < 1 || form.value.prizes.length > 20 || !form.value.prizes.every(prize => validPrize(prize))) { error.value = t('qqbot.invalidLotteryPrizes'); return }
   if (form.value.guarantee_enabled) {
     if (!Number.isInteger(form.value.guarantee_every) || form.value.guarantee_every < 1 || form.value.guarantee_every > 1000000) {
@@ -123,6 +149,7 @@ async function save() {
     if (guaranteeProbabilityTotal.value !== 10000 || form.value.guarantee_prizes.length < 1 || form.value.guarantee_prizes.length > 20 || !form.value.guarantee_prizes.every(prize => validPrize(prize, true))) {
       error.value = t('qqbot.invalidGuaranteePrizes'); return
     }
+  }
   }
   saving.value = true; error.value = ''; notice.value = ''
   try {
@@ -144,7 +171,7 @@ async function lookup() {
   finally { lookingUp.value = false }
 }
 onMounted(async () => {
-  try { form.value = normalizeConfig(await qqbotAPI.lotteryConfig()) }
+  try { form.value = normalizeConfig(await qqbotAPI.lotteryConfig()); await loadSitePools() }
   catch (e) { error.value = message(e) }
 })
 </script>

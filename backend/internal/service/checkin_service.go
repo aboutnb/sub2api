@@ -431,16 +431,26 @@ func (s *CheckinService) CheckInWithIdentityAndCaptcha(ctx context.Context, user
 }
 
 func (s *CheckinService) checkInWithIdentityAndCaptcha(ctx context.Context, userID int64, mode string, identity CheckinIdentity, token string, enforceCaptcha bool) (*CheckinRecord, bool, error) {
+	return s.checkIn(ctx, userID, mode, identity, token, enforceCaptcha, "")
+}
+
+// trustedSource is available only to the host's signed QQ callback adapter, not
+// HTTP input. A verified QQ identity substitutes for browser IP/captcha signals.
+func (s *CheckinService) checkIn(ctx context.Context, userID int64, mode string, identity CheckinIdentity, token string, enforceCaptcha bool, trustedSource string) (*CheckinRecord, bool, error) {
 	if mode != "normal" && mode != "lucky" {
 		return nil, false, ErrCheckinInvalidMode
 	}
 	normalizedSource := net.ParseIP(strings.TrimSpace(identity.IP))
-	if normalizedSource == nil || s.abuseGuard == nil {
+	if (normalizedSource == nil && trustedSource == "") || s.abuseGuard == nil {
 		return nil, false, ErrCheckinSecurityUnavailable
+	}
+	source := trustedSource
+	if source == "" {
+		source = normalizedSource.String()
 	}
 	allowed, retryAfter, guardErr := s.abuseGuard.CheckRequest(
 		ctx,
-		normalizedSource.String(),
+		source,
 		userID,
 		CheckinRequestWindow,
 		CheckinUserRequestLimit,
@@ -487,7 +497,14 @@ func (s *CheckinService) checkInWithIdentityAndCaptcha(ctx context.Context, user
 		return nil, false, ErrCheckinAccountTooNew
 	}
 	sourceRiskConfig := effectiveCheckinSourceRiskConfig(checkinConfig)
-	sourceAllowed, _, _, guardErr := s.checkinSourceRisk(ctx, userID, normalizedSource.String(), identity.UserAgent, sourceRiskConfig)
+	if trustedSource != "" {
+		// Prevent a QQ identity from collecting for multiple rebound accounts.
+		if sourceRiskConfig.IPWindow < 24*time.Hour {
+			sourceRiskConfig.IPWindow = 24 * time.Hour
+		}
+		sourceRiskConfig.IPMaxUsers = 1
+	}
+	sourceAllowed, _, _, guardErr := s.checkinSourceRisk(ctx, userID, source, identity.UserAgent, sourceRiskConfig)
 	if guardErr != nil {
 		return nil, false, ErrCheckinRiskUnavailable
 	}

@@ -50,7 +50,8 @@ function mountView() {
         Select: true,
         Icon: true,
         PlatformIcon: true,
-        PricingEntryCard: true
+        PricingEntryCard: true,
+        AnnouncementQQDialog: true
       }
     }
   })
@@ -148,6 +149,43 @@ describe('ChannelsView expose response model', () => {
     const features = updateChannel.mock.calls[0][1].features_config
     expect(features.expose_response_model).toBe(false)
     expect(features.future_feature).toEqual({ enabled: true })
+    wrapper.unmount()
+  })
+
+  it.each([false, true])('only opens the QQ draft after explicitly opting in: %s', async optedIn => {
+    stored = [makeChannel({})]
+    const wrapper = mountView()
+    await flushPromises()
+    await clickButton(wrapper, 'common.edit')
+    const choice = wrapper.get<HTMLInputElement>('[data-testid="channel-qq-notice"]')
+    expect(choice.element.checked).toBe(false)
+    await choice.setValue(optedIn)
+    updateChannel.mockResolvedValueOnce({ ...stored[0], qq_notice_draft: '模型配置已调整' })
+    await wrapper.get('#channel-form').trigger('submit')
+    await flushPromises()
+    expect(updateChannel.mock.calls[0][1].preview_qq_notice).toBe(optedIn)
+    expect(wrapper.findComponent({ name: 'AnnouncementQQDialog' }).exists()).toBe(optedIn)
+    if (optedIn) {
+      expect(wrapper.findComponent({ name: 'AnnouncementQQDialog' }).props('draft')).toBe('模型配置已调整')
+      wrapper.findComponent({ name: 'AnnouncementQQDialog' }).vm.$emit('close')
+      await flushPromises()
+    }
+    await clickButton(wrapper, 'common.edit')
+    expect(wrapper.get<HTMLInputElement>('[data-testid="channel-qq-notice"]').element.checked).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('does not open a QQ draft when saving fails', async () => {
+    stored = [makeChannel({})]
+    const wrapper = mountView()
+    await flushPromises()
+    await clickButton(wrapper, 'common.edit')
+    await wrapper.get('[data-testid="channel-qq-notice"]').setValue(true)
+    updateChannel.mockRejectedValueOnce(new Error('save failed'))
+    await wrapper.get('#channel-form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'AnnouncementQQDialog' }).exists()).toBe(false)
+    expect(showError).toHaveBeenCalled()
     wrapper.unmount()
   })
 })

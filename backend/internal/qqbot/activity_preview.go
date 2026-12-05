@@ -19,20 +19,21 @@ type PreviewTask struct {
 	Reward   string `json:"reward"`
 }
 type ActivityPreview struct {
-	UserID              int64         `json:"user_id"`
-	Bound               bool          `json:"bound"`
-	CheckinEligible     bool          `json:"checkin_eligible"`
-	CheckinRule         string        `json:"checkin_rule"`
-	CheckinDone         bool          `json:"checkin_done"`
-	InviteEligible      bool          `json:"invite_eligible"`
-	InviteRule          string        `json:"invite_rule"`
-	Lottery             LotteryState  `json:"lottery"`
-	Tasks               []PreviewTask `json:"tasks"`
-	CheckinMilestones   []PreviewTask `json:"checkin_milestones"`
-	CheckinTotal        int           `json:"checkin_total"`
-	CheckinExpected     float64       `json:"checkin_expected"`
-	LotteryExpected     float64       `json:"lottery_expected"`
-	LotteryNextExpected float64       `json:"lottery_next_expected"`
+	UserID               int64         `json:"user_id"`
+	Bound                bool          `json:"bound"`
+	CheckinEligible      bool          `json:"checkin_eligible"`
+	CheckinRule          string        `json:"checkin_rule"`
+	CheckinDone          bool          `json:"checkin_done"`
+	InviteEligible       bool          `json:"invite_eligible"`
+	InviteRule           string        `json:"invite_rule"`
+	Lottery              LotteryState  `json:"lottery"`
+	Tasks                []PreviewTask `json:"tasks"`
+	CheckinMilestones    []PreviewTask `json:"checkin_milestones"`
+	CheckinTotal         int           `json:"checkin_total"`
+	CheckinExpected      float64       `json:"checkin_expected"`
+	CheckinUsesSiteRules bool          `json:"checkin_uses_site_rules"`
+	LotteryExpected      float64       `json:"lottery_expected"`
+	LotteryNextExpected  float64       `json:"lottery_next_expected"`
 }
 
 func expectedPrize(prizes []LotteryPrize) float64 {
@@ -107,14 +108,37 @@ func (s *Service) PreviewActivities(ctx context.Context, uid int64) (ActivityPre
 	out.InviteRule = invite.describe() + "；每位有效受邀者奖励：" + c.inviteRewardDescription()
 	out.InviteEligible = out.Bound && c.Enabled && c.InviteEnabled && c.inviteHasReward() && c.InviteDailyLimit > 0 && invite.satisfied(invEligibility)
 	out.CheckinExpected = checkinExpectedAmount(checkin)
-	out.LotteryExpected = lotteryExpected(lottery)
-	out.Lottery, err = lotteryState(ctx, tx, lottery, uid, false)
-	if err != nil {
-		return out, err
+	if checkin.UseSiteRules {
+		out.CheckinUsesSiteRules = true
+		out.CheckinEligible, out.CheckinDone, out.CheckinExpected = false, false, 0
+		out.CheckinRule = "使用站内签到规则；站内签到服务暂不可用。"
+		if s.siteCheckin != nil {
+			preview, e := s.siteCheckin.Preview(ctx, uid)
+			if e != nil {
+				return out, e
+			}
+			out.CheckinEligible = out.Bound && c.Enabled && checkin.Enabled && preview.Eligible
+			out.CheckinDone, out.CheckinRule, out.CheckinExpected = preview.Done, preview.Rule, preview.Expected
+		}
 	}
-	out.LotteryNextExpected = expectedPrize(lottery.Prizes)
-	if out.Lottery.DrawsUntilGuarantee == 1 {
-		out.LotteryNextExpected = expectedPrize(lottery.GuaranteePrizes)
+	if lottery.UseSiteRules {
+		out.Lottery = LotteryState{UserID: uid, UsesSiteRules: true}
+		if s.siteLottery != nil {
+			out.Lottery, err = s.siteLottery.State(ctx, uid, lottery.SitePoolID)
+			if err != nil {
+				return out, err
+			}
+		}
+	} else {
+		out.LotteryExpected = lotteryExpected(lottery)
+		out.Lottery, err = lotteryState(ctx, tx, lottery, uid, false)
+		if err != nil {
+			return out, err
+		}
+		out.LotteryNextExpected = expectedPrize(lottery.Prizes)
+		if out.Lottery.DrawsUntilGuarantee == 1 {
+			out.LotteryNextExpected = expectedPrize(lottery.GuaranteePrizes)
+		}
 	}
 	at := time.Now()
 	total, streak, err := checkinProgress(ctx, tx, uid, at)
@@ -169,6 +193,9 @@ func (s *Service) PreviewActivities(ctx context.Context, uid int64) (ActivityPre
 		out.Tasks = append(out.Tasks, PreviewTask{ID: "periodic:" + task.ID, Name: task.Name, Progress: periodicProgressText(task.Kind, remaining, target), Eligible: out.Bound && c.Enabled && task.Enabled && reward.enabled() && target.IsPositive() && remaining.GreaterThanOrEqual(target), Status: fmt.Sprintf("已结算 %d 轮", cycles), Reward: reward.description()})
 	}
 	for _, milestone := range checkin.Milestones {
+		if checkin.UseSiteRules {
+			break
+		}
 		progress := growthProgress{total: total, streak: streak}
 		task := milestone.task()
 		ok, description := progress.task(task)
@@ -221,5 +248,5 @@ func previewPeriodicAmountDays(task GrowthTask, progress growthProgress, cursor,
 	if growthAmountDaySource(task.Kind) == "recharge" {
 		source = "有效充值"
 	}
-	return task.Target > 0 && float64(count) >= task.Target, fmt.Sprintf("%s %d/%.0f 天（每日%s满 USD %.2f）", label, count, task.Target, source, task.DailyAmount)
+	return task.Target > 0 && float64(count) >= task.Target, fmt.Sprintf("%s %d/%.0f 天（每日%s满 $ %.2f）", label, count, task.Target, source, task.DailyAmount)
 }

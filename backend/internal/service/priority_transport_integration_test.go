@@ -39,7 +39,7 @@ func TestPriorityNativeTransportRecordsCompletedAttempt(t *testing.T) {
 			f := &priorityTransportFixture{response: &http.Response{StatusCode: tc.status, Header: http.Header{"Content-Type": []string{tc.contentType}}, Body: io.NopCloser(strings.NewReader(tc.body))}}
 			s := &OpenAIGatewayService{httpUpstream: f}
 			group := int64(7)
-			ctx := WithPrioritySchedulingObservation(context.Background(), &group, "public-model", "/v1/responses")
+			ctx := WithSchedulerObservation(context.Background(), &group, "public-model", "/v1/responses")
 			ctx, scope := withPriorityAttemptScope(ctx, "mapped-model", "/v1/responses")
 			req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://example.invalid/v1/responses", nil)
 			require.NoError(t, err)

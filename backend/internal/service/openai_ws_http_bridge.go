@@ -618,6 +618,15 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		if buildErr != nil {
 			return nil, buildErr
 		}
+		if err := s.admitOpenAIWSBoundTurn(ctx, c, account, body); err != nil {
+			return nil, err
+		}
+		if recovery := openAIWSAgentRecoveryFromContext(ctx); recovery != nil {
+			source, _ := ctx.Value(openAIWSAgentSourceKey{}).([]byte)
+			if err := recovery.begin(account, source, body, upstreamReq, "http_bridge"); err != nil {
+				return nil, openAIWSAgentRecoveryClose(err)
+			}
+		}
 		resp, err = s.doOpenAIUpstream(upstreamReq, proxyURL, account)
 		SetOpsHTTPUpstreamTrace(c, upstreamReq)
 		if err != nil {
@@ -648,7 +657,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		if retryErr != nil {
 			return nil, fmt.Errorf("normalize websocket http bridge rejected field retry: %w", retryErr)
 		}
-		if changed && rejectedFieldRetryState.Allow(retryBody) {
+		if OpenAIWSAgentRecoveryCanRetry(ctx) && changed && rejectedFieldRetryState.Allow(retryBody) {
 			logOpenAIWSModeInfo(
 				"ingress_ws_http_bridge_rejected_field_retry account_id=%d turn=%d reason=%s",
 				account.ID,

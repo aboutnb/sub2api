@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
@@ -25,9 +26,13 @@ type RegionalAuthDocument struct {
 	Entries []RegionalAuthEntry `json:"entries"`
 }
 type RegionalAuthEntry struct {
-	Digest       string                    `json:"digest"`
-	Snapshot     *APIKeyAuthSnapshot       `json:"snapshot"`
-	Subscription *RegionalAuthSubscription `json:"subscription,omitempty"`
+	AllowLongContext  *bool                     `json:"allow_long_context,omitempty"`
+	ContextTokenLimit int                       `json:"context_token_limit,omitempty"`
+	ModelMapping      map[string]string         `json:"model_mapping,omitempty"`
+	DeniedModels      []string                  `json:"denied_models,omitempty"`
+	Digest            string                    `json:"digest"`
+	Snapshot          *APIKeyAuthSnapshot       `json:"snapshot"`
+	Subscription      *RegionalAuthSubscription `json:"subscription,omitempty"`
 }
 type RegionalAuthSubscription struct {
 	StartsAt  time.Time `json:"starts_at"`
@@ -51,7 +56,7 @@ type RegionalAuthAuthority interface {
 
 func regionalAuthDigest(key string, lookupKey []byte) string {
 	mac := hmac.New(sha256.New, lookupKey)
-	_, _ = mac.Write([]byte(key))
+	_, _ = mac.Write([]byte(APIKeyInvalidationDigest(key)))
 	return hex.EncodeToString(mac.Sum(nil))
 }
 func ExportRegionalAuth(ctx context.Context, source RegionalAuthSource, allowed []int64, lookupKey []byte) ([]byte, error) {
@@ -69,13 +74,17 @@ func ExportRegionalAuth(ctx context.Context, source RegionalAuthSource, allowed 
 		if key == nil || key.User == nil || key.Key == "" || len(key.Key) > MaxAPIKeyCredentialBytes {
 			return nil, errors.New("invalid regional auth source record")
 		}
+		if key.GroupID == nil || len(key.GroupIDs) > 1 {
+			return nil, errors.New("regional authorization requires an explicit single group assignment")
+		}
 		snapshot := mapper.snapshotFromAPIKey(ctx, key)
 		snapshot.User.UserGroupRPMOverride = key.User.UserGroupRPMOverride
 		// Notification/contact data is unnecessary for local authorization.
 		snapshot.User.Email = ""
 		snapshot.User.Username = ""
 		snapshot.User.BalanceNotifyExtraEmails = nil
-		doc.Entries = append(doc.Entries, RegionalAuthEntry{Digest: regionalAuthDigest(key.Key, lookupKey), Snapshot: snapshot, Subscription: record.Subscription})
+		doc.Entries = append(doc.Entries, RegionalAuthEntry{Digest: regionalAuthDigest(key.Key, lookupKey), Snapshot: snapshot, Subscription: record.Subscription,
+			AllowLongContext: key.AllowLongContext, ContextTokenLimit: key.ContextTokenLimit, ModelMapping: key.ModelMapping, DeniedModels: key.User.UserGroupDeniedModels})
 	}
 	payload, err := json.Marshal(doc)
 	if err != nil {
@@ -158,7 +167,7 @@ func (r *RegionalAuthReader) GetByKey(ctx context.Context, key string) (*APIKey,
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if len(key) == 0 || len(key) > MaxAPIKeyCredentialBytes {
+	if len(key) == 0 || len(key) > MaxAPIKeyCredentialBytes || strings.HasPrefix(key, StoredAPIKeyPrefix) {
 		return nil, ErrAPIKeyNotFound
 	}
 	snapshot, err := r.replica.Current()
@@ -176,6 +185,10 @@ func (r *RegionalAuthReader) GetByKey(ctx context.Context, key string) (*APIKey,
 		}
 		mapper := &APIKeyService{}
 		auth := mapper.snapshotToAPIKey(key, entry.Snapshot)
+		auth.AllowLongContext = entry.AllowLongContext
+		auth.ContextTokenLimit = entry.ContextTokenLimit
+		auth.ModelMapping = entry.ModelMapping
+		auth.User.UserGroupDeniedModels = entry.DeniedModels
 		now := time.Now()
 		if !now.Before(snapshot.ExpiresAt) {
 			return nil, ErrRegionalAuthUnavailable

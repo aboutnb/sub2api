@@ -84,8 +84,22 @@ func filterRetiredOpenAIPublicModelsBody(body []byte, accounts []Account, codex 
 // Compact-only administrator mappings are evaluated against their actual
 // target, without treating an old client-visible name as a retired target.
 func supportsOpenAIRequestModel(account *Account, requestedModel string, requireCompact bool) bool {
+	if !account.oauthInitialSelectionAllows(requestedModel) {
+		return false
+	}
 	if isRetiredOpenAISubscriptionModel(account, resolveOpenAIAccountUpstreamModelForRequest(account, requestedModel, requireCompact)) {
 		return false
 	}
 	return account.isModelMappingSupported(requestedModel)
+}
+
+func supportsOpenAIRequestModelForCapability(account *Account, model string, requireCompact bool, capability OpenAIEndpointCapability) bool {
+	// Native DeepSeek models are not chat models. Only the native endpoint may
+	// admit them by default; explicit administrator mappings still take priority.
+	if account != nil && capability == OpenAIEndpointCapabilityDeepSeekTools &&
+		account.SupportsOpenAIEndpointCapability(capability) && IsDeepSeekStandaloneModel(model) &&
+		len(account.GetModelMapping()) == 0 {
+		return true
+	}
+	return supportsOpenAIRequestModel(account, model, requireCompact)
 }

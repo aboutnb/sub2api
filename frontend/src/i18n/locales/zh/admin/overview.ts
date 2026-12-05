@@ -1112,7 +1112,7 @@ export default {
         h3SecondPrice: '每秒单价（USD/秒）',
         h3RequestPrice: '每次价格（USD/次）',
         h3Hint: '统一美元定价，不区分分辨率。最终费用 = 基础费用 × 当前分组倍率。成功任务在查询结果时结算，失败任务不扣费。',
-        h3DurationHint: '按次计费仅接受这里配置的时长，其他时长会在提交上游前被拒绝。',
+        h3DurationHint: '按次计费须使用配置的固定时长。MiniMax 官方 V2 支持 4–15 秒，兼容中转支持 1–15 秒。',
         h3Preview: '当前分组倍率 {multiplier}，最终价格 {price}',
         title: '视频生成计费',
         description:

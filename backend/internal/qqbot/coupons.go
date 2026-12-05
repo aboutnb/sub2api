@@ -116,7 +116,7 @@ func validateCouponRewardTemplates(ctx context.Context, db coupon.DB, config any
 			ids[c.CouponTemplateID] = true
 		}
 	case LotteryConfig:
-		if !c.Enabled {
+		if !c.Enabled || c.UseSiteRules {
 			break
 		}
 		for _, p := range c.Prizes {
@@ -163,7 +163,7 @@ func (c Config) inviteHasReward() bool {
 	return c.InviteReward > 0 || (c.InviteCouponTemplateID > 0 && c.InviteCouponQuantity > 0)
 }
 func (c Config) inviteRewardDescription() string {
-	text := fmt.Sprintf("USD %.2f", c.InviteReward)
+	text := fmt.Sprintf("$ %.2f", c.InviteReward)
 	if c.InviteCouponQuantity > 0 {
 		text += fmt.Sprintf(" + 充值优惠券 × %d", c.InviteCouponQuantity)
 	}

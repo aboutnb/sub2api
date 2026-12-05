@@ -430,6 +430,9 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 		service.SetOpsLatencyMs(c, service.OpsResponseLatencyMsKey, responseLatencyMs)
 
 		if err != nil {
+			if service.IsUpstreamModerationDenied(err) {
+				return
+			}
 			var validationErr *service.GrokMediaInputValidationError
 			if errors.As(err, &validationErr) {
 				h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", validationErr.Error())
@@ -740,7 +743,7 @@ func prepareGrokVideoCompletionBilling(
 	// Pure video: do not keep legacy ImageCount (avoids image-path heuristics).
 	merged.ImageCount = 0
 	// Official default resolution is 480p when the create request omitted it.
-	merged.VideoResolution = service.NormalizeVideoBillingResolutionOrDefault(merged.VideoResolution)
+	merged.VideoResolution = service.VideoUsageResolution(merged.VideoResolution, merged.MiniMaxH3BaseCost)
 	// Official default duration is 8s when neither status nor create provided it.
 	merged.VideoDurationSeconds = service.NormalizeVideoBillingDurationSecondsOrDefault(merged.VideoDurationSeconds)
 	// E2E latency for async video: create accept → this discovery of done+url.

@@ -1,0 +1,232 @@
+{
+  "source": "kiss-kedaya/sub2api@4d1e6b0e1cb683e33fd8d14f742c08b54e478728",
+  "updated_at": "2026-11-11",
+  "models": {
+    "deepseek-flash": {
+      "display_name": "DeepSeek V4.1 Flash",
+      "description": "DeepSeek-V4.1-Flash with 1M context, 384K max output, thinking/non-thinking modes, and image understanding. Official model name is deepseek-flash.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "deepseek-v4.1-flash": {
+      "display_name": "DeepSeek V4.1 Flash",
+      "description": "DeepSeek-V4.1-Flash with 1M context, 384K max output, thinking/non-thinking modes, and image understanding. Official model name is deepseek-flash.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "deepseek-v4.1-flash-0910": {
+      "display_name": "DeepSeek V4.1 Flash 0910",
+      "description": "DeepSeek-V4.1-Flash with 1M context, 384K max output, thinking/non-thinking modes, and image understanding. Official model name is deepseek-flash.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "deepseek-v4.1-flash-1017": {
+      "display_name": "DeepSeek V4.1 Flash 1017",
+      "description": "DeepSeek-V4.1-Flash with 1M context, 384K max output, thinking/non-thinking modes, and image understanding. Official model name is deepseek-flash.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "deepseek-v4.1-flash-expires-on-0910": {
+      "display_name": "DeepSeek V4.1 Flash (expires 0910)",
+      "description": "DeepSeek-V4.1-Flash with 1M context, 384K max output, thinking/non-thinking modes, and image understanding. Official model name is deepseek-flash.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "deepseek-v4-flash": {
+      "display_name": "DeepSeek V4 Flash",
+      "description": "DeepSeek-V4.1-Flash with 1M context, 384K max output, thinking/non-thinking modes, and image understanding. Official model name is deepseek-flash.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "deepseek-v4-flash-0731": {
+      "display_name": "DeepSeek V4 Flash 0731",
+      "description": "DeepSeek-V4.1-Flash with 1M context, 384K max output, thinking/non-thinking modes, and image understanding. Official model name is deepseek-flash.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "deepseek-v4-flash-vision-exp": {
+      "display_name": "DeepSeek V4 Flash Vision Exp",
+      "description": "DeepSeek-V4.1-Flash with 1M context, 384K max output, thinking/non-thinking modes, and image understanding. Official model name is deepseek-flash.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "deepseek-v4-pro": {
+      "display_name": "DeepSeek V4 Pro",
+      "description": "DeepSeek V4 Pro with million-token context and support for thinking and non-thinking modes. Vision is not supported.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": [
+        "text"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "deepseek-v4-pro-0813": {
+      "display_name": "DeepSeek V4 Pro 0813",
+      "description": "DeepSeek V4 Pro with million-token context and support for thinking and non-thinking modes. Vision is not supported.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": [
+        "text"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "kimi-k2.7-pro": {
+      "display_name": "Kimi K2.7 Pro",
+      "description": "Kimi K2.7 Pro is a high-capability Kimi K2.7 variant for long-context coding, tool use and reasoning.",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 65536,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "kimi-k2.8": {
+      "display_name": "Kimi K2.8",
+      "description": "Kimi K2.8 is the next Kimi K2-series model for long-context coding, tool use and reasoning.",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 65536,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true
+    },
+    "gemini-4-argon": {
+      "display_name": "Gemini 4 Argon",
+      "description": "Gemini multimodal model for text, image, audio, video and document tasks.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 1048576,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true,
+      "supports_response_schema": true
+    },
+    "gemini-4-carbon": {
+      "display_name": "Gemini 4 Carbon",
+      "description": "Gemini 4 Carbon multimodal model for text, image and document tasks.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 65536,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true,
+      "supports_response_schema": true
+    },
+    "gemini-3.8-flash": {
+      "display_name": "Gemini 3.8 Flash",
+      "description": "Gemini 3.8 Flash multimodal model for fast text, image and document tasks.",
+      "max_input_tokens": 1048576,
+      "max_output_tokens": 65536,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_reasoning": true,
+      "supports_function_calling": true,
+      "supports_response_schema": true
+    }
+  }
+}

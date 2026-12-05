@@ -49,8 +49,6 @@ func NewOAuthHandler(oauthService *service.OAuthService) *OAuthHandler {
 
 // AccountHandler handles admin account management
 type AccountHandler struct {
-	upstreamChannels        *service.ChannelService
-	openaiOAuthReauth       *service.OpenAIOAuthReauthService
 	codexTicketSettings     *service.SettingService
 	codexHarvest            *service.CodexHarvestService
 	providerCatalog         *ChannelHandler
@@ -2454,7 +2452,7 @@ func (h *AccountHandler) BulkUpdate(c *gin.Context) {
 		return
 	}
 
-	result, err := h.adminService.BulkUpdateAccounts(c.Request.Context(), &service.BulkUpdateAccountsInput{
+	result, err := h.adminService.BulkUpdateAccounts(accountManualSchedulingContext(c, req.Schedulable != nil), &service.BulkUpdateAccountsInput{
 		AccountIDs:            req.AccountIDs,
 		Filters:               toServiceBulkUpdateAccountFilters(req.Filters),
 		Name:                  req.Name,
@@ -2873,7 +2871,7 @@ func (h *AccountHandler) GetBatchUsage(c *gin.Context) {
 
 // SetSchedulableRequest represents the request body for setting schedulable status
 type SetSchedulableRequest struct {
-	Schedulable bool `json:"schedulable"`
+	Schedulable *bool `json:"schedulable" binding:"required"`
 }
 
 // SetSchedulable handles toggling account schedulable status
@@ -2891,7 +2889,7 @@ func (h *AccountHandler) SetSchedulable(c *gin.Context) {
 		return
 	}
 
-	account, err := h.adminService.SetAccountSchedulable(c.Request.Context(), accountID, req.Schedulable)
+	account, err := h.adminService.SetAccountSchedulable(accountManualSchedulingContext(c, true), accountID, *req.Schedulable)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

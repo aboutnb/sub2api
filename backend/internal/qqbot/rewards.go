@@ -34,9 +34,9 @@ func (s *Service) myRewards(ctx context.Context, c Config, j Job) (string, error
 	if err != nil {
 		return "", err
 	}
-	text := fmt.Sprintf("🎁 **累计奖励**\n合计：USD %.2f\n\n抽奖：USD %.2f\n邀请：USD %.2f\n签到：USD %.2f\n成长：USD %.2f\n连签：USD %.2f\n排行：USD %.2f", total, lottery, invite, checkin, growth, streak, ranking)
+	text := fmt.Sprintf("🎁 **累计奖励**\n合计：$ %.2f\n\n抽奖：$ %.2f\n邀请：$ %.2f\n签到：$ %.2f\n成长：$ %.2f\n连签：$ %.2f\n排行：$ %.2f", total, lottery, invite, checkin, growth, streak, ranking)
 	if redemption > 0 {
-		text += fmt.Sprintf("\n历史奖励：USD %.2f", redemption)
+		text += fmt.Sprintf("\n历史奖励：$ %.2f", redemption)
 	}
 	var couponTotal, couponAvailable int
 	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*),COUNT(*) FILTER (WHERE status='available' AND expires_at>NOW()) FROM user_recharge_coupons WHERE user_id=$1 AND source LIKE 'qq\_%' ESCAPE '\'`, uid).Scan(&couponTotal, &couponAvailable)

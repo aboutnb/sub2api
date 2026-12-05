@@ -22,17 +22,17 @@ func NewGroupAntiDistillationCache(rdb *redis.Client) service.GroupAntiDistillat
 	return &groupAntiDistillationCache{rdb: rdb}
 }
 
-func groupAntiDistillationRedisKeys(userID int64) []string {
+func groupAntiDistillationRedisKeys(userID, groupID int64) []string {
 	// All keys share a Redis hash slot; no API key, email or request body is kept.
-	base := "group-anti-distillation:{" + strconv.FormatInt(userID, 10) + "}:"
+	base := "group-anti-distillation:{" + strconv.FormatInt(userID, 10) + "}:group:" + strconv.FormatInt(groupID, 10) + ":"
 	return []string{base + "samples", base + "seen", base + "pause", base + "last-pause-until", base + "low-samples", base + "low-seen", base + "low-sequence"}
 }
 
-func (c *groupAntiDistillationCache) PauseRemaining(ctx context.Context, userID int64) (time.Duration, error) {
+func (c *groupAntiDistillationCache) PauseRemaining(ctx context.Context, userID, groupID int64) (time.Duration, error) {
 	if c == nil || c.rdb == nil {
 		return 0, errors.New("group protection Redis unavailable")
 	}
-	remaining, err := c.rdb.PTTL(ctx, groupAntiDistillationRedisKeys(userID)[2]).Result()
+	remaining, err := c.rdb.PTTL(ctx, groupAntiDistillationRedisKeys(userID, groupID)[2]).Result()
 	if err != nil {
 		return 0, err
 	}
@@ -76,7 +76,7 @@ redis.call('DEL', KEYS[1])
 return {1, pause, until_ms}
 `)
 
-func (c *groupAntiDistillationCache) Observe(ctx context.Context, userID int64, requestID string, zero bool, pause time.Duration, startedAt time.Time) (bool, time.Time, error) {
+func (c *groupAntiDistillationCache) Observe(ctx context.Context, userID, groupID int64, requestID string, zero bool, pause time.Duration, startedAt time.Time) (bool, time.Time, error) {
 	if c == nil || c.rdb == nil {
 		return false, time.Time{}, errors.New("group protection Redis unavailable")
 	}
@@ -89,7 +89,7 @@ func (c *groupAntiDistillationCache) Observe(ctx context.Context, userID int64, 
 	if !startedAt.IsZero() {
 		startedMS = startedAt.UnixMilli()
 	}
-	values, err := groupAntiDistillationObserveScript.Run(ctx, c.rdb, groupAntiDistillationRedisKeys(userID),
+	values, err := groupAntiDistillationObserveScript.Run(ctx, c.rdb, groupAntiDistillationRedisKeys(userID, groupID),
 		hex.EncodeToString(digest[:]), zeroSample, pause.Milliseconds(), groupAntiDistillationStateTTL.Milliseconds(), startedMS).Int64Slice()
 	if err != nil {
 		return false, time.Time{}, err
@@ -135,7 +135,7 @@ redis.call('DEL', KEYS[5])
 return {1, pause, until_ms}
 `)
 
-func (c *groupAntiDistillationCache) ObserveLowTokens(ctx context.Context, userID int64, requestID string, low bool, sampleCount, minSamples int, window, pause time.Duration, startedAt time.Time) (bool, time.Time, error) {
+func (c *groupAntiDistillationCache) ObserveLowTokens(ctx context.Context, userID, groupID int64, requestID string, low bool, sampleCount, minSamples int, window, pause time.Duration, startedAt time.Time) (bool, time.Time, error) {
 	if c == nil || c.rdb == nil {
 		return false, time.Time{}, errors.New("group protection Redis unavailable")
 	}
@@ -151,7 +151,7 @@ func (c *groupAntiDistillationCache) ObserveLowTokens(ctx context.Context, userI
 	if !startedAt.IsZero() {
 		startedMS = startedAt.UnixMilli()
 	}
-	values, err := groupAntiDistillationLowTokenScript.Run(ctx, c.rdb, groupAntiDistillationRedisKeys(userID),
+	values, err := groupAntiDistillationLowTokenScript.Run(ctx, c.rdb, groupAntiDistillationRedisKeys(userID, groupID),
 		hex.EncodeToString(digest[:]), lowSample, sampleCount, minSamples, groupAntiDistillationStateTTL.Milliseconds(), startedMS, pause.Milliseconds(), window.Milliseconds()).Int64Slice()
 	if err != nil {
 		return false, time.Time{}, err

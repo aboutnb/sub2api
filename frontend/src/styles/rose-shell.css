@@ -38,7 +38,10 @@
 .header-navigation-links { display:contents; }
 .rose-shell .header-navigation-links { display:flex; align-items:center; gap:32px; grid-column:1 / -1; grid-row:2; min-width:0; overflow:visible; }
 .rose-shell .header-navigation-links > :is(a, .rose-checkin) { flex:0 0 auto; min-width:max-content; }
-.rose-shell .rose-checkin>button { min-height:44px; padding-inline:0; background:transparent; color:var(--rose-ink); font-size:inherit; font-weight:400; }
+.rose-shell .rose-checkin>button { min-height:44px; padding-inline:0; border-radius:0; background:transparent; color:var(--rose-ink); font-size:inherit; font-weight:400; }
+.rose-shell .header-navigation-links :is(.rose-top-link, .rose-checkin>button, [data-testid="header-ticket-support"]) { transition:color 150ms ease; }
+.rose-shell .header-navigation-links :is(.rose-top-link, .rose-checkin>button, [data-testid="header-ticket-support"]):hover:not(:disabled),
+.rose-shell .header-navigation-links .rose-checkin>button[aria-expanded="true"] { background:transparent; color:var(--rose-accent); box-shadow:none; }
 .rose-shell .rose-checkin:has(a.router-link-active)>button { color:var(--rose-accent); }
 .rose-shell .checkin-shortcut-popover { left:0; right:auto; }
 .rose-shell .header-locale { grid-column:2; grid-row:1; }

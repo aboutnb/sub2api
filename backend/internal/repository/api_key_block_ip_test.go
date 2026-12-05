@@ -12,6 +12,7 @@ func TestAppendBlockedIP(t *testing.T) {
 	for _, missing := range []bool{false, true} {
 		db, mock, err := sqlmock.New()
 		require.NoError(t, err)
+		t.Cleanup(func() { _ = db.Close() })
 		rows := sqlmock.NewRows([]string{"key"})
 		if !missing {
 			rows.AddRow("secret")
@@ -26,6 +27,5 @@ func TestAppendBlockedIP(t *testing.T) {
 			require.Equal(t, "secret", key)
 		}
 		require.NoError(t, mock.ExpectationsWereMet())
-		db.Close()
 	}
 }

@@ -632,6 +632,7 @@ const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
 const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
+const flagImageStudio = makeSidebarFlag(FeatureFlags.imageStudio)
 
 // buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"子菜单共享这组声明）。
 // withDashboard=true 时包含仪表盘（用户端），false 时不含（管理员的个人区已经有独立仪表盘入口）。
@@ -645,7 +646,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   }
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
-    { path: '/image-studio', label: t('nav.imageStudio'), icon: { render: () => h(Icon, { name: 'imageFrame', size: 'md' }) }, hideInSimpleMode: true },
+    { path: '/image-studio', label: t('nav.imageStudio'), icon: { render: () => h(Icon, { name: 'imageFrame', size: 'md' }) }, hideInSimpleMode: true, featureFlag: flagImageStudio },
     { path: '/infinite-canvas', label: t('nav.infiniteCanvas'), icon: { render: () => h(Icon, { name: 'infiniteCanvas', size: 'md' }) }, hideInSimpleMode: true },
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
     { path: '/usage', label: t('nav.usage'), icon: { render: () => h(Icon, { name: 'history', size: 'md' }) }, hideInSimpleMode: true },
@@ -742,9 +743,6 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/email-broadcasts', label: t('nav.emailBroadcasts'), icon: MailIcon },
     { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon },
     { path: '/admin/qq-community', label: t('nav.qqCommunity'), icon: UsersIcon, hideInSimpleMode: true },
-    { path: '/admin/channel-operations', label: t('nav.channelOperations'), icon: ChannelIcon, hideInSimpleMode: true },
-    { path: '/admin/priority-scheduling', label: t('priorityScheduling.title'), icon: ChartIcon, hideInSimpleMode: true },
-    { path: '/admin/profit-operations', label: t('profitOps.title'), icon: PriceTagIcon, hideInSimpleMode: true },
     {
       path: '/admin/security-audit',
       label: t('nav.securityAudit'),
@@ -761,11 +759,11 @@ const adminNavItems = computed((): NavItem[] => {
     {
       path: '/admin/redemption',
       label: t('nav.redemptionManagement'),
-      icon: TicketIcon,
+      icon: GiftIcon,
       hideInSimpleMode: true,
       expandOnly: true,
       children: [
-        { path: '/admin/redeem', label: t('nav.redeemCodes'), icon: TicketIcon },
+        { path: '/admin/redeem', label: t('nav.redeemCodes'), icon: GiftIcon },
         { path: '/admin/promo-codes', label: t('nav.promoCodes'), icon: GiftIcon },
         { path: '/admin/lottery', label: t('lottery.adminTitle'), icon: LotteryIcon },
       ],

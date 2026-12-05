@@ -6,6 +6,14 @@
     <p v-if="dirty" class="text-sm text-amber-700">{{ t('qqbot.workspace.unsaved') }}</p>
     <form v-if="form" class="qq-checkin-form query-controls min-w-0 space-y-5 border-t border-line pt-5" @submit.prevent="save">
       <label class="flex items-center gap-2"><input v-model="form.enabled" type="checkbox" />{{ t('qqbot.enableCheckin') }}</label>
+      <label class="flex items-center gap-2"><input v-model="form.use_site_rules" type="checkbox" data-testid="use-site-checkin" />{{ t('qqbot.siteCheckin.use') }}</label>
+      <section v-if="form.use_site_rules" class="space-y-3 border-l-2 border-line pl-4" data-testid="site-checkin-rules">
+        <h2 class="font-semibold">{{ t('qqbot.siteCheckin.title') }}</h2>
+        <p class="text-sm text-ink-muted">{{ t('qqbot.siteCheckin.help') }}</p>
+        <p class="text-sm text-ink-muted">{{ t('qqbot.siteCheckin.security') }}</p>
+        <RouterLink to="/admin/checkin" class="btn btn-secondary">{{ t('qqbot.siteCheckin.manage') }}</RouterLink>
+      </section>
+      <template v-else>
       <QQBotRewardItems :model-value="form" prefix="checkin" :allowed-types="['balance', 'coupon']" amount-field="min_amount" range amount-test-id="min-amount" max-amount-test-id="max-amount" @remove="resetDistribution">
         <template #balance-extra>
           <fieldset class="min-w-0 space-y-3 border-t border-line pt-4" :disabled="busy">
@@ -63,6 +71,7 @@
       </fieldset>
       <p class="border-l-2 border-line pl-3 text-sm text-ink-muted">{{ t('qqbot.checkinRangeHelp') }}</p>
       <p class="text-sm text-gray-500">{{ t('qqbot.checkinCommand') }}</p>
+      </template>
       <button type="submit" class="btn btn-primary" :disabled="busy">{{ t('common.save') }}</button>
     </form>
     <p v-else-if="!error">{{ t('common.loading') }}</p>

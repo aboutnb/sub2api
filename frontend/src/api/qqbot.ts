@@ -75,6 +75,7 @@ export interface QQBotConfig {
   enabled: boolean; app_id: string; app_secret: string; app_secret_set: boolean; sandbox: boolean
   allowed_groups: string[]; base_url: string; api_key: string; api_key_set: boolean
   custom_commands: QQBotCustomCommand[]
+  status_card_command?: string
   site_knowledge?: QQSiteKnowledgeConfig
   group_admins?: QQGroupAdmin[]
   price_notifications?: { enabled: boolean; scheduled: boolean; mention_all?: boolean; groups: string[] }
@@ -89,6 +90,7 @@ export interface QQBotConfig {
   clear_app_secret?: boolean; clear_api_key?: boolean; clear_image_api_key?: boolean
 }
 export interface QQAnnouncementRequest {
+  source_id?: number
   app_id: string; sandbox: boolean; groups: string[]; text: string; mention_all: boolean; request_id: string
 }
 export interface QQAnnouncementResult {
@@ -124,6 +126,8 @@ export interface QQChatPreviewResult {
   chat_execution?: QQChatExecution
 }
 export interface QQBotRuntime {
+  push_events?: QQPushEvent[]
+  push_states?: QQPushEvent[]
   recent_members?: QQRecentMember[]
   moderation_records?: QQModerationRecord[]
   autonomous_stats?: { group_id: string; reason: string; count: number }[]
@@ -131,6 +135,9 @@ export interface QQBotRuntime {
   groups: { id: string; last_event: string; last_seen_at: string }[]
   jobs: { autonomous_data?: QQAutonomousExecution; site_query?: QQSiteQueryDecision; chat_execution?: QQChatExecution; image_decision?: { tool?: string; review?: string; basis?: string; reason?: string; execution?: string; message_ref?: string; plan_ref?: string }; trigger_reason?: string; decision_reason?: string; id: string; group_id: string; member_id: string; kind: string; status: string; error: string; input_tokens: number; output_tokens: number; created_at: string }[]
   rewards: { id: number; user_id: number; kind: string; amount: number; created_at: string }[]
+}
+export interface QQPushEvent {
+  group_id: string; event_type: string; occurred_at: string | null; received_at: string
 }
 export interface QQBindingRequest { code?: string; member_id: string; group_id: string; nickname: string; expires_at: string }
 export interface QQEmailBindingPreview { member_id: string; group_id: string; nickname: string; expires_at: string }
@@ -171,6 +178,7 @@ export interface QQCheckinMilestone {
   id: string; name: string; kind: 'checkin_total' | 'checkin_streak'; days: number; repeat?: boolean; reward: QQGrowthReward; enabled: boolean
 }
 export interface QQCheckinConfig {
+  use_site_rules?: boolean
  coupon_template_id?: number; coupon_quantity?: number
   milestones: QQCheckinMilestone[]
   reward_distribution?: QQCheckinRewardDistribution
@@ -202,11 +210,12 @@ export interface QQTransferPreview {
 }
 export interface QQLotteryPrize { coupon_template_id?: number; coupon_quantity?: number; name: string; amount: number; chances?: number; probability_bps: number }
 export interface QQLotteryConfig {
+  use_site_rules?: boolean; site_pool_id?: number
   _version?: string
   enabled: boolean; title: string; recharge_step: number; chances_per_step: number; prizes: QQLotteryPrize[]
   guarantee_enabled: boolean; guarantee_every: number; guarantee_prizes: QQLotteryPrize[]
 }
-export interface QQLotteryState { user_id: number; recharge_total: number; earned: number; bonus_chances?: number; used: number; remaining: number; next_recharge: number; guarantee_every: number; draws_until_guarantee: number }
+export interface QQLotteryState { uses_site_rules?: boolean; user_id: number; recharge_total: number; earned: number; bonus_chances?: number; used: number; remaining: number; next_recharge: number; guarantee_every: number; draws_until_guarantee: number }
 export interface QQLotteryDraw { coupon_template_id?: number; coupon_quantity?: number; id: number; user_id: number; email: string; member_id: string; prize_name: string; amount: number; chances?: number; remaining: number; created_at: string; is_guaranteed: boolean }
 export interface QQLotteryDrawsPage { items: QQLotteryDraw[]; total: number; page: number; page_size: number }
 export type QQActivityKind = 'checkin' | 'lottery' | 'invite'
@@ -244,7 +253,7 @@ export interface QQActivityPreview {
  checkin_total?: number; checkin_milestones?: { id: string; name: string; progress: string; eligible: boolean; status: string; reward: string }[]
  user_id: number; bound: boolean; checkin_eligible: boolean; checkin_rule: string; checkin_done: boolean
  invite_eligible: boolean; invite_rule: string; lottery: QQLotteryState
- checkin_expected: number; lottery_expected: number; lottery_next_expected: number
+ checkin_expected: number; checkin_uses_site_rules?: boolean; lottery_expected: number; lottery_next_expected: number
  tasks: { id: string; name: string; progress: string; eligible: boolean; status: string; reward: string }[]
 }
 export interface QQTransferHistory { items: { id: number; from_user_id: number; to_user_id: number; from_email: string; to_email: string; amount: string; fee: string; net_amount: string; created_at: string }[]; total: number; page: number; page_size: number }

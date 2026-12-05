@@ -122,7 +122,7 @@ func registerRoutes(
 	authIPBanService *service.AuthIPBanService,
 ) {
 	// 通用路由（健康检查、状态等）
-	routes.RegisterCommonRoutes(r)
+	routes.RegisterCommonRoutes(r, h.OpenAIGateway.RegionalFundsReady)
 
 	// API v1
 	v1 := r.Group("/api/v1")

@@ -27,39 +27,6 @@ func (s *OpenAIGatewayService) PrepareOpenAIAgentReplayBody(body []byte) ([]byte
 	return normalizeOpenAIReplayMetadata(body)
 }
 
-// Derive the selected account's native input from the immutable source before
-// other builders run. OAuth stateless metadata and administrator-enabled manual
-// timezone normalization are the only permitted projections here.
-func (s *OpenAIGatewayService) prepareOpenAIAgentOAuthReplay(ctx context.Context, account *Account, body []byte) (context.Context, []byte, error) {
-	r := openAIAgentRecoveryFromContext(ctx)
-	if r == nil || !r.disableOwnerBinding || !r.preservesHistory() || r.omittedHistory || r.omitted400History || account == nil || !account.IsOpenAI() {
-		return ctx, body, nil
-	}
-	if len(r.replaySource) == 0 || openAIAgentRecoveryInputDigest(body) != r.inputDigest ||
-		openAI409ControlsDigest(body) != openAI409ControlsDigest(r.replaySource) {
-		return ctx, nil, openAIAgentRecoveryRefusal(ctx, "input_integrity")
-	}
-	projected, err := s.projectOpenAIAgentAccountReplay(ctx, account, r.replaySource, "http")
-	if err != nil {
-		return ctx, nil, err
-	}
-	next, err := sjson.SetRawBytes(body, "input", []byte(gjson.GetBytes(projected, "input").Raw))
-	if err != nil {
-		return ctx, nil, err
-	}
-	if tools := gjson.GetBytes(projected, "tools"); tools.Exists() {
-		next, err = sjson.SetRawBytes(next, "tools", []byte(tools.Raw))
-		if err != nil {
-			return ctx, nil, err
-		}
-	}
-	private := *r
-	private.nativeInputDigest = openAIAgentRecoveryInputDigest(projected)
-	private.nativeReplayPrepared = true
-	private.nativeAccountID = account.ID
-	return context.WithValue(ctx, openAIAgentRecoveryContextKey{}, &private), next, nil
-}
-
 func (s *OpenAIGatewayService) projectOpenAIAgentAccountReplay(ctx context.Context, account *Account, source []byte, transport string) ([]byte, error) {
 	projected := append([]byte(nil), source...)
 	if account.UsesOpenAICodexProtocol() {
@@ -104,20 +71,6 @@ func projectOpenAIOAuthReasoningMetadata(body []byte) ([]byte, error) {
 		return nil, err
 	}
 	return sjson.SetRawBytes(body, "input", encoded)
-}
-
-func normalizeOpenAIResponsesReasoningContentReplayProtected(body []byte, protected bool) ([]byte, bool, error) {
-	if protected {
-		return body, false, nil
-	}
-	return normalizeOpenAIResponsesReasoningContentReplay(body)
-}
-
-func normalizeOpenAIAPIKeyStoreFalseReasoningReplayProtected(body []byte, knownStoreFalse, protected bool) ([]byte, bool, error) {
-	if protected {
-		return body, false, nil
-	}
-	return normalizeOpenAIAPIKeyStoreFalseReasoningReplay(body, knownStoreFalse)
 }
 
 // The allowlist is internal and fixed. Never attach bodies, ciphertext, item

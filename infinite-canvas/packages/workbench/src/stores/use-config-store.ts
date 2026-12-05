@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { createSettingsWriter } from "@workbench/utils/settings-writer";
 import { channels } from "@workbench/services/channels/runtime";
+import { groupConnection } from "@workbench/services/channels/site";
 import { defaultCallScriptId } from "@workbench/lib/model-utils";
 import { defaultGenerationOptions, normalizeGenerationOptions, type GenerationOptions } from "@workbench/lib/generation-options";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -255,7 +256,7 @@ export function resolveModelRequestConfig(config: AiConfig, value: string, reque
     return {
         groupId: group.id,
         model: model!.name,
-        baseUrl: channel.baseUrl,
+        baseUrl: groupConnection(channel, group).baseUrl,
         apiKey: group.apiKey,
         systemPrompt: config.systemPrompt,
         reasoningEffort: config.reasoningEffort,

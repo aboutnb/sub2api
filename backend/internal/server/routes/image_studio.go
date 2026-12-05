@@ -43,7 +43,24 @@ func RegisterImageStudioRoutes(v1 *gin.RouterGroup, h *handler.Handlers, jwt mid
 		_ = gateway.SetTrustedProxies(nil)
 	}
 	RegisterGatewayRoutes(gateway, h, apiAuth, resolver, keys, subscriptions, ops, settings, composite, cfg)
-	registerInfiniteCanvasRoutes(v1, jwt, limiter, keys, settings, gateway, cfg)
+	registerInfiniteCanvasRoutes(v1, jwt, limiter, keys, settings, gateway, cfg, canvasBridgeOptions{
+		routes: promptRoutes,
+		videoKey: func(ctx context.Context, key *service.APIKey, path string) (*service.APIKey, error) {
+			id := ""
+			if raw, ok := strings.CutPrefix(path, canvasArkTasks+"/"); ok {
+				id = service.SeedanceTaskKey(raw)
+			} else if raw, ok := strings.CutPrefix(path, "/v1/videos/"); ok {
+				id = strings.TrimSuffix(raw, "/content")
+			}
+			if id == "" {
+				return key, nil
+			}
+			return h.OpenAIGateway.CreativeVideoTaskKey(ctx, keys, key, id)
+		},
+	})
+	if h.ModelPlaza != nil {
+		v1.GET("/infinite-canvas/metadata", gin.HandlerFunc(jwt), middleware.BackendModeUserGuard(settings), limiter.Global(), h.ModelPlaza.CanvasMetadata)
+	}
 	routes := v1.Group("/image-studio", gin.HandlerFunc(jwt), middleware.BackendModeUserGuard(settings), limiter.Global())
 	routes.GET("/bootstrap", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
@@ -52,11 +69,12 @@ func RegisterImageStudioRoutes(v1 *gin.RouterGroup, h *handler.Handlers, jwt mid
 			response.Unauthorized(c, "User not authenticated")
 			return
 		}
-		groups, err := keys.GetAvailableGroups(c.Request.Context(), subject.UserID)
+		key, groups, err := keys.RefreshCreativeSession(c.Request.Context(), subject.UserID)
 		if err != nil {
 			response.ErrorFrom(c, err)
 			return
 		}
+		invalidateCreativeSession(c.Request.Context(), promptRoutes, key.ID)
 		sort.SliceStable(groups, func(i, j int) bool {
 			if groups[i].SortOrder == groups[j].SortOrder {
 				return groups[i].ID < groups[j].ID
@@ -153,6 +171,9 @@ func RegisterImageStudioRoutes(v1 *gin.RouterGroup, h *handler.Handlers, jwt mid
 			}
 		}
 		key, err := keys.ImageStudioKey(c.Request.Context(), subject.UserID, groupID, !read)
+		if err == nil && read {
+			key, err = h.AsyncImage.ImageStudioTaskKey(c.Request.Context(), keys, key, c.Param("task_id"))
+		}
 		if err != nil {
 			response.ErrorFrom(c, err)
 			return
@@ -161,7 +182,7 @@ func RegisterImageStudioRoutes(v1 *gin.RouterGroup, h *handler.Handlers, jwt mid
 			response.Forbidden(c, "Invalid task owner")
 			return
 		}
-		req := c.Request.Clone(service.WithImageStudioCredential(c.Request.Context(), key.Key))
+		req := c.Request.Clone(service.WithCreativeRequest(c.Request.Context(), key))
 		suffix := strings.TrimPrefix(c.FullPath(), "/api/v1/image-studio/groups/:group_id")
 		if read {
 			suffix = "/images/tasks/" + c.Param("task_id")
@@ -172,7 +193,7 @@ func RegisterImageStudioRoutes(v1 *gin.RouterGroup, h *handler.Handlers, jwt mid
 		req.Header.Del("X-API-Key")
 		req.Header.Del("X-Goog-API-Key")
 		req.Header.Set("Authorization", "Bearer "+key.Key)
-		gateway.ServeHTTP(c.Writer, req)
+		serveCreativeGateway(gateway, c.Writer, req)
 	}
 	for _, path := range []string{"/generations", "/edits", "/generations/async", "/edits/async"} {
 		routes.POST("/groups/:group_id/images"+path, middleware.RequestBodyLimit(cfg.Gateway.MaxBodySize), dispatch)
@@ -490,7 +511,7 @@ func completeImageStudioPrompt(c *gin.Context, gateway http.Handler, key *servic
 			{"role": "user", "content": prompt},
 		},
 	})
-	req, err := http.NewRequestWithContext(service.WithImageStudioCredential(c.Request.Context(), key.Key), http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(service.WithCreativeRequest(c.Request.Context(), key), http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		response.ErrorWithDetails(c, http.StatusBadGateway, "Prompt optimization failed", "PROMPT_OPTIMIZATION_FAILED", nil)
 		return "", false

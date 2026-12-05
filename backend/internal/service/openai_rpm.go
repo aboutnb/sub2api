@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"sync/atomic"
 	"time"
 )
@@ -43,18 +42,6 @@ func (s *OpenAIGatewayService) acquireOpenAIRPMForSend(ctx context.Context, acco
 
 func IsOpenAIRPMError(err error) bool {
 	return errors.Is(err, ErrOpenAIRPMExhausted) || errors.Is(err, ErrOpenAIRPMUnavailable)
-}
-
-const (
-	openAIRPMNeutralFactor  = 0.5
-	openAIRPMHeadroomWeight = 3.0
-)
-
-func openAIRPMEffectiveLoad(ctx context.Context, account *Account, concurrencyLoad int) float64 {
-	if rpm, ok := accountRPMStateFromContext(ctx, account); ok && account.IsOpenAIOAuth() {
-		return math.Max(float64(concurrencyLoad), 100*rpm.Utilization())
-	}
-	return float64(concurrencyLoad)
 }
 
 var (

@@ -56,6 +56,22 @@ func (s *settingPublicRepoStub) Delete(ctx context.Context, key string) error {
 	panic("unexpected Delete call")
 }
 
+func TestSettingService_GetPublicSettings_ExposesImageStudioEnabled(t *testing.T) {
+	for _, value := range []string{"", "false", "true"} {
+		t.Run("value="+value, func(t *testing.T) {
+			repo := &settingPublicRepoStub{values: map[string]string{imageStudioSettingKey: value}}
+			svc := NewSettingService(repo, &config.Config{})
+			settings, err := svc.GetPublicSettings(context.Background())
+			require.NoError(t, err)
+			require.Equal(t, value == "true", settings.ImageStudioEnabled)
+			require.Contains(t, repo.requestedKeys, imageStudioSettingKey)
+			injected, err := svc.GetPublicSettingsForInjection(context.Background())
+			require.NoError(t, err)
+			require.Equal(t, value == "true", injected.(*PublicSettingsInjectionPayload).ImageStudioEnabled)
+		})
+	}
+}
+
 func TestSettingService_GetPublicSettings_ExposesRegistrationEmailSuffixWhitelist(t *testing.T) {
 	repo := &settingPublicRepoStub{
 		values: map[string]string{

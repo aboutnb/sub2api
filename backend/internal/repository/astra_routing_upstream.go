@@ -41,6 +41,14 @@ type astraRoutingUpstream struct {
 	historyRecorder func(service.AstraGatewayHistoryRecord, bool)
 }
 
+// NewRoutingHTTPUpstream shares the Astra adapter between gateway requests and
+// management operations while retaining the ordinary transport as its delegate.
+func NewRoutingHTTPUpstream(cfg *config.Config) service.HTTPUpstream {
+	return &astraRoutingUpstream{cfg: cfg, delegate: NewHTTPUpstream(cfg)}
+}
+
+var _ service.AstraGatewayRuntimeProvider = (*astraRoutingUpstream)(nil)
+
 func (s *astraRoutingUpstream) SetAstraTicketLifecycle(provider service.AstraTicketLifecycle) {
 	s.tickets = provider
 }
@@ -52,6 +60,11 @@ func (s *astraRoutingUpstream) SetAstraGatewayHistoryRecorder(fn func(service.As
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.historyRecorder = fn
+	if s.pool != nil {
+		s.pool.mu.Lock()
+		s.pool.historyRecorder = fn
+		s.pool.mu.Unlock()
+	}
 }
 
 func (s *astraRoutingUpstream) current(ctx context.Context) *codexGatewayPinUpstream {

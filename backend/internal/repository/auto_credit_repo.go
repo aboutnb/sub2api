@@ -5,9 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"regexp"
-	"strconv"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/lib/pq"
@@ -18,35 +16,6 @@ type autoCreditRepository struct{ db *sql.DB }
 
 func NewAutoCreditRepository(db *sql.DB) service.AutoCreditRepository {
 	return &autoCreditRepository{db: db}
-}
-
-func advanceAutoCreditAfterDebit(ctx context.Context, tx *sql.Tx, cmd *service.UsageBillingCommand, result *service.UsageBillingApplyResult) error {
-	balance, status, err := lockAutoCreditUser(ctx, tx, cmd.UserID)
-	if err != nil {
-		return err
-	}
-	var epoch int64
-	err = tx.QueryRowContext(ctx, `UPDATE auto_credit_config SET debit_epoch=debit_epoch+1,trigger_identity=$2 WHERE user_id=$1 RETURNING debit_epoch`, cmd.UserID, fmt.Sprintf("usage:%d:%s", cmd.APIKeyID, cmd.RequestID)).Scan(&epoch)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	credit, err := evaluateAutoCredit(ctx, tx, cmd.UserID, balance, status)
-	if err != nil {
-		return err
-	}
-	if credit.Issued {
-		// Legacy notification/cache DTO only. All ledger arithmetic stayed in SQL NUMERIC.
-		n, err := strconv.ParseFloat(credit.Balance, 64)
-		if err != nil {
-			return err
-		}
-		result.NewBalance = &n
-		result.AutoCreditIssued = true
-	}
-	return nil
 }
 
 // The users row is the sole lock ordering root. No process-local mutex.

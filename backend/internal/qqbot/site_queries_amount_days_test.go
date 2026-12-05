@@ -11,10 +11,10 @@ func TestSiteGrowthRulesDescribeDailyAmountDaysAndRepeatedDateBoundaries(t *test
 		kind, target string
 		streak       bool
 	}{
-		{"usage_amount_days", "累计 3 天每日消费满 USD 12.34", false},
-		{"usage_amount_streak", "连续 3 天每日消费满 USD 12.34", true},
-		{"recharge_days", "累计 3 天每日有效充值满 USD 12.34", false},
-		{"recharge_streak", "连续 3 天每日有效充值满 USD 12.34", true},
+		{"usage_amount_days", "累计 3 天每日消费满 $ 12.34", false},
+		{"usage_amount_streak", "连续 3 天每日消费满 $ 12.34", true},
+		{"recharge_days", "累计 3 天每日有效充值满 $ 12.34", false},
+		{"recharge_streak", "连续 3 天每日有效充值满 $ 12.34", true},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			task := GrowthTask{ID: "rule", Name: "每日金额任务", Kind: tc.kind, Target: 3, DailyAmount: 12.34, Enabled: true, Chances: 1}

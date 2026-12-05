@@ -1,4 +1,34 @@
 export default { qqbot: {
+  siteLottery: {
+    toggle: '沿用站内抽奖规则', pool: '站内奖池', select: '请选择站内奖池', manage: '管理站内奖池与开奖记录',
+    help: '站内入口保留，QQ 与站内共享所选奖池的次数、库存和开奖记录，支持余额、订阅及文字奖品。连抽逐次结算，不足时停止并保留已完成结果。原 QQ 独立次数和记录保留，不合并或叠加；成长任务等原有赠送次数仍属于独立抽奖。',
+  },
+  siteCheckin: {
+    use: '沿用站内签到规则', title: '一套规则，站内与 QQ 都可签到',
+    help: '发送“签到”使用普通签到，发送“运气签到”使用站内运气规则（可能扣减余额）。同一账号每天只能领取一次，站内入口和记录保留。此模式不叠加 QQ 独立金额、优惠券、连续签到或里程碑奖励，原配置保留。',
+    security: 'QQ 使用已验签的身份和账号绑定替代浏览器验证码，不将 QQ 回调服务器 IP 当作用户 IP；账号资格、注册时长、每日次数与频率保护仍生效。同一 QQ 身份 24 小时内不能为多个账号签到。站内验证码不变。',
+    manage: '管理站内规则与签到记录',
+  },
+  siteAnnouncement: {
+    send: '发送到 QQ 群', afterSave: '保存后选择 QQ 群发送通知',
+    help: '仅支持已生效、未过期的全站公告。保存后选择目标群并确认发送；定向公告不会发送，群通知失败不影响站内发布。',
+    ineligible: '站内公告已保存，但尚未生效、已过期或包含定向条件，不能发送到 QQ 群。',
+  },
+  pushTracking: {
+    title: '群推送授权追踪', help: '展示已收到的授权变更事件，不代表平台最终发送许可。订阅状态事件独立记录，不据此授予推送权限。',
+    empty: '尚未收到授权变更事件，不能据此判断是否允许推送。',
+    allowed: '已观察到允许推送', rejected: '已观察到拒绝推送', subscription: '收到订阅状态事件', unknown: '事件时间未知，状态待确认', unscoped: '未提供群标识', history: '最近事件（最多 50 条）',
+  },
+  console: {
+    title: 'QQ 运营工作台', subtitle: '先看运行状态，再处理群运营。常用配置按任务集中在这里。',
+    allowedGroups: '已授权群', manage: '管理与配置', manageHelp: '直接进入对应模块；这里不会修改设置或触发群消息。',
+    connection: '接入与运行', connectionHelp: '机器人凭据、接入向导与连接检查。',
+    community: '群聊与治理', communityHelp: '管理服务范围、群权限与消息安全。',
+    engagement: '活动与激励', engagementHelp: '签到、抽奖、成长、邀请和排行奖励。',
+    assistant: '对话与能力', assistantHelp: '聊天、生图、主动互动及自定义指令。',
+    delivery: '通知与保障', deliveryHelp: '发布群公告，管理自动通知、额度与运行记录。',
+    members: '成员与资产', membersHelp: '绑定账户、转账、兑换奖励与活动资格预览。',
+  },
   rewardEditor: {
     "rechargeRules": "充值与次数计算规则",
     "items": "奖品",
@@ -750,9 +780,16 @@ export default { qqbot: {
     "alreadyQueued": "此公告已为 {count} 个群加入队列，未重复提交。",
     "recordsHelp": "加入队列不代表已送达，请刷新下方通知记录查看每个群的发送结果。"
 },
+  channelCreated: '新渠道上线：{name}',
+  channelDeleted: '渠道已下线：{name}',
+  afterDeleteChannel: '删除后选择 QQ 群发送通知',
+  channelUpdated: '渠道更新：{name}',
+  channelNoticeHelp: '渠道已保存。可编辑本次通知，选择接收群后发送。',
+  channelNoticeOptIn: '保存后预览并发送 QQ 群通知（默认不发送）',
+  statusCommand: '渠道状态图指令',
   priceNotifications: {
     "title": "公告与自动通知",
-    "help": "通知渠道定价、分组倍率、启停和删除变更，含专属及订阅分组。通常 15 秒内检测，首次开启只记录现状。",
+    "help": "自动通知仅用于分组变更及分组定时切换。渠道调价、新增模型和渠道峰谷切换均不自动发送；须在渠道保存时勾选通知，再选择群并确认发送。",
     "enabled": "开启自动群通知",
     "scheduled": "同时通知定时进入和退出高峰 / 优惠时段",
     "mentionAll": "价格与分组变更通知 {'@'}所有人",

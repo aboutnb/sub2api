@@ -81,7 +81,7 @@ func TestFormatTodayRankingsUsesUniformLiteralEmailRows(t *testing.T) {
 				email, label = "a_b_private_cd@example.com", `a\_b\*\*\*\*cd@example.com`
 			}
 			entries = append(entries, rankingEntry{Kind: kind, Rank: rank, UserID: int64(rank), Email: email})
-			wantRows = append(wantRows, fmt.Sprintf("%d. %s", rank, label))
+			wantRows = append(wantRows, fmt.Sprintf("第 %d 名：%s", rank, label))
 		}
 	}
 	text := formatTodayRankings("2026-10-21", entries)

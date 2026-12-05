@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import { modelAssetUrl, type ModelAsset, ModelExecutionError } from "@infinite-canvas/shared/model-http";
 import { modelConnectionFingerprint } from "@infinite-canvas/shared/channels";
+import { groupConnection } from "@workbench/services/channels/site";
 
 import { clampVideoSeconds, computeVideoSize, inferVideoRatio } from "@workbench/lib/media-size";
 import { readMediaBlob, uploadMediaFile, type UploadedFile } from "@workbench/services/file-storage";
@@ -21,7 +22,7 @@ export async function requestVideoGeneration(config: AiConfig, prompt: string, r
 export function videoChannelFingerprint(config: AiConfig, model: string, token: string) {
     const target = findGroupModel(config, model);
     if (!target?.model) throw new ModelExecutionError("MODEL_VIDEO_CONNECTION_CHANGED");
-    return modelConnectionFingerprint(token, target.channel, target.group);
+    return modelConnectionFingerprint(token, groupConnection(target.channel, target.group), target.group);
 }
 
 export async function waitForVideoGenerationTask(config: AiConfig | (() => Promise<AiConfig>), task: VideoGenerationTask, options?: ModelRequestOptions): Promise<VideoGenerationResult> {

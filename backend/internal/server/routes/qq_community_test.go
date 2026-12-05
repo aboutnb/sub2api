@@ -14,7 +14,7 @@ func TestQQCommunityRoutesRegisteredBehindAdminAuth(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	rdb := redis.NewClient(&redis.Options{Addr: "127.0.0.1:1"})
-	defer rdb.Close()
+	defer func() { _ = rdb.Close() }()
 	panelLimiter := middleware.NewPanelRateLimiter(rdb, nil)
 	admin := middleware.AdminAuthMiddleware(func(c *gin.Context) { c.Next() })
 	audit := middleware.AuditLogMiddleware(func(c *gin.Context) { c.Next() })

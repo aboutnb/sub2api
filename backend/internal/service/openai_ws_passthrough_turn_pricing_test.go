@@ -276,7 +276,11 @@ func testPassthroughIngressFreezesSubsequentTurnBeforeRequestPolicy(t *testing.T
 	_ = clientConn.CloseNow()
 	cancelControl(context.Canceled)
 	select {
-	case <-serverErr:
+	case shutdownErr := <-serverErr:
+		// The client was deliberately closed or canceled above.
+		if shutdownErr != nil {
+			t.Logf("websocket shutdown: %v", shutdownErr)
+		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("passthrough ingress did not exit")
 	}

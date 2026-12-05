@@ -337,6 +337,14 @@ func (s *SmartRouteService) GetConfig(ctx context.Context, apiKeyID int64) (*Sma
 	return s.repo.Get(ctx, apiKeyID)
 }
 
+func (s *SmartRouteService) InvalidateCreativeSession(ctx context.Context, apiKeyID int64) {
+	if s == nil || s.repo == nil {
+		return
+	}
+	s.repo.Invalidate(ctx, apiKeyID)
+	s.invalidateRankings(apiKeyID)
+}
+
 func (s *SmartRouteService) GetConfigs(ctx context.Context, apiKeyIDs []int64) (map[int64]*SmartRouteConfig, error) {
 	if s == nil || s.repo == nil || len(apiKeyIDs) == 0 {
 		return map[int64]*SmartRouteConfig{}, nil
@@ -566,6 +574,10 @@ func (r SmartRouteRequest) NeedsAccount() bool {
 }
 
 func (s *SmartRouteService) Resolve(ctx context.Context, apiKey *APIKey, request SmartRouteRequest) (*APIKey, *SmartRouteConfig, error) {
+	if creativeRequestPinsGroup(ctx, apiKey) {
+		// An explicit channel choice keeps its original billing and protocol.
+		return apiKey, nil, nil
+	}
 	if s == nil || apiKey == nil {
 		return apiKey, nil, nil
 	}
@@ -723,11 +735,12 @@ func (s *SmartRouteService) Resolve(ctx context.Context, apiKey *APIKey, request
 	}
 	ranked := s.snapshotRanking(apiKey.ID, request, epoch, candidates, config.Weights, config.PreferPlatform)
 	selected := smartRouteRequestGroup(ranked[0].Group)
-	clone := *apiKey
-	groupID := selected.ID
-	clone.GroupID = &groupID
-	clone.Group = selected
-	return &clone, config, nil
+	resolved, err := s.apiKeys.apiKeyWithGroup(ctx, apiKey, selected)
+	if err != nil {
+		return nil, config, err
+	}
+	resolved.GroupIDs = append([]int64(nil), config.CandidateGroupIDs...)
+	return resolved, config, nil
 }
 
 func (s *SmartRouteService) snapshotRanking(apiKeyID int64, request SmartRouteRequest, epoch time.Time, candidates []SmartRouteCandidate, weights SmartRouteWeights, preferPlatform string) []SmartRouteCandidate {

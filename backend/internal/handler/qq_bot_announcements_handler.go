@@ -42,6 +42,6 @@ func (h *QQBotHandler) SendAnnouncement(c *gin.Context) {
 	if out.Duplicate {
 		result = "duplicate"
 	}
-	middleware.SetAuditExtra(c, map[string]any{"qq_app_id": req.AppID, "event_id": out.BatchID, "group_count": len(out.Jobs), "result": result})
+	middleware.SetAuditExtra(c, map[string]any{"qq_app_id": req.AppID, "event_id": out.BatchID, "group_count": len(out.Jobs), "source_announcement_id": req.SourceID, "result": result})
 	response.Success(c, out)
 }

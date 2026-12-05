@@ -231,6 +231,7 @@
         />
         <div ref="accountTableRef" class="flex min-h-0 flex-1 flex-col overflow-hidden" :aria-busy="loading" :inert="loading && accounts.length > 0">
         <DataTable
+          class="accounts-compact-table"
           ref="dataTableRef"
           :columns="cols"
           :data="accounts"
@@ -241,7 +242,7 @@
           default-sort-key="name"
           default-sort-order="asc"
           :sort-storage-key="ACCOUNT_SORT_STORAGE_KEY"
-          :estimate-row-height="156"
+          :estimate-row-height="100"
           :overscan="5"
           :virtualize-threshold="50"
         >
@@ -338,7 +339,7 @@
             <AccountCapacityCell :account="row" />
           </template>
           <template #cell-performance="{ row }">
-            <AccountPerformanceCell :metrics="performanceMetrics[row.id]" :unavailable="performanceUnavailable" :can-configure="authStore.isAdmin" :notice-user-id="authStore.isAdmin ? authStore.user?.id : null" @configure="performanceAccount = row" />
+            <AccountPerformanceCell compact :metrics="performanceMetrics[row.id]" :unavailable="performanceUnavailable" :can-configure="authStore.isAdmin" :notice-user-id="authStore.isAdmin ? authStore.user?.id : null" @configure="performanceAccount = row" />
           </template>
           <template #cell-status="{ row }">
             <div class="flex items-center gap-1.5">
@@ -355,6 +356,7 @@
           </template>
           <template #cell-today_stats="{ row }">
             <AccountTodayStatsCell
+              compact
               :stats="todayStatsByAccountId[String(row.id)] ?? null"
               :loading="todayStatsLoading"
               :error="todayStatsError"
@@ -2939,6 +2941,10 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.accounts-compact-table :deep(tbody td) {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
 .account-tools-menu-icon {
   @apply inline-flex shrink-0 items-center justify-center;
   width: var(--av-button-icon-size);

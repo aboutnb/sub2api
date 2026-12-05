@@ -4,10 +4,8 @@ import (
 	"encoding/json"
 	"net/netip"
 	"slices"
-	"strings"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
-	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
 type LotteryInviteConfig struct {
@@ -38,60 +36,6 @@ func lotteryPoolInviteConfig(p *dbent.LotteryPool) LotteryInviteConfig {
 		_ = json.Unmarshal(b, &config)
 	}
 	return config
-}
-
-func lotteryInviteConfigMap(config *LotteryInviteConfig) map[string]any {
-	if config == nil {
-		return nil
-	}
-	data, _ := json.Marshal(config)
-	var result map[string]any
-	_ = json.Unmarshal(data, &result)
-	return result
-}
-
-func normalizeLotteryInviteConfig(input *LotteryInviteConfig) (*LotteryInviteConfig, error) {
-	if input == nil {
-		defaults := lotteryPoolInviteConfig(&dbent.LotteryPool{})
-		input = &defaults
-	}
-	c := *input
-	if (c.RewardTo != "inviter" && c.RewardTo != "both") || c.Tickets < 1 || c.Tickets > 100 || c.DailyLimit < 1 || c.DailyLimit > 1000 || c.IPDailyLimit < 1 || c.IPDailyLimit > 100 {
-		return nil, infraerrors.BadRequest("LOTTERY_INVALID_INVITE_RULE", "invalid invitation recipient, tickets, or daily limits")
-	}
-	if len(c.BlockedIPs) > 500 || len(c.BlockedCountries) > 250 {
-		return nil, infraerrors.BadRequest("LOTTERY_INVALID_INVITE_RULE", "too many blocked IPs or countries")
-	}
-	c.BlockedIPs = append([]string{}, input.BlockedIPs...)
-	for i, raw := range c.BlockedIPs {
-		raw = strings.TrimSpace(raw)
-		if ip, err := netip.ParseAddr(raw); err == nil && ip.Zone() == "" {
-			c.BlockedIPs[i] = ip.Unmap().String()
-		} else if prefix, err := netip.ParsePrefix(raw); err == nil {
-			if prefix.Addr().Is4In6() {
-				if prefix.Bits() < 96 {
-					return nil, infraerrors.BadRequest("LOTTERY_INVALID_IP", "use a canonical IPv4 or IPv6 network")
-				}
-				prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
-			}
-			c.BlockedIPs[i] = prefix.Masked().String()
-		} else {
-			return nil, infraerrors.BadRequest("LOTTERY_INVALID_IP", "invalid IP address or CIDR network")
-		}
-	}
-	c.BlockedCountries = append([]string{}, input.BlockedCountries...)
-	for i, raw := range c.BlockedCountries {
-		code := strings.ToUpper(strings.TrimSpace(raw))
-		if len(code) != 2 || code[0] < 'A' || code[0] > 'Z' || code[1] < 'A' || code[1] > 'Z' {
-			return nil, infraerrors.BadRequest("LOTTERY_INVALID_COUNTRY", "use two-letter country codes")
-		}
-		c.BlockedCountries[i] = code
-	}
-	slices.Sort(c.BlockedIPs)
-	c.BlockedIPs = slices.Compact(c.BlockedIPs)
-	slices.Sort(c.BlockedCountries)
-	c.BlockedCountries = slices.Compact(c.BlockedCountries)
-	return &c, nil
 }
 
 func lotteryVisitAllowed(config LotteryInviteConfig, address, country string) bool {

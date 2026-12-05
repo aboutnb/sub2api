@@ -49,9 +49,9 @@ type groupAntiDistillationCachedConfig struct {
 // GroupAntiDistillationCache owns atomic per-user evidence and pause state.
 // Adapters must deduplicate logical request IDs and never extend active pauses.
 type GroupAntiDistillationCache interface {
-	PauseRemaining(ctx context.Context, userID int64) (time.Duration, error)
-	Observe(ctx context.Context, userID int64, requestID string, zero bool, pause time.Duration, startedAt time.Time) (bool, time.Time, error)
-	ObserveLowTokens(ctx context.Context, userID int64, requestID string, low bool, sampleCount, minSamples int, window, pause time.Duration, startedAt time.Time) (bool, time.Time, error)
+	PauseRemaining(ctx context.Context, userID, groupID int64) (time.Duration, error)
+	Observe(ctx context.Context, userID, groupID int64, requestID string, zero bool, pause time.Duration, startedAt time.Time) (bool, time.Time, error)
+	ObserveLowTokens(ctx context.Context, userID, groupID int64, requestID string, low bool, sampleCount, minSamples int, window, pause time.Duration, startedAt time.Time) (bool, time.Time, error)
 }
 
 type GroupAntiDistillationService struct {
@@ -271,7 +271,7 @@ func (s *GroupAntiDistillationService) Check(ctx context.Context, userID, groupI
 	if s.cache == nil {
 		return 0, errors.New("group protection cache unavailable")
 	}
-	return s.cache.PauseRemaining(ctx, userID)
+	return s.cache.PauseRemaining(ctx, userID, groupID)
 }
 
 // Observe is separate from billing's lossy usage queue. Callers supply final,
@@ -299,14 +299,14 @@ func (s *GroupAntiDistillationService) Observe(ctx context.Context, key *APIKey,
 	reason := "zero_cache"
 	var until time.Time
 	if cfg.Enabled && cacheReadKnown && cacheReadTokens >= 0 {
-		triggered, until, err = s.observe(ctx, key.UserID, requestID, cacheReadTokens, time.Duration(cfg.PauseMinutes)*time.Minute)
+		triggered, until, err = s.observe(ctx, key.UserID, key.Group.ID, requestID, cacheReadTokens, time.Duration(cfg.PauseMinutes)*time.Minute)
 		if err != nil {
 			slog.Warn("group zero-cache protection observation unavailable", "group_id", key.Group.ID)
 		}
 	}
 	if cfg.LowTokenEnabled {
 		low := lowTokenUsage(inputTokens, outputTokens, cfg.LowTokenThreshold)
-		lowTriggered, lowUntil, lowErr := s.cache.ObserveLowTokens(ctx, key.UserID, requestID, low, cfg.LowTokenSampleCount, cfg.LowTokenMinSamples, time.Duration(cfg.LowTokenWindowMinutes)*time.Minute, time.Duration(cfg.PauseMinutes)*time.Minute, requestStart(ctx))
+		lowTriggered, lowUntil, lowErr := s.cache.ObserveLowTokens(ctx, key.UserID, key.Group.ID, requestID, low, cfg.LowTokenSampleCount, cfg.LowTokenMinSamples, time.Duration(cfg.LowTokenWindowMinutes)*time.Minute, time.Duration(cfg.PauseMinutes)*time.Minute, requestStart(ctx))
 		if lowErr != nil {
 			slog.Warn("group low-token protection observation unavailable", "group_id", key.Group.ID)
 		} else if lowTriggered {
@@ -330,9 +330,9 @@ func requestStart(ctx context.Context) time.Time {
 	return startedAt
 }
 
-func (s *GroupAntiDistillationService) observe(ctx context.Context, userID int64, requestID string, cacheReadTokens int, pause time.Duration) (bool, time.Time, error) {
+func (s *GroupAntiDistillationService) observe(ctx context.Context, userID, groupID int64, requestID string, cacheReadTokens int, pause time.Duration) (bool, time.Time, error) {
 	startedAt, _ := ctx.Value(groupAntiDistillationRequestStartKey{}).(time.Time)
-	return s.cache.Observe(ctx, userID, requestID, cacheReadTokens == 0, pause, startedAt)
+	return s.cache.Observe(ctx, userID, groupID, requestID, cacheReadTokens == 0, pause, startedAt)
 }
 
 func (s *GroupAntiDistillationService) notify(userID int64, until time.Time, reason string, cfg GroupAntiDistillationConfig) {

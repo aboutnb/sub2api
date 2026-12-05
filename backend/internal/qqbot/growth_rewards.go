@@ -45,7 +45,7 @@ func (r GrowthReward) enabled() bool {
 
 func (r GrowthReward) validate() error {
 	if !validRewardAmount(r.Amount) || (r.Amount > 0 && (r.Amount < 1e-8 || !decimal.NewFromFloat(r.Amount).Equal(decimal.NewFromFloat(r.Amount).Round(8)))) || r.Quantity < 0 || r.Quantity > 1000 || len([]rune(r.PrizeName)) > 100 || len([]rune(r.ClaimInstructions)) > 500 || strings.IndexFunc(r.PrizeName, unicode.IsControl) >= 0 {
-		return errors.New("奖励金额须为 0～1000 USD（最多 8 位小数），数量须为 0～1000，奖品名称最多 100 字且不能换行，领取说明最多 500 字")
+		return errors.New("奖励金额须为 0～1000 $（最多 8 位小数），数量须为 0～1000，奖品名称最多 100 字且不能换行，领取说明最多 500 字")
 	}
 	switch r.Type {
 	case "coupon":
@@ -74,7 +74,7 @@ func (r GrowthReward) description() string {
 	case "coupon":
 		return fmt.Sprintf("充值优惠券 × %d", r.Quantity)
 	case "balance":
-		return "余额 USD " + decimal.NewFromFloat(r.Amount).String()
+		return "余额 $ " + decimal.NewFromFloat(r.Amount).String()
 	case "chances":
 		return fmt.Sprintf("%d 次抽奖机会", r.Quantity)
 	default:

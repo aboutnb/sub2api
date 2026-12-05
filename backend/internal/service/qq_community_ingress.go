@@ -205,7 +205,9 @@ func (s *QQCommunityIngress) Challenge(ctx context.Context, appID string, data j
 		return nil, ErrQQCommunityInvalidWebhook
 	}
 	for _, r := range challenge.PlainToken {
-		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '=' || r == '-') {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_', r == '=', r == '-':
+		default:
 			return nil, ErrQQCommunityInvalidWebhook
 		}
 	}
@@ -300,7 +302,8 @@ func (s *QQCommunityIngress) Receive(ctx context.Context, appID, timestamp, sign
 		return QQCommunityIngressResult{Duplicate: true, EventID: payload.ID, EventType: payload.Type}, nil
 	}
 	var creditedUser int64
-	if payload.Type == "GROUP_MEMBER_ADD" {
+	switch payload.Type {
+	case "GROUP_MEMBER_ADD":
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO qq_community_members(app_id,group_id,member_id,nickname,active,first_seen_at,last_seen_at,last_membership_at)
 			VALUES($1,$2,$3,$4,TRUE,$5,$5,$5)
@@ -309,7 +312,7 @@ func (s *QQCommunityIngress) Receive(ctx context.Context, appID, timestamp, sign
 			 last_membership_at=EXCLUDED.last_membership_at
 			WHERE EXCLUDED.last_membership_at>qq_community_members.last_membership_at`,
 			appID, event.GroupID, event.MemberID, event.Nickname, membershipAt)
-	} else if payload.Type == "GROUP_MEMBER_REMOVE" {
+	case "GROUP_MEMBER_REMOVE":
 		result, err = tx.ExecContext(ctx, `INSERT INTO qq_community_members(app_id,group_id,member_id,active,first_seen_at,last_seen_at,last_membership_at)
 			VALUES($1,$2,$3,FALSE,$4,$4,$4) ON CONFLICT(app_id,group_id,member_id) DO UPDATE
 			SET active=FALSE,last_membership_at=EXCLUDED.last_membership_at
@@ -326,7 +329,7 @@ func (s *QQCommunityIngress) Receive(ctx context.Context, appID, timestamp, sign
 		if err == nil && changed > 0 {
 			_, err = tx.ExecContext(ctx, `DELETE FROM qq_community_bindings WHERE app_id=$1 AND member_id=$2 AND group_id=$3`, appID, event.MemberID, event.GroupID)
 		}
-	} else if payload.Type == "GROUP_AT_MESSAGE_CREATE" || payload.Type == "GROUP_MESSAGE_CREATE" {
+	case "GROUP_AT_MESSAGE_CREATE", "GROUP_MESSAGE_CREATE":
 		words := strings.Fields(event.Content)
 		if len(words) == 2 && (words[0] == "/bind" || words[0] == "绑定") && validQQCommunityBindCode(words[1]) {
 			codeHash := qqCommunityHash(words[1])
@@ -538,7 +541,11 @@ func verifyQQCommunitySignature(secret, timestamp, signature string, body []byte
 	message := make([]byte, 0, len(timestamp)+len(body))
 	message = append(message, timestamp...)
 	message = append(message, body...)
-	return ed25519.Verify(privateKey.Public().(ed25519.PublicKey), message, sig)
+	publicKey, ok := privateKey.Public().(ed25519.PublicKey)
+	if !ok {
+		return false
+	}
+	return ed25519.Verify(publicKey, message, sig)
 }
 
 func qqCommunityGroupAllowed(groups pq.StringArray, groupID string) bool {

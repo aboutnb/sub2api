@@ -40,6 +40,22 @@ type DurableUsageBillingRepository interface {
 	AcknowledgeUsageBillingCache(context.Context, UsageBillingEventKey) error
 }
 
+// Keep batch-image holds and legacy callers on the existing lane repository.
+// Only canonical usage delivery uses the transactional journal.
+type durableUsageBillingAdapter struct {
+	UsageBillingRepository
+	DurableUsageBillingRepository
+}
+
+func (a *durableUsageBillingAdapter) DeferUsageBillingCache(ctx context.Context, key UsageBillingEventKey) error {
+	if repo, ok := a.DurableUsageBillingRepository.(interface {
+		DeferUsageBillingCache(context.Context, UsageBillingEventKey) error
+	}); ok {
+		return repo.DeferUsageBillingCache(ctx, key)
+	}
+	return nil
+}
+
 func (s *GatewayService) DurableUsageBillingEnabled() bool {
 	if s == nil {
 		return false
@@ -115,7 +131,7 @@ func applyDurableUsageBilling(ctx context.Context, repo DurableUsageBillingRepos
 	if deps.deferredService != nil && p.Account != nil {
 		deps.deferredService.ScheduleLastUsedUpdate(p.Account.ID)
 	}
-	if recovered != nil && recovered.Result.Applied && !p.SimpleModeKeyRateLimitOnly {
+	if recovered != nil && recovered.Result.Applied && !p.SimpleModeKeyRateLimitOnly && deps.balanceNotifyService != nil {
 		deps.balanceNotifyService.submitUsageNotifications(p, deps, &recovered.Result)
 	}
 	return recovered != nil && recovered.Result.Applied, nil

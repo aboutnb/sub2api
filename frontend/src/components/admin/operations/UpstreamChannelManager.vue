@@ -6,7 +6,7 @@
       <slot />
       <div class="flex flex-wrap items-center gap-2"><input v-model="search" class="input min-w-0 flex-1 basis-full sm:basis-56" :aria-label="t('upstreamEntities.search')" :placeholder="t('upstreamEntities.search')" /><button type="button" class="btn btn-secondary" @click="load(1)">{{ t('upstreamEntities.load') }}</button><button type="button" class="btn btn-primary" data-testid="new-upstream-channel" :disabled="busy" @click="begin()">{{ t('upstreamEntities.create') }}</button></div>
       <div class="overflow-x-auto"><table class="w-full min-w-[650px] text-left text-sm"><thead><tr><th>ID / {{ t('upstreamEntities.code') }}</th><th>{{ t('upstreamEntities.name') }}</th><th>{{ t('upstreamEntities.remark') }}</th><th>{{ t('upstreamEntities.members') }}</th><th>{{ t('upstreamEntities.actions') }}</th></tr></thead><tbody><tr v-for="c in items" :key="c.id" class="border-t"><td class="p-2">#{{ c.id }} · {{ c.code }}</td><td>{{ c.name }}</td><td class="max-w-80 whitespace-pre-wrap break-words">{{ c.remark || t('upstreamEntities.noRemark') }}</td><td>{{ c.members }}</td><td><button type="button" class="btn btn-secondary" data-testid="edit-upstream-channel" :disabled="busy" @click="begin(c.id)">{{ t('upstreamEntities.edit') }}</button><button type="button" class="btn btn-secondary" :disabled="busy" @click="showMembers(c)">{{ t('upstreamEntities.members') }}</button></td></tr></tbody></table></div>
-      <div class="flex flex-wrap items-center justify-end gap-3 text-sm"><button type="button" class="btn btn-ghost btn-sm" :disabled="busy || page <= 1" @click="load(page - 1)">{{ t('profitOps.previous') }}</button><span class="tabular-nums text-ink-muted">{{ page }} · {{ total }}</span><button type="button" class="btn btn-ghost btn-sm" :disabled="busy || page * 20 >= total" @click="load(page + 1)">{{ t('profitOps.next') }}</button></div>
+      <div class="flex flex-wrap items-center justify-end gap-3 text-sm"><button type="button" class="btn btn-ghost btn-sm" :disabled="busy || page <= 1" @click="load(page - 1)">{{ t('upstreamEntities.previous') }}</button><span class="tabular-nums text-ink-muted">{{ page }} · {{ total }}</span><button type="button" class="btn btn-ghost btn-sm" :disabled="busy || page * 20 >= total" @click="load(page + 1)">{{ t('upstreamEntities.next') }}</button></div>
       <div v-if="draft" class="grid grid-cols-1 gap-4 border-t border-line pt-5 sm:grid-cols-2 [&>*:nth-child(n+3)]:sm:col-span-2" data-testid="channel-entity-draft">
         <label class="block">{{ t('upstreamEntities.code') }}<input v-model="draft.code" class="input w-full" :disabled="draft.id > 0 || busy" maxlength="64" data-testid="channel-code" /></label>
         <label class="block">{{ t('upstreamEntities.name') }}<input v-model="draft.name" class="input w-full" :disabled="busy" data-testid="channel-name" /></label>
@@ -23,13 +23,13 @@
         <p class="text-xs">{{ t('upstreamEntities.bounded') }}</p>
         <label v-for="m in members" :key="m.account_id" class="block">
           <input v-model="selectedIds" type="checkbox" :value="m.account_id" />
-          #{{ m.account_id }} {{ m.account_name }} {{ m.deleted ? t('profitOps.deleted') : '' }}
+          #{{ m.account_id }} {{ m.account_name }} {{ m.deleted ? t('upstreamEntities.deleted') : '' }}
         </label>
         <AccountUpstreamChannelBinding :account-ids="selectedIds" @saved="reloadMembers" />
         <div class="flex flex-wrap items-center justify-end gap-3 text-sm">
-          <button type="button" class="btn btn-ghost" :disabled="memberPage <= 1 || busy" @click="showMembers(memberChannel, memberPage - 1)">{{ t('profitOps.previous') }}</button>
+          <button type="button" class="btn btn-ghost" :disabled="memberPage <= 1 || busy" @click="showMembers(memberChannel, memberPage - 1)">{{ t('upstreamEntities.previous') }}</button>
           <span class="tabular-nums text-ink-muted">{{ memberPage }}</span>
-          <button type="button" class="btn btn-ghost" :disabled="memberPage * 20 >= membersTotal || busy" @click="showMembers(memberChannel, memberPage + 1)">{{ t('profitOps.next') }}</button>
+          <button type="button" class="btn btn-ghost" :disabled="memberPage * 20 >= membersTotal || busy" @click="showMembers(memberChannel, memberPage + 1)">{{ t('upstreamEntities.next') }}</button>
         </div>
       </section>
     </template>

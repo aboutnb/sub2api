@@ -1,0 +1,1519 @@
+{
+  "date": "2026-12-06",
+  "source": "work/local-main-20261204/unwired-reference-graph.json",
+  "scope": "Reviewed subset of historical snapshot; not a live remaining inventory",
+  "rows": [
+    {
+      "file": "ent/schema/account.go",
+      "name": "Annotations",
+      "snapshotLine": 34,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/account.go",
+      "name": "Edges",
+      "snapshotLine": 208,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/account.go",
+      "name": "Indexes",
+      "snapshotLine": 235,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/account_group.go",
+      "name": "Edges",
+      "snapshotLine": 44,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/account_group.go",
+      "name": "Indexes",
+      "snapshotLine": 57,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/account_group.go",
+      "name": "Annotations",
+      "snapshotLine": 21,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/announcement.go",
+      "name": "Edges",
+      "snapshotLine": 81,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/announcement.go",
+      "name": "Indexes",
+      "snapshotLine": 87,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/announcement.go",
+      "name": "Annotations",
+      "snapshotLine": 24,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/announcement_read.go",
+      "name": "Edges",
+      "snapshotLine": 43,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/announcement_read.go",
+      "name": "Indexes",
+      "snapshotLine": 58,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/announcement_read.go",
+      "name": "Annotations",
+      "snapshotLine": 22,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/api_key.go",
+      "name": "Edges",
+      "snapshotLine": 122,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/api_key.go",
+      "name": "Indexes",
+      "snapshotLine": 137,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/api_key.go",
+      "name": "Annotations",
+      "snapshotLine": 21,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/auth_identity.go",
+      "name": "Edges",
+      "snapshotLine": 78,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/auth_identity.go",
+      "name": "Indexes",
+      "snapshotLine": 91,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/auth_identity.go",
+      "name": "Annotations",
+      "snapshotLine": 39,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/auth_identity_channel.go",
+      "name": "Edges",
+      "snapshotLine": 57,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/auth_identity_channel.go",
+      "name": "Indexes",
+      "snapshotLine": 67,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/auth_identity_channel.go",
+      "name": "Annotations",
+      "snapshotLine": 20,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/batch_image_event.go",
+      "name": "Annotations",
+      "snapshotLine": 19,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/batch_image_event.go",
+      "name": "Indexes",
+      "snapshotLine": 37,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/batch_image_item.go",
+      "name": "Indexes",
+      "snapshotLine": 47,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/batch_image_item.go",
+      "name": "Annotations",
+      "snapshotLine": 19,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/batch_image_job.go",
+      "name": "Indexes",
+      "snapshotLine": 74,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/batch_image_job.go",
+      "name": "Annotations",
+      "snapshotLine": 23,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor.go",
+      "name": "Edges",
+      "snapshotLine": 113,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor.go",
+      "name": "Indexes",
+      "snapshotLine": 128,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor.go",
+      "name": "Annotations",
+      "snapshotLine": 20,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor_daily_rollup.go",
+      "name": "Edges",
+      "snapshotLine": 51,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor_daily_rollup.go",
+      "name": "Indexes",
+      "snapshotLine": 61,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor_daily_rollup.go",
+      "name": "Annotations",
+      "snapshotLine": 23,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor_history.go",
+      "name": "Edges",
+      "snapshotLine": 57,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor_history.go",
+      "name": "Indexes",
+      "snapshotLine": 67,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor_history.go",
+      "name": "Annotations",
+      "snapshotLine": 24,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor_request_template.go",
+      "name": "Edges",
+      "snapshotLine": 73,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor_request_template.go",
+      "name": "Indexes",
+      "snapshotLine": 80,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/channel_monitor_request_template.go",
+      "name": "Annotations",
+      "snapshotLine": 24,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/composite_model_route.go",
+      "name": "Edges",
+      "snapshotLine": 78,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/composite_model_route.go",
+      "name": "Indexes",
+      "snapshotLine": 87,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/composite_model_route.go",
+      "name": "Annotations",
+      "snapshotLine": 23,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/error_passthrough_rule.go",
+      "name": "Indexes",
+      "snapshotLine": 122,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/error_passthrough_rule.go",
+      "name": "Annotations",
+      "snapshotLine": 27,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/group.go",
+      "name": "Edges",
+      "snapshotLine": 320,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/group.go",
+      "name": "Indexes",
+      "snapshotLine": 337,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/group.go",
+      "name": "Annotations",
+      "snapshotLine": 23,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/help_document.go",
+      "name": "Annotations",
+      "snapshotLine": 17,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/idempotency_record.go",
+      "name": "Indexes",
+      "snapshotLine": 44,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/idempotency_record.go",
+      "name": "Annotations",
+      "snapshotLine": 18,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/identity_adoption_decision.go",
+      "name": "Edges",
+      "snapshotLine": 51,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/identity_adoption_decision.go",
+      "name": "Indexes",
+      "snapshotLine": 65,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/identity_adoption_decision.go",
+      "name": "Annotations",
+      "snapshotLine": 22,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/invoice_application.go",
+      "name": "Indexes",
+      "snapshotLine": 62,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/invoice_application.go",
+      "name": "Annotations",
+      "snapshotLine": 20,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery.go",
+      "name": "Annotations",
+      "snapshotLine": 33,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery.go",
+      "name": "Indexes",
+      "snapshotLine": 46,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery.go",
+      "name": "Annotations",
+      "snapshotLine": 50,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery.go",
+      "name": "Indexes",
+      "snapshotLine": 60,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery.go",
+      "name": "Annotations",
+      "snapshotLine": 66,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery.go",
+      "name": "Annotations",
+      "snapshotLine": 16,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery.go",
+      "name": "Indexes",
+      "snapshotLine": 76,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery.go",
+      "name": "Annotations",
+      "snapshotLine": 85,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery.go",
+      "name": "Indexes",
+      "snapshotLine": 95,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery.go",
+      "name": "Annotations",
+      "snapshotLine": 101,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery.go",
+      "name": "Indexes",
+      "snapshotLine": 110,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery_invitation.go",
+      "name": "Indexes",
+      "snapshotLine": 43,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery_invitation.go",
+      "name": "Annotations",
+      "snapshotLine": 15,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery_invitation.go",
+      "name": "Indexes",
+      "snapshotLine": 24,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/lottery_invitation.go",
+      "name": "Annotations",
+      "snapshotLine": 30,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/payment_audit_log.go",
+      "name": "Indexes",
+      "snapshotLine": 50,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/payment_audit_log.go",
+      "name": "Annotations",
+      "snapshotLine": 25,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/payment_order.go",
+      "name": "Edges",
+      "snapshotLine": 180,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/payment_order.go",
+      "name": "Indexes",
+      "snapshotLine": 190,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/payment_order.go",
+      "name": "Annotations",
+      "snapshotLine": 26,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/payment_provider_instance.go",
+      "name": "Indexes",
+      "snapshotLine": 73,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/payment_provider_instance.go",
+      "name": "Annotations",
+      "snapshotLine": 25,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/pending_auth_session.go",
+      "name": "Edges",
+      "snapshotLine": 115,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/pending_auth_session.go",
+      "name": "Indexes",
+      "snapshotLine": 127,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/pending_auth_session.go",
+      "name": "Annotations",
+      "snapshotLine": 35,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/promo_code.go",
+      "name": "Edges",
+      "snapshotLine": 75,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/promo_code.go",
+      "name": "Indexes",
+      "snapshotLine": 81,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/promo_code.go",
+      "name": "Annotations",
+      "snapshotLine": 27,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/promo_code_usage.go",
+      "name": "Edges",
+      "snapshotLine": 44,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/promo_code_usage.go",
+      "name": "Indexes",
+      "snapshotLine": 59,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/promo_code_usage.go",
+      "name": "Annotations",
+      "snapshotLine": 22,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/proxy.go",
+      "name": "Edges",
+      "snapshotLine": 71,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/proxy.go",
+      "name": "Indexes",
+      "snapshotLine": 86,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/proxy.go",
+      "name": "Annotations",
+      "snapshotLine": 19,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/redeem_code.go",
+      "name": "Edges",
+      "snapshotLine": 78,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/redeem_code.go",
+      "name": "Indexes",
+      "snapshotLine": 91,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/redeem_code.go",
+      "name": "Annotations",
+      "snapshotLine": 30,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/security_secret.go",
+      "name": "Annotations",
+      "snapshotLine": 18,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/setting.go",
+      "name": "Indexes",
+      "snapshotLine": 51,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/setting.go",
+      "name": "Annotations",
+      "snapshotLine": 26,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/subscription_plan.go",
+      "name": "Indexes",
+      "snapshotLine": 75,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/subscription_plan.go",
+      "name": "Annotations",
+      "snapshotLine": 25,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/support_ticket.go",
+      "name": "Edges",
+      "snapshotLine": 56,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/support_ticket.go",
+      "name": "Indexes",
+      "snapshotLine": 60,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/support_ticket.go",
+      "name": "Annotations",
+      "snapshotLine": 20,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/support_ticket_message.go",
+      "name": "Edges",
+      "snapshotLine": 42,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/support_ticket_message.go",
+      "name": "Indexes",
+      "snapshotLine": 46,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/support_ticket_message.go",
+      "name": "Annotations",
+      "snapshotLine": 20,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/tls_fingerprint_profile.go",
+      "name": "Annotations",
+      "snapshotLine": 24,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/usage_cleanup_task.go",
+      "name": "Indexes",
+      "snapshotLine": 60,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/usage_cleanup_task.go",
+      "name": "Annotations",
+      "snapshotLine": 21,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/usage_log.go",
+      "name": "Annotations",
+      "snapshotLine": 25,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/usage_log.go",
+      "name": "Edges",
+      "snapshotLine": 197,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/usage_log.go",
+      "name": "Indexes",
+      "snapshotLine": 226,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user.go",
+      "name": "Edges",
+      "snapshotLine": 128,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user.go",
+      "name": "Annotations",
+      "snapshotLine": 23,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user.go",
+      "name": "Indexes",
+      "snapshotLine": 148,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_allowed_group.go",
+      "name": "Indexes",
+      "snapshotLine": 53,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_allowed_group.go",
+      "name": "Annotations",
+      "snapshotLine": 21,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_allowed_group.go",
+      "name": "Edges",
+      "snapshotLine": 40,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_attribute_definition.go",
+      "name": "Edges",
+      "snapshotLine": 94,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_attribute_definition.go",
+      "name": "Indexes",
+      "snapshotLine": 101,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_attribute_definition.go",
+      "name": "Annotations",
+      "snapshotLine": 27,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_attribute_value.go",
+      "name": "Edges",
+      "snapshotLine": 50,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_attribute_value.go",
+      "name": "Indexes",
+      "snapshotLine": 68,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_attribute_value.go",
+      "name": "Annotations",
+      "snapshotLine": 22,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_platform_quota.go",
+      "name": "Edges",
+      "snapshotLine": 94,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_platform_quota.go",
+      "name": "Indexes",
+      "snapshotLine": 104,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_platform_quota.go",
+      "name": "Annotations",
+      "snapshotLine": 22,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_subscription.go",
+      "name": "Edges",
+      "snapshotLine": 85,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_subscription.go",
+      "name": "Indexes",
+      "snapshotLine": 105,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "ent/schema/user_subscription.go",
+      "name": "Annotations",
+      "snapshotLine": 23,
+      "decision": "retain_codegen",
+      "reason": "ent/generate.go invokes Ent on ./schema"
+    },
+    {
+      "file": "internal/handler/admin/account_session_export.go",
+      "name": "GetOpenAISessionExportTask",
+      "snapshotLine": 44,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/handler/admin/account_session_export.go",
+      "name": "DownloadOpenAISessionExport",
+      "snapshotLine": 61,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/handler/admin/account_session_export.go",
+      "name": "parseSessionExportIDs",
+      "snapshotLine": 80,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/handler/admin/account_session_export.go",
+      "name": "ExportOpenAISession",
+      "snapshotLine": 14,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/handler/admin/openai_oauth_reauth_handler.go",
+      "name": "ClaimSessionExport",
+      "snapshotLine": 174,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/handler/admin/openai_oauth_reauth_handler.go",
+      "name": "SessionExportProgress",
+      "snapshotLine": 191,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/handler/admin/openai_oauth_reauth_handler.go",
+      "name": "SessionExportResult",
+      "snapshotLine": 212,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/handler/admin/openai_oauth_reauth_handler.go",
+      "name": "SessionExportFail",
+      "snapshotLine": 234,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/repository/channel_monitor_v3_probe_repo.go",
+      "name": "UpdateIdleProbe",
+      "snapshotLine": 15,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/repository/channel_monitor_v3_probe_repo.go",
+      "name": "ProbeStats",
+      "snapshotLine": 132,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/repository/channel_monitor_v3_repo.go",
+      "name": "NewChannelMonitorV3Repository",
+      "snapshotLine": 17,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/repository/channel_monitor_v3_repo.go",
+      "name": "CreateCategory",
+      "snapshotLine": 107,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/repository/channel_monitor_v3_repo.go",
+      "name": "UpdateCategory",
+      "snapshotLine": 118,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/repository/channel_monitor_v3_repo.go",
+      "name": "DeleteCategory",
+      "snapshotLine": 131,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/repository/channel_monitor_v3_repo.go",
+      "name": "CreateComponent",
+      "snapshotLine": 186,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/repository/channel_monitor_v3_repo.go",
+      "name": "UpdateComponent",
+      "snapshotLine": 202,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/repository/channel_monitor_v3_repo.go",
+      "name": "DeleteComponent",
+      "snapshotLine": 219,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/repository/channel_monitor_v3_repo.go",
+      "name": "Reorder",
+      "snapshotLine": 228,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/repository/openai_session_export_repo.go",
+      "name": "GetSessionExportTask",
+      "snapshotLine": 45,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/repository/openai_session_export_repo.go",
+      "name": "ExpireActiveSessionExportTasks",
+      "snapshotLine": 61,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/repository/openai_session_export_repo.go",
+      "name": "NewOpenAISessionExportRepository",
+      "snapshotLine": 16,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/repository/openai_session_export_repo.go",
+      "name": "ClaimSessionExportTask",
+      "snapshotLine": 70,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/repository/openai_session_export_repo.go",
+      "name": "UpdateSessionExportStage",
+      "snapshotLine": 98,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/repository/openai_session_export_repo.go",
+      "name": "CreateSessionExportTask",
+      "snapshotLine": 20,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/repository/openai_session_export_repo.go",
+      "name": "FinishSessionExportTask",
+      "snapshotLine": 116,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/repository/server_timing_sql.go",
+      "name": "IsValid",
+      "snapshotLine": 137,
+      "decision": "retain_driver_interface",
+      "reason": "repository/ent.go installs SQL connector; database/sql invokes optional interfaces"
+    },
+    {
+      "file": "internal/repository/server_timing_sql.go",
+      "name": "CheckNamedValue",
+      "snapshotLine": 144,
+      "decision": "retain_driver_interface",
+      "reason": "repository/ent.go installs SQL connector; database/sql invokes optional interfaces"
+    },
+    {
+      "file": "internal/repository/server_timing_sql.go",
+      "name": "CheckNamedValue",
+      "snapshotLine": 200,
+      "decision": "retain_driver_interface",
+      "reason": "repository/ent.go installs SQL connector; database/sql invokes optional interfaces"
+    },
+    {
+      "file": "internal/repository/server_timing_sql.go",
+      "name": "Driver",
+      "snapshotLine": 32,
+      "decision": "retain_driver_interface",
+      "reason": "repository/ent.go installs SQL connector; database/sql invokes optional interfaces"
+    },
+    {
+      "file": "internal/repository/server_timing_sql.go",
+      "name": "HasNextResultSet",
+      "snapshotLine": 241,
+      "decision": "retain_driver_interface",
+      "reason": "repository/ent.go installs SQL connector; database/sql invokes optional interfaces"
+    },
+    {
+      "file": "internal/repository/server_timing_sql.go",
+      "name": "NextResultSet",
+      "snapshotLine": 248,
+      "decision": "retain_driver_interface",
+      "reason": "repository/ent.go installs SQL connector; database/sql invokes optional interfaces"
+    },
+    {
+      "file": "internal/repository/server_timing_sql.go",
+      "name": "ColumnTypeScanType",
+      "snapshotLine": 259,
+      "decision": "retain_driver_interface",
+      "reason": "repository/ent.go installs SQL connector; database/sql invokes optional interfaces"
+    },
+    {
+      "file": "internal/repository/server_timing_sql.go",
+      "name": "ColumnTypeDatabaseTypeName",
+      "snapshotLine": 266,
+      "decision": "retain_driver_interface",
+      "reason": "repository/ent.go installs SQL connector; database/sql invokes optional interfaces"
+    },
+    {
+      "file": "internal/repository/server_timing_sql.go",
+      "name": "ColumnTypeLength",
+      "snapshotLine": 273,
+      "decision": "retain_driver_interface",
+      "reason": "repository/ent.go installs SQL connector; database/sql invokes optional interfaces"
+    },
+    {
+      "file": "internal/repository/server_timing_sql.go",
+      "name": "ColumnTypeNullable",
+      "snapshotLine": 280,
+      "decision": "retain_driver_interface",
+      "reason": "repository/ent.go installs SQL connector; database/sql invokes optional interfaces"
+    },
+    {
+      "file": "internal/repository/server_timing_sql.go",
+      "name": "ColumnTypePrecisionScale",
+      "snapshotLine": 287,
+      "decision": "retain_driver_interface",
+      "reason": "repository/ent.go installs SQL connector; database/sql invokes optional interfaces"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "NewChannelMonitorV3Service",
+      "snapshotLine": 358,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "Settings",
+      "snapshotLine": 362,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "CreateCategory",
+      "snapshotLine": 453,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "UpdateCategory",
+      "snapshotLine": 467,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "DeleteCategory",
+      "snapshotLine": 483,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "normalizeChannelMonitorV3Category",
+      "snapshotLine": 494,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "CreateComponent",
+      "snapshotLine": 506,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "UpdateComponent",
+      "snapshotLine": 520,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "DeleteComponent",
+      "snapshotLine": 534,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "Reorder",
+      "snapshotLine": 545,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "validateComponent",
+      "snapshotLine": 552,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "normalizeChannelMonitorV3Component",
+      "snapshotLine": 573,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "Incidents",
+      "snapshotLine": 984,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3.go",
+      "name": "channelMonitorV3Runs",
+      "snapshotLine": 1032,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3_probe.go",
+      "name": "UpdateIdleProbe",
+      "snapshotLine": 122,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3_probe.go",
+      "name": "normalizeChannelMonitorV3IdleProbe",
+      "snapshotLine": 146,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3_probe.go",
+      "name": "NewChannelMonitorV3Prober",
+      "snapshotLine": 213,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/channel_monitor_v3_probe.go",
+      "name": "Stop",
+      "snapshotLine": 226,
+      "decision": "removed_unwired",
+      "reason": "No service/repository/prober construction; live frontend and QQ use V2"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "UpdateSessionExportStage",
+      "snapshotLine": 276,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "SubmitSessionExport",
+      "snapshotLine": 283,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "compactSessionExportPayload",
+      "snapshotLine": 339,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "FailSessionExport",
+      "snapshotLine": 349,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "failSessionExport",
+      "snapshotLine": 354,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "normalizeSessionExportErrorCode",
+      "snapshotLine": 359,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "safeSessionExportTask",
+      "snapshotLine": 368,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "validSessionExportStage",
+      "snapshotLine": 375,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "put",
+      "snapshotLine": 94,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "consume",
+      "snapshotLine": 101,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "gcLocked",
+      "snapshotLine": 113,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "SetSessionExportRepository",
+      "snapshotLine": 124,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "CreateSessionExportTask",
+      "snapshotLine": 136,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "GetSessionExportTask",
+      "snapshotLine": 175,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "DownloadSessionExport",
+      "snapshotLine": 192,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/service/openai_session_export.go",
+      "name": "ClaimSessionExportTask",
+      "snapshotLine": 210,
+      "decision": "removed_unwired",
+      "reason": "No registered route, repository setter call or frontend consumer"
+    },
+    {
+      "file": "internal/pkg/apicompat/responses_stream_event_wire.go",
+      "name": "MarshalJSON",
+      "snapshotLine": 24,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/responses_stream_event_wire.go",
+      "name": "wireBase",
+      "snapshotLine": 114,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/responses_stream_event_wire.go",
+      "name": "putItemID",
+      "snapshotLine": 122,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/responses_stream_event_wire.go",
+      "name": "outputTextPartWire",
+      "snapshotLine": 130,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/responses_stream_event_wire.go",
+      "name": "summaryTextPartWire",
+      "snapshotLine": 144,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/responses_stream_event_wire.go",
+      "name": "responsesItemWire",
+      "snapshotLine": 159,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/responses_stream_event_wire.go",
+      "name": "messageContentWire",
+      "snapshotLine": 210,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/responses_stream_event_wire.go",
+      "name": "reasoningSummaryWire",
+      "snapshotLine": 230,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/types.go",
+      "name": "MarshalJSON",
+      "snapshotLine": 271,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/types.go",
+      "name": "UnmarshalJSON",
+      "snapshotLine": 401,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/types.go",
+      "name": "UnmarshalJSON",
+      "snapshotLine": 472,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/types.go",
+      "name": "MarshalJSON",
+      "snapshotLine": 563,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/types.go",
+      "name": "UnmarshalJSON",
+      "snapshotLine": 574,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/types.go",
+      "name": "UnmarshalJSON",
+      "snapshotLine": 653,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/types.go",
+      "name": "MarshalJSON",
+      "snapshotLine": 88,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/types.go",
+      "name": "UnmarshalJSON",
+      "snapshotLine": 946,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/types.go",
+      "name": "MarshalJSON",
+      "snapshotLine": 965,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/types.go",
+      "name": "UnmarshalJSON",
+      "snapshotLine": 176,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    },
+    {
+      "file": "internal/pkg/apicompat/types.go",
+      "name": "MarshalJSON",
+      "snapshotLine": 191,
+      "decision": "retain_json_protocol",
+      "reason": "encoding/json marshaler/unmarshaler and their dependencies; used by gateway response conversion; apicompat tests pass"
+    }
+  ]
+}

@@ -81,17 +81,6 @@ describe('PricingEntryCard time pricing visibility', () => {
 })
 
 describe('PricingEntryCard request multipliers', () => {
-  it('clears reasoning multipliers through a shared action without changing other prices', async () => {
-    const entry = { ...createEntry(), reasoning_effort_multipliers: { high: 2 } }
-    const wrapper = shallowMount(PricingEntryCard, { props: { entry } })
-    const clear = wrapper.get('[data-testid="reasoning-effort-multipliers"] button')
-    expect(clear.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'text-danger']))
-    await clear.trigger('click')
-    expect(wrapper.emitted('update')).toEqual([[{ ...entry, reasoning_effort_multipliers: null }]])
-    expect(entry.reasoning_effort_multipliers).toEqual({ high: 2 })
-    wrapper.unmount()
-  })
-
   it('shows Fast and Flex controls only when explicitly enabled', () => {
     const hidden = shallowMount(PricingEntryCard, { props: { entry: createEntry() } })
     expect(hidden.text()).not.toContain('admin.channels.form.fastMultiplier')

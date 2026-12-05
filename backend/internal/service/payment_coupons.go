@@ -43,7 +43,7 @@ func (s *PaymentService) ListCouponTemplates(ctx context.Context) ([]coupon.Temp
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := make([]coupon.Template, 0)
 	for rows.Next() {
 		var item coupon.Template
@@ -162,7 +162,7 @@ func (s *PaymentService) ListCoupons(ctx context.Context, userID int64) ([]coupo
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := make([]coupon.Item, 0)
 	for rows.Next() {
 		var item coupon.Item
@@ -334,7 +334,9 @@ func consumeOrderCoupon(ctx context.Context, db coupon.DB, order *dbent.PaymentO
 	if err != nil {
 		return err
 	}
-	if item.Status != "available" && !((item.Status == "reserved" || item.Status == "used") && item.OrderID != nil && *item.OrderID == order.ID) {
+	reservationMatches := item.OrderID != nil && *item.OrderID == order.ID
+	reservationStatus := item.Status == "reserved" || item.Status == "used"
+	if item.Status != "available" && (!reservationStatus || !reservationMatches) {
 		if _, err = db.ExecContext(ctx, `UPDATE recharge_coupon_orders SET status='conflict' WHERE order_id=$1`, order.ID); err != nil {
 			return err
 		}

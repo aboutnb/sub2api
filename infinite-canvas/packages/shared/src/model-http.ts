@@ -75,7 +75,7 @@ export const localModelRequestSchema = z.object({
     videos: z.array(sourceSchema).optional(),
     audios: z.array(sourceSchema).optional(),
     messages: z.array(z.object({ role: z.enum(["system", "user", "assistant"]), content: z.union([z.string(), z.array(z.union([z.object({ type: z.literal("text"), text: z.string() }), z.object({ type: z.literal("image_url"), image_url: sourceSchema })]))]) })).optional(),
-    options: z.record(z.unknown()).optional(),
+    options: z.record(z.string(), z.unknown()).optional(),
 }).strict();
 export type LocalModelRequest = z.infer<typeof localModelRequestSchema>;
 export type ModelSource = z.infer<typeof sourceSchema>;

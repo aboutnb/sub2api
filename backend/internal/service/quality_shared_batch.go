@@ -92,15 +92,6 @@ func (s *ScheduledTestRunnerService) sharedQualityBatchRepo() QualitySharedBatch
 	return repo
 }
 
-func (s *ScheduledTestRunnerService) finalizeQualityBatches(ctx context.Context) {
-	if repo := s.sharedQualityBatchRepo(); repo != nil {
-		if err := repo.FinalizeQualityBatches(ctx); err != nil {
-			// Do not include stored answers, rule text or database errors in logs.
-			logQualityBatchFailure()
-		}
-	}
-}
-
 func sharedQualitySamples(cfg *PelicanTestConfig, batch *QualitySharedBatch) ([]*PelicanTestConfig, error) {
 	if batch == nil || cfg.Quality == nil || cfg.ParallelCount < 1 || cfg.ParallelCount > len(batch.Questions) {
 		return nil, fmt.Errorf("quality shared batch unavailable")

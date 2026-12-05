@@ -56,7 +56,7 @@ func TestVerifyQQCommunitySignatureFreshnessAndBodyIntegrity(t *testing.T) {
 func TestQQCommunityReceiveRejectsInvalidSignatureBeforeWritingEvent(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	svc := NewQQCommunityIngress(db, qqIngressTestEncryptor{})
 	now := time.Unix(1_800_000_000, 0)
 	body := []byte(`{"id":"event-1","op":0,"t":"GROUP_MEMBER_ADD","d":{"group_openid":"group-1","member_openid":"member-1","nickname":"member","timestamp":1800000000}}`)
@@ -70,7 +70,7 @@ func TestQQCommunityReceiveRejectsInvalidSignatureBeforeWritingEvent(t *testing.
 func TestQQCommunityAppConfigEncryptsSecretAndChallengeSignsOnlyBoundedToken(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	svc := NewQQCommunityIngress(db, qqIngressTestEncryptor{})
 	mock.ExpectExec(`INSERT INTO qq_community_apps`).
 		WithArgs("app-1", "cipher:test-secret", true, sqlmock.AnyArg()).
@@ -90,7 +90,9 @@ func TestQQCommunityAppConfigEncryptsSecretAndChallengeSignsOnlyBoundedToken(t *
 		keySeed = append(keySeed, []byte("test-secret")...)
 	}
 	privateKey := ed25519.NewKeyFromSeed(keySeed[:ed25519.SeedSize])
-	require.True(t, ed25519.Verify(privateKey.Public().(ed25519.PublicKey), []byte("1800000000token_123"), mustDecodeHex(t, result["signature"])))
+	publicKey, ok := privateKey.Public().(ed25519.PublicKey)
+	require.True(t, ok)
+	require.True(t, ed25519.Verify(publicKey, []byte("1800000000token_123"), mustDecodeHex(t, result["signature"])))
 	require.Error(t, svc.SaveAppConfig(context.Background(), QQCommunityAppConfig{AppID: "app-1", AppSecret: "secret", AllowedGroupIDs: []string{""}}))
 	require.NoError(t, mock.ExpectationsWereMet())
 }
@@ -107,7 +109,7 @@ func TestQQCommunityAppConfigKeepsSecretOnlyForExistingApp(t *testing.T) {
 		t.Run(fmt.Sprint(rows), func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			svc := NewQQCommunityIngress(db, qqIngressTestEncryptor{})
 			mock.ExpectExec(`UPDATE qq_community_apps SET enabled=\$2, allowed_group_ids=\$3, updated_at=NOW\(\)\s+WHERE app_id=\$1 AND encrypted_app_secret<>''`).
 				WithArgs("app-1", true, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, rows))
@@ -125,7 +127,7 @@ func TestQQCommunityAppConfigKeepsSecretOnlyForExistingApp(t *testing.T) {
 func TestQQCommunityReceivePersistsVerifiedMembershipOnce(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	svc := NewQQCommunityIngress(db, qqIngressTestEncryptor{})
 	now := time.Unix(1_800_000_000, 0)
 	body := []byte(`{"id":"event-1","op":0,"t":"GROUP_MEMBER_ADD","d":{"group_openid":"group-1","member_openid":"member-1","nickname":"member","timestamp":1800000000}}`)
@@ -173,7 +175,7 @@ func TestQQCommunityMembershipEventRequiresAllowedGroupAndFreshTimestamp(t *test
 func TestQQCommunityGroupCheckinSettingsRequirePositiveAmountWhenEnabled(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	svc := NewQQCommunityIngress(db, qqIngressTestEncryptor{})
 
 	err = svc.SaveGroupSettings(context.Background(), QQCommunityGroupSettings{
@@ -207,7 +209,7 @@ func TestQQCommunityGroupRewardSettingsRejectInvalidAmounts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			svc := NewQQCommunityIngress(db, qqIngressTestEncryptor{})
 			tt.settings.AppID = "app-1"
 			tt.settings.GroupID = "group-1"
@@ -220,7 +222,7 @@ func TestQQCommunityGroupRewardSettingsRejectInvalidAmounts(t *testing.T) {
 func TestQQCommunityBindingConfirmationRechecksExpiryAfterLock(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	svc := NewQQCommunityIngress(db, qqIngressTestEncryptor{})
 	mock.ExpectBegin()
 	mock.ExpectQuery(`SELECT r.app_id,r.requested_member_id,r.requested_group_id,r.requested_nickname`).
@@ -235,7 +237,7 @@ func TestQQCommunityBindingConfirmationRechecksExpiryAfterLock(t *testing.T) {
 func TestQQCommunityCheckinCreditsBoundAccountAtomically(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	svc := NewQQCommunityIngress(db, qqIngressTestEncryptor{})
 	balanceCache := &qqIngressBalanceCacheStub{}
 	svc.SetBalanceCacheInvalidator(balanceCache)

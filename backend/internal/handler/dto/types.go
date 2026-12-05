@@ -89,9 +89,10 @@ type APIKey struct {
 	Reset1dAt     *time.Time `json:"reset_1d_at,omitempty"`
 	Reset7dAt     *time.Time `json:"reset_7d_at,omitempty"`
 
-	User    *User                     `json:"user,omitempty"`
-	Group   *Group                    `json:"group,omitempty"`
-	Routing *service.SmartRouteConfig `json:"routing,omitempty"`
+	User     *User                     `json:"user,omitempty"`
+	Group    *Group                    `json:"group,omitempty"`
+	Routing  *service.SmartRouteConfig `json:"routing,omitempty"`
+	GroupIDs []int64                   `json:"group_ids,omitempty"`
 }
 
 type Group struct {

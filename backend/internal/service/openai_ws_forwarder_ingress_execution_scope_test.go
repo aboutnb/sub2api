@@ -89,6 +89,7 @@ func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_StateBoundToExec
 	account := &Account{
 		ID:          454,
 		Name:        "openai-ingress-exec-scope",
+		GroupIDs:    []int64{groupID},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeAPIKey,
 		Status:      StatusActive,
@@ -255,6 +256,7 @@ func runOpenAIWSCodexThreadPair(t *testing.T, threadA, threadB string) (serverEr
 	account := &Account{
 		ID:          455,
 		Name:        "openai-ingress-thread-pair",
+		GroupIDs:    []int64{groupID},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeOAuth,
 		Status:      StatusActive,

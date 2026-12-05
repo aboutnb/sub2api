@@ -136,6 +136,14 @@ vi.mock("@/stores/adminSettings", () => ({
   }),
 }));
 
+vi.mock("@/stores/app", async () => vi.importMock("@/stores"));
+
+vi.mock("@/api/client", () => ({
+  default: {
+    get: vi.fn().mockResolvedValue({ data: { enabled: false } }),
+  },
+}));
+
 vi.mock("@/composables/useClipboard", () => ({
   useClipboard: () => ({
     copyToClipboard: vi.fn(),

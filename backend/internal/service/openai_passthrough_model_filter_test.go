@@ -129,6 +129,46 @@ func TestOpenAIPassthroughModelFilterMixedPoolSelection(t *testing.T) {
 	}
 }
 
+func TestOAuthInitialSelectionMixedPool(t *testing.T) {
+	groupID := int64(17)
+	for _, loadBatch := range []bool{false, true} {
+		for _, tc := range []struct {
+			name     string
+			selected any
+			wantID   int64
+		}{
+			{"legacy", nil, 1},
+			{"empty", []string{}, 2},
+			{"other model", []any{"gpt-6-astra"}, 2},
+			{"selected", []any{"gpt-6.1-sol"}, 1},
+		} {
+			t.Run(tc.name+map[bool]string{false: "/legacy", true: "/load-batch"}[loadBatch], func(t *testing.T) {
+				accounts := passthroughModelFilterAccounts(true, 2)
+				accounts[0].Type = AccountTypeOAuth
+				accounts[0].Credentials[OAuthInitialModelSelectionKey] = tc.selected
+				cfg := &config.Config{}
+				cfg.Gateway.Scheduling.LoadBatchEnabled = loadBatch
+				svc := &OpenAIGatewayService{accountRepo: schedulerTestOpenAIAccountRepo{accounts: accounts}, cfg: cfg}
+				if loadBatch {
+					svc.concurrencyService = NewConcurrencyService(stubConcurrencyCache{})
+					result, err := svc.SelectAccountWithLoadAwareness(context.Background(), &groupID, "", "gpt-6.1-sol", nil)
+					require.NoError(t, err)
+					require.NotNil(t, result)
+					if result.ReleaseFunc != nil {
+						defer result.ReleaseFunc()
+					}
+					require.Equal(t, tc.wantID, result.Account.ID)
+				} else {
+					account, err := svc.SelectAccountForModelWithExclusions(context.Background(), &groupID, "", "gpt-6.1-sol", nil)
+					require.NoError(t, err)
+					require.NotNil(t, account)
+					require.Equal(t, tc.wantID, account.ID)
+				}
+			})
+		}
+	}
+}
+
 func TestOpenAIPassthroughModelFilterPreservesForwardBody(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	accounts := passthroughModelFilterAccounts(true, 2)

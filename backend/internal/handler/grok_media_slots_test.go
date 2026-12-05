@@ -208,8 +208,13 @@ func newGrokMediaSlotHandler(t *testing.T, oauth, mismatch bool, platforms ...st
 			GroupIDs: []int64{24}, Credentials: map[string]any{"api_key": "test-key", "access_token": "test-token"}}
 		if len(platforms) > 0 {
 			accounts[i].Platform = platforms[0]
-			accounts[i].Credentials["base_url"] = "https://ark.cn-beijing.volces.com/api/v3"
-			accounts[i].Credentials["openai_capabilities"] = []string{"seedance"}
+			switch platforms[0] {
+			case service.PlatformOpenAI:
+				accounts[i].Credentials["base_url"] = "https://ark.cn-beijing.volces.com/api/v3"
+				accounts[i].Credentials["openai_capabilities"] = []string{"seedance"}
+			case service.PlatformMiniMax:
+				accounts[i].Credentials["base_url"] = "https://api.minimax.io"
+			}
 		}
 		if oauth {
 			accounts[i].Type = service.AccountTypeOAuth
@@ -263,6 +268,15 @@ func grokMediaSlotContext(ctx context.Context, generation bool) (*gin.Context, *
 		Group: &service.Group{ID: groupID, Platform: service.PlatformGrok, AllowImageGeneration: true}, User: &service.User{ID: 10}})
 	c.Set(string(middleware2.ContextKeyUser), middleware2.AuthSubject{UserID: 10, Concurrency: 5})
 	return c, w
+}
+
+// NewPublicVideoHandlerForTest exposes the media fixture to external tests that import the production router.
+func NewPublicVideoHandlerForTest(t *testing.T, platform string, forward func(*http.Request, int64) (*http.Response, error)) *OpenAIGatewayHandler {
+	t.Helper()
+	h, slots, _, upstream := newGrokMediaSlotHandler(t, false, false, platform)
+	upstream.call = forward
+	t.Cleanup(func() { slots.assertReleased(t) })
+	return h
 }
 
 func TestGrokMediaLookupSlotLifecycle(t *testing.T) {
@@ -454,8 +468,8 @@ func TestMiniMaxH3CreatePersistsQuoteAndOwner(t *testing.T) {
 	c.Request.Body = io.NopCloser(strings.NewReader(`{"model":"MiniMax-H3","prompt":"test","seconds":"6"}`))
 	upstream.call = func(req *http.Request, _ int64) (*http.Response, error) {
 		require.Equal(t, http.MethodPost, req.Method)
-		require.True(t, strings.HasSuffix(req.URL.Path, "/v1/videos"))
-		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"id":"task","status":"pending"}`))}, nil
+		require.Equal(t, "/v2/video_generation", req.URL.Path)
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"task_id":"task"}`))}, nil
 	}
 	h.MiniMaxH3Videos(c)
 	require.Equal(t, 200, w.Code, w.Body.String())

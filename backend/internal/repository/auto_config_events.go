@@ -59,10 +59,7 @@ func (r *accountRepository) RecordAutoConfigInitial(ctx context.Context, account
 	})
 }
 
-// Persist the save and its snapshot in the same transaction; failed saves have no history.
-func (r *settingRepository) saveAutoConfigWithEvent(ctx context.Context, value string) error {
-	return r.saveOAuthAutoConfig(ctx, value, nil)
-}
+// Persist the revision-checked save and its snapshot in the same transaction.
 func (r *settingRepository) CompareAndSetOAuthAutoConfig(ctx context.Context, value, expected string) error {
 	return r.saveOAuthAutoConfig(ctx, value, &expected)
 }

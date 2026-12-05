@@ -37,7 +37,7 @@ func TestGrowthTokenAndSpendingThresholds(t *testing.T) {
 		eligible, text := p.task(GrowthTask{Kind: kind, Target: target})
 		require.False(t, eligible)
 		if kind == "usage_amount" {
-			require.Equal(t, "USD 9.99/10.00", text)
+			require.Equal(t, "$ 9.99/10.00", text)
 		}
 	}
 	for _, tc := range []struct {

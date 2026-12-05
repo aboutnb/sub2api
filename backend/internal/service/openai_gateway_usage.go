@@ -181,6 +181,15 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if result == nil {
 		return errors.New("openai usage result is nil")
 	}
+	if result.RegionalMetered {
+		return nil
+	}
+	if s.regionalMetering != nil {
+		return errors.New("legacy billing disabled for metered request")
+	}
+	if result.UsageUnavailable {
+		return errors.New("upstream usage unavailable; token usage was not recorded and request was not billed")
+	}
 	if s.rateLimitService != nil && input.Account != nil && input.Account.Platform == PlatformOpenAI {
 		s.rateLimitService.ResetOpenAI403Counter(ctx, input.Account.ID)
 	}
@@ -200,7 +209,15 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 
 	// OpenAI input_tokens 是总输入，包含缓存读取和缓存写入明细。
 	// 将三类 token 拆成互斥桶，避免缓存写入同时按普通输入和 cache_write 重复计费。
-	tokens := result.Usage.billingUsageTokens()
+	billableUsage := result.Usage
+	if excelBPSCacheCreationBilledAsInput(account, result) {
+		billableUsage.CacheCreationInputTokens = 0
+		billableUsage.CacheCreation5mTokens = 0
+		billableUsage.CacheCreation1hTokens = 0
+		billableUsage.CacheCreation30mInputTokens = 0
+		billableUsage.CacheCreation12hInputTokens = 0
+	}
+	tokens := billableUsage.billingUsageTokens()
 	actualInputTokens := tokens.InputTokens
 
 	// Get rate multiplier
@@ -407,11 +424,11 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		UpstreamEndpoint:         optionalTrimmedStringPtr(input.UpstreamEndpoint),
 		InputTokens:              actualInputTokens,
 		OutputTokens:             result.Usage.OutputTokens,
-		CacheCreationTokens:      result.Usage.CacheCreationInputTokens,
-		CacheCreation5mTokens:    result.Usage.CacheCreation5mTokens,
-		CacheCreation1hTokens:    result.Usage.CacheCreation1hTokens,
-		CacheCreation30mTokens:   result.Usage.CacheCreation30mInputTokens,
-		CacheCreation12hTokens:   result.Usage.CacheCreation12hInputTokens,
+		CacheCreationTokens:      billableUsage.CacheCreationInputTokens,
+		CacheCreation5mTokens:    billableUsage.CacheCreation5mTokens,
+		CacheCreation1hTokens:    billableUsage.CacheCreation1hTokens,
+		CacheCreation30mTokens:   billableUsage.CacheCreation30mInputTokens,
+		CacheCreation12hTokens:   billableUsage.CacheCreation12hInputTokens,
 		CacheReadTokens:          result.Usage.CacheReadInputTokens,
 		ImageInputTokens:         result.Usage.ImageInputTokens,
 		ImageOutputTokens:        result.Usage.ImageOutputTokens,
@@ -426,7 +443,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	isVideoUsage := isGrokVideoUsageResult(result, billingModels)
 	if isVideoUsage {
 		usageLog.VideoCount = result.VideoCount
-		usageLog.VideoResolution = optionalTrimmedStringPtr(NormalizeVideoBillingResolutionOrDefault(result.VideoResolution))
+		usageLog.VideoResolution = optionalTrimmedStringPtr(VideoUsageResolution(result.VideoResolution, result.MiniMaxH3BaseCost))
 		videoDurationSeconds := NormalizeVideoBillingDurationSecondsOrDefault(result.VideoDurationSeconds)
 		usageLog.VideoDurationSeconds = &videoDurationSeconds
 	}
@@ -532,6 +549,9 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
 	}, s.billingDeps(), s.usageBillingRepo)
 
+	if s.DurableUsageBillingEnabled() {
+		return billingErr
+	}
 	if billingErr != nil {
 		usageLog.ActualCost = 0
 		writeUsageLogBestEffort(ctx, s.usageLogRepo, usageLog, "service.openai_gateway")
@@ -602,7 +622,7 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 	pricingAt time.Time,
 ) (*CostBreakdown, error) {
 	billingModel := firstUsageBillingModel(billingModels)
-	if result != nil && result.FixedToolBilling && IsDeepSeekToolLabel(result.Model) {
+	if result != nil && result.FixedToolBilling && IsDeepSeekStandaloneModel(result.Model) {
 		units := float64(result.WebSearchCalls)
 		if result.OCRPages > 0 {
 			units = float64(result.OCRPages)
@@ -617,7 +637,7 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 				group = nil
 			}
 		}
-		return CalculateDeepSeekToolCost(ctx, s.resolver, group, result.Model, units, webSearchMultiplier), nil
+		return CalculateDeepSeekToolCost(ctx, s.resolver, group, result.Model, units, webSearchMultiplier, pricingAt), nil
 	}
 	if result != nil && result.WebSearchCalls > 0 {
 		// Codex alpha/search 网页搜索按次计费：上游不返回 usage/token 字段，单价只取
@@ -1077,7 +1097,7 @@ func ParseCodexRateLimitHeaders(headers http.Header) *OpenAICodexUsageSnapshot {
 		return nil
 	}
 
-	snapshot.UpdatedAt = time.Now().Format(time.RFC3339)
+	snapshot.UpdatedAt = time.Now().Format(time.RFC3339Nano)
 	return snapshot
 }
 
@@ -1137,7 +1157,7 @@ func buildCodexUsageExtraUpdates(snapshot *OpenAICodexUsageSnapshot, fallbackNow
 	if snapshot.PrimaryOverSecondaryPercent != nil {
 		updates["codex_primary_over_secondary_percent"] = *snapshot.PrimaryOverSecondaryPercent
 	}
-	updates["codex_usage_updated_at"] = baseTime.Format(time.RFC3339)
+	updates["codex_usage_updated_at"] = baseTime.Format(time.RFC3339Nano)
 
 	// 归一化到 5h/7d 规范字段
 	if normalized := snapshot.Normalize(); normalized != nil {
@@ -1195,7 +1215,9 @@ func (s *OpenAIGatewayService) updateCodexUsageSnapshot(ctx context.Context, acc
 	go func() {
 		updateCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if err := s.accountRepo.UpdateExtra(updateCtx, accountID, updates); err == nil {
+		// A partial CAS may advance one window while rejecting another. Notify
+		// after any successful write, not only when every field was accepted.
+		if _, err := persistCodexUsageUpdates(updateCtx, s.accountRepo, accountID, updates); err == nil {
 			notifyOpenAIAutoReset(accountID)
 		}
 	}()

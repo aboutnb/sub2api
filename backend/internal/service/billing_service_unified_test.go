@@ -120,7 +120,7 @@ func TestCalculateCostUnified_PerRequestMode(t *testing.T) {
 
 	// 3 requests * $0.05 = $0.15
 	require.InDelta(t, 0.15, cost.TotalCost, 1e-10)
-	// ActualCost = 0.15 * 2.0 = 0.30
+	// Configured channel base prices still use the customer multiplier.
 	require.InDelta(t, 0.30, cost.ActualCost, 1e-10)
 	require.Equal(t, string(BillingModePerRequest), cost.BillingMode)
 }
@@ -207,6 +207,65 @@ func TestCalculateCostUnified_ChannelTimePricingScalesBaseAndActualCost(t *testi
 	require.InDelta(t, 2.0, cost.InputCost, 1e-12)
 	require.InDelta(t, 2.0, cost.TotalCost, 1e-12)
 	require.InDelta(t, 1.6, cost.ActualCost, 1e-12)
+}
+
+func TestCalculateCostUnified_ChannelTimePricingGroupDiscountOnWindowPrices(t *testing.T) {
+	billing := newTestBillingService()
+	card := channelTimeResolvedForTest(&ModelPricing{InputPricePerToken: 1e-6, OutputPricePerToken: 4e-6}, nil)
+	for _, tc := range []struct {
+		groupRate, peakInput, peakOutput, valleyInput, valleyOutput float64
+	}{{.3, .6, 2.4, .3, 1.2}, {.5, 1, 4, .5, 2}, {0, 0, 0, 0, 0}} {
+		for _, window := range []struct {
+			hour          int
+			input, output float64
+		}{{9, tc.peakInput, tc.peakOutput}, {12, tc.valleyInput, tc.valleyOutput}} {
+			for _, field := range []struct {
+				tokens UsageTokens
+				want   float64
+			}{{UsageTokens{InputTokens: 1_000_000}, window.input}, {UsageTokens{OutputTokens: 1_000_000}, window.output}} {
+				cost, err := billing.CalculateCostUnified(CostInput{Model: "example", Tokens: field.tokens, RateMultiplier: tc.groupRate,
+					PricingAt: time.Date(2026, 12, 3, window.hour-8, 0, 0, 0, time.UTC), Resolver: &ModelPricingResolver{}, Resolved: card})
+				require.NoError(t, err)
+				require.InDelta(t, field.want, cost.ActualCost, 1e-12, "group %g, hour %d", tc.groupRate, window.hour)
+			}
+		}
+	}
+}
+
+func TestAstraPricingCardDiscountAtContextBoundary(t *testing.T) {
+	custom := ChannelModelPricing{Platform: PlatformOpenAI, Models: []string{"gpt-6-astra"}, BillingMode: BillingModeToken,
+		InputPrice: float64Ptr(10e-6), OutputPrice: float64Ptr(50e-6), CacheWritePrice: float64Ptr(13e-6),
+		CacheWrite1hPrice: float64Ptr(13e-6), CacheWrite12hPrice: float64Ptr(27e-6), CacheReadPrice: float64Ptr(1.5e-6)}
+	billing, resolver := newTokenCostTestEnv(t, PlatformOpenAI, []ChannelModelPricing{custom}, nil)
+	group := enabledGroup(PlatformOpenAI)
+	for _, tc := range []struct {
+		name   string
+		user   *User
+		size   int
+		prices [6]float64 // Actual prices per million: input, output, write, 1h write, 12h write, read.
+	}{
+		{"official base", &User{DefaultModelPricing: true}, 272000, [6]float64{1, 5, 1.25, 1.25, 2.5, .1}},
+		{"official long", &User{DefaultModelPricing: true}, 272001, [6]float64{2, 7.5, 2.5, 2.5, 5, .2}},
+		{"channel base", nil, 272000, [6]float64{1, 5, 1.3, 1.3, 2.7, .15}},
+		{"channel long", nil, 272001, [6]float64{2, 7.5, 2.6, 2.6, 5.4, .3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			n := tc.size
+			for i, tokens := range []UsageTokens{
+				{InputTokens: n}, {InputTokens: n, OutputTokens: 1_000_000}, {CacheCreationTokens: n},
+				{CacheCreationTokens: n, CacheCreation1hTokens: n}, {CacheCreationTokens: n, CacheCreation12hTokens: n}, {CacheReadTokens: n},
+			} {
+				want := float64(n) * tc.prices[i] / 1e6
+				if i == 1 {
+					want = float64(n)*tc.prices[0]/1e6 + tc.prices[1]
+				}
+				cost, err := billing.CalculateTokenCostForRequest(TokenCostRequest{Ctx: context.Background(), Model: "gpt-6-astra", Group: group, User: tc.user,
+					Tokens: tokens, RateMultiplier: .1, Resolver: resolver})
+				require.NoError(t, err)
+				require.InDelta(t, want, cost.ActualCost, 1e-10, "component %d", i)
+			}
+		})
+	}
 }
 
 func TestCalculateCostUnified_ChannelTimePricingScalesMatchingInterval(t *testing.T) {

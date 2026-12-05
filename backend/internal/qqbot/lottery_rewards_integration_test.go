@@ -70,7 +70,7 @@ func TestLotteryBatchCreditsBalanceAndChancesWithPureChanceGuarantee(t *testing.
 	require.NoError(t, s.SaveLotteryConfig(ctx, cfg))
 	result, err := s.drawLotteryCount(ctx, c, Job{ID: "mixed-prize-batch", GroupID: "group", MemberID: "member"}, 3)
 	require.NoError(t, err)
-	require.Contains(t, result, "合计奖励额度：USD 0.25")
+	require.Contains(t, result, "合计奖励额度：$ 0.25")
 	require.Contains(t, result, "合计奖励抽奖次数：7 次")
 	require.Contains(t, result, "剩余抽奖次数：7 次")
 	state, err := s.LotteryState(ctx, uid)
@@ -98,7 +98,7 @@ func TestLotteryBatchCreditsBalanceAndChancesWithPureChanceGuarantee(t *testing.
 	require.Equal(t, balance, rewards)
 	rules, err := s.lotteryInfo(ctx, c, Job{MemberID: "member"}, true)
 	require.NoError(t, err)
-	require.Contains(t, rules, "USD 0.12 + 抽奖次数 2 次")
+	require.Contains(t, rules, "$ 0.12 + 抽奖次数 2 次")
 	require.Contains(t, rules, "保底次数\n抽奖次数 3 次")
 }
 

@@ -35,6 +35,7 @@ type Config struct {
 	AllowedGroups            []string                 `json:"allowed_groups"`
 	PriceNotifications       PriceNotificationConfig  `json:"price_notifications"`
 	CustomCommands           []CustomCommand          `json:"custom_commands"`
+	StatusCardCommand        string                   `json:"status_card_command"`
 	GroupAdmins              []GroupAdmin             `json:"group_admins"`
 	BaseURL                  string                   `json:"base_url"`
 	APIKey                   string                   `json:"api_key"`
@@ -78,7 +79,7 @@ type Config struct {
 }
 
 func DefaultConfig() Config {
-	return Config{NotificationQuietHours: QuietHours{StartHour: 23, EndHour: 8}, Moderation: DefaultModerationConfig(), HealthNotifications: DefaultHealthNotificationConfig(), Autonomous: DefaultAutonomousConfig(), PriceNotifications: PriceNotificationConfig{Scheduled: true, Groups: []string{}}, AllowedGroups: []string{}, CustomCommands: []CustomCommand{}, GroupAdmins: []GroupAdmin{}, ChatProtocol: "chat_completions", ImageSize: "1024x1024",
+	return Config{NotificationQuietHours: QuietHours{StartHour: 23, EndHour: 8}, Moderation: DefaultModerationConfig(), HealthNotifications: DefaultHealthNotificationConfig(), Autonomous: DefaultAutonomousConfig(), PriceNotifications: PriceNotificationConfig{Groups: []string{}}, AllowedGroups: []string{}, CustomCommands: []CustomCommand{}, GroupAdmins: []GroupAdmin{}, ChatProtocol: "chat_completions", ImageSize: "1024x1024",
 		SystemPrompt:    "你是 CTAV 群助手。用简洁、友好的中文回答。签到、绑定和奖励由固定指令处理，你不能修改账户或余额。",
 		MaxOutputTokens: 2048, HistoryMessages: 12, DailyChatLimit: 30, DailyImageLimit: 2,
 		TotalDailyChatLimit: 500, TotalDailyImageLimit: 20, CooldownSeconds: 5, InviteDailyLimit: 10,
@@ -253,6 +254,8 @@ type Group struct {
 	LastSeenAt time.Time `json:"last_seen_at"`
 }
 type Runtime struct {
+	PushEvents        []PushEvent        `json:"push_events"`
+	PushStates        []PushEvent        `json:"push_states"`
 	RecentMembers     []RecentMember     `json:"recent_members"`
 	ModerationRecords []ModerationRecord `json:"moderation_records"`
 	AutonomousStats   []AutonomousStat   `json:"autonomous_stats"`

@@ -1,10 +1,9 @@
 <template>
   <AppLayout>
     <div class="w-full min-w-0 pb-8" data-testid="safety-prompt-audit">
-      <SecurityAuditNav active="/admin/safety-prompt-audit" />
+      <RouterLink to="/admin/risk-control" class="btn btn-secondary mb-4 inline-flex">{{ t('admin.riskControl.title') }}</RouterLink>
       <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-400">{{ t('nav.securityAudit') }}</p>
           <h1 class="mt-1 text-2xl font-semibold tracking-tight text-gray-950 dark:text-white">{{ t('admin.safetyPromptAudit.title') }}</h1>
           <p class="mt-2 max-w-3xl text-sm text-gray-500 dark:text-dark-300">{{ t('admin.safetyPromptAudit.description') }}</p>
         </div>
@@ -90,7 +89,6 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import SecurityAuditNav from '@/components/admin/security/SecurityAuditNav.vue'
 import { getSafetyPromptConfig, listSafetyPromptEvents, updateSafetyPromptConfig, type SafetyPromptConfig, type SafetyPromptEvent, type SafetyPromptStats } from '@/api/admin/safetyPrompt'
 
 const { t } = useI18n()

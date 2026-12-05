@@ -1,6 +1,9 @@
 package service
 
-import "net/http"
+import (
+	"errors"
+	"net/http"
+)
 
 func (s *OpenAIGatewayService) SetPluginManager(manager *PluginManager) {
 	s.pluginManager = manager
@@ -9,14 +12,22 @@ func (s *OpenAIGatewayService) SetPluginManager(manager *PluginManager) {
 // doOpenAIUpstream 只在 OpenAI OAuth 能力绑定已启用时把真实请求交给插件。
 // 插件返回标准 http.Response，响应解析、错误映射、SSE 和计费仍由现有核心链处理。
 func (s *OpenAIGatewayService) doOpenAIUpstream(request *http.Request, proxyURL string, account *Account) (result *http.Response, resultErr error) {
-	if err := s.priorityLatencyBeforeSend(request.Context(), account); err != nil {
-		return nil, err
+	if s.regionalMetering != nil && regionalMeterAttemptFrom(request.Context()) == nil {
+		return nil, errors.New("regional request requires a bounded meter before dispatch")
 	}
 	if err := s.acquireOpenAIRPMForSend(request.Context(), account); err != nil {
 		return nil, err
 	}
 	observe := s.observePriorityAttempt(request, account)
 	defer func() { observe(result, resultErr) }()
+	request, safetyInfo := s.applySafetyPromptToRequest(request, account)
+	defer func() { result = s.wrapSafetyPromptResponse(result, safetyInfo) }()
+	if err := regionalMeterHTTPRequest(request); err != nil {
+		return nil, err
+	}
+	if err := regionalMeterBeforeSend(request.Context()); err != nil {
+		return nil, err
+	}
 	if s.pluginManager != nil {
 		response, handled, err := s.pluginManager.RoundTripOpenAIOAuth(request.Context(), request, proxyURL, account)
 		if handled {

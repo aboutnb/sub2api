@@ -76,11 +76,8 @@ func machineCallback(method, path string) bool {
 	switch path {
 	case "/api/v1/payment/webhook/alipay", "/api/v1/payment/webhook/wxpay",
 		"/api/v1/payment/webhook/stripe", "/api/v1/payment/webhook/airwallex",
-		"/api/v1/internal/openai-reauth/claim", "/api/v1/internal/openai-reauth/session-export/claim",
+		"/api/v1/internal/openai-reauth/claim",
 		"/api/v1/internal/openai-reauth/totp-claim", "/api/v1/internal/openai-reauth/runtime-settings",
-		"/api/v1/internal/openai-reauth/:task_id/session-export/progress",
-		"/api/v1/internal/openai-reauth/:task_id/session-export/result",
-		"/api/v1/internal/openai-reauth/:task_id/session-export/fail",
 		"/api/v1/internal/openai-reauth/:task_id/totp-phase", "/api/v1/internal/openai-reauth/:task_id/totp-finish",
 		"/api/v1/internal/openai-reauth/:task_id/totp-recover", "/api/v1/internal/openai-reauth/:task_id/progress",
 		"/api/v1/internal/openai-reauth/:task_id/callback", "/api/v1/internal/openai-reauth/:task_id/credentials",

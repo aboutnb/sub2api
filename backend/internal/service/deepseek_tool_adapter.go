@@ -18,7 +18,7 @@ const (
 	defaultDeepSeekASRPricePerHour         = 0.78
 )
 
-func (r *ModelPricingResolver) resolveChannelPerRequestPrice(ctx context.Context, group *Group, model string) *float64 {
+func (r *ModelPricingResolver) resolveChannelToolPricing(ctx context.Context, group *Group, model string) *ChannelModelPricing {
 	if r == nil || group == nil || group.ID <= 0 {
 		return nil
 	}
@@ -28,8 +28,8 @@ func (r *ModelPricingResolver) resolveChannelPerRequestPrice(ctx context.Context
 	}
 	for _, pattern := range p.Models {
 		if normalizeChannelPricingModelName(pattern) == normalizeChannelPricingModelName(model) {
-			if value, ok := validNonNegativeFinitePrice(p.PerRequestPrice); ok {
-				return &value
+			if _, ok := validNonNegativeFinitePrice(p.PerRequestPrice); ok {
+				return p
 			}
 		}
 	}

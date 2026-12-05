@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"strings"
 	"unicode"
 
@@ -17,16 +16,6 @@ type AdminUpdateAPIKeySettingsInput struct {
 	ContextTokenLimit   *int
 	AllowLongContext    *bool
 	ResetRateLimitUsage bool
-}
-
-// invalidateAdminAPIKeySettingsCaches runs only after the complete update commits.
-func (s *adminServiceImpl) invalidateAdminAPIKeySettingsCaches(ctx context.Context, key *APIKey, resetRateLimit bool) {
-	if s.authCacheInvalidator != nil {
-		s.authCacheInvalidator.InvalidateAuthCacheByKey(ctx, key.Key)
-	}
-	if resetRateLimit && s.billingCacheService != nil {
-		_ = s.billingCacheService.InvalidateAPIKeyRateLimit(ctx, key.ID)
-	}
 }
 
 // Validate rejects ambiguous aliases before any group or quota mutations occur.

@@ -193,6 +193,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyDocURL,
 		SettingKeyHideCcsImportButton,
 		SettingKeyCheckinEnabled,
+		imageStudioSettingKey,
 		SettingKeyPurchaseSubscriptionEnabled,
 		SettingKeyPurchaseSubscriptionURL,
 		SettingKeyTableDefaultPageSize,
@@ -355,6 +356,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		CompactHomeEnabled:          false,
 		HideCcsImportButton:         settings[SettingKeyHideCcsImportButton] == "true",
 		CheckinEnabled:              settings[SettingKeyCheckinEnabled] == "true",
+		ImageStudioEnabled:          settings[imageStudioSettingKey] == "true",
 		PurchaseSubscriptionEnabled: settings[SettingKeyPurchaseSubscriptionEnabled] == "true",
 		PurchaseSubscriptionURL:     strings.TrimSpace(settings[SettingKeyPurchaseSubscriptionURL]),
 		TableDefaultPageSize:        tableDefaultPageSize,
@@ -642,6 +644,7 @@ type PublicSettingsInjectionPayload struct {
 	CompactHomeEnabled                  bool                     `json:"compact_home_enabled"`
 	HideCcsImportButton                 bool                     `json:"hide_ccs_import_button"`
 	CheckinEnabled                      bool                     `json:"checkin_enabled"`
+	ImageStudioEnabled                  bool                     `json:"image_studio_enabled"`
 	PurchaseSubscriptionEnabled         bool                     `json:"purchase_subscription_enabled"`
 	PurchaseSubscriptionURL             string                   `json:"purchase_subscription_url"`
 	TableDefaultPageSize                int                      `json:"table_default_page_size"`
@@ -747,6 +750,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		CompactHomeEnabled:                  settings.CompactHomeEnabled,
 		HideCcsImportButton:                 settings.HideCcsImportButton,
 		CheckinEnabled:                      settings.CheckinEnabled,
+		ImageStudioEnabled:                  settings.ImageStudioEnabled,
 		PurchaseSubscriptionEnabled:         settings.PurchaseSubscriptionEnabled,
 		PurchaseSubscriptionURL:             settings.PurchaseSubscriptionURL,
 		TableDefaultPageSize:                settings.TableDefaultPageSize,

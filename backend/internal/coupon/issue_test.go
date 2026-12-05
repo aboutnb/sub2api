@@ -12,7 +12,7 @@ import (
 func TestIssueUsesStableSourceKeyForRetry(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	now := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 	templateRows := func() *sqlmock.Rows {
 		return sqlmock.NewRows([]string{"id", "name", "kind", "currency", "min_amount", "value", "max_discount", "valid_days", "stackable", "enabled", "max_issues", "per_user_limit", "issued_count"}).AddRow(3, "Test coupon", "fixed", "USD", 20, 5, 0, 30, false, true, 1, 0, 0)

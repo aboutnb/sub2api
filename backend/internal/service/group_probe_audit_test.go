@@ -18,7 +18,7 @@ func TestGroupProbeDecisionAudit(t *testing.T) {
 	require.Contains(t, pauseExplanation("zero_cache", cfg), "零缓存")
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	s := ProvideGroupAntiDistillationService(nil, nil, nil, nil, nil, db)
 	until := time.Now().Add(time.Minute)
 	digest := sha256.Sum256([]byte("test-id"))

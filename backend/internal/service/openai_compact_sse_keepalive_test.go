@@ -21,7 +21,8 @@ func TestKeepaliveAccountingSurvivesHeaderWaitHandoffAndRetry(t *testing.T) {
 	for range 2 {
 		stop := startOpenAISSEKeepalive(c, time.Hour)
 		value, _ := c.Get(openAICompactSSEKeepaliveKey)
-		k := value.(*openAICompactSSEKeepalive)
+		k, ok := value.(*openAICompactSSEKeepalive)
+		require.True(t, ok)
 		require.True(t, k.beat())
 		stop()
 		c.Set(openAICompactSSEKeepaliveKey, nil)

@@ -181,17 +181,6 @@ func parseExcelBPSImageLimits(values map[string]string) (basispoints.ImageRelayL
 	return limits, limits.Validate()
 }
 
-func (s *SystemSettings) imageRelayLimits() basispoints.ImageRelayLimits {
-	return basispoints.ImageRelayLimits{
-		MaxImageMiB:    s.ExcelBPSImageMaxImageMiB,
-		MaxImages:      s.ExcelBPSImageMaxImages,
-		MaxTotalMiB:    s.ExcelBPSImageMaxTotalMiB,
-		StorageMiB:     s.ExcelBPSImageStorageMiB,
-		StorageEntries: s.ExcelBPSImageStorageEntries,
-		TTLMinutes:     s.ExcelBPSImageTTLMinutes,
-	}
-}
-
 func validateExcelBPSImagePolicy(policy string, warning, reserve, limit int) error {
 	switch policy {
 	case "off", "auto_compact", "warn":

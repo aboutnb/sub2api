@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"time"
 )
 
@@ -39,9 +38,6 @@ type AutoConfigEvent struct {
 type AutoConfigEventRepository interface {
 	ListAutoConfigEvents(context.Context, int64, string, int) ([]AutoConfigEvent, error)
 }
-type autoConfigInitialRecorder interface {
-	RecordAutoConfigInitial(context.Context, *Account, []int64) error
-}
 
 func ValidAutoConfigEventKind(kind string) bool {
 	return kind == "" || kind == AutoConfigEventDegradation || kind == AutoConfigEventSaved || kind == AutoConfigEventInitial || kind == AutoConfigEventUpgrade || kind == AutoConfigEventCooldown
@@ -52,17 +48,4 @@ func (s *AccountOpsService) ListAutoConfigEvents(ctx context.Context, before int
 		return nil, errors.New("automatic configuration history unavailable")
 	}
 	return repo.ListAutoConfigEvents(ctx, before, kind, limit)
-}
-
-// Called only after a newly configured account and its group bindings succeeded.
-// Logging must not turn a completed import into a failed, retryable creation.
-func recordAutoConfigInitial(ctx context.Context, repo AccountRepository, account *Account, groups []int64) {
-	if _, applied := account.Extra["auto_config_initial_revision"].(string); !applied {
-		return
-	}
-	if recorder, ok := repo.(autoConfigInitialRecorder); ok {
-		if err := recorder.RecordAutoConfigInitial(ctx, account, groups); err != nil {
-			slog.Warn("auto_config_initial_history_failed", "account_id", account.ID)
-		}
-	}
 }

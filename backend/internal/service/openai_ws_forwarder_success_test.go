@@ -129,6 +129,7 @@ func TestOpenAIGatewayService_Forward_WSv2_SuccessAndBindSticky(t *testing.T) {
 	account := &Account{
 		ID:          9,
 		Name:        "openai-ws",
+		GroupIDs:    []int64{groupID},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeAPIKey,
 		Status:      StatusActive,
@@ -352,6 +353,7 @@ func TestOpenAIGatewayService_Forward_WSv2_ImageGenerationCountsOutputs(t *testi
 	account := &Account{
 		ID:          10,
 		Name:        "openai-ws-image",
+		GroupIDs:    []int64{groupID},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeAPIKey,
 		Status:      StatusActive,
@@ -526,6 +528,7 @@ func TestOpenAIGatewayService_Forward_WSv2_RewriteModelAndToolCallsOnCompletedEv
 	account := &Account{
 		ID:          1301,
 		Name:        "openai-rewrite",
+		GroupIDs:    []int64{groupID},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeAPIKey,
 		Status:      StatusActive,
@@ -751,6 +754,7 @@ func TestOpenAIGatewayService_Forward_WSv2_PoolReuseNotOneToOne(t *testing.T) {
 	account := &Account{
 		ID:          19,
 		Name:        "openai-ws",
+		GroupIDs:    []int64{2001},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeAPIKey,
 		Status:      StatusActive,
@@ -904,6 +908,7 @@ func TestOpenAIGatewayService_Forward_WSv2_OAuthSanitizesInvalidNativeToolItemID
 	account := &Account{
 		ID:          5662,
 		Name:        "openai-oauth-ws-tool-history",
+		GroupIDs:    []int64{groupID},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeOAuth,
 		Status:      StatusActive,

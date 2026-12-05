@@ -114,6 +114,8 @@
           role="group"
           :aria-label="balanceWalletLabel"
           @focusout="handleWalletFocusout"
+          @pointerenter="walletHover.enter"
+          @pointerleave="walletHover.leave"
         >
           <button
             id="header-balance-trigger"
@@ -167,7 +169,7 @@
             @click="closeBalanceDetails"
           >
             <Icon name="plus" size="sm" :stroke-width="2" aria-hidden="true" />
-            <span class="hidden whitespace-nowrap sm:inline">{{ rechargeLabel }}</span>
+            <span class="whitespace-nowrap">{{ rechargeLabel }}</span>
           </router-link>
         </div>
       </div>
@@ -354,6 +356,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useHoverDisclosure } from '@/composables/useHoverDisclosure'
 import { useAppStore, useAuthStore, useOnboardingStore, usePaymentStore } from '@/stores'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
@@ -400,6 +403,7 @@ const userMenuButtonRef = ref<HTMLButtonElement | null>(null)
 const walletRef = ref<HTMLElement | null>(null)
 const balanceButtonRef = ref<HTMLButtonElement | null>(null)
 const balanceDetailsOpen = ref(false)
+const walletHover = useHoverDisclosure(balanceDetailsOpen)
 // The signed-in shell gains a sidebar at 1024px, so the fully expanded action
 // row waits until 1536px. At 1440px with the expanded sidebar there is only
 // 1176px of workspace, so secondary links remain in the sidebar.

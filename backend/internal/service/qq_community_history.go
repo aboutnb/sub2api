@@ -23,7 +23,7 @@ func (s *QQCommunityIngress) GroupHistory(ctx context.Context, appID, groupID st
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	entries := make([]QQCommunityHistoryEntry, 0)
 	for rows.Next() {
 		var entry QQCommunityHistoryEntry

@@ -1,5 +1,6 @@
 <template>
-  <div class="relative" ref="dropdownRef">
+  <div class="relative" ref="dropdownRef" @pointerenter="hoverMenu.enter" @pointerleave="hoverMenu.leave"
+    @focusout="handleFocusout">
     <button
       ref="triggerRef"
       type="button"
@@ -58,6 +59,7 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { setLocale, availableLocales } from '@/i18n'
+import { useHoverDisclosure } from '@/composables/useHoverDisclosure'
 
 const { locale } = useI18n()
 
@@ -66,6 +68,11 @@ const dropdownRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
 const switching = ref(false)
+const hoverMenu = useHoverDisclosure(isOpen, () => !switching.value)
+
+function handleFocusout(event: FocusEvent) {
+  if (!dropdownRef.value?.contains(event.relatedTarget as Node | null)) closeDropdown()
+}
 
 const currentLocaleCode = computed(() => locale.value)
 const currentLocale = computed(() => availableLocales.find((l) => l.code === locale.value))

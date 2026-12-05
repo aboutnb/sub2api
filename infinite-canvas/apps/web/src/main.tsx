@@ -1,4 +1,7 @@
 import { connectAivoza } from "./aivoza";
+import { installRandomUUID } from "../../../../shared/browser-crypto";
+
+installRandomUUID();
 
 void Promise.resolve().then(connectAivoza).then(() => import("@infinite-canvas/workbench/startup/browser")).then(({ startBrowser }) => startBrowser()).then(() => import("./bootstrap")).catch((error) => {
     console.error("[web] startup failed", error);

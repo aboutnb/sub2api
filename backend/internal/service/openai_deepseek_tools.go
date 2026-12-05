@@ -24,14 +24,6 @@ const (
 	DeepSeekToolsLabelFetch  = "deepseek-tools-fetch"
 )
 
-// derefString 安全解引用可空字符串。
-func derefString(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}
-
 // ForwardDeepSeekTools proxies a standalone DeepSeek Search/Fetch call with the
 // selected account credential. Like ForwardAlphaSearch it deliberately does not
 // bind the evolving request/response schema: the client body is forwarded as-is

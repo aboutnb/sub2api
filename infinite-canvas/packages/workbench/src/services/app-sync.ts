@@ -37,7 +37,7 @@ type Domain<T extends { id: string }> = {
 };
 const manifestSchema = z.object({
     app: z.literal("infinite-canvas"), version: z.literal(2), domain: z.string(), exportedAt: z.string(),
-    data: z.record(z.unknown()), files: z.array(syncFileSchema),
+    data: z.record(z.string(), z.unknown()), files: z.array(syncFileSchema),
 }).strict();
 const deletionSchema = z.array(z.object({ id: z.string().min(1), deletedAt: z.string().refine((time) => Number.isFinite(Date.parse(time))) }).strict());
 

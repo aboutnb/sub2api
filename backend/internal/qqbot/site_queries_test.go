@@ -116,7 +116,7 @@ func TestSiteQueryChannelStatusPreservesSampleAndVisibilitySemantics(t *testing.
 func TestSiteQueryRulesKeepRewardPrecisionAndDoNotPromiseExecution(t *testing.T) {
 	c := CheckinConfig{Enabled: true, MinAmount: .00000001, MaxAmount: .00000002, StreakDays: 7, StreakChances: 3}
 	text := siteCheckinRules(c)
-	require.Contains(t, text, "USD 0.00000001～USD 0.00000002")
+	require.Contains(t, text, "$ 0.00000001～$ 0.00000002")
 	require.Contains(t, text, "连续签到每 7 天奖励：3 次抽奖机会")
 	require.NotContains(t, text, "已到账")
 	lottery := defaultLotteryConfig()

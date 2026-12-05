@@ -199,9 +199,10 @@ func (s *codexGatewayPinUpstream) recordSourceReason(id int64, started time.Time
 	s.mu.Lock()
 	var history *service.AstraGatewayHistoryRecord
 	defer func() {
+		recorder := s.historyRecorder
 		s.mu.Unlock()
-		if history != nil && s.historyRecorder != nil {
-			s.historyRecorder(*history, qualified)
+		if history != nil && recorder != nil {
+			recorder(*history, qualified)
 		}
 	}()
 	if s.observations == nil {

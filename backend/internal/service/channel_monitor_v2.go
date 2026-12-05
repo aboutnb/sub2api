@@ -10,10 +10,8 @@ import (
 )
 
 const (
-	ChannelMonitorV2OtherModel         = "__other__"
-	ChannelMonitorV2TaxonomyVersion    = 1
-	ChannelMonitorV2RecentSampleLimit  = 18
-	ChannelMonitorV2RecentSampleBucket = 5 * time.Minute
+	ChannelMonitorV2OtherModel      = "__other__"
+	ChannelMonitorV2TaxonomyVersion = 1
 )
 
 var (
@@ -249,16 +247,15 @@ type ChannelMonitorV2ModelRow struct {
 }
 
 type ChannelMonitorV2MatrixRow struct {
-	SampleBuckets *[]ChannelMonitorV2TrendPoint  `json:"sample_buckets,omitempty"`
-	CandyChecks   []ChannelMonitorV2CandyHistory `json:"candy_checks,omitempty"`
-	Candy         *ChannelMonitorV2CandyHistory  `json:"candy,omitempty"`
-	Platform      string                         `json:"platform"`
-	GroupID       *int64                         `json:"group_id,omitempty"`
-	GroupName     string                         `json:"group_name,omitempty"`
-	Model         string                         `json:"model,omitempty"`
-	Metrics       ChannelMonitorV2Metric         `json:"metrics"`
-	Health        ChannelMonitorV2Health         `json:"health"`
-	Buckets       []ChannelMonitorV2TrendPoint   `json:"buckets"`
+	CandyChecks []ChannelMonitorV2CandyHistory `json:"candy_checks,omitempty"`
+	Candy       *ChannelMonitorV2CandyHistory  `json:"candy,omitempty"`
+	Platform    string                         `json:"platform"`
+	GroupID     *int64                         `json:"group_id,omitempty"`
+	GroupName   string                         `json:"group_name,omitempty"`
+	Model       string                         `json:"model,omitempty"`
+	Metrics     ChannelMonitorV2Metric         `json:"metrics"`
+	Health      ChannelMonitorV2Health         `json:"health"`
+	Buckets     []ChannelMonitorV2TrendPoint   `json:"buckets"`
 }
 
 type ChannelMonitorV2Matrix struct {

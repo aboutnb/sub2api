@@ -41,11 +41,11 @@ func skipIfExternalServiceUnavailable(t *testing.T, err error) {
 	}
 }
 
-// TestJA3Fingerprint verifies the JA3/JA4 fingerprint matches expected value.
+// TestJA3FingerprintIntegration verifies the JA3/JA4 fingerprint matches expected value.
 // This test uses tls.peet.ws to verify the fingerprint.
 // Expected JA3 hash: 44f88fca027f27bab4bb08d4af15f23e (Node.js 24.x)
 // Expected JA4: t13d1714h1_5b57614c22b0_7baf387fc6ff
-func TestJA3Fingerprint(t *testing.T) {
+func TestJA3FingerprintIntegration(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
 	}
@@ -107,9 +107,9 @@ func TestJA3Fingerprint(t *testing.T) {
 	}
 }
 
-// TestAllProfiles tests multiple TLS fingerprint profiles against tls.peet.ws.
-// Run with: go test -v -tags=integration -run TestAllProfiles ./internal/pkg/tlsfingerprint/...
-func TestAllProfiles(t *testing.T) {
+// TestAllProfilesIntegration tests multiple TLS fingerprint profiles against tls.peet.ws.
+// Run with: go test -v -tags=integration -run TestAllProfilesIntegration ./internal/pkg/tlsfingerprint/...
+func TestAllProfilesIntegration(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
 	}
@@ -142,9 +142,9 @@ func TestAllProfiles(t *testing.T) {
 	for _, tc := range profiles {
 		tc := tc // capture range variable
 		t.Run(tc.Profile.Name, func(t *testing.T) {
-			fp := fetchFingerprint(t, tc.Profile)
+			fp := fetchIntegrationFingerprint(t, tc.Profile)
 			if fp == nil {
-				return // fetchFingerprint already called t.Fatal
+				return // fetchIntegrationFingerprint already called t.Fatal
 			}
 
 			t.Logf("Profile: %s", tc.Profile.Name)
@@ -184,8 +184,8 @@ func TestAllProfiles(t *testing.T) {
 	}
 }
 
-// fetchFingerprint makes a request to tls.peet.ws and returns the TLS fingerprint info.
-func fetchFingerprint(t *testing.T, profile *Profile) *TLSInfo {
+// fetchIntegrationFingerprint makes a request to tls.peet.ws and returns the TLS fingerprint info.
+func fetchIntegrationFingerprint(t *testing.T, profile *Profile) *TLSInfo {
 	t.Helper()
 
 	dialer := NewDialer(profile, nil)

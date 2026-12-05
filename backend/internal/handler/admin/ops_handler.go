@@ -14,7 +14,6 @@ import (
 )
 
 type OpsHandler struct {
-	aiOps      *aiOpsProxy
 	opsService *service.OpsService
 }
 

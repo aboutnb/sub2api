@@ -112,7 +112,7 @@ func (s *Service) inviteInfo(ctx context.Context, c Config, j Job) (string, erro
 		if !requirement.satisfied(eligibility) {
 			status = "未满足"
 		}
-		info += fmt.Sprintf("\n\n充值资格：%s\n累计充值：USD %s\n近 %d 天充值：USD %s", status, eligibility.Total.StringFixed(2), requirement.windowDays(), eligibility.Recent.StringFixed(2))
+		info += fmt.Sprintf("\n\n充值资格：%s\n累计充值：$ %s\n近 %d 天充值：$ %s", status, eligibility.Total.StringFixed(2), requirement.windowDays(), eligibility.Recent.StringFixed(2))
 	}
 	return info, nil
 }

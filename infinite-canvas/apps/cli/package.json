@@ -29,7 +29,7 @@
     "semver": "^7.7.0",
     "winston": "^3.19.0",
     "ws": "^8.18.3",
-    "zod": "^3.25.0"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@infinite-canvas/server": "workspace:*",

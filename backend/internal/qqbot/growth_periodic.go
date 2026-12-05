@@ -34,7 +34,7 @@ func (p growthProgress) value(kind string) decimal.Decimal {
 func periodicProgressText(kind string, remaining, target decimal.Decimal) string {
 	switch kind {
 	case "usage_amount", "recharge_total":
-		return fmt.Sprintf("USD %s/%s", remaining.Truncate(2).StringFixed(2), target.StringFixed(2))
+		return fmt.Sprintf("$ %s/%s", remaining.Truncate(2).StringFixed(2), target.StringFixed(2))
 	case "usage_tokens":
 		return fmt.Sprintf("%s/%s Token", remaining.StringFixed(0), target.StringFixed(0))
 	case "checkin_total":

@@ -295,7 +295,7 @@ function ReferencePreview({ reference }: { reference: CanvasResourceReference })
 }
 
 function createReferenceChip(reference: CanvasResourceReference, theme: (typeof canvasThemes)[keyof typeof canvasThemes], onImagePreview: (reference: CanvasResourceReference) => void) {
-    const wrapper = document.createElement(reference.kind === "image" ? "button" : "span");
+    const wrapper: HTMLElement = document.createElement(reference.kind === "image" ? "button" : "span");
     wrapper.contentEditable = "false";
     wrapper.dataset.refLabel = reference.label;
     if (reference.kind === "image") {

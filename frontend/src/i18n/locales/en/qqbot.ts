@@ -1,4 +1,34 @@
 export default { qqbot: {
+  siteLottery: {
+    toggle: 'Use site lottery rules', pool: 'Site prize pool', select: 'Select a site prize pool', manage: 'Manage site pools and draw records',
+    help: 'Keep the site entry and share this pool’s chances, inventory and records with QQ. Balance, subscription and text prizes are supported. Multiple draws settle individually and stop when unavailable. Existing QQ chances and records remain separate, including chances awarded by growth tasks.',
+  },
+  siteCheckin: {
+    use: 'Use site check-in rules', title: 'Shared rules for site and QQ check-in',
+    help: 'Send 签到 for normal mode or 运气签到 for lucky mode (which may deduct balance). Both entry points share one daily claim and site history. Separate QQ amounts, coupons, streak and milestone rewards do not stack; their settings are retained.',
+    security: 'QQ uses a signed identity and bound account instead of browser CAPTCHA. Account eligibility, age, daily uniqueness and rate limits remain enforced. One QQ identity cannot claim for multiple accounts within 24 hours. Site CAPTCHA is unchanged.',
+    manage: 'Manage site rules and check-in history',
+  },
+  siteAnnouncement: {
+    send: 'Send to QQ groups', afterSave: 'Choose QQ groups after saving',
+    help: 'Only active, unexpired, public announcements can be forwarded. Choose groups and confirm after saving. QQ failures do not affect site publishing.',
+    ineligible: 'Saved on site, but scheduled, expired or targeted announcements cannot be forwarded to QQ groups.',
+  },
+  pushTracking: {
+    title: 'Group push authorization', help: 'Observed authorization changes are not a guarantee of platform delivery permission. Subscription events are tracked separately and never grant push permission.',
+    empty: 'No authorization events received. Push permission is unknown.',
+    allowed: 'Push allowed event observed', rejected: 'Push rejected event observed', subscription: 'Subscription event received', unknown: 'Unknown event time; verify status', unscoped: 'No group identifier', history: 'Recent events (up to 50)',
+  },
+  console: {
+    title: 'QQ Operations Workspace', subtitle: 'Review runtime health, then manage your community from task-based shortcuts.',
+    allowedGroups: 'Allowed groups', manage: 'Manage and configure', manageHelp: 'Open the relevant module. These shortcuts do not change settings or send messages.',
+    connection: 'Connection and runtime', connectionHelp: 'Bot credentials, setup guidance and connection checks.',
+    community: 'Groups and moderation', communityHelp: 'Manage service scope, group permissions and message safety.',
+    engagement: 'Activities and rewards', engagementHelp: 'Check-ins, draws, growth, invitations and ranking rewards.',
+    assistant: 'Chat and capabilities', assistantHelp: 'Chat, images, autonomous interactions and custom commands.',
+    delivery: 'Notifications and limits', deliveryHelp: 'Group announcements, automated notifications, quotas and runtime records.',
+    members: 'Members and balances', membersHelp: 'Account bindings, transfers, reward redemption and eligibility previews.',
+  },
   rewardEditor: {
     "rechargeRules": "Recharge and chance calculation rules",
     "items": "Prizes",
@@ -750,9 +780,16 @@ export default { qqbot: {
     "alreadyQueued": "This announcement was already queued for {count} groups; no duplicate was created.",
     "recordsHelp": "Queued does not mean delivered. Refresh the notification records below to check delivery to each group."
 },
+  channelCreated: 'New channel: {name}',
+  channelDeleted: 'Channel removed: {name}',
+  afterDeleteChannel: 'Select QQ groups to notify after deletion',
+  channelUpdated: 'Channel updated: {name}',
+  channelNoticeHelp: 'Channel saved. Edit the message and select its recipient groups.',
+  channelNoticeOptIn: 'Preview and send a QQ notice after saving (off by default)',
+  statusCommand: 'Channel status card command',
   priceNotifications: {
     "title": "Announcements and notifications",
-    "help": "Notify channel prices, group rates, activation, deactivation and deletion, including exclusive and subscription groups. Usually detected within 15 seconds. Enabling records a baseline.",
+    "help": "Automatic notifications apply only to groups and group schedule transitions. Channel prices, new models and channel schedules never send automatically. Opt in when saving, then select recipients and confirm sending.",
     "enabled": "Enable automatic group notifications",
     "scheduled": "Also notify scheduled peak and discount period transitions",
     "mentionAll": "Mention everyone for price and group changes",

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
+import { computed } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { FeatureFlags, isFeatureFlagEnabled, makeSidebarFlag, resolveFeatureFlag } from '@/utils/featureFlags'
 import type { PublicSettings } from '@/types'
@@ -37,6 +38,23 @@ describe('FeatureFlags.subscription', () => {
 
     store.cachedPublicSettings = {} as PublicSettings
     expect(sidebarFlag()).toBe(true)
+  })
+})
+
+describe('FeatureFlags.imageStudio', () => {
+  it('hides until enabled and reacts immediately to settings changes', () => {
+    setActivePinia(createPinia())
+    delete (window as any).__APP_CONFIG__
+    const store = useAppStore()
+    const visible = computed(makeSidebarFlag(FeatureFlags.imageStudio))
+
+    expect(visible.value).toBe(false)
+    store.cachedPublicSettings = {} as PublicSettings
+    expect(visible.value).toBe(false)
+    store.cachedPublicSettings.image_studio_enabled = true
+    expect(visible.value).toBe(true)
+    store.cachedPublicSettings.image_studio_enabled = false
+    expect(visible.value).toBe(false)
   })
 })
 

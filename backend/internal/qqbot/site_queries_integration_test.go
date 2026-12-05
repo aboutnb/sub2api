@@ -128,7 +128,7 @@ func TestSiteAccountQueriesReadOnlyAndBoundToCurrentMember(t *testing.T) {
 		require.Equal(t, "succeeded", result.Decision.Status, result.Text)
 		require.NotContains(t, result.Text, "99.25")
 		if kind == "account_balance" {
-			require.Contains(t, result.Text, "余额：USD 12.50")
+			require.Contains(t, result.Text, "余额：$ 12.50")
 		}
 		if kind == "lottery_chances" {
 			require.Contains(t, result.Text, "剩余抽奖次数：0 次", "query must not settle the eligible binding reward")
@@ -138,7 +138,7 @@ func TestSiteAccountQueriesReadOnlyAndBoundToCurrentMember(t *testing.T) {
 	j.MemberID = "other-member"
 	result, err := s.querySiteInfoDetailed(ctx, c, j, siteQuery{Kind: "account_balance"})
 	require.NoError(t, err)
-	require.Contains(t, result.Text, "余额：USD 99.25")
+	require.Contains(t, result.Text, "余额：$ 99.25")
 	j.MemberID = "unbound"
 	result, err = s.querySiteInfoDetailed(ctx, c, j, siteQuery{Kind: "account_balance"})
 	require.NoError(t, err)

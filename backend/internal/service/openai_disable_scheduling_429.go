@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/gin-gonic/gin"
 )
 
 const (
@@ -227,35 +225,6 @@ func openAI429WeeklyUsage(account *Account, headers http.Header, now time.Time, 
 	return used, true
 }
 
-func openAI429WeeklyEvidence(used float64, observed time.Time, reset *int) map[string]any {
-	evidence := map[string]any{"used_percent": used, "window_minutes": 7 * 24 * 60, "observed_at": observed.Format(time.RFC3339Nano)}
-	if reset != nil {
-		evidence["reset_after_seconds"] = *reset
-	}
-	return evidence
-}
-
-func openAI429SnapshotWeeklyEvidence(snapshot *OpenAICodexUsageSnapshot, observed time.Time) map[string]any {
-	var evidence map[string]any
-	for _, window := range []struct {
-		minutes, reset *int
-		used           *float64
-	}{
-		{snapshot.PrimaryWindowMinutes, snapshot.PrimaryResetAfterSeconds, snapshot.PrimaryUsedPercent},
-		{snapshot.SecondaryWindowMinutes, snapshot.SecondaryResetAfterSeconds, snapshot.SecondaryUsedPercent},
-	} {
-		if window.minutes == nil || *window.minutes != 7*24*60 {
-			continue
-		}
-		if evidence != nil || window.used == nil || !validOpenAI429Percent(*window.used) ||
-			(window.reset != nil && (*window.reset <= 0 || *window.reset > 7*24*60*60)) {
-			return nil
-		}
-		evidence = openAI429WeeklyEvidence(*window.used, observed, window.reset)
-	}
-	return evidence
-}
-
 func openAIDisableSchedulingOn429Enabled(account *Account) bool {
 	// Evaluate the persisted owner, not a managed connection's projected type.
 	if account == nil || account.ID <= 0 || account.Platform != PlatformOpenAI || account.Type != AccountTypeOAuth ||
@@ -268,35 +237,7 @@ func openAIDisableSchedulingOn429Enabled(account *Account) bool {
 
 type openAIDisableScheduling429ObservedKey struct{}
 
-// Stream cooldowns intentionally discard ordinary-model handshake quota. The
-// opt-in permanent weekly policy still needs that observation, including lows
-// and invalid evidence that must prevent fallback to an older high snapshot.
-type openAI429WeeklyHeadersKey struct{}
 type openAI429WeeklyObservedAtKey struct{}
-
-// Bind the receipt time before any body buffering/streaming. Downstream
-// failover helpers read the same request context as direct stream side effects.
-func bindOpenAI429ResponseObservation(ctx context.Context, resp *http.Response, c *gin.Context) context.Context {
-	observed := time.Now()
-	if resp != nil && resp.Request != nil {
-		if stamp, ok := resp.Request.Context().Value(openAI429WeeklyObservedAtKey{}).(time.Time); ok {
-			observed = stamp
-		}
-	}
-	ctx = context.WithValue(ctx, openAI429WeeklyObservedAtKey{}, observed)
-	if c != nil && c.Request != nil {
-		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), openAI429WeeklyObservedAtKey{}, observed))
-	}
-	return ctx
-}
-
-func openAI429LeaseObservation(ctx context.Context, lease *openAIWSConnLease) context.Context {
-	var observed time.Time
-	if lease != nil && lease.conn != nil {
-		observed = lease.conn.createdAt()
-	}
-	return context.WithValue(ctx, openAI429WeeklyObservedAtKey{}, observed)
-}
 
 type openAIDisableScheduling429Observation struct {
 	accountID int64
@@ -338,9 +279,6 @@ func (s *RateLimitService) maybeDisableOpenAISchedulingOn429(ctx context.Context
 		return ctx, false
 	}
 	threshold, thresholdValid := openAI429WeeklyThreshold(owner)
-	if evidence, ok := ctx.Value(openAI429WeeklyHeadersKey{}).(http.Header); ok {
-		headers = evidence
-	}
 	var observedAt []time.Time
 	if observed, ok := ctx.Value(openAI429WeeklyObservedAtKey{}).(time.Time); ok {
 		observedAt = []time.Time{observed}

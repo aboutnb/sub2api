@@ -1,54 +1,14 @@
 package service
 
 import (
-	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
-	"net"
 	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/Wei-Shaw/sub2api/internal/config"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/reauthruntime"
 )
-
-func (s *OpenAIOAuthReauthService) configureWorker(cfg *config.Config, info BuildInfo) {
-	token := strings.TrimSpace(os.Getenv("OPENAI_REAUTH_WORKER_TOKEN"))
-	if token != "" {
-		s.workerToken = token
-		return
-	}
-	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
-		return
-	}
-	s.workerToken = hex.EncodeToString(buf)
-	dir := strings.TrimSpace(os.Getenv("DATA_DIR"))
-	if dir == "" {
-		if st, err := os.Stat("/app/data"); err == nil && st.IsDir() {
-			dir = "/app/data"
-		} else {
-			dir = "./data"
-		}
-	}
-	host := "127.0.0.1"
-	port := 8080
-	if cfg != nil {
-		port = cfg.Server.Port
-		switch cfg.Server.Host {
-		case "", "0.0.0.0":
-		case "::":
-			host = "::1"
-		default:
-			host = cfg.Server.Host
-		}
-	}
-	s.worker = reauthruntime.New(filepath.Join(dir, "credential-worker"), info.Version, "http://"+net.JoinHostPort(host, strconv.Itoa(port)), s.workerToken)
-}
 
 // WorkerAuthentication verifies the private protocol without exposing the key.
 func (s *OpenAIOAuthReauthService) WorkerAuthentication(provided string) (configured, valid bool) {

@@ -77,7 +77,7 @@ func TestGrowthTaskValidation(t *testing.T) {
 func TestGrowthProgressThresholds(t *testing.T) {
 	progress := growthProgress{total: 30, streak: 7, usage: 10, recharge: decimal.RequireFromString("9.99999999")}
 	_, rechargeText := progress.task(GrowthTask{Kind: "recharge_total", Target: 10})
-	require.Equal(t, "USD 9.99/10.00", rechargeText, "display must not round an unmet target up to completion")
+	require.Equal(t, "$ 9.99/10.00", rechargeText, "display must not round an unmet target up to completion")
 	for _, tc := range []struct {
 		kind     string
 		target   float64

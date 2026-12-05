@@ -1,9 +1,9 @@
 <template>
   <section
-    class="plaza-group min-w-0 overflow-hidden rounded-xl border border-line"
+    class="plaza-group overflow-hidden rounded-2xl border"
   >
     <!-- 分组头部:名称/平台/倍率徽章/专属/订阅徽章 + 描述 -->
-    <header class="border-b border-line px-5 py-4 dark:border-line/60">
+    <header class="border-b border-gray-100 px-5 py-4 dark:border-dark-700/60">
       <div class="flex flex-wrap items-center gap-2">
         <GroupBadge
           :name="group.name"
@@ -31,19 +31,19 @@
           {{ t('modelPlaza.badges.subscription') }}
         </span>
       </div>
-      <p v-if="group.description" class="mt-2 break-words text-sm text-ink-muted [overflow-wrap:anywhere]">
+      <p v-if="group.description" class="mt-2 text-sm text-gray-500 dark:text-dark-400">
         {{ group.description }}
       </p>
       <p
         v-if="peakNote"
-        class="mt-1.5 inline-flex max-w-full items-start gap-1 text-xs leading-5 text-amber-600 dark:text-amber-400"
+        class="mt-1.5 inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400"
       >
         <Icon name="clock" size="xs" class="h-3 w-3" />
         {{ peakNote }}
       </p>
       <p
         v-if="longContextNote"
-        class="mt-1.5 flex items-start gap-1 text-xs leading-5 text-ink-muted"
+        class="mt-1.5 flex items-center gap-1 text-xs text-gray-500 dark:text-dark-400"
       >
         <Icon name="infoCircle" size="xs" class="h-3 w-3" />
         {{ longContextNote }}
@@ -52,11 +52,9 @@
 
     <!-- 模型价格表:整行(含 hover 底色/分区底色)顶到卡片边缘,左右留白由表格首列/末列的 padding 提供 -->
     <div>
-      <p class="px-5 pt-3 text-xs text-ink-muted">{{ t('modelPlaza.table.defaultPriceHint') }}</p>
       <PlazaModelPricingTable
         v-if="group.models.length > 0"
         :models="group.models"
-        default-reference
         :platform="group.platform"
         :rate-multiplier="group.rate_multiplier"
         :user-rate-multiplier="group.user_rate_multiplier ?? null"
@@ -67,7 +65,7 @@
         :peak-window="peakWindow"
         :peak-rate-multiplier="group.peak_rate_multiplier"
       />
-      <p v-else class="px-5 py-4 text-center text-sm text-ink-muted dark:text-ink-muted">
+      <p v-else class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
         {{ t('modelPlaza.detail.noModels') }}
       </p>
     </div>
@@ -121,3 +119,8 @@ const longContextNote = computed(() => {
   return hasOfficialLadder ? t('modelPlaza.detail.longContextDisabledNote') : ''
 })
 </script>
+
+<style scoped>
+.plaza-group { border-color: var(--av-color-border-default); background: var(--av-color-bg-surface); }
+.plaza-group > header { background: color-mix(in srgb, var(--av-color-brand-primary-soft) 45%, var(--av-color-bg-surface)); border-color: var(--av-color-border-default); }
+</style>

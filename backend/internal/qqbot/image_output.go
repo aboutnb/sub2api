@@ -62,6 +62,9 @@ func generatedImageType(data []byte) string {
 }
 
 func generatedImageFileName(data []byte) string {
+	if generatedImageType(data) == "image/png" {
+		return "image.png"
+	}
 	if generatedImageType(data) == "image/gif" {
 		return "ctav.gif"
 	}

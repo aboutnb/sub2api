@@ -17,7 +17,7 @@ func replaceMihomoProvider(path string, content io.Reader) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name())
+	defer func() { _ = os.Remove(file.Name()) }()
 	if _, err = io.Copy(file, content); err == nil {
 		err = file.Chmod(mode)
 	}

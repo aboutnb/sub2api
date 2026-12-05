@@ -32,7 +32,7 @@ export function isSiteTool(name: string): name is SiteToolName {
 
 type SiteToolInput = Record<string, unknown>;
 type SiteToolContext = { canvasSnapshot?: CanvasAgentSnapshot | null; signal?: AbortSignal };
-type GenerationStatusItem = { id: string; source: "canvas" | "image" | "video"; status: GenerationStatus; kind?: string; taskIds?: string[]; title?: string; updatedAt?: string; successCount?: number; failCount?: number; error?: string };
+type GenerationStatusItem = { id: string; source: "canvas" | "image" | "video" | "audio"; status: GenerationStatus; kind?: string; taskIds?: string[]; title?: string; updatedAt?: string; successCount?: number; failCount?: number; error?: string };
 
 export async function runSiteTool(name: SiteToolName, input: SiteToolInput, context: SiteToolContext = {}): Promise<unknown> {
     switch (name) {
@@ -105,7 +105,7 @@ export async function runSiteTool(name: SiteToolName, input: SiteToolInput, cont
 /** 把素材转换为画布新增节点的参数。 */
 function assetNode(asset: Asset) {
     const item = toCanvasAssetInput(asset);
-    if (item.kind === "text") return { nodeType: "text" as const, title: item.title, metadata: { content: item.content, status: "success" } };
+    if (item.kind === "text") return { nodeType: "text" as const, title: item.title, metadata: { content: item.content, status: "success" as const } };
     if (item.kind === "image") return { nodeType: "image" as const, title: item.title, ...fitNodeSize(item.width, item.height), metadata: imageMetadata(item) };
     if (item.kind === "video") return { nodeType: "video" as const, title: item.title, ...fitNodeSize(item.width || 640, item.height || 360, 420, 420), metadata: videoMetadata(item) };
     return { nodeType: "audio" as const, title: item.title, metadata: audioMetadata(item) };

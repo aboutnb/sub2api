@@ -30,3 +30,32 @@ func TestDeepSeekDefaultUserDoesNotUseGroupPrice(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 0.005, cost.ActualCost)
 }
+
+func TestDeepSeekToolsCatalogPlazaAndSettlementUseNativeUnits(t *testing.T) {
+	bs := NewBillingService(nil, nil)
+	resolver := NewModelPricingResolver(nil, bs)
+	plaza := &ModelPlazaService{billingService: bs, resolver: resolver}
+	group := &Group{ID: 1, Platform: PlatformDeepseek, RateMultiplier: .3}
+	for model, price := range map[string]float64{
+		"deepseek-search": .005, "deepseek-fetch": .005, "deepseek-ocr": .0015, "deepseek-tts": 300, "deepseek-asr": .78,
+		DeepSeekToolsLabelSearch: .005, DeepSeekToolsLabelFetch: .005,
+		DeepSeekToolsLabelOCR: .0015, DeepSeekToolsLabelTTS: 300, DeepSeekToolsLabelASR: .78,
+	} {
+		t.Run(model, func(t *testing.T) {
+			_, err := bs.GetModelPricing(model)
+			require.ErrorIs(t, err, ErrModelPricingUnavailable, "tools must never fall back to token prices")
+			m := &PlazaModel{Name: model, Platform: PlatformDeepseek}
+			plaza.fillDefaultPricing(context.Background(), m)
+			plaza.fillDisplayPricing(context.Background(), m, group)
+			official := plaza.lookupOfficialPricing(context.Background(), model, map[string]*PlazaOfficialPricing{})
+			require.Equal(t, price, *official.PerRequestPrice)
+			require.Nil(t, official.InputPrice)
+			require.Equal(t, price, *m.DefaultPricing.PerRequestPrice)
+			require.Equal(t, price, *m.Pricing.PerRequestPrice)
+			for _, units := range []float64{0, .5, 1, 1000} {
+				cost := CalculateDeepSeekToolCost(context.Background(), resolver, group, model, units, .3)
+				require.InDelta(t, units*price*.3, cost.ActualCost, 1e-10)
+			}
+		})
+	}
+}

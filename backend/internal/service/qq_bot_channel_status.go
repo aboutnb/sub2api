@@ -6,13 +6,17 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/qqbot"
 )
 
 type qqBotChannelStatus struct {
 	monitor  *ChannelMonitorV2Service
-	settings channelMonitorRuntimeReader
-	groups   interface {
+	settings interface {
+		channelMonitorRuntimeReader
+		GetSiteName(context.Context) string
+	}
+	groups interface {
 		ListActive(context.Context) ([]Group, error)
 	}
 }
@@ -48,14 +52,14 @@ func (p *qqBotChannelStatus) ChannelStatus(ctx context.Context) (*qqbot.ChannelS
 	// personal bindings must not change the station-wide report.
 	filter.RestrictGroups = true
 	filter.AllowedGroupIDs = make([]int64, 0, len(groups))
-	groupNames := make(map[int64]string, len(groups))
+	selected := make(map[int64]*Group, len(groups))
 	for _, group := range groups {
 		if group.ID > 0 && group.IsActive() {
 			filter.AllowedGroupIDs = append(filter.AllowedGroupIDs, group.ID)
-			groupNames[group.ID] = group.Name
+			selected[group.ID] = &group
 		}
 	}
-	report := &qqbot.ChannelStatusReport{ShowThroughput: !runtime.HideThroughput}
+	report := &qqbot.ChannelStatusReport{SiteName: p.settings.GetSiteName(ctx), ShowThroughput: !runtime.HideThroughput}
 	if len(filter.AllowedGroupIDs) == 0 {
 		return report, nil
 	}
@@ -92,10 +96,11 @@ func (p *qqBotChannelStatus) ChannelStatus(ctx context.Context) (*qqbot.ChannelS
 		if row.GroupID == nil {
 			continue
 		}
-		name, ok := groupNames[*row.GroupID]
+		group, ok := selected[*row.GroupID]
 		if !ok {
 			continue
 		}
+		name := group.Name
 		if strings.TrimSpace(name) == "" {
 			name = fmt.Sprintf("分组 %d", *row.GroupID)
 		}
@@ -104,7 +109,21 @@ func (p *qqBotChannelStatus) ChannelStatus(ctx context.Context) (*qqbot.ChannelS
 		if counts[*row.GroupID] > 1 {
 			name += "（" + row.Platform + "）"
 		}
-		report.Groups = append(report.Groups, qqbot.ChannelStatusGroup{Name: name, Metrics: qqBotChannelStatusMetric(row.Metrics, report.ShowThroughput, minimumSample)})
+		platform := row.Platform
+		if spec, ok := domain.LookupPlatform(platform); ok {
+			platform = spec.DisplayName
+		}
+		entry := qqbot.ChannelStatusGroup{Name: name, Platform: platform, Rate: group.RateMultiplier, Health: row.Health.Overall, Metrics: qqBotChannelStatusMetric(row.Metrics, report.ShowThroughput, minimumSample)}
+		for _, point := range row.Buckets {
+			if point.BucketStart.Before(filter.Start) || !point.BucketStart.Before(filter.End) {
+				continue
+			}
+			slot := int(point.BucketStart.Sub(filter.Start) / filter.Bucket)
+			if slot < len(entry.History) {
+				entry.History[slot] = point.Health.Overall
+			}
+		}
+		report.Groups = append(report.Groups, entry)
 	}
 	return report, nil
 }

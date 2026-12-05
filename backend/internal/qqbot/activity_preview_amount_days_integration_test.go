@@ -45,7 +45,7 @@ func TestActivityPreviewAmountDaysUsesDateCursorWithoutSettling(t *testing.T) {
 	for _, task := range preview.Tasks {
 		require.True(t, task.Eligible, task.ID+": historic complete runs must remain payable")
 		require.Contains(t, task.Progress, "每日")
-		require.Contains(t, task.Progress, "USD 10.00")
+		require.Contains(t, task.Progress, "$ 10.00")
 		if len(task.ID) > len("periodic:") && task.ID[:len("periodic:")] == "periodic:" {
 			require.Contains(t, task.Progress, "2/2 天")
 			require.Equal(t, "已结算 2 轮；待结算", task.Status)

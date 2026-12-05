@@ -38,7 +38,7 @@ func TestLotteryDirectChancesCombineWithRechargeAndSurviveRuleChanges(t *testing
 			if err != nil {
 				failed.Add(1)
 			}
-			if strings.Contains(result, "奖励额度：USD 1.00") {
+			if strings.Contains(result, "奖励额度：$ 1.00") {
 				won.Add(1)
 			}
 		}(i)

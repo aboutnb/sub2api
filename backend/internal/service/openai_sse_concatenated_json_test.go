@@ -62,6 +62,7 @@ func TestOpenAIWSv2StreamingRepairsConcatenatedJSONDocumentsInSingleMessage(t *t
 	account := &Account{
 		ID:          2,
 		Name:        "ws-test",
+		GroupIDs:    []int64{1},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeAPIKey,
 		Status:      StatusActive,
@@ -134,6 +135,7 @@ func TestOpenAIWSv2RejectsMalformedEventAfterWritingDownstream(t *testing.T) {
 	account := &Account{
 		ID:          5,
 		Name:        "ws-malformed-event-after-output",
+		GroupIDs:    []int64{1},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeAPIKey,
 		Status:      StatusActive,
@@ -197,6 +199,7 @@ func testOpenAIWSv2RejectsMalformedEventBeforeWritingDownstream(t *testing.T, ma
 	account := &Account{
 		ID:          4,
 		Name:        "ws-malformed-event",
+		GroupIDs:    []int64{1},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeAPIKey,
 		Status:      StatusActive,
@@ -272,6 +275,7 @@ func TestOpenAIWSv2StreamingBreaksConnectionWhenTerminalHasTrailingDocument(t *t
 	account := &Account{
 		ID:          3,
 		Name:        "ws-terminal-tail",
+		GroupIDs:    []int64{1},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeAPIKey,
 		Status:      StatusActive,

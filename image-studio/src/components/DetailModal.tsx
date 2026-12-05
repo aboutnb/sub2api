@@ -18,6 +18,7 @@ import { getTaskOutputSlots } from '../lib/taskState'
 import { getImageComments, getTaskPromptText, replaceImageMentionsForApi } from '../lib/promptImageMentions'
 import { getApiProviderLabel } from '../lib/apiProfiles'
 import { getImageModelFamily, supportsGrokQuality } from '../lib/imageModels'
+import { IMAGE_FETCH_CORS_HINT, isHttpUrl } from '../lib/imageApiShared'
 import { isTauri } from '../lib/platform'
 import { CloseIcon, CodeIcon, CopyIcon, DownloadIcon, EditIcon, LinkIcon, TrashIcon } from './icons'
 
@@ -739,7 +740,12 @@ export default function DetailModal() {
             </div>
           )}
           {task.status === 'error' && !isFalReconnecting && (
-            <div className="w-full max-w-md px-4 text-center">
+            <div className="max-h-full w-full max-w-md overflow-y-auto px-4 text-center">
+              {task.error?.includes(IMAGE_FETCH_CORS_HINT) && rawImageUrls.filter(isHttpUrl).map((url, index) => (
+                <img key={`${task.id}:${index}:${url}`} src={url} referrerPolicy="no-referrer" alt={studioText('预览')}
+                  onError={(event) => { event.currentTarget.hidden = true }}
+                  className="mx-auto mb-3 max-h-72 max-w-full rounded-lg object-contain" />
+              ))}
               <svg className="w-10 h-10 text-red-400 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>

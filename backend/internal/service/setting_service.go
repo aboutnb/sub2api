@@ -138,7 +138,6 @@ type SettingService struct {
 	openAICodexTicketHarvestProxyCache atomic.Value
 	openAICodexTicketHarvestProxySF    singleflight.Group
 	Serverless                         *serverless.Manager // Initialized before requests start.
-	modelBillingCache                  modelBillingConfigCache
 	requestCapture                     *requestcapture.Manager
 	astraRoutingMu                     sync.Mutex
 	astraRoutingOnSaved                func(config.AstraRoutingSettings)
@@ -157,7 +156,6 @@ type SettingService struct {
 	openAIResponseHeaderTimeoutGen     uint64 // guarded by Mu; successful saves supersede in-flight reads
 	codexHarvestWakeOnce               sync.Once
 	codexHarvestWake                   chan struct{}
-	prioritySchedulingConfig           priorityConfigCache
 	scopedAdminKeyRepo                 ScopedAdminKeyRepository
 	settingRepo                        SettingRepository
 	defaultSubGroupReader              DefaultSubscriptionGroupReader
@@ -343,10 +341,14 @@ const (
 
 // NewSettingService 创建系统设置服务实例
 func NewSettingService(settingRepo SettingRepository, cfg *config.Config) *SettingService {
-	return &SettingService{
+	s := &SettingService{
 		settingRepo: settingRepo,
 		cfg:         cfg,
 	}
+	if cfg != nil && settingRepo != nil {
+		cfg.SetAstraRoutingLoader(s.astraRoutingRuntime)
+	}
+	return s
 }
 
 // SetDefaultSubscriptionGroupReader injects an optional group reader for default subscription validation.

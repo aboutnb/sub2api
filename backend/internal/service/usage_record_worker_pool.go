@@ -220,6 +220,9 @@ func (p *UsageRecordWorkerPool) Stop() {
 		return
 	}
 	p.stopOnce.Do(func() {
+		if p.billingRecoveryCancel != nil {
+			p.billingRecoveryCancel()
+		}
 		if p.autoScaleCancel != nil {
 			p.autoScaleCancel()
 		}

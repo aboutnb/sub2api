@@ -72,6 +72,9 @@ func TestSeedanceStatusAndDelete(t *testing.T) {
 }
 
 func TestSeedanceValidationAndCapability(t *testing.T) {
+	target, err := buildSeedanceURL("https://example.com/channel/v1", SeedanceEndpointCreate, "")
+	require.NoError(t, err)
+	require.Equal(t, "https://example.com/channel/api/v3/contents/generations/tasks", target)
 	for _, body := range []string{`{`, `[]`, `{}`, `{"model":12,"content":[{}]}`, `{"model":"x","content":[]}`} {
 		_, err := ParseSeedanceRequest([]byte(body))
 		require.Error(t, err)
@@ -97,6 +100,15 @@ func TestSeedanceValidationAndCapability(t *testing.T) {
 	a.Type = AccountTypeAPIKey
 	delete(a.Credentials, "openai_capabilities")
 	require.False(t, a.SupportsOpenAIEndpointCapability(OpenAIEndpointCapabilitySeedance))
+}
+
+func TestSeedanceSelectedAccountDenialPreventsSubmission(t *testing.T) {
+	upstream := &grokMediaContentUpstreamStub{}
+	c, _ := grokMediaContentTestContext(http.MethodPost, "/api/v3/contents/generations/tasks", nil)
+	SetUpstreamModerationGate(c, func(context.Context, *Account) error { return &UpstreamModerationDeniedError{} })
+	_, err := (&OpenAIGatewayService{httpUpstream: upstream}).ForwardSeedance(context.Background(), c, seedanceTestAccount(), SeedanceEndpointCreate, "", nil)
+	require.True(t, IsUpstreamModerationDenied(err))
+	require.Empty(t, upstream.requests)
 }
 
 func TestSeedancePreservesUpstreamErrorsWithoutRetry(t *testing.T) {

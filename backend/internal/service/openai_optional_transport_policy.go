@@ -13,13 +13,6 @@ func accountHasPrismBrowser(account *Account) bool {
 	return enabled
 }
 
-func (s *OpenAIGatewayService) prismBrowserGloballyEnabled(ctx context.Context) bool {
-	if s == nil || s.settingService == nil {
-		return s != nil && s.cfg != nil && s.cfg.Gateway.PrismBrowser.Enabled
-	}
-	return s.settingService.GetPrismBrowserRuntime(ctx).Enabled
-}
-
 func (s *OpenAIGatewayService) excelBPSGloballyEnabled(ctx context.Context) bool {
 	if s == nil || s.settingService == nil {
 		return true

@@ -25,14 +25,10 @@ func hasCodexWindowUpdates(updates map[string]any) bool {
 }
 
 // Full account edits already hold FOR UPDATE in lockAndMergeAccountProbeExtra.
-// Preserve the committed usage generation when an unrelated edit carries a
-// stale full Extra object. Identity-changing edits retain their invalidation.
+// Preserve committed usage when an unrelated edit carries a stale full Extra
+// object. Only the dedicated observation writer may advance usage versions;
+// a form-supplied version is not evidence of a newer upstream observation.
 func preserveCommittedCodexUsage(incoming, current map[string]any) map[string]any {
-	currentVersion, _ := strconv.ParseInt(fmt.Sprint(current[service.CodexUsageObservationVersionKey]), 10, 64)
-	incomingVersion, _ := strconv.ParseInt(fmt.Sprint(incoming[service.CodexUsageObservationVersionKey]), 10, 64)
-	if currentVersion <= 0 || incomingVersion > currentVersion {
-		return incoming
-	}
 	if incoming == nil {
 		incoming = make(map[string]any)
 	}

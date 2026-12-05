@@ -30,6 +30,10 @@ func RegisterGatewayRoutes(
 	compositeResolver *service.CompositeRouteResolver,
 	cfg *config.Config,
 ) {
+	// The upstream image fetcher has no platform API key; the random, expiring
+	// relay token is the credential, with download limits enforced by the relay.
+	r.GET("/api/bps-images/:token", h.OpenAIGateway.ExcelBPSImage)
+	r.HEAD("/api/bps-images/:token", h.OpenAIGateway.ExcelBPSImage)
 	bodyMemoryBudget := pkghttputil.NewBodyMemoryBudget(cfg.Gateway.RequestBodyMemoryBudgetBytes)
 	bodyLimit := middleware.RequestBodyLimit(cfg.Gateway.MaxBodySize, bodyMemoryBudget)
 	textBodyLimit := middleware.RequestBodyLimit(cfg.Gateway.TextMaxBodySize, bodyMemoryBudget)
@@ -60,6 +64,8 @@ func RegisterGatewayRoutes(
 	queue := middleware.NewAPIKeyQueue(cfg.Gateway.APIKeyConcurrency, cfg.Gateway.APIKeyQueueSize, time.Duration(cfg.Gateway.APIKeyQueueWaitSeconds)*time.Second)
 	rejectMalformedAnthropicKey := queue.BeforeAuth(middleware.RejectMalformedGatewayAPIKey(cfg, middleware.AnthropicErrorWriter))
 	rejectMalformedGoogleKey := queue.BeforeAuth(middleware.RejectMalformedGatewayAPIKey(cfg, middleware.GoogleErrorWriter))
+	rejectMalformedAnthropicKey = regionalMeteredRouteGuard(cfg, rejectMalformedAnthropicKey)
+	rejectMalformedGoogleKey = regionalMeteredRouteGuard(cfg, rejectMalformedGoogleKey)
 
 	// 分组级模型白名单准入：在 apiKeyAuth 之后、compositeTarget 之前，
 	// 保证校验发生在合成路由改写与调度之前，且只看客户端书写的模型名。

@@ -70,9 +70,7 @@ async function enablePlatform(wrapper: ReturnType<typeof mountView>, platform: s
   const label = wrapper.findAll('label').find(label => label.text() === `admin.groups.platforms.${platform}`)
   expect(label).toBeDefined()
   await label!.get('input[type="checkbox"]').setValue(true)
-  const platformButton = wrapper.findAll('[role="group"] button[aria-pressed]').find(button => button.text() === `admin.groups.platforms.${platform}`)!
-  await platformButton.trigger('click')
-  expect(platformButton.attributes('aria-pressed')).toBe('true')
+  await wrapper.findAll('button.channel-tab').find(button => button.text() === `admin.groups.platforms.${platform}`)!.trigger('click')
 }
 
 function visibleSyncButtons(wrapper: ReturnType<typeof mountView>) {
@@ -93,28 +91,6 @@ describe('ChannelsView pricing model sync', () => {
 
   afterEach(() => {
     resetPlatformCatalog()
-  })
-
-  it('shares mapping and pricing action styles without syncing or saving a draft', async () => {
-    const wrapper = mountView()
-    await openDialog(wrapper)
-    await enablePlatform(wrapper, 'openai')
-    const additions = wrapper.findAll('button').filter(button => button.isVisible() && button.text() === 'common.add')
-    expect(additions).toHaveLength(2)
-    for (const button of [...additions, ...visibleSyncButtons(wrapper)]) {
-      expect(button.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
-    }
-    await additions[0].trigger('click')
-    const source = wrapper.get('input[placeholder="admin.channels.form.mappingSource"]')
-    expect(source.classes()).toContain('min-w-0')
-    const remove = wrapper.findAll('button').find(button => button.attributes('aria-label')?.startsWith('common.delete '))!
-    expect(remove.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost', 'btn-icon', 'text-danger']))
-    await remove.trigger('click')
-    expect(wrapper.find('input[placeholder="admin.channels.form.mappingSource"]').exists()).toBe(false)
-    await additions[1].trigger('click')
-    expect(wrapper.findAll('.pricing-entry')).toHaveLength(1)
-    expect(syncPricingModels).not.toHaveBeenCalled()
-    wrapper.unmount()
   })
 
   it.each([

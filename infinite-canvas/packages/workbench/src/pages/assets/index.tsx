@@ -16,7 +16,7 @@ import { useCopyText } from "@workbench/hooks/use-copy-text";
 import { MediaPlayer } from "@workbench/components/media-player";
 import { readMediaBlob } from "@workbench/services/file-storage";
 import { formatBytes } from "@workbench/lib/image-utils";
-import { getImagePreviewRevision, loadImagePreview, readImageBlob, subscribeImagePreviews } from "@workbench/services/image-storage";
+import { getImagePreviewRevision, imagePreviewSource, loadImagePreview, readImageBlob, subscribeImagePreviews } from "@workbench/services/image-storage";
 import { assetCoverUrl, flushAssetWrites, useAssetStore, type Asset, type AssetFolder, type AssetKind } from "@workbench/stores/use-asset-store";
 import { exportAssets, importAssetPackage } from "./asset-transfer";
 import { StorageError } from "@infinite-canvas/shared/storage-data";
@@ -562,23 +562,22 @@ function AssetDetailDialog({ asset, onClose, onCopy, onDownload }: { asset: Asse
             return;
         }
         const controller = new AbortController();
-        let active = true, url: string | undefined;
+        let release: (() => void) | undefined;
         setOriginalUrl(undefined);
         setOriginalError(false);
-        readImageBlob(asset.data.storageKey, asset.data.dataUrl, { signal: controller.signal }).then((blob) => {
-            if (!active) return;
-            url = URL.createObjectURL(blob);
-            setOriginalUrl(url);
+        imagePreviewSource(asset.data.storageKey, asset.data.dataUrl, controller.signal).then((source) => {
+            if (controller.signal.aborted) return source.release?.();
+            release = source.release;
+            setOriginalUrl(source.src);
         }).catch((error) => {
-            if (active && !controller.signal.aborted) {
+            if (!controller.signal.aborted) {
                 console.error("[assets] read original", error);
                 setOriginalError(true);
             }
         });
         return () => {
-            active = false;
             controller.abort();
-            if (url) URL.revokeObjectURL(url);
+            release?.();
         };
     }, [asset]);
     const meta = !asset ? "" : asset.kind === "text"
@@ -596,7 +595,7 @@ function AssetDetailDialog({ asset, onClose, onCopy, onDownload }: { asset: Asse
                     <Dialog.Title className="shrink-0 pr-8 text-base font-semibold">{asset.title}</Dialog.Title>
                     <div className={`flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg border border-stone-200 dark:border-stone-800 ${asset.kind === "text" ? "bg-background" : "bg-stone-950"}`}>
                         {asset.kind === "image" ? (
-                            originalUrl ? <img src={originalUrl} alt={asset.title} className="mx-auto block max-h-full max-w-full object-contain" />
+                            originalUrl && !originalError ? <img src={originalUrl} alt={asset.title} onError={() => setOriginalError(true)} className="mx-auto block max-h-full max-w-full object-contain" />
                                 : originalError ? <div className="grid min-h-48 place-items-center text-sm text-stone-400">暂时无法读取原图</div>
                                     : <div className="grid min-h-48 place-items-center text-sm text-stone-400">正在读取原图…</div>
                         ) : asset.kind === "video" ? (

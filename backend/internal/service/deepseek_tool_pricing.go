@@ -9,6 +9,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"strings"
+	"time"
 )
 
 const (
@@ -26,6 +27,29 @@ var DeepSeekToolCatalogOrder = []string{
 	DeepSeekToolsLabelOCR,
 	DeepSeekToolsLabelTTS,
 	DeepSeekToolsLabelASR,
+}
+
+// Public model IDs and legacy endpoint billing labels share official units,
+// but retain separate exact-match channel prices and usage identities.
+func DeepSeekStandaloneKind(model string) string {
+	switch strings.ToLower(strings.TrimSpace(model)) {
+	case "deepseek-search", DeepSeekToolsLabelSearch:
+		return "search"
+	case "deepseek-fetch", DeepSeekToolsLabelFetch:
+		return "fetch"
+	case "deepseek-ocr", DeepSeekToolsLabelOCR:
+		return "ocr"
+	case "deepseek-tts", DeepSeekToolsLabelTTS:
+		return "tts"
+	case "deepseek-asr", DeepSeekToolsLabelASR:
+		return "asr"
+	default:
+		return ""
+	}
+}
+
+func IsDeepSeekStandaloneModel(model string) bool {
+	return DeepSeekStandaloneKind(model) != ""
 }
 
 // IsDeepSeekToolLabel reports whether model is one of the five DeepSeek tool
@@ -49,15 +73,19 @@ func IsDeepSeekToolLabel(model string) bool {
 //   - ocr: per page (1.5 / 1,000 pages = 0.0015)
 //   - tts: per 1,000,000 billable chars (300.0)
 //   - asr: per hour (0.78)
+//
+// Native CNY list-price numbers map 1:1 to platform balance units. Temporary
+// provider promotions are not a second customer discount. Source (2026-12-04):
+// https://api-docs.deepseek.com/zh-cn/quick_start/pricing/
 func DeepSeekToolOfficialUnitPrice(model string) (float64, bool) {
-	switch strings.ToLower(strings.TrimSpace(model)) {
-	case DeepSeekToolsLabelSearch, DeepSeekToolsLabelFetch:
+	switch DeepSeekStandaloneKind(model) {
+	case "search", "fetch":
 		return defaultSearchPricePer1k / 1000.0, true
-	case DeepSeekToolsLabelOCR:
+	case "ocr":
 		return defaultOCRPricePer1kPages / 1000.0, true
-	case DeepSeekToolsLabelTTS:
+	case "tts":
 		return defaultDeepSeekTTSPricePerMillionChars, true
-	case DeepSeekToolsLabelASR:
+	case "asr":
 		return defaultDeepSeekASRPricePerHour, true
 	default:
 		return 0, false
@@ -119,6 +147,19 @@ func ResolveDeepSeekToolUnitPrice(
 	group *Group,
 	model string,
 ) (float64, bool) {
+	return resolveDeepSeekToolUnitPrice(ctx, resolver, group, model, nil)
+}
+
+func resolveDeepSeekToolUnitPrice(ctx context.Context, resolver *ModelPricingResolver, group *Group, model string, schedule **ChannelTimePricing) (float64, bool) {
+	catalogOnly := isPublicModelPricing(ctx)
+	if catalogOnly {
+		if schedule != nil && resolver != nil {
+			if p := resolver.resolveChannelToolPricing(ctx, group, model); p != nil {
+				*schedule = p.TimePricing
+			}
+		}
+		return DeepSeekToolOfficialUnitPrice(model)
+	}
 	canonical := strings.ToLower(strings.TrimSpace(model))
 	resolveDirect := func(target string, groupDedicated *float64, scale float64) (float64, bool) {
 		if p := matchGroupPerRequestPrice(group, target); p != nil {
@@ -128,8 +169,11 @@ func ResolveDeepSeekToolUnitPrice(
 			return v / scale, true
 		}
 		if resolver != nil {
-			if p := resolver.resolveChannelPerRequestPrice(ctx, group, target); p != nil {
-				return *p, true
+			if p := resolver.resolveChannelToolPricing(ctx, group, target); p != nil {
+				if schedule != nil {
+					*schedule = p.TimePricing
+				}
+				return *p.PerRequestPrice, true
 			}
 			if p := resolver.billingService.globalModelPrice(target); p != nil {
 				if value := matchGroupPerRequestPrice(&Group{ModelPricing: []ChannelModelPricing{*p}}, target); value != nil {
@@ -149,32 +193,36 @@ func ResolveDeepSeekToolUnitPrice(
 		asrPerHour = group.AudioSTTPricePerHour
 	}
 
-	switch canonical {
-	case DeepSeekToolsLabelSearch:
-		if p, ok := resolveDirect(DeepSeekToolsLabelSearch, searchPer1k, 1000.0); ok {
+	switch DeepSeekStandaloneKind(canonical) {
+	case "search":
+		if p, ok := resolveDirect(canonical, searchPer1k, 1000.0); ok {
 			return p, true
 		}
 		return defaultSearchPricePer1k / 1000.0, true
-	case DeepSeekToolsLabelFetch:
-		if p, ok := resolveDirect(DeepSeekToolsLabelFetch, fetchPer1k, 1000.0); ok {
+	case "fetch":
+		if p, ok := resolveDirect(canonical, fetchPer1k, 1000.0); ok {
 			return p, true
 		}
-		if p, ok := resolveDirect(DeepSeekToolsLabelSearch, searchPer1k, 1000.0); ok {
+		searchModel := "deepseek-search"
+		if IsDeepSeekToolLabel(canonical) {
+			searchModel = DeepSeekToolsLabelSearch
+		}
+		if p, ok := resolveDirect(searchModel, searchPer1k, 1000.0); ok {
 			return p, true
 		}
 		return defaultSearchPricePer1k / 1000.0, true
-	case DeepSeekToolsLabelOCR:
-		if p, ok := resolveDirect(DeepSeekToolsLabelOCR, ocrPer1k, 1000.0); ok {
+	case "ocr":
+		if p, ok := resolveDirect(canonical, ocrPer1k, 1000.0); ok {
 			return p, true
 		}
 		return defaultOCRPricePer1kPages / 1000.0, true
-	case DeepSeekToolsLabelTTS:
-		if p, ok := resolveDirect(DeepSeekToolsLabelTTS, ttsPerM, 1.0); ok {
+	case "tts":
+		if p, ok := resolveDirect(canonical, ttsPerM, 1.0); ok {
 			return p, true
 		}
 		return defaultDeepSeekTTSPricePerMillionChars, true
-	case DeepSeekToolsLabelASR:
-		if p, ok := resolveDirect(DeepSeekToolsLabelASR, asrPerHour, 1.0); ok {
+	case "asr":
+		if p, ok := resolveDirect(canonical, asrPerHour, 1.0); ok {
 			return p, true
 		}
 		return defaultDeepSeekASRPricePerHour, true
@@ -184,7 +232,8 @@ func ResolveDeepSeekToolUnitPrice(
 }
 
 // CalculateDeepSeekToolCost computes TotalCost (base unit price × units) and
-// ActualCost (TotalCost × rateMultiplier) for a DeepSeek tool invocation.
+// ActualCost for a DeepSeek tool invocation. All base prices, including channel
+// overrides, use the customer multiplier.
 func CalculateDeepSeekToolCost(
 	ctx context.Context,
 	resolver *ModelPricingResolver,
@@ -192,32 +241,28 @@ func CalculateDeepSeekToolCost(
 	model string,
 	units float64,
 	rateMultiplier float64,
+	pricingAt ...time.Time,
 ) *CostBreakdown {
 	out := &CostBreakdown{BillingMode: string(BillingModePerRequest)}
 	if units <= 0 || math.IsNaN(units) || math.IsInf(units, 0) {
 		return out
 	}
-	unitPrice, ok := ResolveDeepSeekToolUnitPrice(ctx, resolver, group, model)
+	var schedule *ChannelTimePricing
+	unitPrice, ok := resolveDeepSeekToolUnitPrice(ctx, resolver, group, model, &schedule)
 	if !ok || unitPrice <= 0 || math.IsNaN(unitPrice) || math.IsInf(unitPrice, 0) {
 		return out
 	}
 	if rateMultiplier < 0 || math.IsNaN(rateMultiplier) || math.IsInf(rateMultiplier, 0) {
 		rateMultiplier = 0
 	}
-	total := unitPrice * units
+	at := time.Now()
+	if len(pricingAt) > 0 && !pricingAt[0].IsZero() {
+		at = pricingAt[0]
+	}
+	total := unitPrice * units * schedule.MultiplierAt(at)
 	out.TotalCost = total
 	out.ActualCost = total * rateMultiplier
 	return out
-}
-
-func isDeepSeekStandaloneSearchOrFetch(result *OpenAIForwardResult, apiKey *APIKey) bool {
-	if result == nil {
-		return false
-	}
-	if result.Model == DeepSeekToolsLabelSearch || result.Model == DeepSeekToolsLabelFetch {
-		return true
-	}
-	return result.FixedToolBilling && apiKey != nil && apiKey.Group != nil && apiKey.Group.Platform == PlatformDeepseek
 }
 
 // EstimateDeepSeekOCRPages returns a conservative page-count estimate in

@@ -145,6 +145,7 @@ export function channelPricingToPlatforms(pricing: ChannelModelPricing[]): Prici
     const entries = sections.get(platform) || []
     entries.push({
       models: [...row.models],
+      publish_custom_price: row.publish_custom_price ?? false,
       billing_mode: row.billing_mode,
       input_price: perTokenToMTok(row.input_price),
       output_price: perTokenToMTok(row.output_price),

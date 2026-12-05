@@ -1,10 +1,10 @@
 package service
 
 import (
-"fmt"
-"strings"
-"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
-infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"strings"
 )
 
 // maxGroupAllowedModels 限制单个分组绑定上的模型条数，防止异常请求写入超大清单。
@@ -108,45 +108,6 @@ func (a *Account) IsModelAllowedInGroup(groupID *int64, requestedModel string) b
 		}
 	}
 	return false
-}
-
-// groupAllowedConcreteModels 返回账号在分组限制清单里的具体模型名（去掉通配项），
-// 供模型列表公布没有映射、但在分组里被限制了模型的账号。
-func groupAllowedConcreteModels(account *Account, groupID *int64) []string {
-	if account == nil || groupID == nil {
-		return nil
-	}
-	allowed := account.GroupAllowedModels(*groupID)
-	out := make([]string, 0, len(allowed))
-	for _, model := range allowed {
-		if strings.Contains(model, "*") {
-			continue
-		}
-		out = append(out, model)
-	}
-	return out
-}
-
-// accountsAllowedInGroupForModel 返回在本分组里允许服务该模型的账号。
-// 没有账号因分组限制被排除时原样返回入参，不产生拷贝。
-func accountsAllowedInGroupForModel(accounts []Account, groupID *int64, modelID string) []Account {
-	if groupID == nil {
-		return accounts
-	}
-	for i := range accounts {
-		if accounts[i].IsModelAllowedInGroup(groupID, modelID) {
-			continue
-		}
-		filtered := make([]Account, 0, len(accounts)-1)
-		filtered = append(filtered, accounts[:i]...)
-		for j := i + 1; j < len(accounts); j++ {
-			if accounts[j].IsModelAllowedInGroup(groupID, modelID) {
-				filtered = append(filtered, accounts[j])
-			}
-		}
-		return filtered
-	}
-	return accounts
 }
 
 // IsModelSupportedInGroup 同时检查账号自身是否支持该模型、以及分组是否允许它服务该模型。

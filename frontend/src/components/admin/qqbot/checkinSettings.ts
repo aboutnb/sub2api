@@ -41,6 +41,7 @@ function saveConfigPatch(version: string | undefined, section: string, patch: Pa
 export function saveCheckinSettings(config: QQCheckinConfig): Promise<QQCheckinConfig> {
   return saveConfigPatch(config._sections?.checkin || config._version, 'checkin', {
     enabled: config.enabled,
+    use_site_rules: config.use_site_rules ?? false,
     coupon_template_id: config.coupon_template_id ?? 0,
     coupon_quantity: config.coupon_quantity ?? 0,
     min_amount: config.min_amount,

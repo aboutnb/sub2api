@@ -61,6 +61,7 @@ coverage/
 config.yaml
 config.local.yaml
 /data/
+/work/
 
 # Local browser-review artifacts must never enter an application image context.
 /.playwright-cli/

@@ -17,7 +17,7 @@ export interface PluginCommands {
     canExecute<I, O>(command: Command<I, O>, input: I, options: { scope: ScopeBinding }): boolean;
 }
 
-const schema = z.custom<z.ZodType>((value) => typeof value?.safeParse === "function");
+const schema = z.custom<z.ZodType>((value) => value !== null && typeof value === "object" && "safeParse" in value && typeof value.safeParse === "function");
 export const commandSchema = z.object({
     id: z.string().regex(/^[a-z0-9][a-z0-9-]*:[^:\s]+$/),
     scope: z.enum(["application", "workspace", "project", "view"]),

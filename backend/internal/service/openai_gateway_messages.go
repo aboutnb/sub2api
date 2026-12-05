@@ -33,11 +33,6 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 	promptCacheKey string,
 	defaultMappedModel string,
 ) (priorityResult *OpenAIForwardResult, forwardErr error) {
-	admittedCtx, admissionErr := s.beginPriorityLatencyTurn(ctx, c, account, gjson.GetBytes(body, "model").String())
-	if admissionErr != nil {
-		return nil, admissionErr
-	}
-	ctx = admittedCtx
 	ctx = WithObservationRequestEffort(ctx, body)
 	ctx, attemptScope := withPriorityAttemptScope(ctx, gjson.GetBytes(body, "model").String(), "/v1/messages")
 	defer func() { attemptScope.finish(priorityResult) }()

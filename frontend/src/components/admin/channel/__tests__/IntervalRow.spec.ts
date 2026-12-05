@@ -13,28 +13,29 @@ const interval: IntervalFormEntry = {
 }
 
 describe('pricing interval token bounds', () => {
-  it('uses the selected currency for every token tier price', () => {
-    const wrapper = mount(IntervalRow, { props: { interval, mode: 'token', currency: 'CNY' } })
-    expect(wrapper.text()).toContain('¥ / 1M token')
-    expect(wrapper.text()).not.toContain('$/M')
-    expect(wrapper.text()).not.toContain('$ / 1M token')
+  it('provides an accessible remove action without changing the interval', async () => {
+    const wrapper = mount(IntervalRow, { props: { interval, mode: 'token' } })
+    await wrapper.get('button[aria-label="common.delete"]').trigger('click')
+    expect(wrapper.emitted('remove')).toEqual([[]])
+    expect(wrapper.emitted('update')).toBeUndefined()
   })
+
   it.each(['token', 'per_request', 'image', 'video'])(
-    'associates every %s field with a unique label across tiers',
-    (mode) => {
+    'associates every %s field with a unique label across tiers', mode => {
       const wrapper = mount({
         components: { IntervalRow },
         setup: () => ({ interval, mode }),
-        template: '<div><IntervalRow v-for="i in 2" :key="i" :interval="interval" :mode="mode" platform="openai" enable-multipliers /></div>',
+        template: '<div><IntervalRow v-for="i in 2" :key="i" :interval="interval" :mode="mode" platform="openai" enable-multipliers /></div>'
       })
       const inputs = wrapper.findAll('input')
       const ids = inputs.map(input => input.attributes('id'))
       expect(new Set(ids).size).toBe(inputs.length)
-      for (const id of ids) {
-        expect(id).toBeTruthy()
-        expect(wrapper.get(`label[for="${id}"]`).text()).not.toBe('')
+      for (const input of inputs) {
+        expect(input.attributes('id')).toBeTruthy()
+        expect(input.element.labels?.length).toBe(1)
+        expect(input.element.labels?.[0]?.textContent?.trim()).not.toBe('')
       }
-    },
+    }
   )
 
   it.each([

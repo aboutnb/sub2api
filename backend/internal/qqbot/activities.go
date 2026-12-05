@@ -18,6 +18,7 @@ const (
 )
 
 type CheckinConfig struct {
+	UseSiteRules       bool                       `json:"use_site_rules"`
 	CouponTemplateID   int64                      `json:"coupon_template_id,omitempty"`
 	CouponQuantity     int                        `json:"coupon_quantity,omitempty"`
 	Milestones         []CheckinMilestone         `json:"milestones"`
@@ -30,7 +31,26 @@ type CheckinConfig struct {
 	MaxAmount          float64                    `json:"max_amount"`
 	RewardDistribution *CheckinRewardDistribution `json:"reward_distribution,omitempty"`
 	RechargeRequirement
+	siteRulesOmitted bool
 }
+
+func (c *CheckinConfig) UnmarshalJSON(data []byte) error {
+	type plain CheckinConfig
+	next := plain(*c)
+	if err := json.Unmarshal(data, &next); err != nil {
+		return err
+	}
+	var fields struct {
+		UseSiteRules *bool `json:"use_site_rules"`
+	}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	next.siteRulesOmitted = fields.UseSiteRules == nil
+	*c = CheckinConfig(next)
+	return nil
+}
+
 type InviteConfig struct {
 	CouponTemplateID int64   `json:"coupon_template_id,omitempty"`
 	CouponQuantity   int     `json:"coupon_quantity,omitempty"`
@@ -69,6 +89,9 @@ type LotteryPrize struct {
 	ProbabilityBPS   int     `json:"probability_bps"`
 }
 type LotteryConfig struct {
+	UseSiteRules     bool  `json:"use_site_rules"`
+	SitePoolID       int64 `json:"site_pool_id"`
+	siteRulesOmitted bool
 	Enabled          bool           `json:"enabled"`
 	Title            string         `json:"title"`
 	RechargeStep     float64        `json:"recharge_step"`
@@ -77,6 +100,22 @@ type LotteryConfig struct {
 	GuaranteeEnabled bool           `json:"guarantee_enabled"`
 	GuaranteeEvery   int64          `json:"guarantee_every"`
 	GuaranteePrizes  []LotteryPrize `json:"guarantee_prizes"`
+}
+
+func (c *LotteryConfig) UnmarshalJSON(data []byte) error {
+	type plain LotteryConfig
+	next := plain(*c)
+	if err := json.Unmarshal(data, &next); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	_, present := fields["use_site_rules"]
+	next.siteRulesOmitted = !present
+	*c = LotteryConfig(next)
+	return nil
 }
 
 func defaultLotteryConfig() LotteryConfig {
@@ -111,6 +150,7 @@ func loadCheckinConfig(ctx context.Context, db queryRower, legacy float64) (Chec
 	}
 	c.RechargeWindowDays = c.windowDays()
 	c.StreakDays = c.streakDays()
+	c.siteRulesOmitted = false
 	return normalizeCheckinMilestones(c), err
 }
 func (s *Service) CheckinConfig(ctx context.Context) (CheckinConfig, error) {
@@ -123,6 +163,7 @@ func (s *Service) CheckinConfig(ctx context.Context) (CheckinConfig, error) {
 func loadLotteryConfig(ctx context.Context, db queryRower) (LotteryConfig, error) {
 	c := defaultLotteryConfig()
 	_, err := readActivityConfig(ctx, db, lotteryConfigKey, &c)
+	c.siteRulesOmitted = false
 	return c, err
 }
 func (s *Service) LotteryConfig(ctx context.Context) (LotteryConfig, error) {
@@ -148,7 +189,7 @@ func (s *Service) SaveInviteConfig(ctx context.Context, c InviteConfig) error {
 		return err
 	}
 	if !validRewardAmount(c.InviteReward) {
-		return errors.New("邀请奖励需在 0 到 1000 USD 之间，最多 8 位小数；0 表示不发余额")
+		return errors.New("邀请奖励需在 0 到 1000 $ 之间，最多 8 位小数；0 表示不发余额")
 	}
 	if c.InviteDailyLimit < 0 || c.InviteDailyLimit > 100000 {
 		return errors.New("每位邀请人每日奖励次数需在 0 到 100000 之间；0 表示禁止")
@@ -188,16 +229,22 @@ func validateCheckin(c CheckinConfig) error {
 		return err
 	}
 	if !validRewardAmount(c.MinAmount) || !validRewardAmount(c.MaxAmount) || c.MinAmount > c.MaxAmount {
-		return errors.New("签到金额需在 0 到 1000 USD 之间，最多 8 位小数，最低金额不能高于最高金额")
+		return errors.New("签到金额需在 0 到 1000 $ 之间，最多 8 位小数，最低金额不能高于最高金额")
 	}
 	return validateRechargeRequirement(c.RechargeRequirement)
 }
 func validateLottery(c LotteryConfig) error {
+	if c.UseSiteRules {
+		if c.SitePoolID <= 0 {
+			return errors.New("请选择站内抽奖奖池")
+		}
+		return nil
+	}
 	if strings.TrimSpace(c.Title) == "" || len([]rune(c.Title)) > 60 {
 		return errors.New("活动名称需为 1 到 60 个字符")
 	}
 	if math.IsNaN(c.RechargeStep) || math.IsInf(c.RechargeStep, 0) || c.RechargeStep < .01 || c.RechargeStep > 1e9 || math.Abs(c.RechargeStep*100-math.Round(c.RechargeStep*100)) > .001 {
-		return errors.New("累计充值门槛需为 0.01 到 1000000000 USD，最多 2 位小数")
+		return errors.New("累计充值门槛需为 0.01 到 1000000000 $，最多 2 位小数")
 	}
 	if c.ChancesPerStep < 1 || c.ChancesPerStep > 1000 {
 		return errors.New("每档赠送次数需在 1 到 1000 之间")
@@ -230,7 +277,7 @@ func validateLotteryPrizes(prizes []LotteryPrize) error {
 			return errors.New("优惠券奖项须选择模板，数量为 0～100")
 		}
 		if strings.TrimSpace(p.Name) == "" || len([]rune(p.Name)) > 60 || !validRewardAmount(p.Amount) || p.Chances < 0 || p.Chances > 1000 || p.ProbabilityBPS < 1 || p.ProbabilityBPS > 10000 {
-			return errors.New("奖项名称、金额、抽奖次数或概率不正确；概率最小 0.01%，金额最多 1000 USD，抽奖次数须为 0～1000")
+			return errors.New("奖项名称、金额、抽奖次数或概率不正确；概率最小 0.01%，金额最多 1000 $，抽奖次数须为 0～1000")
 		}
 		sum += p.ProbabilityBPS
 	}
@@ -267,6 +314,10 @@ func (s *Service) saveActivityConfig(ctx context.Context, key string, lock int64
 			return errors.New("invalid checkin configuration")
 		}
 		previous := current
+		if next.siteRulesOmitted {
+			next.UseSiteRules = current.UseSiteRules
+		}
+		next.siteRulesOmitted = false
 		// Older clients cannot reset probabilities they do not send. Merge only
 		// after taking the configuration lock and checking the draft revision.
 		if next.RewardDistribution == nil {
@@ -304,6 +355,18 @@ func (s *Service) saveActivityConfig(ctx context.Context, key string, lock int64
 		if e = checkConfigVersion(ctx, current); e != nil {
 			return e
 		}
+		next, ok := c.(LotteryConfig)
+		if !ok {
+			return errors.New("invalid lottery configuration type")
+		}
+		if next.siteRulesOmitted {
+			next.UseSiteRules, next.SitePoolID = current.UseSiteRules, current.SitePoolID
+		}
+		next.siteRulesOmitted = false
+		if e = validateLottery(next); e != nil {
+			return e
+		}
+		c = next
 	}
 	if err := validateCouponRewardTemplates(ctx, tx, c); err != nil {
 		return err

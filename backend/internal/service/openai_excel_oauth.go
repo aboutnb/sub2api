@@ -397,7 +397,9 @@ func (s *OpenAIGatewayService) getExcelBPSAccessToken(ctx context.Context, accou
 		return token, err
 	}
 	if s.excelOAuthReauth == nil {
-		// Pure gateway embedders retain the pre-existing explicitly supplied path.
+		if !account.IsExcelOAuth() {
+			return "", errors.New("independent Excel credential storage is unavailable")
+		}
 		token, _, err := s.GetAccessToken(ctx, account)
 		return token, err
 	}

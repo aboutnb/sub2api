@@ -18,7 +18,7 @@ func (r *apiKeyRepository) AppendBlockedIP(ctx context.Context, id int64, addres
 	if err != nil {
 		return "", err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	if !rows.Next() {
 		if err := rows.Err(); err != nil {
 			return "", err

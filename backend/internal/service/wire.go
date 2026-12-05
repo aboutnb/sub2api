@@ -959,12 +959,13 @@ func ProvideAPIKeyService(
 
 // ProviderSet is the Wire provider set for all services
 var ProviderSet = wire.NewSet(
+	ProvideExcelOAuthRuntime,
 	// Core services
 	ProvideAuthService,
 	NewPasskeyService,
 	NewUserService,
 	NewMCPOAuthService,
-	ProvideAPIKeyService,
+	ProvideRegionalAPIKeyService,
 	NewSmartRouteService,
 	ProvideAPIKeyAuthCacheInvalidator,
 	ProvideAuthCacheInvalidationWorker,
@@ -986,9 +987,10 @@ var ProviderSet = wire.NewSet(
 	NewAnnouncementService,
 	NewSupportTicketService,
 	NewHelpDocumentService,
-	NewAdminService,
+	ProvideAdminService,
 	NewGatewayService,
 	ProvideProductionOpenAIGatewayService,
+	NewSafetyPromptStore,
 	ProvideImageStorageSettingService,
 	ProvideImageTaskService,
 	ProvideBatchImageModelPricingResolver,
@@ -1058,8 +1060,8 @@ var ProviderSet = wire.NewSet(
 	wire.Bind(new(DefaultSubscriptionAssigner), new(*SubscriptionService)),
 	ProvideConcurrencyService,
 	ProvideUserMessageQueueService,
-	NewUsageRecordWorkerPool,
-	ProvideSchedulerSnapshotService,
+	ProvideUsageRecordWorkerPool,
+	ProvideRegionalSchedulerSnapshotService,
 	NewIdentityService,
 	NewCRSSyncService,
 	ProvideUpdateService,
@@ -1116,6 +1118,9 @@ var ProviderSet = wire.NewSet(
 
 // ProvideUsageBillingRepository 以按用户合并结算的通道作为各服务使用的计费仓储。
 func ProvideUsageBillingRepository(lanes *UsageBillingLaneCombiner) UsageBillingRepository {
+	if durable, ok := lanes.repo.(DurableUsageBillingRepository); ok {
+		return &durableUsageBillingAdapter{UsageBillingRepository: lanes, DurableUsageBillingRepository: durable}
+	}
 	return lanes
 }
 

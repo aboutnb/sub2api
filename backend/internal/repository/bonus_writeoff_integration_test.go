@@ -257,7 +257,8 @@ func TestBonusWriteoffHoldCancellationAndInsufficientFunds(t *testing.T) {
 	result, err := repo.ReserveBatchImageBalance(ctx, cmd)
 	require.NoError(t, err)
 	require.Equal(t, 110.0, *result.FrozenBalance)
-	cmd.RequestID += "-release"
+	cmd.RequestID = service.BatchImageReleaseRequestID(batch)
+	cmd.RequestFingerprint = ""
 	result, err = repo.ReleaseBatchImageBalance(ctx, cmd)
 	require.NoError(t, err)
 	require.Equal(t, 110.0, *result.NewBalance)

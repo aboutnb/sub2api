@@ -60,7 +60,7 @@ export type PluginScopeKind = z.infer<typeof scopeSchema>;
 export type PluginRuntimeStatus = "starting" | "active" | "disabled" | "failed";
 
 export type PluginJsonValue = null | boolean | number | string | PluginJsonValue[] | { [key: string]: PluginJsonValue };
-export const pluginJsonSchema: z.ZodType<PluginJsonValue> = z.lazy(() => z.union([z.null(), z.boolean(), z.number().finite(), z.string(), z.array(pluginJsonSchema), z.custom<Record<string, PluginJsonValue>>((value) => value !== null && typeof value === "object" && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)).pipe(z.record(pluginJsonSchema))]));
+export const pluginJsonSchema: z.ZodType<PluginJsonValue> = z.lazy(() => z.union([z.null(), z.boolean(), z.number().finite(), z.string(), z.array(pluginJsonSchema), z.custom<Record<string, unknown>>((value) => value !== null && typeof value === "object" && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)).pipe(z.record(z.string(), pluginJsonSchema))]));
 
 const clientPath = z.string().min(1).refine(path => !/[\\%:?#\p{Cc}]/u.test(path) && path.split("/").every(part => part && part !== "." && part !== ".."));
 const clientIndex = z.object({ files: z.array(clientPath), styles: z.array(clientPath) }).strict();

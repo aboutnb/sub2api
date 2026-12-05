@@ -639,6 +639,9 @@ func (d inflightEstimateDeps) estimateOne(ctx context.Context, apiKey *APIKey, m
 			cost = tokenCost()
 		}
 	}
+	if perRequestMode && resolved.Mode == BillingModePerRequest {
+		cost *= resolvedChannelTimeMultiplier(resolved, inflightPricingAt(ctx))
+	}
 	if req.SearchCalls > 0 {
 		if d.billing != nil {
 			if b := d.billing.CalculateSearchCost(req.SearchCalls, groupSearchPricePer1kFromAPIKey(apiKey), textRate); b != nil && b.ActualCost > 0 {
@@ -668,7 +671,7 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 	}
 	// Tool labels have fixed, heterogeneous units. Do not map them to token
 	// models or treat an explicitly free price as an unknown price.
-	if IsDeepSeekToolLabel(req.Model) {
+	if IsDeepSeekStandaloneModel(req.Model) {
 		group := apiKey.Group
 		if apiKey.User.DefaultModelPricing {
 			group = nil
@@ -679,7 +682,7 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 		} else if units <= 0 {
 			units = 1
 		}
-		return CalculateDeepSeekToolCost(ctx, d.resolver, group, req.Model, units, d.baseRate(ctx, apiKey)).ActualCost, true
+		return CalculateDeepSeekToolCost(ctx, d.resolver, group, req.Model, units, d.baseRate(ctx, apiKey), inflightPricingAt(ctx)).ActualCost, true
 	}
 	if strings.EqualFold(req.Model, MiniMaxH3PriceFamily) && req.Kind == InflightEstimateVideo {
 		if apiKey.Group == nil {

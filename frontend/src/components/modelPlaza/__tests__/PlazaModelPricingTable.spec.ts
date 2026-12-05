@@ -67,120 +67,30 @@ function mountTable(
 
 describe('PlazaModelPricingTable', () => {
   it.each([
-    ['2026-11-30T17:59:59Z', 'Asia/Shanghai', false, '22:00'],
-    ['2026-11-30T18:00:00Z', 'Asia/Shanghai', false, '02:00'],
-    ['2026-11-30T14:00:00Z', 'Asia/Shanghai', false, '22:00'],
-    ['2026-11-27T16:00:00Z', 'Asia/Shanghai', true, null],
-    ['2026-11-29T16:00:00Z', 'Asia/Shanghai', true, '22:00'],
-    ['2026-11-01T05:30:00Z', 'America/New_York', false, '22:00'],
-    ['2026-11-01T06:30:00Z', 'America/New_York', false, '22:00'],
-    ['2026-11-01T07:00:00Z', 'America/New_York', false, '02:00'],
-  ] as const)('marks exactly the active period at %s in %s', (instant, timezone, weekdays, expected) => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date(instant))
-    const wrapper = mountTable([tokenModel({ time_pricing: { timezone, weekdays_only: weekdays, periods: [
-      { start_time: '22:00', end_time: '02:00', multiplier: 1.2 },
-      { start_time: '02:00', end_time: '22:00', multiplier: 0.8 },
-    ] } })], .3)
-    try {
-      const active = wrapper.findAll('[data-testid="active-price-period"]')
-      expect(active).toHaveLength(1)
-      const row = active[0].element.closest('tr')!
-      if (expected) expect(row.textContent).toContain(expected)
-      else expect(row.textContent).not.toContain('22:00')
-    } finally {
-      wrapper.unmount()
-      vi.useRealTimers()
+    ['deepseek-search', .005, '$0.0015', 'perUnitRequest'],
+    ['deepseek-fetch', .005, '$0.0015', 'perUnitRequest'],
+    ['deepseek-ocr', .0015, '$0.00045', 'perUnitPage'],
+    ['deepseek-tts', 300, '$90.00', 'perUnitMillionChars'],
+    ['deepseek-asr', .78, '$0.234', 'perUnitHour'],
+    ['search', .005, '$0.0015', 'perUnitRequest'],
+    ['fetch', .005, '$0.0015', 'perUnitRequest'],
+    ['ocr', .0015, '$0.00045', 'perUnitPage'],
+    ['tts', 300, '$90.00', 'perUnitMillionChars'],
+    ['asr', .78, '$0.234', 'perUnitHour'],
+  ] as const)('shows %s official and paid prices in the same native unit', (tool, price, paid, suffix) => {
+    const model = tokenModel({ name: tool.startsWith('deepseek-') ? tool : `deepseek-tools-${tool}`, platform: 'deepseek' })
+    model.pricing = { ...model.pricing!, billing_mode: 'per_request', per_request_price: price }
+    model.official_pricing = {
+      input_price: null, output_price: null, cache_write_price: null, cache_read_price: null,
+      per_request_price: price,
     }
-  })
-  it('shows CNY references but deducts platform dollars, with an active overnight period', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-11-30T17:00:00Z')) // Tuesday 01:00 Shanghai
-    const model = tokenModel({ official_currency: 'CNY',
-      pricing: { ...tokenModel().pricing!, input_price: 10e-6 },
-      official_pricing: { ...tokenModel().official_pricing!, input_price: 10e-6 },
-      time_pricing: { timezone: 'Asia/Shanghai', periods: [
-        { start_time: '22:00', end_time: '02:00', multiplier: 1.2 },
-        { start_time: '02:00', end_time: '22:00', multiplier: 0.8 },
-      ] },
-    })
     const wrapper = mountTable([model], .3)
-    expect(wrapper.text()).toContain('¥10.00')
-    expect(wrapper.text()).toContain('$3.60')
-    expect(wrapper.text()).toContain('$2.40')
-    expect(wrapper.text()).toContain('Asia/Shanghai')
-    expect(wrapper.findAll('[data-testid="active-price-period"]')).toHaveLength(1)
-    expect(wrapper.get('[data-testid="active-price-period"]').element.closest('tr')?.textContent).toContain('22:00')
-    wrapper.unmount()
-    vi.useRealTimers()
-  })
-
-  it('labels overnight peak windows and shows both rates with the user multiplier', () => {
-    const wrapper = mountTable([tokenModel({ time_pricing: {
-      timezone: 'Asia/Shanghai', periods: [
-        { start_time: '02:00:00', end_time: '22:00:00', multiplier: 0.8 },
-        { start_time: '22:00:00', end_time: '02:00:00', multiplier: 1.2 },
-      ],
-    } })], 2, 0.5)
-    expect(wrapper.text()).toContain('22:00–modelPlaza.table.nextDay 02:00')
-    expect(wrapper.text()).toContain('02:00–22:00')
-    expect(wrapper.text()).toContain('$1.20')
-    expect(wrapper.text()).toContain('$1.80')
-    wrapper.unmount()
-  })
-
-  it('shows tool units without treating OCR, speech and audio as token prices', () => {
-    const tools = ['ocr', 'tts', 'asr'].map(tool => tokenModel({
-      name: `deepseek-tools-${tool}`, platform: 'deepseek',
-      pricing: { billing_mode: 'per_request', per_request_price: 0.1, intervals: [] }
-    }))
-    const wrapper = mountTable(tools, 1)
-    for (const unit of ['perPage', 'perMillionChars', 'perHour']) {
-      expect(wrapper.text()).toContain(`modelPlaza.table.${unit}`)
-    }
-    for (const unit of ['perUnitPage', 'perUnitMillionChars', 'perUnitHour']) {
-      expect(wrapper.text()).toContain(`modelPlaza.table.${unit}`)
-    }
-    wrapper.unmount()
-  })
-
-  it('uses video rates for a fixed-duration H3 request', () => {
-    const wrapper = mountTable([tokenModel({ name: 'minimax-h3', platform: 'minimax',
-      pricing: { billing_mode: 'per_request', per_request_price: 2, intervals: [] }
-    })], 8, null, { videoRateIndependent: true, videoRateMultiplier: 0.5 })
-    expect(wrapper.text()).toContain('$1.00')
-    expect(wrapper.text()).not.toContain('$16.00')
-    wrapper.unmount()
-  })
-
-  it('shows only known model capabilities and token limits', () => {
-    const wrapper = mountTable([tokenModel({ metadata: {
-      max_input_tokens: 128000, max_output_tokens: 8192,
-      supports_vision: true, supports_function_calling: false
-    } })], 1)
-    expect(wrapper.text()).toContain('128,000')
-    expect(wrapper.text()).toContain('8,192')
-    expect(wrapper.text()).toContain('modelPlaza.table.vision')
-    expect(wrapper.text()).not.toContain('modelPlaza.table.tools')
-    expect(wrapper.text()).not.toContain('modelPlaza.table.reasoning')
-    wrapper.unmount()
-  })
-
-  it('shows default reference prices without applying user or channel rates and keeps unpriced models', () => {
-    const reference = tokenModel().pricing
-    const wrapper = mount(PlazaModelPricingTable, { props: {
-      defaultReference: true, rateMultiplier: 5, userRateMultiplier: 0.5,
-      models: [tokenModel({ default_pricing: reference, pricing: { ...reference!, input_price: 99e-6 },
-        time_pricing: { timezone: 'Asia/Shanghai', periods: [{ start_time: '09:00', end_time: '12:00', multiplier: 2 }] } }),
-        tokenModel({ name: 'unknown-unpriced', default_pricing: null })]
-    } })
-    const rows = wrapper.findAll('tbody tr')
-    expect(rows).toHaveLength(2)
-    const priced = rows.find(row => row.text().includes('claude-sonnet'))!
-    expect(priced.findAll('td')[1].text()).toBe('$3.00')
-    expect(wrapper.text()).toContain('modelPlaza.table.defaultPrice')
-    expect(wrapper.text()).toContain('unknown-unpriced')
-    expect(wrapper.text()).toContain('modelPlaza.table.unpriced')
+    const row = wrapper.get('tbody tr')
+    expect(row.text()).toContain(paid)
+    expect(row.text().split(`modelPlaza.table.${suffix}`)).toHaveLength(3)
+    expect(row.findAll('td[colspan="3"]')).toHaveLength(2)
+    expect(wrapper.text()).not.toContain('modelPlaza.table.unitPerMillion')
+    expect(row.text()).not.toContain('$300000000')
     wrapper.unmount()
   })
   it('copies the exact model ID from the clicked pricing row', async () => {
@@ -193,14 +103,14 @@ describe('PlazaModelPricingTable', () => {
     })
     const wrapper = mountTable([tokenModel(), model], 1)
     const rows = wrapper.findAll('tbody tr').filter(row => row.text().includes(model.name))
-    expect(rows).toHaveLength(2)
+    expect(rows).toHaveLength(1)
 
     for (const row of rows) {
       const button = row.get('button[aria-label="modelPlaza.table.copyModelId"]')
       await button.trigger('click')
     }
 
-    expect(copyToClipboard.mock.calls).toEqual([[model.name], [model.name]])
+    expect(copyToClipboard.mock.calls).toEqual([[model.name]])
     wrapper.unmount()
   })
 
@@ -845,37 +755,36 @@ describe('PlazaModelPricingTable 分时计价', () => {
     })
   }
 
-  it('有分时倍率的模型展开为标准行 + 每时段一行,时段行价格按倍率折算且倍率列显示生效倍率', () => {
+  it('keeps one model row with aligned base and time-adjusted price variants', () => {
     const wrapper = mountTable([timePricedModel()], 0.8)
     const trs = wrapper.findAll('tbody tr')
-    expect(trs).toHaveLength(3)
+    expect(trs).toHaveLength(1)
 
     // 标准行:输入 3 × 0.8
     const baseCells = trs[0].findAll('td')
-    expect(baseCells[0].text()).toContain('deepseek-chat')
+    expect(baseCells[0].text().match(/deepseek-chat/g)).toHaveLength(1)
     expect(baseCells[1].text()).toContain('$2.40')
     expect(baseCells[7].text()).toContain('0.8x')
 
     // 夜间时段行:输入 3 × 0.8 × 0.5,倍率 0.4x,标注时段不含时区
-    const nightCells = trs[1].findAll('td')
-    expect(nightCells[0].text()).toContain('deepseek-chat')
-    expect(nightCells[0].text()).toContain('00:30–08:30')
-    expect(nightCells[0].text()).toContain('Asia/Shanghai')
-    // The effective timezone is visible alongside the time window.
-    expect(nightCells[0].find('[title="modelPlaza.table.timePricingRowHint"]').exists()).toBe(true)
-    expect(nightCells[1].text()).toContain('$1.20')
-    expect(nightCells[2].text()).toContain('$6.00')
-    expect(nightCells[3].text()).toContain('$1.50')
-    expect(nightCells[7].text()).toContain('0.4x')
+    const nightSummary = baseCells[0].findAll('[data-time-pricing-summary]')[0]
+    expect(nightSummary.text()).toContain('0.4x')
+    expect(nightSummary.text()).toContain('00:30–08:30')
+    expect(nightSummary.text()).not.toContain('Asia/Shanghai')
+    // 时区只放在 tooltip 里(i18n mock 不做插值,这里只断言挂了说明)
+    expect(nightSummary.find('[title="modelPlaza.table.timePricingRowHint"]').exists()).toBe(true)
+    expect(baseCells[1].find('[data-price-variant="1"]').text()).toContain('$1.20')
+    expect(baseCells[2].find('[data-price-variant="1"]').text()).toContain('$6.00')
+    expect(baseCells[3].find('[data-price-variant="1"]').text()).toContain('$1.50')
 
     // 晚高峰行:3 × 0.8 × 1.2 = 2.88,倍率 0.96x
-    const peakCells = trs[2].findAll('td')
-    expect(peakCells[0].text()).toContain('18:00–22:00')
-    expect(peakCells[1].text()).toContain('$2.88')
-    expect(peakCells[7].text()).toContain('0.96x')
+    const peakSummary = baseCells[0].findAll('[data-time-pricing-summary]')[1]
+    expect(peakSummary.text()).toContain('18:00–22:00')
+    expect(baseCells[1].find('[data-price-variant="2"]').text()).toContain('$2.88')
+    expect(peakSummary.text()).toContain('0.96x')
 
     // 官方列不受时段影响
-    expect(nightCells[4].text()).toContain('$3.00')
+    expect(baseCells[4].text()).toBe('$3.00')
   })
 
   it('仅工作日生效时时段行带工作日前缀,tooltip 换用周末回落文案', () => {
@@ -883,9 +792,9 @@ describe('PlazaModelPricingTable 分时计价', () => {
     model.time_pricing!.weekdays_only = true
     const wrapper = mountTable([model], 1)
     const trs = wrapper.findAll('tbody tr')
-    expect(trs).toHaveLength(3)
+    expect(trs).toHaveLength(1)
 
-    const nightCells = trs[1].findAll('td')
+    const nightCells = trs[0].findAll('td')
     expect(nightCells[0].text()).toContain('modelPlaza.table.timePricingWeekdays')
     expect(nightCells[0].text()).toContain('00:30–08:30')
     expect(nightCells[0].find('[title="modelPlaza.table.timePricingRowHintWeekdays"]').exists()).toBe(true)
@@ -903,12 +812,12 @@ describe('PlazaModelPricingTable 分时计价', () => {
       peakWindow: '14:00-18:00 ×1.5 (UTC+08:00)',
       peakRateMultiplier: 1.5
     })
-    const nightCells = wrapper.findAll('tbody tr')[1].findAll('td')
+    const nightCells = wrapper.findAll('tbody tr')[0].findAll('td')
     const title = nightCells[0].find('[title*="modelPlaza.table.timePricingRowHint"]').attributes('title')
     expect(title).toContain('modelPlaza.table.timePricingRowHintPeak')
     // 行内数字仍是 基础倍率 × 时段倍率(0.8 × 0.5),高峰只进披露不进价格
     expect(nightCells[1].text()).toContain('$1.20')
-    expect(nightCells[7].text()).toContain('0.4x')
+    expect(nightCells[0].text()).toContain('0.4x')
   })
 
   it('分组未启用高峰(peakWindow 缺省)时 tooltip 不含高峰披露', () => {
@@ -921,5 +830,87 @@ describe('PlazaModelPricingTable 分时计价', () => {
     const wrapper = mountTable([tokenModel()], 1)
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
     expect(wrapper.find('[title*="modelPlaza.table.timePricingRowHint"]').exists()).toBe(false)
+  })
+
+  it('merges equal peak multipliers and puts the effective rate before all weekday windows', () => {
+    const model = timePricedModel()
+    model.time_pricing = {
+      timezone: 'Asia/Shanghai', weekdays_only: true,
+      periods: [
+        { start_time: '14:00', end_time: '18:00', multiplier: 2 },
+        { start_time: '09:00', end_time: '12:00', multiplier: 2 },
+      ],
+    }
+    model.pricing!.input_price = 1e-6
+    model.pricing!.output_price = 4e-6
+    const original = JSON.stringify(model)
+    const wrapper = mountTable([model], 0.3)
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(wrapper.findAll('tbody button')).toHaveLength(1)
+    const summary = wrapper.get('[data-time-pricing-summary]')
+    expect(summary.text()).toMatch(/^0\.6x\s*modelPlaza\.table\.timePricingWeekdays\s*09:00–12:00 · 14:00–18:00$/)
+    const cells = wrapper.findAll('tbody td')
+    expect(cells[1].findAll('[data-price-variant]').map(v => v.text())).toEqual(['$0.30', '$0.60'])
+    expect(cells[2].findAll('[data-price-variant]').map(v => v.text())).toEqual(['$1.20', '$2.40'])
+    expect(JSON.stringify(model)).toBe(original)
+  })
+
+  it('uses the user-specific rate and preserves explicit 1x periods without mixing model schedules', () => {
+    const first = timePricedModel()
+    first.time_pricing!.periods = [
+      { start_time: '09:00', end_time: '12:00', multiplier: 1 },
+      { start_time: '14:00', end_time: '18:00', multiplier: 2 },
+    ]
+    const second = tokenModel({ name: 'other-model' })
+    const wrapper = mountTable([first, second], 0.3, 0.2)
+    const row = wrapper.findAll('tbody tr').find(r => r.text().includes(first.name))!
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+    const summaries = row.findAll('[data-time-pricing-summary]')
+    expect(summaries).toHaveLength(2)
+    expect(summaries[0].text()).toMatch(/^0\.2x/)
+    expect(summaries[1].text()).toMatch(/^0\.4x/)
+    expect(row.find('td:last-child .line-through').text()).toBe('0.3x')
+    expect(wrapper.findAll('tbody tr').find(r => r.text().includes(second.name))!.find('[data-time-pricing-summary]').exists()).toBe(false)
+  })
+
+  it('keeps context tiers in each merged time-price variant', () => {
+    const model = timePricedModel()
+    model.time_pricing!.periods = [
+      { start_time: '09:00', end_time: '12:00', multiplier: 2 },
+      { start_time: '14:00', end_time: '18:00', multiplier: 2 },
+    ]
+    model.pricing!.intervals = [
+      { min_tokens: 0, max_tokens: 100000, input_price: 1e-6, output_price: 4e-6, cache_write_price: null, cache_read_price: null, per_request_price: null },
+      { min_tokens: 100000, max_tokens: null, input_price: 2e-6, output_price: 8e-6, cache_write_price: null, cache_read_price: null, per_request_price: null },
+    ]
+    const wrapper = mountTable([model], 0.3)
+    const inputs = wrapper.findAll('tbody td')[1].findAll('[data-price-variant]')
+    expect(inputs).toHaveLength(2)
+    expect(inputs[0].text()).toContain('≤100K $0.30')
+    expect(inputs[0].text()).toContain('>100K $0.60')
+    expect(inputs[1].text()).toContain('≤100K $0.60')
+    expect(inputs[1].text()).toContain('>100K $1.20')
+  })
+
+  it('keeps free user rates at zero across all time variants', () => {
+    const wrapper = mountTable([timePricedModel()], 0.3, 0)
+    expect(wrapper.findAll('[data-time-pricing-summary]').every(s => s.text().startsWith('0x'))).toBe(true)
+    const inputs = wrapper.findAll('tbody td')[1].findAll('[data-price-variant]')
+    expect(inputs.map(v => v.text())).toEqual(['$0.00', '$0.00', '$0.00'])
+  })
+
+  it('uses independent media rates consistently in combined time summaries and prices', () => {
+    const model = timePricedModel()
+    model.pricing!.billing_mode = 'video'
+    model.pricing!.per_request_price = 2
+    const wrapper = mountTable([model], 0.3, null, { videoRateIndependent: true, videoRateMultiplier: 0.5 })
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    const prices = wrapper.findAll('tbody td')[1].findAll('[data-price-variant]')
+    expect(prices[0].text()).toContain('$1.00')
+    expect(prices[1].text()).toContain('$0.50')
+    expect(prices[2].text()).toContain('$1.20')
+    const summaries = wrapper.findAll('[data-time-pricing-summary]')
+    expect(summaries[0].text()).toMatch(/^0\.25x/)
+    expect(summaries[1].text()).toMatch(/^0\.6x/)
   })
 })

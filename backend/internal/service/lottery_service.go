@@ -22,16 +22,10 @@ import (
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
-type ctxSkipLotteryRecharge struct{}
 type lotteryPaymentOrderIDContextKey struct{}
 
 func contextWithLotteryPaymentOrder(ctx context.Context, orderID int64) context.Context {
 	return context.WithValue(ctx, lotteryPaymentOrderIDContextKey{}, orderID)
-}
-
-// Payment credits use an internal redeem code; only order completion grants tickets.
-func contextSkipLotteryRecharge(ctx context.Context) context.Context {
-	return context.WithValue(ctx, ctxSkipLotteryRecharge{}, true)
 }
 
 func lotteryTxClient(ctx context.Context) (*dbent.Client, error) {
@@ -58,7 +52,7 @@ func lotteryAccountForUpdate(ctx context.Context, c *dbent.Client, pid, uid int6
 
 // RecordRechargeTx is committed with the successful originating balance operation.
 func (s *LotteryService) RecordRechargeTx(ctx context.Context, uid int64, source, sourceID string, amount float64) error {
-	if s == nil || ctx.Value(ctxSkipLotteryRecharge{}) != nil || amount <= 0 {
+	if s == nil || amount <= 0 {
 		return nil
 	}
 	units, err := lotteryUnits(amount)

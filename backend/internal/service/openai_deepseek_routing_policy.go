@@ -7,14 +7,6 @@ import (
 	"strings"
 )
 
-func shouldForwardOpenAIResponsesViaChatCompletions(account *Account, body []byte) bool {
-	if account.IsCopilotSDKEnabled() {
-		return false
-	}
-	return shouldForwardOpenAIResponsesViaRawChatCompletions(account) ||
-		shouldForwardDeepSeekResponsesLiteViaChatCompletions(account, body)
-}
-
 // shouldForwardDeepSeekResponsesLiteViaChatCompletions 报告走原生 Responses 的
 // DeepSeek 语义上游是否应改走 chat 回退路径。
 //

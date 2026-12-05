@@ -187,10 +187,10 @@ func TestGetModelPricing_GLM52UsesOwnPrice(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, got)
 
-	// 官方 z.ai 口径:与 glm-5.1 同价(见 TestGetFallbackPricing_FamilyMatching)。
-	require.InDelta(t, 1.4e-6, got.InputPricePerToken, 1e-12)
-	require.InDelta(t, 4.4e-6, got.OutputPricePerToken, 1e-12)
-	require.InDelta(t, 0.26e-6, got.CacheReadPricePerToken, 1e-12)
+	// Domestic list price numbers, without FX conversion.
+	require.InDelta(t, 8e-6, got.InputPricePerToken, 1e-12)
+	require.InDelta(t, 28e-6, got.OutputPricePerToken, 1e-12)
+	require.InDelta(t, 2e-6, got.CacheReadPricePerToken, 1e-12)
 }
 
 func TestGetModelPricing_UnknownClaudeModelFallsBackToSonnet(t *testing.T) {
@@ -516,97 +516,97 @@ func TestGetFallbackPricing_FamilyMatching(t *testing.T) {
 		{
 			name:              "deepseek v4 pro",
 			model:             "deepseek-v4-pro",
-			expectedInput:     6.6e-7,
-			expectedOutput:    floatPtr(1.98e-6),
-			expectedCacheRead: floatPtr(2.2e-8),
+			expectedInput:     4.5e-6,
+			expectedOutput:    floatPtr(13.5e-6),
+			expectedCacheRead: floatPtr(1.5e-7),
 		},
 		{
 			name:              "deepseek v4 flash",
 			model:             "deepseek-v4-flash",
-			expectedInput:     1.5e-7,
-			expectedOutput:    floatPtr(6e-7),
-			expectedCacheRead: floatPtr(3e-9),
+			expectedInput:     1e-6,
+			expectedOutput:    floatPtr(4e-6),
+			expectedCacheRead: floatPtr(2e-8),
 		},
 		{
 			// deepseek-flash（= V4.1-Flash 新名）经前缀兜底同样命中 flash 价卡。
 			name:              "deepseek flash v41 name maps to flash",
 			model:             "deepseek-flash",
-			expectedInput:     1.5e-7,
-			expectedOutput:    floatPtr(6e-7),
-			expectedCacheRead: floatPtr(3e-9),
+			expectedInput:     1e-6,
+			expectedOutput:    floatPtr(4e-6),
+			expectedCacheRead: floatPtr(2e-8),
 		},
 		{
 			name:              "deepseek v4 flash vision exp",
 			model:             "deepseek-v4-flash-vision-exp",
-			expectedInput:     1.5e-7,
-			expectedOutput:    floatPtr(6e-7),
-			expectedCacheRead: floatPtr(3e-9),
+			expectedInput:     1e-6,
+			expectedOutput:    floatPtr(4e-6),
+			expectedCacheRead: floatPtr(2e-8),
 		},
 		{
 			// deepseek-chat / deepseek-reasoner 已停止服务，统一按 flash 价兜底。
 			name:              "deepseek chat discontinued maps to flash",
 			model:             "deepseek-chat",
-			expectedInput:     1.5e-7,
-			expectedOutput:    floatPtr(6e-7),
-			expectedCacheRead: floatPtr(3e-9),
+			expectedInput:     1e-6,
+			expectedOutput:    floatPtr(4e-6),
+			expectedCacheRead: floatPtr(2e-8),
 		},
 		{
 			name:              "deepseek reasoner discontinued maps to flash",
 			model:             "deepseek-reasoner",
-			expectedInput:     1.5e-7,
-			expectedOutput:    floatPtr(6e-7),
-			expectedCacheRead: floatPtr(3e-9),
+			expectedInput:     1e-6,
+			expectedOutput:    floatPtr(4e-6),
+			expectedCacheRead: floatPtr(2e-8),
 		},
 		{
 			name:              "unknown deepseek maps to flash",
 			model:             "deepseek-foo",
-			expectedInput:     1.5e-7,
-			expectedOutput:    floatPtr(6e-7),
-			expectedCacheRead: floatPtr(3e-9),
+			expectedInput:     1e-6,
+			expectedOutput:    floatPtr(4e-6),
+			expectedCacheRead: floatPtr(2e-8),
 		},
 
-		// ---- 智谱 GLM（z.ai USD 口径）----
+		// ---- 智谱 GLM（国内价格数值，平台余额 1:1）----
 		{
 			name:              "glm 5.3 flagship",
 			model:             "glm-5.3",
-			expectedInput:     1.4e-6,
-			expectedOutput:    floatPtr(4.4e-6),
-			expectedCacheRead: floatPtr(0.26e-6),
+			expectedInput:     8e-6,
+			expectedOutput:    floatPtr(28e-6),
+			expectedCacheRead: floatPtr(2e-6),
 		},
 		{
 			name:              "glm 5.3 flash",
 			model:             "glm-5.3-flash",
-			expectedInput:     0.15e-6,
-			expectedOutput:    floatPtr(0.5e-6),
-			expectedCacheRead: floatPtr(0.03e-6),
+			expectedInput:     0.8e-6,
+			expectedOutput:    floatPtr(2.8e-6),
+			expectedCacheRead: floatPtr(0.23e-6),
 		},
 		{
 			name:              "glm 5.2 flagship",
 			model:             "glm-5.2",
-			expectedInput:     1.4e-6,
-			expectedOutput:    floatPtr(4.4e-6),
-			expectedCacheRead: floatPtr(0.26e-6),
+			expectedInput:     8e-6,
+			expectedOutput:    floatPtr(28e-6),
+			expectedCacheRead: floatPtr(2e-6),
 		},
 		{
 			name:              "glm 5.1 flagship",
 			model:             "glm-5.1",
-			expectedInput:     1.4e-6,
-			expectedOutput:    floatPtr(4.4e-6),
-			expectedCacheRead: floatPtr(0.26e-6),
+			expectedInput:     6e-6,
+			expectedOutput:    floatPtr(24e-6),
+			expectedCacheRead: floatPtr(1.3e-6),
 		},
 		{
 			name:              "glm 5 base",
 			model:             "glm-5",
-			expectedInput:     1e-6,
-			expectedOutput:    floatPtr(3.2e-6),
-			expectedCacheRead: floatPtr(0.2e-6),
+			expectedInput:     4e-6,
+			expectedOutput:    floatPtr(18e-6),
+			expectedCacheRead: floatPtr(1e-6),
 		},
 		{
 			name:              "glm 5 turbo",
 			model:             "glm-5-turbo",
-			expectedInput:     1.2e-6,
-			expectedOutput:    floatPtr(4e-6),
-			expectedCacheRead: floatPtr(0.24e-6),
+			expectedInput:     5e-6,
+			expectedOutput:    floatPtr(22e-6),
+			expectedCacheRead: floatPtr(1.2e-6),
 		},
 		{
 			name:              "glm 4.7",
@@ -646,9 +646,9 @@ func TestGetFallbackPricing_FamilyMatching(t *testing.T) {
 		{
 			name:              "glm 4.7-flashx",
 			model:             "glm-4.7-flashx",
-			expectedInput:     0.07e-6,
-			expectedOutput:    floatPtr(0.4e-6),
-			expectedCacheRead: floatPtr(0.01e-6),
+			expectedInput:     0.5e-6,
+			expectedOutput:    floatPtr(3e-6),
+			expectedCacheRead: floatPtr(0.1e-6),
 		},
 		{
 			name:              "glm 4.5-flash free tier",
@@ -674,30 +674,30 @@ func TestGetFallbackPricing_FamilyMatching(t *testing.T) {
 		{
 			name:              "glm 5.3-flash vs glm 5.3 ordering (verbatim 5.3-flash)",
 			model:             "glm-5.3-flash",
-			expectedInput:     0.15e-6, // = glm-5.3-flash 价格（不是 glm-5.3 的 1.4e-6，更不是 glm-5 的 1e-6）
-			expectedOutput:    floatPtr(0.5e-6),
-			expectedCacheRead: floatPtr(0.03e-6),
+			expectedInput:     0.8e-6,
+			expectedOutput:    floatPtr(2.8e-6),
+			expectedCacheRead: floatPtr(0.23e-6),
 		},
 		{
 			name:              "glm 5.3 vs glm 5 ordering (verbatim 5.3)",
 			model:             "glm-5.3",
-			expectedInput:     1.4e-6, // = glm-5.3 价格（不是 glm-5 的 1e-6）
-			expectedOutput:    floatPtr(4.4e-6),
-			expectedCacheRead: floatPtr(0.26e-6),
+			expectedInput:     8e-6,
+			expectedOutput:    floatPtr(28e-6),
+			expectedCacheRead: floatPtr(2e-6),
 		},
 		{
 			name:              "glm 5.1 vs glm 5 ordering (verbatim 5.1)",
 			model:             "glm-5.1",
-			expectedInput:     1.4e-6, // = glm-5.1 价格
-			expectedOutput:    floatPtr(4.4e-6),
-			expectedCacheRead: floatPtr(0.26e-6),
+			expectedInput:     6e-6,
+			expectedOutput:    floatPtr(24e-6),
+			expectedCacheRead: floatPtr(1.3e-6),
 		},
 		{
 			name:              "glm 5.2 vs glm 5 ordering (verbatim 5.2)",
 			model:             "glm-5.2",
-			expectedInput:     1.4e-6, // = glm-5.2 价格（不是 glm-5 的 1e-6）
-			expectedOutput:    floatPtr(4.4e-6),
-			expectedCacheRead: floatPtr(0.26e-6),
+			expectedInput:     8e-6,
+			expectedOutput:    floatPtr(28e-6),
+			expectedCacheRead: floatPtr(2e-6),
 		},
 		{
 			name:              "glm 4.5-air vs glm 4.5 ordering",
@@ -711,51 +711,51 @@ func TestGetFallbackPricing_FamilyMatching(t *testing.T) {
 		{
 			name:              "kimi k3 flagship",
 			model:             "kimi-k3",
-			expectedInput:     3e-6,
-			expectedOutput:    floatPtr(15e-6),
-			expectedCacheRead: floatPtr(0.30e-6),
+			expectedInput:     20e-6,
+			expectedOutput:    floatPtr(100e-6),
+			expectedCacheRead: floatPtr(2e-6),
 		},
 		{
 			name:              "kimi code bare alias k3",
 			model:             "k3",
-			expectedInput:     3e-6,
-			expectedOutput:    floatPtr(15e-6),
-			expectedCacheRead: floatPtr(0.30e-6),
+			expectedInput:     20e-6,
+			expectedOutput:    floatPtr(100e-6),
+			expectedCacheRead: floatPtr(2e-6),
 		},
 		{
 			name:              "kimi code bare alias k3-256k",
 			model:             "k3-256k",
-			expectedInput:     3e-6,
-			expectedOutput:    floatPtr(15e-6),
-			expectedCacheRead: floatPtr(0.30e-6),
+			expectedInput:     20e-6,
+			expectedOutput:    floatPtr(100e-6),
+			expectedCacheRead: floatPtr(2e-6),
 		},
 		{
 			name:              "kimi k3 path suffix moonshot",
 			model:             "moonshot/kimi-k3",
-			expectedInput:     3e-6,
-			expectedOutput:    floatPtr(15e-6),
-			expectedCacheRead: floatPtr(0.30e-6),
+			expectedInput:     20e-6,
+			expectedOutput:    floatPtr(100e-6),
+			expectedCacheRead: floatPtr(2e-6),
 		},
 		{
 			name:              "kimi code bare path suffix",
 			model:             "kimi-code/k3",
-			expectedInput:     3e-6,
-			expectedOutput:    floatPtr(15e-6),
-			expectedCacheRead: floatPtr(0.30e-6),
+			expectedInput:     20e-6,
+			expectedOutput:    floatPtr(100e-6),
+			expectedCacheRead: floatPtr(2e-6),
 		},
 		{
 			name:              "kimi k2.6 flagship",
 			model:             "kimi-k2.6",
-			expectedInput:     0.95e-6,
-			expectedOutput:    floatPtr(4e-6),
-			expectedCacheRead: floatPtr(0.15e-6),
+			expectedInput:     6.5e-6,
+			expectedOutput:    floatPtr(27e-6),
+			expectedCacheRead: floatPtr(1.1e-6),
 		},
 		{
 			name:              "kimi for coding explicit alias",
 			model:             "kimi-for-coding",
-			expectedInput:     0.95e-6,
-			expectedOutput:    floatPtr(4e-6),
-			expectedCacheRead: floatPtr(0.15e-6),
+			expectedInput:     6.5e-6,
+			expectedOutput:    floatPtr(27e-6),
+			expectedCacheRead: floatPtr(1.1e-6),
 		},
 		{
 			name:              "kimi k2.5",
@@ -767,47 +767,47 @@ func TestGetFallbackPricing_FamilyMatching(t *testing.T) {
 		{
 			name:              "kimi k2-thinking",
 			model:             "kimi-k2-thinking",
-			expectedInput:     0.56e-6,
-			expectedOutput:    floatPtr(2.24e-6),
-			expectedCacheRead: floatPtr(0.14e-6),
+			expectedInput:     4e-6,
+			expectedOutput:    floatPtr(16e-6),
+			expectedCacheRead: floatPtr(1e-6),
 		},
 		{
 			name:              "kimi k2 base",
 			model:             "kimi-k2",
-			expectedInput:     0.56e-6,
-			expectedOutput:    floatPtr(2.24e-6),
-			expectedCacheRead: floatPtr(0.14e-6),
+			expectedInput:     4e-6,
+			expectedOutput:    floatPtr(16e-6),
+			expectedCacheRead: floatPtr(1e-6),
 		},
 		// 关键：k2.6 / k2.5 / k2-thinking 必须先于 k2 匹配
 		{
 			name:              "kimi k2.6 vs k2 ordering",
 			model:             "kimi-k2.6",
-			expectedInput:     0.95e-6, // = k2.6 不是 k2 的 0.56e-6
-			expectedOutput:    floatPtr(4e-6),
-			expectedCacheRead: floatPtr(0.15e-6),
+			expectedInput:     6.5e-6,
+			expectedOutput:    floatPtr(27e-6),
+			expectedCacheRead: floatPtr(1.1e-6),
 		},
 		{
 			name:              "kimi k2 thinking hyphenated variant",
 			model:             "kimi-k2-thinking-preview",
-			expectedInput:     0.56e-6,
-			expectedOutput:    floatPtr(2.24e-6),
-			expectedCacheRead: floatPtr(0.14e-6),
+			expectedInput:     4e-6,
+			expectedOutput:    floatPtr(16e-6),
+			expectedCacheRead: floatPtr(1e-6),
 		},
 
 		// ---- MiniMax M 系列 ----
 		{
 			name:              "minimax m3",
 			model:             "minimax-m3",
-			expectedInput:     0.60e-6,
-			expectedOutput:    floatPtr(2.40e-6),
-			expectedCacheRead: floatPtr(0.12e-6),
+			expectedInput:     2.1e-6,
+			expectedOutput:    floatPtr(8.4e-6),
+			expectedCacheRead: floatPtr(0.42e-6),
 		},
 		{
 			name:              "minimax m3 long ctx boundary keep standard tier",
 			model:             "minimax-m3-long", // 仍按 standard tier (≤512K)
-			expectedInput:     0.60e-6,
-			expectedOutput:    floatPtr(2.40e-6),
-			expectedCacheRead: floatPtr(0.12e-6),
+			expectedInput:     2.1e-6,
+			expectedOutput:    floatPtr(8.4e-6),
+			expectedCacheRead: floatPtr(0.42e-6),
 		},
 		{
 			name:              "minimax m2.7",
@@ -842,77 +842,77 @@ func TestGetFallbackPricing_FamilyMatching(t *testing.T) {
 		{
 			name:           "qwen3 embedding 8b vendor prefix",
 			model:          "Qwen/Qwen3-Embedding-8B",
-			expectedInput:  0.04e-6,
-			expectedOutput: floatPtr(0),
+			expectedInput:  0.28e-6,
+			expectedOutput: floatPtr(0e-6),
 		},
 		{
 			name:           "qwen3 embedding 8b bare",
 			model:          "qwen3-embedding-8b",
-			expectedInput:  0.04e-6,
-			expectedOutput: floatPtr(0),
+			expectedInput:  0.28e-6,
+			expectedOutput: floatPtr(0e-6),
 		},
 		{
 			name:           "qwen3 embedding 4b vendor prefix",
 			model:          "Qwen/Qwen3-Embedding-4B",
-			expectedInput:  0.02e-6,
-			expectedOutput: floatPtr(0),
+			expectedInput:  0.14e-6,
+			expectedOutput: floatPtr(0e-6),
 		},
 		{
 			name:           "qwen3 embedding 0.6b vendor prefix",
 			model:          "Qwen/Qwen3-Embedding-0.6B",
-			expectedInput:  0.01e-6,
-			expectedOutput: floatPtr(0),
+			expectedInput:  0.07e-6,
+			expectedOutput: floatPtr(0e-6),
 		},
 		{
 			name:           "qwen3 embedding 0.6b dash alias",
 			model:          "qwen3-embedding-0-6b",
-			expectedInput:  0.01e-6,
-			expectedOutput: floatPtr(0),
+			expectedInput:  0.07e-6,
+			expectedOutput: floatPtr(0e-6),
 		},
 
 		// ---- 硅基流动 Qwen3-Reranker 系列（文本重排序，仅输入计费）----
 		{
 			name:           "qwen3 reranker 8b vendor prefix",
 			model:          "Qwen/Qwen3-Reranker-8B",
-			expectedInput:  0.04e-6,
-			expectedOutput: floatPtr(0),
+			expectedInput:  0.28e-6,
+			expectedOutput: floatPtr(0e-6),
 		},
 		{
 			name:           "qwen3 reranker 8b bare",
 			model:          "qwen3-reranker-8b",
-			expectedInput:  0.04e-6,
-			expectedOutput: floatPtr(0),
+			expectedInput:  0.28e-6,
+			expectedOutput: floatPtr(0e-6),
 		},
 		{
 			name:           "qwen3 reranker 4b vendor prefix",
 			model:          "Qwen/Qwen3-Reranker-4B",
-			expectedInput:  0.02e-6,
-			expectedOutput: floatPtr(0),
+			expectedInput:  0.14e-6,
+			expectedOutput: floatPtr(0e-6),
 		},
 		{
 			name:           "qwen3 reranker 0.6b vendor prefix",
 			model:          "Qwen/Qwen3-Reranker-0.6B",
-			expectedInput:  0.01e-6,
-			expectedOutput: floatPtr(0),
+			expectedInput:  0.07e-6,
+			expectedOutput: floatPtr(0e-6),
 		},
 		{
 			name:           "qwen3 reranker 0.6b dash alias",
 			model:          "qwen3-reranker-0-6b",
-			expectedInput:  0.01e-6,
-			expectedOutput: floatPtr(0),
+			expectedInput:  0.07e-6,
+			expectedOutput: floatPtr(0e-6),
 		},
 
 		// ---- 火山方舟 豆包 Embedding（多模态向量化）----
 		{
 			name:           "doubao embedding vision text rate",
 			model:          "doubao-embedding-vision",
-			expectedInput:  0.098e-6,
-			expectedOutput: floatPtr(0),
+			expectedInput:  0.7e-6,
+			expectedOutput: floatPtr(0e-6),
 		},
 		{
 			name:          "doubao embedding vision versioned alias",
 			model:         "doubao-embedding-vision-251215",
-			expectedInput: 0.098e-6,
+			expectedInput: 0.7e-6,
 		},
 
 		// ---- 负向用例 ----
@@ -941,9 +941,9 @@ func TestGetFallbackPricing_FamilyMatching(t *testing.T) {
 		{
 			name:              "kimi k2-0905-preview implicit fallback to k2",
 			model:             "kimi-k2-0905-preview",
-			expectedInput:     0.56e-6,
-			expectedOutput:    floatPtr(2.24e-6),
-			expectedCacheRead: floatPtr(0.14e-6),
+			expectedInput:     4e-6,
+			expectedOutput:    floatPtr(16e-6),
+			expectedCacheRead: floatPtr(1e-6),
 		},
 	}
 
@@ -977,11 +977,11 @@ func TestGetModelPricing_Qwen3EmbeddingFallback(t *testing.T) {
 		model string
 		input float64
 	}{
-		{model: "Qwen/Qwen3-Embedding-8B", input: 0.04e-6},
-		{model: "qwen3-embedding-8b", input: 0.04e-6},
-		{model: "Qwen/Qwen3-Embedding-4B", input: 0.02e-6},
-		{model: "Qwen/Qwen3-Embedding-0.6B", input: 0.01e-6},
-		{model: "qwen3-embedding-0-6b", input: 0.01e-6},
+		{model: "Qwen/Qwen3-Embedding-8B", input: 0.28e-6},
+		{model: "qwen3-embedding-8b", input: 0.28e-6},
+		{model: "Qwen/Qwen3-Embedding-4B", input: 0.14e-6},
+		{model: "Qwen/Qwen3-Embedding-0.6B", input: 0.07e-6},
+		{model: "qwen3-embedding-0-6b", input: 0.07e-6},
 	}
 	for _, tt := range tests {
 		t.Run(tt.model, func(t *testing.T) {
@@ -1003,11 +1003,11 @@ func TestGetModelPricing_Qwen3RerankerFallback(t *testing.T) {
 		model string
 		input float64
 	}{
-		{model: "Qwen/Qwen3-Reranker-8B", input: 0.04e-6},
-		{model: "qwen3-reranker-8b", input: 0.04e-6},
-		{model: "Qwen/Qwen3-Reranker-4B", input: 0.02e-6},
-		{model: "Qwen/Qwen3-Reranker-0.6B", input: 0.01e-6},
-		{model: "qwen3-reranker-0-6b", input: 0.01e-6},
+		{model: "Qwen/Qwen3-Reranker-8B", input: 0.28e-6},
+		{model: "qwen3-reranker-8b", input: 0.28e-6},
+		{model: "Qwen/Qwen3-Reranker-4B", input: 0.14e-6},
+		{model: "Qwen/Qwen3-Reranker-0.6B", input: 0.07e-6},
+		{model: "qwen3-reranker-0-6b", input: 0.07e-6},
 	}
 	for _, tt := range tests {
 		t.Run(tt.model, func(t *testing.T) {
@@ -1033,8 +1033,8 @@ func TestGetModelPricing_DoubaoEmbeddingVisionImageInputRate(t *testing.T) {
 		pricing, err := svc.GetModelPricing(model)
 		require.NoError(t, err, "model %s should resolve fallback pricing", model)
 		require.NotNil(t, pricing)
-		require.InDelta(t, 0.098e-6, pricing.InputPricePerToken, 1e-12, "text input rate for %s", model)
-		require.InDelta(t, 0.252e-6, pricing.ImageInputPricePerToken, 1e-12, "image input rate for %s", model)
+		require.InDelta(t, .7e-6, pricing.InputPricePerToken, 1e-12, "text input rate for %s", model)
+		require.InDelta(t, 1.8e-6, pricing.ImageInputPricePerToken, 1e-12, "image input rate for %s", model)
 		require.Zero(t, pricing.OutputPricePerToken, "embedding has no output cost for %s", model)
 	}
 }
@@ -1048,8 +1048,8 @@ func TestCalculateCost_DoubaoEmbeddingVisionDifferentialInput(t *testing.T) {
 	mixed := UsageTokens{InputTokens: 1340, ImageInputTokens: 28}
 	cost, err := svc.CalculateCost("doubao-embedding-vision", mixed, 1.0)
 	require.NoError(t, err)
-	wantText := float64(1312) * 0.098e-6
-	wantImage := float64(28) * 0.252e-6
+	wantText := float64(1312) * .7e-6
+	wantImage := float64(28) * 1.8e-6
 	require.InDelta(t, wantText, cost.InputCost, 1e-15, "InputCost 仅计文本输入")
 	require.InDelta(t, wantImage, cost.ImageInputCost, 1e-15, "ImageInputCost 单独计图片输入")
 	require.InDelta(t, wantText+wantImage, cost.TotalCost, 1e-15, "TotalCost 口径不变")
@@ -1059,7 +1059,7 @@ func TestCalculateCost_DoubaoEmbeddingVisionDifferentialInput(t *testing.T) {
 	textOnly := UsageTokens{InputTokens: 1340}
 	costText, err := svc.CalculateCost("doubao-embedding-vision", textOnly, 1.0)
 	require.NoError(t, err)
-	require.InDelta(t, float64(1340)*0.098e-6, costText.InputCost, 1e-15)
+	require.InDelta(t, float64(1340)*.7e-6, costText.InputCost, 1e-15)
 	require.Zero(t, costText.ImageInputCost)
 
 	// 健壮性：ImageInputTokens 超过 InputTokens 时，文本置 0、计费 token 不超过 InputTokens。
@@ -1067,8 +1067,8 @@ func TestCalculateCost_DoubaoEmbeddingVisionDifferentialInput(t *testing.T) {
 	costWeird, err := svc.CalculateCost("doubao-embedding-vision", weird, 1.0)
 	require.NoError(t, err)
 	require.Zero(t, costWeird.InputCost, "全为图片输入时文本费用为 0")
-	require.InDelta(t, float64(10)*0.252e-6, costWeird.ImageInputCost, 1e-15)
-	require.InDelta(t, float64(10)*0.252e-6, costWeird.TotalCost, 1e-15)
+	require.InDelta(t, float64(10)*1.8e-6, costWeird.ImageInputCost, 1e-15)
+	require.InDelta(t, float64(10)*1.8e-6, costWeird.TotalCost, 1e-15)
 }
 
 // 复现 issue #4386：gpt-image-2 /v1/images/edits 带 1 张输入图。

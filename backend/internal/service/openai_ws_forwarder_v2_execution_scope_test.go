@@ -69,6 +69,7 @@ func TestOpenAIGatewayService_Forward_WSv2_TurnStateBoundToExecutionScope(t *tes
 	account := &Account{
 		ID:          456,
 		Name:        "openai-http-exec-scope",
+		GroupIDs:    []int64{groupID},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeAPIKey,
 		Status:      StatusActive,
@@ -147,6 +148,7 @@ func TestOpenAIGatewayService_Forward_WSv2_ExecutionScopeUsesOriginalIdentity(t 
 	account := &Account{
 		ID:          457,
 		Name:        "openai-oauth-fingerprint-full",
+		GroupIDs:    []int64{groupID},
 		Platform:    PlatformOpenAI,
 		Type:        AccountTypeOAuth,
 		Status:      StatusActive,

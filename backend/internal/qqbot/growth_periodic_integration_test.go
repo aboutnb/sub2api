@@ -33,7 +33,7 @@ func TestPeriodicGrowthPrecisionAndAllMetrics(t *testing.T) {
 	require.Equal(t, normalizeCheckinMilestones(cfg).Growth, loaded.Growth)
 	require.Equal(t, normalizeCheckinMilestones(cfg).Milestones, loaded.Milestones)
 	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,actual_cost,billing_type,created_at) VALUES
- ($1,'past',600,200,100,1099,19.9999999999,1,NOW()),($1,'future',100000,0,0,0,1000,0,NOW()+INTERVAL '1 day'),($2,'other',100000,0,0,0,1000,0,NOW())`, uid, other)
+ ($1,'past',600,200,100,1099,19.9999999999,1,$3),($1,'future',100000,0,0,0,1000,0,NOW()+INTERVAL '1 day'),($2,'other',100000,0,0,0,1000,0,$3)`, uid, other, time.Now().Add(-time.Second))
 	require.NoError(t, err)
 	for i := 1; i <= 5; i++ {
 		seedCheckin(t, db, uid, time.Now().AddDate(0, 0, -i))
@@ -46,7 +46,7 @@ func TestPeriodicGrowthPrecisionAndAllMetrics(t *testing.T) {
 	text, n, err := s.processGrowthTasks(ctx, c, j, time.Now(), true)
 	require.NoError(t, err)
 	require.Equal(t, 6, n) // spend 1, tokens 1, days 2, recharge 2
-	require.Contains(t, text, "USD 9.99/10.00")
+	require.Contains(t, text, "$ 9.99/10.00")
 	require.Contains(t, text, "999/1000 Token")
 	require.NotContains(t, text, "1/2 天", "sign-in progress belongs to the sign-in section")
 	var cycles int
@@ -54,12 +54,12 @@ func TestPeriodicGrowthPrecisionAndAllMetrics(t *testing.T) {
 	require.NoError(t, db.QueryRow(`SELECT cycles,consumed::text FROM qq_bot_periodic_growth_progress WHERE user_id=$1 AND task_id='days' AND kind='checkin_total'`, uid).Scan(&cycles, &consumed))
 	require.Equal(t, 2, cycles)
 	require.Equal(t, "4", consumed)
-	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,cache_read_tokens,actual_cost,created_at) VALUES($1,'exact',1,0.0000000001,NOW())`, uid)
+	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,cache_read_tokens,actual_cost,created_at) VALUES($1,'exact',1,0.0000000001,$2)`, uid, time.Now().Add(-time.Second))
 	require.NoError(t, err)
 	text, n, err = s.processGrowthTasks(ctx, c, j, time.Now(), true)
 	require.NoError(t, err)
 	require.Equal(t, 3, n) // second spend/token intervals and first request interval
-	require.Contains(t, text, "USD 0.00/10.00")
+	require.Contains(t, text, "$ 0.00/10.00")
 	var chances int
 	var balance float64
 	require.NoError(t, db.QueryRow(`SELECT SUM(chances) FROM qq_bot_lottery_chance_grants WHERE user_id=$1`, uid).Scan(&chances))
@@ -89,7 +89,7 @@ func TestPeriodicGrowthConcurrentMonitorRebindAndRuleEdits(t *testing.T) {
 	require.NoError(t, err)
 	cfg := CheckinConfig{Growth: GrowthConfig{Tasks: []GrowthTask{}, PeriodicTasks: []GrowthTask{{ID: "spend", Name: "Spend", Kind: "usage_amount", Target: 10, Enabled: true, Chances: 1}}}}
 	require.NoError(t, s.SaveCheckinConfig(ctx, cfg))
-	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,actual_cost,created_at) VALUES($1,'past',25,NOW())`, uid)
+	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,actual_cost,created_at) VALUES($1,'past',25,$2)`, uid, time.Now().Add(-time.Second))
 	require.NoError(t, err)
 	var wg sync.WaitGroup
 	errs := make(chan error, 8)
@@ -119,7 +119,7 @@ func TestPeriodicGrowthConcurrentMonitorRebindAndRuleEdits(t *testing.T) {
 	j := Job{GroupID: "other-group", MemberID: "rebound"}
 	text, err := s.growthTasks(ctx, c, j)
 	require.NoError(t, err)
-	require.Contains(t, text, "已结算 2 轮\n本轮进度：USD 5.00/10.00")
+	require.Contains(t, text, "已结算 2 轮\n本轮进度：$ 5.00/10.00")
 	// Editing the interval spends only the remainder; past rewards retain snapshots.
 	task := &cfg.Growth.PeriodicTasks[0]
 	task.Target, task.Name = 5, "Edited"
@@ -141,7 +141,7 @@ func TestPeriodicGrowthConcurrentMonitorRebindAndRuleEdits(t *testing.T) {
 	require.Equal(t, 1, n)
 	task.Kind, task.Target, task.Enabled = "usage_amount", 5, false
 	require.NoError(t, s.SaveCheckinConfig(ctx, cfg))
-	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,actual_cost,created_at) VALUES($1,'later',5,NOW())`, uid)
+	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,actual_cost,created_at) VALUES($1,'later',5,$2)`, uid, time.Now().Add(-time.Second))
 	require.NoError(t, err)
 	_, n, err = s.processGrowthTasks(ctx, c, j, time.Now(), true)
 	require.NoError(t, err)
@@ -153,19 +153,19 @@ func TestPeriodicGrowthConcurrentMonitorRebindAndRuleEdits(t *testing.T) {
 	text, n, err = s.processGrowthTasks(ctx, c, j, time.Now(), true)
 	require.NoError(t, err)
 	require.Zero(t, n)
-	require.Contains(t, text, "已结算 4 轮\n本轮进度：USD 0.00/5.00")
+	require.Contains(t, text, "已结算 4 轮\n本轮进度：$ 0.00/5.00")
 	// Retention or refunds may reduce totals, but cannot reset paid progress.
 	_, err = db.Exec(`UPDATE usage_logs SET actual_cost=0 WHERE user_id=$1`, uid)
 	require.NoError(t, err)
 	_, n, err = s.processGrowthTasks(ctx, c, j, time.Now(), true)
 	require.NoError(t, err)
 	require.Zero(t, n)
-	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,actual_cost,created_at) VALUES($1,'replacement',34.99,NOW())`, uid)
+	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,actual_cost,created_at) VALUES($1,'replacement',34.99,$2)`, uid, time.Now().Add(-time.Second))
 	require.NoError(t, err)
 	text, n, err = s.processGrowthTasks(ctx, c, j, time.Now(), true)
 	require.NoError(t, err)
 	require.Zero(t, n)
-	require.Contains(t, text, "USD 4.99/5.00")
+	require.Contains(t, text, "$ 4.99/5.00")
 }
 
 func TestPeriodicGrowthCatchupAndEligibility(t *testing.T) {
@@ -179,7 +179,7 @@ func TestPeriodicGrowthCatchupAndEligibility(t *testing.T) {
 	require.NoError(t, err)
 	cfg := CheckinConfig{Growth: GrowthConfig{Tasks: []GrowthTask{}, PeriodicTasks: []GrowthTask{{ID: "spend", Name: "Spend", Kind: "usage_amount", Target: 1, Enabled: true, Chances: 1}}}}
 	require.NoError(t, s.SaveCheckinConfig(ctx, cfg))
-	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,actual_cost,created_at) VALUES($1,'past',60.5,NOW())`, uid)
+	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,actual_cost,created_at) VALUES($1,'past',60.5,$2)`, uid, time.Now().Add(-time.Second))
 	require.NoError(t, err)
 	text, n, err := s.processGrowthTasks(ctx, c, Job{GroupID: "group", MemberID: "member"}, time.Now(), true)
 	require.NoError(t, err)
@@ -201,7 +201,7 @@ func TestPeriodicGrowthCatchupAndEligibility(t *testing.T) {
 	text, n, err = s.processGrowthTasks(ctx, c, Job{GroupID: "group", MemberID: "member"}, time.Now(), true)
 	require.NoError(t, err)
 	require.Zero(t, n)
-	require.Contains(t, text, "已结算 60 轮\n本轮进度：USD 0.50/1.00")
+	require.Contains(t, text, "已结算 60 轮\n本轮进度：$ 0.50/1.00")
 	require.NotContains(t, text, "待继续结算")
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM qq_bot_reward_codes`).Scan(&count))
 	require.Equal(t, 60, count)

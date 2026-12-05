@@ -35,6 +35,38 @@ func TestInitInvalidTimezone(t *testing.T) {
 	}
 }
 
+func TestInitMatchingTimezonePreservesLocalPointer(t *testing.T) {
+	if err := Init("Asia/Shanghai"); err != nil {
+		t.Fatal(err)
+	}
+	before := time.Local
+	done := make(chan struct{})
+	stop := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				_ = time.Now()
+			}
+		}
+	}()
+	defer func() { close(stop); <-done }()
+	for range 10 {
+		if err := Init("Asia/Shanghai"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if time.Local != before {
+		t.Fatal("matching timezone initialization replaced time.Local")
+	}
+	if Name() != "Asia/Shanghai" || Location().String() != "Asia/Shanghai" {
+		t.Fatal("application timezone metadata was not initialized")
+	}
+}
+
 func TestTimeNowAffected(t *testing.T) {
 	// Reset to UTC first
 	if err := Init("UTC"); err != nil {

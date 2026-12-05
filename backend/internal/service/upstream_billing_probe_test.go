@@ -729,12 +729,17 @@ func TestUpstreamBillingRateAtHandlesDST(t *testing.T) {
 
 func TestUpstreamBillingProbeFailurePreservesLastSuccessAndRetryAfter(t *testing.T) {
 	receivedAt := time.Date(2026, time.July, 12, 12, 0, 0, 0, time.UTC)
+	balanceFreshUntil := receivedAt.Add(30 * time.Minute)
 	initialRate := 0.35
 	previous := &UpstreamBillingProbeSnapshot{
 		Status:       UpstreamBillingProbeStatusOK,
 		Data:         map[string]any{"effective_rate_multiplier": 0.5},
 		ReceivedAt:   &receivedAt,
 		FailureCount: 1,
+		Balance: &UpstreamBalanceSnapshot{
+			Status: UpstreamBillingProbeStatusOK, Data: map[string]any{"remaining": 12.5},
+			ReceivedAt: &receivedAt, FreshUntil: &balanceFreshUntil, LastAttemptAt: receivedAt,
+		},
 	}
 	account := &Account{
 		ID:             18,
@@ -764,6 +769,7 @@ func TestUpstreamBillingProbeFailurePreservesLastSuccessAndRetryAfter(t *testing
 	require.Equal(t, UpstreamBillingProbeStatusFailed, snapshot.Status)
 	require.Equal(t, previous.Data, snapshot.Data)
 	require.Equal(t, previous.ReceivedAt, snapshot.ReceivedAt)
+	require.Equal(t, previous.Balance, snapshot.Balance, "billing endpoint failure must preserve independent balance evidence without extending freshness")
 	require.NotNil(t, snapshot.FreshUntil)
 	require.Equal(t, receivedAt.Add(time.Hour), *snapshot.FreshUntil)
 	require.Equal(t, 2, snapshot.FailureCount)
@@ -772,6 +778,15 @@ func TestUpstreamBillingProbeFailurePreservesLastSuccessAndRetryAfter(t *testing
 	require.NotContains(t, snapshot.LastError, "do not persist")
 	require.NotNil(t, account.RateMultiplier)
 	require.Equal(t, initialRate, *account.RateMultiplier)
+	stored := decodeUpstreamBillingProbeSnapshot(account.Extra)
+	require.Equal(t, previous.Balance, stored.Balance)
+
+	fixedNow = fixedNow.Add(time.Hour)
+	retried, err := svc.ProbeAccount(context.Background(), account.ID)
+	require.NoError(t, err)
+	require.Equal(t, 3, retried.FailureCount)
+	require.Equal(t, previous.Balance, retried.Balance)
+	require.Equal(t, snapshot.FreshUntil, retried.FreshUntil, "repeated failures must not renew historical data")
 }
 
 func TestUpstreamBillingProbeRetryAfterIsCappedAtMaxDelay(t *testing.T) {
@@ -840,6 +855,33 @@ func TestUpstreamBillingProbeUnsupportedBackoffDefersRunnerButNotManualProbe(t *
 	require.Equal(t, UpstreamBillingProbeStatusUnsupported, manual.Status)
 	require.Equal(t, now, manual.LastAttemptAt)
 	require.Equal(t, 2, manual.FailureCount)
+}
+
+func TestUpstreamBillingProbeResponseSizeBoundary(t *testing.T) {
+	for _, extra := range []int{0, 1, 256 * 1024} {
+		t.Run(fmt.Sprintf("extra_%d", extra), func(t *testing.T) {
+			account := &Account{
+				ID: 21, Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
+				Status: StatusActive, Concurrency: 1,
+				Credentials: map[string]any{"api_key": "sk-test", "base_url": "https://upstream.example"},
+			}
+			repo := &upstreamBillingProbeAccountRepo{accounts: map[int64]*Account{account.ID: account}}
+			body := strings.NewReader(strings.Repeat(" ", upstreamBillingProbeMaxBodyBytes+extra))
+			upstream := &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(body),
+			}}
+			svc := newUpstreamBillingProbeTestService(repo, upstream, &upstreamBillingProbeSettingRepo{})
+			result, err := svc.fetchBilling(context.Background(), account, false, time.Now())
+			if extra == 0 {
+				require.NoError(t, err)
+				require.Len(t, result.body, upstreamBillingProbeMaxBodyBytes)
+			} else {
+				require.EqualError(t, err, "response_too_large")
+				require.Empty(t, result.body)
+				require.Equal(t, extra-1, body.Len(), "stop reading after the limit plus one byte")
+			}
+		})
+	}
 }
 
 func TestUpstreamBillingProbeEmptyResponseIsPersistedAsFailure(t *testing.T) {

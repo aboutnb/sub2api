@@ -14,6 +14,7 @@ import (
 )
 
 func TestSchedulerSnapshotConfiguredMembership(t *testing.T) {
+	resetIntegrationFixtures(t)
 	for _, platform := range []string{service.PlatformOpenAI, service.PlatformAnthropic, service.PlatformGemini} {
 		t.Run(platform, func(t *testing.T) {
 			ctx := context.Background()

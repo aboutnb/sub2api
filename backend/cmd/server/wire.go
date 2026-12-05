@@ -20,6 +20,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/server"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/Wei-Shaw/sub2api/internal/web"
 
 	"github.com/Wei-Shaw/sub2api/internal/qqbot"
 	"github.com/google/wire"
@@ -52,6 +53,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 
 		// Privacy client factory for OpenAI training opt-out
 		providePrivacyClientFactory,
+		provideStatusCardFont,
 
 		// BuildInfo provider
 		provideServiceBuildInfo,
@@ -69,6 +71,8 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 func providePrivacyClientFactory() service.PrivacyClientFactory {
 	return repository.CreatePrivacyReqClient
 }
+
+func provideStatusCardFont() qqbot.StatusCardFontLoader { return web.ReadStatusCardFont }
 
 func provideServiceBuildInfo(buildInfo handler.BuildInfo) service.BuildInfo {
 	return service.BuildInfo{
@@ -126,6 +130,7 @@ func provideCleanup(
 	antigravityOAuth *service.AntigravityOAuthService,
 	grokOAuth *service.GrokOAuthService,
 	openAIGateway *service.OpenAIGatewayService,
+	concurrency *service.ConcurrencyService,
 	scheduledTestRunner *service.ScheduledTestRunnerService,
 	backupSvc *service.BackupService,
 	paymentOrderExpiry *service.PaymentOrderExpiryService,
@@ -378,7 +383,16 @@ func provideCleanup(
 			}},
 			{"OpenAIWSPool", func() error {
 				if openAIGateway != nil {
+					if meter := openAIGateway.RegionalFundsReadiness(); meter != nil && meter.Stop != nil {
+						meter.Stop()
+					}
 					openAIGateway.CloseOpenAIWSPool()
+				}
+				if concurrency != nil {
+					concurrency.StopRegionalRuntime()
+				}
+				if openAIGateway != nil {
+					return openAIGateway.CloseExcelBPSImages()
 				}
 				return nil
 			}},

@@ -69,7 +69,7 @@ func TestGatewayCacheStickySessionAdminCountAndClear(t *testing.T) {
 func TestStickyCleanupPreservesConcurrentRebind(t *testing.T) {
 	mr := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	key := "sticky_session:2:openai:session-race"
 	require.NoError(t, client.Set(t.Context(), key, 22, time.Hour).Err())
 	deleted, err := deleteObservedStickyBinding.Run(t.Context(), client, []string{key}, 11).Int()

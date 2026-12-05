@@ -56,8 +56,7 @@ func TestQQPriceSnapshotUnitsAndTimeBoundaries(t *testing.T) {
 	require.Len(t, before.States, 3)
 	require.Equal(t, StatusActive, before.States[0].Status)
 	require.Equal(t, StatusDisabled, before.States[1].Status)
-	require.Equal(t, "USD 2", priceField(t, before.States[0].Fields, "openai/example/01_input").Value)
-	require.Equal(t, "USD 0.05", priceField(t, before.States[0].Fields, "openai/example/08_request").Value)
+	require.Len(t, before.States[0].Fields, 2, "only public time rules may be notified")
 	require.WithinDuration(t, at.Add(time.Second), before.NextCheck, time.Nanosecond)
 	inside, err := p.PriceSnapshot(context.Background(), at.Add(time.Second))
 	require.NoError(t, err)
@@ -70,6 +69,20 @@ func TestQQPriceSnapshotUnitsAndTimeBoundaries(t *testing.T) {
 	weekend, err := p.PriceSnapshot(context.Background(), saturday)
 	require.NoError(t, err)
 	require.Equal(t, "1×", priceField(t, weekend.States[0].Fields, "openai/example/31_time_current").Value)
+}
+
+func TestChannelNoticeDraftUsesPublicChannelCurrency(t *testing.T) {
+	before, after := 0.000002, 0.000001
+	ch := Channel{ID: 1, Name: "公开渠道", Status: StatusActive, FeaturesConfig: map[string]any{"billing_currency": "CNY"}, ModelPricing: []ChannelModelPricing{{Platform: "openai", Models: []string{"model"}, InputPrice: &before}}}
+	draft := newChannelNoticeDraft(&ch)
+	ch.ModelPricing[0].InputPrice = &after
+	ch.AccountStatsPricingRules = []AccountStatsPricingRule{{Name: "internal-only"}}
+	text := draft(&ch)
+	require.Contains(t, text, "计费配置已调整")
+	require.NotContains(t, text, "0.000002")
+	require.NotContains(t, text, "0.000001")
+	require.NotContains(t, text, "internal-only")
+	require.NotContains(t, text, "USD")
 }
 
 func TestQQPriceSnapshotIgnoresInternalCostAndRowIDs(t *testing.T) {
@@ -89,6 +102,25 @@ func TestQQPriceSnapshotIgnoresInternalCostAndRowIDs(t *testing.T) {
 	repo.err = errors.New("unavailable")
 	_, err = p.PriceSnapshot(context.Background(), at)
 	require.Error(t, err)
+}
+
+func TestChannelNoticeDraftNewModelsAndMetadata(t *testing.T) {
+	price := 2.345678e-6
+	ch := Channel{ID: 1, Name: "test", Status: StatusActive, ModelPricing: []ChannelModelPricing{{Platform: "openai", Models: []string{"old"}, InputPrice: &price}}}
+	draft := newChannelNoticeDraft(&ch)
+	ch.ModelPricing[0].ID = 99
+	ch.ModelPricing[0].UpdatedAt = time.Now()
+	require.Empty(t, draft(&ch), "replacing database rows is not a price change")
+	ch.ModelPricing[0].Models = append(ch.ModelPricing[0].Models, "new-model")
+	text := draft(&ch)
+	require.Contains(t, text, "new-model")
+	require.Contains(t, text, "未配置 → 已上线")
+	require.NotContains(t, text, "old（")
+	require.NotContains(t, text, "2.345678")
+	created := ChannelCreatedNoticeDraft(&ch)
+	require.Contains(t, created, "old")
+	require.Contains(t, created, "new-model")
+	require.NotContains(t, created, "2.345678")
 }
 
 func TestQQNextBoundaryMidnightAndGroupPeak(t *testing.T) {
@@ -149,7 +181,5 @@ func TestQQPriceSnapshotIncludesGroupModelPricing(t *testing.T) {
 	snapshot, err := p.PriceSnapshot(context.Background(), time.Now())
 	require.NoError(t, err)
 	require.Len(t, snapshot.States, 1)
-	field := priceField(t, snapshot.States[0].Fields, "model/openai/gpt-5/01_input")
-	require.Equal(t, "gpt-5（openai）", field.Model)
-	require.Equal(t, "USD 2", field.Value)
+	require.Len(t, snapshot.States[0].Fields, 5, "only public group multipliers remain")
 }

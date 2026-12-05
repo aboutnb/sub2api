@@ -27,6 +27,7 @@ var (
 )
 
 type AnnouncementRequest struct {
+	SourceID   int64    `json:"source_id,omitempty"`
 	AppID      string   `json:"app_id"`
 	Sandbox    bool     `json:"sandbox"`
 	Groups     []string `json:"groups"`
@@ -102,6 +103,9 @@ func (s *Service) SendAnnouncement(ctx context.Context, req AnnouncementRequest)
 	}
 	if !c.Enabled || c.AppSecret == "" {
 		return out, ErrDisabled
+	}
+	if err := validateSiteAnnouncement(ctx, tx, req); err != nil {
+		return out, err
 	}
 	for _, group := range req.Groups {
 		if !c.allows(group) || c.groupPolicy(group).DisableNotifications {
@@ -192,15 +196,23 @@ func (s *Service) deliverAnnouncement(parent context.Context, c Config, j Job) {
 	if err == nil {
 		err = s.sendAnnouncementWithToken(ctx, c, j, req, token, text)
 	}
-	if errors.Is(err, ErrAnnouncementConflict) {
-		s.finish(j, "cancelled", "机器人或接收群通知配置已变更")
+	if errors.Is(err, ErrAnnouncementConflict) || errors.Is(err, ErrAnnouncementInvalid) {
+		s.finish(j, "cancelled", "公告来源或群通知配置已变更："+err.Error())
 		return
 	}
 	if err != nil {
-		s.finish(j, "delivery_failed", "公告发送失败："+err.Error())
+		s.finish(j, "delivery_failed", announcementDeliveryFailure(err))
 		return
 	}
 	s.finish(j, "completed", "")
+}
+
+func announcementDeliveryFailure(err error) string {
+	var requestErr *qqRequestError
+	if errors.As(err, &requestErr) && requestErr.Code == 40034105 {
+		return "QQ 公告发送失败：主动消息权限不足，请核对机器人发送权限及 QQ 客户端主动消息接收设置；本次未确认送达，系统不会自动重试。" + err.Error()
+	}
+	return "公告发送失败：" + err.Error()
 }
 
 func (s *Service) sendAnnouncementWithToken(ctx context.Context, previous Config, j Job, req AnnouncementRequest, token, text string) error {
@@ -218,10 +230,22 @@ func (s *Service) sendAnnouncementWithToken(ctx context.Context, previous Config
 	if !current.Enabled || current.AppID != req.AppID || current.Sandbox != req.Sandbox || current.AppSecret != previous.AppSecret || !current.allows(j.GroupID) || current.groupPolicy(j.GroupID).DisableNotifications {
 		return ErrAnnouncementConflict
 	}
+	if err := validateSiteAnnouncement(ctx, tx, req); err != nil {
+		return err
+	}
 	// Manual sends intentionally bypass automatic-notification quiet hours.
 	// No passive message IDs, AI calls, or automatic retries are involved.
-	_, err = s.qqRequestMethodWithToken(ctx, current, token, http.MethodPost, "/v2/groups/"+url.PathEscape(j.GroupID)+"/messages", map[string]any{
+	raw, err := s.qqRequestMethodWithToken(ctx, current, token, http.MethodPost, "/v2/groups/"+url.PathEscape(j.GroupID)+"/messages", map[string]any{
 		"msg_type": 2, "markdown": map[string]string{"content": text},
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	if err := recordNotificationReceipt(ctx, tx, current, j, raw); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return errors.New("QQ 已返回消息回执，但回执提交失败；送达状态需人工核对，不会自动重试")
+	}
+	return nil
 }

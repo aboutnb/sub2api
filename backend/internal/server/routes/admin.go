@@ -249,6 +249,9 @@ func registerContentModerationRoutes(admin *gin.RouterGroup, h *handler.Handlers
 	risk := admin.Group("/risk-control")
 	{
 		risk.GET("/config", h.Admin.ContentModeration.GetConfig)
+		risk.GET("/safety-prompt/config", h.Admin.ContentModeration.GetSafetyPromptConfig)
+		risk.PUT("/safety-prompt/config", h.Admin.ContentModeration.UpdateSafetyPromptConfig)
+		risk.GET("/safety-prompt/events", h.Admin.ContentModeration.ListSafetyPromptEvents)
 		risk.PUT("/config", h.Admin.ContentModeration.UpdateConfig)
 		risk.GET("/accounts/search", h.Admin.ContentModeration.SearchAccounts)
 		risk.POST("/api-keys/test", h.Admin.ContentModeration.TestAPIKeys)
@@ -444,6 +447,7 @@ func registerGroupRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 func registerAccountRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAuth middleware.StepUpAuthMiddleware) {
 	accounts := admin.Group("/accounts")
 	{
+		accounts.PUT("/:id/excel-grant", h.Admin.ExcelGrant.Import)
 		accounts.POST("/performance", h.Admin.Account.AccountPerformanceBatch)
 		accounts.PUT("/:id/performance", h.Admin.Account.SaveAccountPerformance)
 		accounts.POST("/:id/performance/release", h.Admin.Account.ReleaseAccountPerformance)
@@ -528,13 +532,6 @@ func registerAccountRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAu
 		accounts.POST("/cookie-auth", h.Admin.OAuth.CookieAuth)
 		accounts.POST("/setup-token-cookie-auth", h.Admin.OAuth.SetupTokenCookieAuth)
 	}
-	admin.GET("/priority-scheduling/snapshot", h.Admin.Account.PrioritySchedulingSnapshot)
-	admin.GET("/priority-scheduling/analysis", h.Admin.Account.PrioritySchedulingAnalysis)
-	admin.GET("/priority-scheduling/models", h.Admin.Account.PrioritySchedulingModels)
-	admin.GET("/priority-scheduling/latency", h.Admin.Account.PrioritySchedulingLatency)
-	admin.POST("/priority-scheduling/recompute", h.Admin.Account.RecomputePriorityScheduling)
-	admin.GET("/priority-scheduling/sticky-bindings", h.Admin.Account.PrioritySchedulingStickyBindings)
-	admin.POST("/priority-scheduling/sticky-bindings/clear", h.Admin.Account.ClearPrioritySchedulingStickyBindings)
 }
 
 func registerAnnouncementRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
@@ -683,9 +680,9 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpA
 	registerScopedAdminKeyRoutes(adminSettings, h, stepUpAuth)
 	{
 		adminSettings.GET("/account-performance", h.Admin.Setting.GetAccountPerformanceSettings)
+		adminSettings.GET("/gateway-protocols", h.Admin.Setting.GetGatewayProtocols)
+		adminSettings.PUT("/gateway-protocols", h.Admin.Setting.SaveGatewayProtocols)
 		adminSettings.PUT("/account-performance", h.Admin.Setting.UpdateAccountPerformanceSettings)
-		adminSettings.GET("/priority-scheduling/config", h.Admin.Setting.GetPriorityScheduling)
-		adminSettings.PUT("/priority-scheduling/config", h.Admin.Setting.SavePriorityScheduling)
 		adminSettings.GET("", h.Admin.Setting.GetSettings)
 		adminSettings.PUT("", h.Admin.Setting.UpdateSettings)
 		adminSettings.POST("/test-smtp", h.Admin.Setting.TestSMTPConnection)
@@ -908,12 +905,6 @@ func registerChannelRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	admin.GET("/upstream-channels/:id/members", h.Admin.Channel.UpstreamChannelMembers)
 	admin.GET("/upstream-channel-bindings", h.Admin.Channel.ReadUpstreamChannelBindings)
 	admin.PUT("/upstream-channel-bindings", h.Admin.Channel.BindUpstreamChannelAccounts)
-	admin.GET("/profit-operations/snapshot", h.Admin.Channel.ProfitOperations)
-	admin.GET("/profit-operations/providers", h.Admin.Channel.ListProviderProfitLinks)
-	admin.PUT("/providers/:id/profit-channel", h.Admin.Channel.SetProviderProfitLink)
-	admin.POST("/providers/:id/profit-charges/sync", h.Admin.Channel.SyncProviderProfitCharges)
-	admin.GET("/providers/:id/profit-charges/sync/:job", h.Admin.Channel.ProviderProfitSyncStatus)
-	admin.GET("/channels/:id/supplier-costs", h.Admin.Channel.SupplierCosts)
 	admin.GET("/providers", h.Admin.Channel.ListMatureProviders)
 	admin.GET("/providers/options", h.Admin.Channel.MatureProviderOptions)
 	admin.POST("/providers", h.Admin.Channel.MutateMatureProvider)
@@ -931,8 +922,6 @@ func registerChannelRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	channels := admin.Group("/channels")
 	{
 		channels.GET("", h.Admin.Channel.List)
-		channels.GET("/:id/operations", h.Admin.Channel.OperationsCatalog)
-		channels.POST("/:id/operations", h.Admin.Channel.MutateOperations)
 		channels.GET("/model-pricing", h.Admin.Channel.GetModelDefaultPricing)
 		channels.GET("/global-pricing", h.Admin.Channel.GetGlobalModelPricing)
 		channels.PUT("/global-pricing", h.Admin.Channel.SaveGlobalModelPricing)

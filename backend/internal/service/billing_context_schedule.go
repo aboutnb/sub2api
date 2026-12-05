@@ -34,12 +34,13 @@ type ContextPricingTier struct {
 
 // TimePricingPeriod 分时倍率时段：配置时区当天 [StartTime, EndTime) 内整单费用乘 Multiplier。
 type TimePricingPeriod struct {
-	StartTime  string
-	EndTime    string
-	Multiplier float64
+	StartTime        string
+	EndTime          string
+	Multiplier       float64
+	FieldMultipliers map[string]float64
 }
 
-// TimePricingSchedule 分组+模型生效的分时倍率（仅列出倍率 ≠ 1 的时段，按开始时间升序）。
+// TimePricingSchedule 分组+模型生效的分时倍率（包含显式标准时段，按开始时间升序）。
 // WeekdaysOnly 为 true 时时段仅周一至周五生效，周末整天按标准价计费。
 type TimePricingSchedule struct {
 	Timezone     string
@@ -98,6 +99,12 @@ func (s *BillingService) ResolveContextPricingSchedule(ctx context.Context, reso
 		pricingInput.GroupID = &gid
 	}
 	resolved := resolver.Resolve(ctx, pricingInput)
+	return s.contextPricingScheduleFromResolved(ctx, resolver, in, resolved)
+}
+
+// A caller can probe an explicitly published card without resolving private
+// group or global overrides into the public quote.
+func (s *BillingService) contextPricingScheduleFromResolved(ctx context.Context, resolver *ModelPricingResolver, in ContextPricingScheduleInput, resolved *ResolvedPricing) (*ContextPricingSchedule, error) {
 	if resolved == nil {
 		return nil, ErrModelPricingUnavailable
 	}
@@ -112,6 +119,10 @@ func (s *BillingService) ResolveContextPricingSchedule(ctx context.Context, reso
 		RateMultiplier: 1,
 		Resolver:       resolver,
 		Resolved:       resolved,
+	}
+	// Freeze catalog probes to the base period so the displayed price is stable.
+	if resolved.Source == PricingSourceLiteLLM && isDeepSeekModel(in.Model) {
+		req.PricingAt = time.Date(2026, time.January, 5, 20, 0, 0, 0, time.UTC)
 	}
 	probe := func(tokens UsageTokens) (*CostBreakdown, error) {
 		r := req
@@ -137,16 +148,13 @@ func (s *BillingService) ResolveContextPricingSchedule(ctx context.Context, reso
 }
 
 // resolvedTimePricingSchedule 列出计费会生效的分时倍率时段。
-// 时段来自解析到的渠道定价配置，每个时段的倍率用计费自己的 resolvedChannelTimeMultiplier
-// 在时段内取值：定价来源不是渠道（分组价卡覆盖）、配置非法等情况下计费按 1 计，
-// 这里也就自然得到"无分时"。倍率为 1 的时段不列出。
+// 使用计费侧相同的配置校验，并保留显式配置的标准时段。
 func resolvedTimePricingSchedule(resolved *ResolvedPricing) *TimePricingSchedule {
 	if resolved == nil || resolved.channelPricing == nil || resolved.channelPricing.TimePricing == nil {
 		return nil
 	}
 	cfg := resolved.channelPricing.TimePricing
-	location, err := loadChannelTimePricingLocation(cfg.Timezone)
-	if err != nil {
+	if validateChannelTimePricing(cfg) != nil {
 		return nil
 	}
 	type probedPeriod struct {
@@ -159,18 +167,10 @@ func resolvedTimePricingSchedule(resolved *ResolvedPricing) *TimePricingSchedule
 		if err != nil {
 			continue
 		}
-		// 时段按每日循环，取该时段开始后 1 秒作为探针时刻。
-		// 锚点日必须是工作日（2026-01-05 为周一）：weekdays_only 配置在周末恒为 1，
-		// 锚点落在周末会把时段整组剔除。
-		at := time.Date(2026, time.January, 5, 0, 0, start+1, 0, location)
-		multiplier := resolvedChannelTimeMultiplier(resolved, at)
-		if multiplier == 1 {
-			continue
-		}
 		probed = append(probed, probedPeriod{start: start, period: TimePricingPeriod{
 			StartTime:  period.StartTime,
 			EndTime:    period.EndTime,
-			Multiplier: multiplier,
+			Multiplier: period.Multiplier,
 		}})
 	}
 	if len(probed) == 0 {
@@ -229,7 +229,7 @@ func (s *BillingService) contextPricingBreakpoints(resolver *ModelPricingResolve
 	// 该路径无既有计费时点（ContextPricingScheduleInput 无时间字段），显式传
 	// 当前时刻；此处 pricing 仅取 LongContextInputThreshold 等时间无关字段，
 	// DeepSeek pro→Flash 切换不影响断点结果。
-	pricing = s.applyModelSpecificPricingPolicyEx(model, pricing, true, timezone.Now())
+	pricing = s.applyModelSpecificPricingPolicyEx(model, pricing, resolved.Source == PricingSourceLiteLLM, timezone.Now())
 	if pricing.LongContextInputThreshold <= 0 {
 		return plan
 	}

@@ -257,28 +257,12 @@ func providerPricingAddCandidate(dst map[string]*providerPricingCandidate, name,
 }
 
 func (s *ProviderPricingService) buildModelRow(ctx context.Context, group *Group, candidate *providerPricingCandidate) (ProviderPricingModel, bool) {
+	ctx = publicModelPricingContext(ctx)
 	row := ProviderPricingModel{
 		ModelName: candidate.name,
 		GroupName: group.Name,
 		Enabled:   candidate.enabled && group.Status == StatusActive,
 	}
-	pricing := candidate.pricing
-	if groupPricing := matchGroupModelPricing(group, candidate.name); groupPricing != nil {
-		pricing = groupPricing
-	}
-	if pricing != nil {
-		switch pricing.BillingMode {
-		case BillingModeImage, BillingModePerRequest:
-			resolved := &ResolvedPricing{Mode: pricing.BillingMode, RequestTiers: pricing.Intervals}
-			if pricing.PerRequestPrice != nil {
-				resolved.DefaultPerRequestPrice = *pricing.PerRequestPrice
-			}
-			return s.buildPerCallRow(row, group, resolved)
-		case BillingModeVideo:
-			return ProviderPricingModel{}, false
-		}
-	}
-
 	var resolved *ResolvedPricing
 	if s.resolver != nil {
 		ctx = WithResolvedTargetPlatform(ctx, candidate.platform)
@@ -298,9 +282,11 @@ func (s *ProviderPricingService) buildModelRow(ctx context.Context, group *Group
 		if tokenRow, ok := s.buildTokenRow(ctx, row, group, candidate.name, candidate.platform, resolved); ok {
 			return tokenRow, true
 		}
-		return providerPricingRowFromChannelPricing(row, pricing, group)
+		return ProviderPricingModel{}, false
 	case BillingModeImage, BillingModePerRequest:
-		return s.buildPerCallRow(row, group, resolved)
+		publicGroup := *group
+		publicGroup.ImagePrice1K, publicGroup.ImagePrice2K, publicGroup.ImagePrice4K = nil, nil, nil
+		return s.buildPerCallRow(row, &publicGroup, resolved)
 	case BillingModeVideo:
 		return ProviderPricingModel{}, false
 	default:
@@ -313,15 +299,14 @@ func (s *ProviderPricingService) buildTokenRow(ctx context.Context, row Provider
 	base := resolved.BasePricing
 	official := false
 	if s.billingService != nil {
-		if catalogPrice, err := s.billingService.GetModelPricing(model); err == nil && catalogPrice != nil && catalogPrice.InputPricePerToken > 0 {
+		if catalogPrice, err := s.billingService.getCatalogModelPricingAt(model, time.Time{}); err == nil && catalogPrice != nil && catalogPrice.InputPricePerToken > 0 {
 			base = catalogPrice
 			official = true
 		}
 	}
-	// Official catalog rates are base prices; group/channel overrides and time
-	// policies are only fallback sources for models absent from the catalog.
+	// Public exports never fall back to private group or channel prices.
 	if !official && s.billingService != nil && s.resolver != nil {
-		schedule, err := s.billingService.ResolveContextPricingSchedule(ctx, s.resolver, ContextPricingScheduleInput{Model: model, Group: group, Platform: platform})
+		schedule, err := s.billingService.ResolveContextPricingSchedule(ctx, s.resolver, ContextPricingScheduleInput{Model: model, Platform: platform, CatalogOnly: true})
 		if err == nil && schedule != nil {
 			for i := range schedule.Tiers {
 				tier := schedule.Tiers[i]

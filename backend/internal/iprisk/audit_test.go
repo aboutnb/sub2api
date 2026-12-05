@@ -124,6 +124,10 @@ func TestIPRiskMachineCallbacksKeepOriginalAuthentication(t *testing.T) {
 		{"GET", "/api/v1/payment/webhook/stripe"},
 		{"POST", "/api/bps-images/:token"},
 		{"POST", "/api/v1/internal/openai-reauth/not-a-worker-route"},
+		{"POST", "/api/v1/internal/openai-reauth/session-export/claim"},
+		{"POST", "/api/v1/internal/openai-reauth/:task_id/session-export/progress"},
+		{"POST", "/api/v1/internal/openai-reauth/:task_id/session-export/result"},
+		{"POST", "/api/v1/internal/openai-reauth/:task_id/session-export/fail"},
 	} {
 		require.False(t, machineCallback(route.method, route.path))
 	}

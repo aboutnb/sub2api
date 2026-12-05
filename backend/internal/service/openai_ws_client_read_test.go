@@ -136,7 +136,11 @@ func TestReadOpenAIWSClientMessage_ParentCancellationStillJoinsRead(t *testing.T
 	require.Equal(t, "websocket request canceled", clientClose.Reason)
 
 	select {
-	case <-serverResult:
+	case shutdownErr := <-serverResult:
+		// The client was deliberately closed or canceled above.
+		if shutdownErr != nil {
+			t.Logf("websocket shutdown: %v", shutdownErr)
+		}
 	case <-time.After(time.Second):
 		t.Fatal("server read goroutine leaked after parent cancellation")
 	}

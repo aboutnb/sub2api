@@ -15,7 +15,7 @@ func (repairDeliveryFixtureEncryptor) Decrypt(v string) (string, error) { return
 
 // Protocol-only tests supply a committed authorization snapshot and expect the
 // same transaction/lock sequence as production. Revocation/races use real PG.
-func expectRepairDelivery(t *testing.T, s *Service, c Config, requests int) Config {
+func expectRepairDelivery(t *testing.T, s *Service, c Config, requests int, receiptID ...string) Config {
 	t.Helper()
 	c.Enabled = true
 	c.AllowedGroups = []string{"group", "other"}
@@ -25,6 +25,9 @@ func expectRepairDelivery(t *testing.T, s *Service, c Config, requests int) Conf
 	s.encryptor = repairDeliveryFixtureEncryptor{}
 	t.Cleanup(func() { require.NoError(t, mock.ExpectationsWereMet()); _ = db.Close() })
 	expectRepairDeliverySnapshot(t, mock, c, requests)
+	for _, id := range receiptID {
+		mock.ExpectExec("INSERT INTO qq_bot_message_references").WithArgs(c.AppID, "group", id, "").WillReturnResult(sqlmock.NewResult(0, 1))
+	}
 	return c
 }
 

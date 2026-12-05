@@ -51,7 +51,7 @@ func TestGrowthCustomTargetsAndRetainedClaims(t *testing.T) {
 	text, err = s.growthTasks(ctx, c, j)
 	require.NoError(t, err)
 	require.Contains(t, text, "2/3 次")
-	require.Contains(t, text, "USD 20.00/25.00")
+	require.Contains(t, text, "$ 20.00/25.00")
 	require.Contains(t, text, "已发放")
 	require.Contains(t, text, "未开启")
 	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,created_at) VALUES($1,'test',NOW())`, uid)

@@ -1949,6 +1949,11 @@ func (s *OpenAIGatewayService) fetchNativeCodexModelsManifest(ctx context.Contex
 		setOpenAIChatGPTAccountHeaders(request.headers, credAccount)
 		return s.fetchCodexModelsManifestUpstream(fetchCtx, request, ifNoneMatch)
 	}
+	// Credential checks require fresh evidence, not stale-while-revalidate or
+	// another request's cached success. Keep the caller's cancellation scope.
+	if isFreshOpenAICredentialProbe(ctx) {
+		return oauthFetch(ctx, "")
+	}
 	return s.fetchCachedOpenAIModels(ctx, request, oauthFetch, ifNoneMatch)
 }
 

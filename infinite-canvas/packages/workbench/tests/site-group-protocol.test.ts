@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import localforage from 'localforage';
+import { modelConnectionFingerprint } from '@infinite-canvas/shared/channels';
+import { createBrowserChannels } from '../src/services/channels/browser';
+import { initializeStorage } from '../src/services/storage/runtime';
+import { createMemoryCollection, createMemoryStorage } from './helpers/storage';
+
+test('site calls, model lists and pending videos retain their authorized group', async t => {
+    initializeStorage(createMemoryStorage());
+    const { defaultConfig, resolveModelRequestConfig } = await import('../src/stores/use-config-store');
+    const { videoChannelFingerprint } = await import('../src/services/api/video');
+    const origin = 'https://canvas.test';
+    Object.assign(globalThis, { window: { name: 'aivoza-canvas-42' }, location: new URL(origin) });
+    t.after(() => { Reflect.deleteProperty(globalThis, 'window'); Reflect.deleteProperty(globalThis, 'location'); });
+    const baseUrl = `${origin}/api/v1/infinite-canvas/groups`;
+    const store = createMemoryCollection();
+    t.mock.method(localforage, 'createInstance', () => store);
+    const adapter = createBrowserChannels();
+    const legacy = { id: 'aivoza-7', name: 'A', baseUrl: `${baseUrl}/7`, groups: [{ id: 'aivoza-7', name: 'A', apiKey: 'aivoza-session', models: [{ name: 'shared', capability: 'text' as const, scriptId: 'openai-chat-text' }] }] };
+    const legacyModels = [
+        ...legacy.groups[0].models,
+        { name: 'Seedance', capability: 'video', scriptId: 'openai-video' },
+        { name: 'MiniMax-H3', capability: 'text', scriptId: 'openai-chat-text' },
+        { name: 'seedance-fast', capability: 'video', scriptId: 'my-script' },
+    ];
+    await store.setItem('channels', [{ ...legacy, groups: [{ ...legacy.groups[0], models: legacyModels }] }]);
+    let ids = [7, 8, 7];
+    let requested = '';
+    t.mock.method(globalThis, 'fetch', async (path: string) => {
+        requested = path;
+        if (path.endsWith('/bootstrap')) return Response.json({ data: { user_id: 42, groups: ids.map(id => ({ id, name: `G${id}`, platform: 'openai' })) } });
+        if (path.includes('/metadata?')) return Response.json({ data: {} });
+        assert.ok([`${baseUrl}/7/v1/models`, `${baseUrl}/8/v1/models`].includes(path));
+        return Response.json({ data: legacyModels.map(({ name }) => ({ id: name })) });
+    });
+    const channels = (await adapter.load())!;
+    assert.equal(channels.length, 1);
+    const [site] = channels;
+    assert.deepEqual(site.groups[0].models.map(model => model.scriptId), ['openai-chat-text', 'seedance-video', 'minimax-h3-video', 'my-script']);
+    assert.deepEqual(site.groups.map(group => group.id), ['aivoza-7', 'aivoza-8']);
+    const config = { ...defaultConfig, channels };
+    for (const [index, id] of [7, 8].entries()) {
+        const call = resolveModelRequestConfig(config, `aivoza-${id}::shared`);
+        assert.equal(call.baseUrl, `${baseUrl}/${id}`);
+        assert.equal(call.scriptId, id === 7 ? 'openai-chat-text' : 'openai-text');
+        await adapter.listModels(site, site.groups[index], 'openai');
+        assert.equal(requested, `${baseUrl}/${id}/v1/models`);
+    }
+    assert.throws(() => resolveModelRequestConfig(config, 'shared'));
+    assert.equal(await videoChannelFingerprint(config, 'aivoza-7::shared', 'task'), await modelConnectionFingerprint('task', legacy, legacy.groups[0]));
+    await adapter.save(channels);
+    const seedance = site.groups[0].models.find(m => m.name === 'Seedance')!;
+    seedance.scriptId = 'openai-video';
+    await adapter.save(channels);
+    assert.equal((await adapter.load())![0].groups[0].models.find(m => m.name === 'Seedance')?.scriptId, 'openai-video');
+    ids = [8];
+    const afterRemoval = { ...config, channels: (await adapter.load())! };
+    assert.throws(() => resolveModelRequestConfig(afterRemoval, 'aivoza-7::shared'), /分组已不存在/);
+    ids = [];
+    assert.deepEqual((await adapter.load())![0].groups, []);
+});

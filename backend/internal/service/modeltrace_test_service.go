@@ -80,11 +80,6 @@ func modelTraceEnvironmentForAccount(account *Account, model string) (modelTrace
 	return environment, nil
 }
 
-func modelTraceRequested(ctx context.Context) bool {
-	_, ok := ctx.Value(modelTraceContextKey{}).(modelTraceEnvironment)
-	return ok
-}
-
 // Only the new diagnostic opts into these payload changes. OAuth-required
 // instructions remain in place and are disclosed with every stored sample.
 func applyModelTracePayload(ctx context.Context, payload map[string]any) {

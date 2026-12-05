@@ -206,9 +206,44 @@ func TestAnnouncementsRevocationExpiryAndNoReplay(t *testing.T) {
 			require.Equal(t, want, status)
 			if scenario == "failed" {
 				require.Equal(t, 1, calls, "failed delivery must never auto replay")
+				var detail string
+				require.NoError(t, db.QueryRow(`SELECT error FROM qq_bot_jobs WHERE id=$1`, out.Jobs[0].ID).Scan(&detail))
+				require.Contains(t, detail, "主动消息权限不足")
+				require.Contains(t, detail, "40034105")
+				require.Contains(t, detail, "不会自动重试")
 			} else {
 				require.Zero(t, calls)
 			}
+		})
+	}
+}
+
+func TestAnnouncementsRejectInvalidReceiptWithoutReplay(t *testing.T) {
+	for _, body := range []string{"", "{}", "not-json", `{"id":" "}`, `{"id":"sent","code":40034105}`} {
+		t.Run(body, func(t *testing.T) {
+			db := testDB(t)
+			bot := savedBot(t, db)
+			ctx := context.Background()
+			calls := 0
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/token" {
+					_, _ = w.Write([]byte(`{"access_token":"test","expires_in":7200}`))
+					return
+				}
+				calls++
+				_, _ = w.Write([]byte(body))
+			}))
+			defer upstream.Close()
+			bot.qqURL, bot.tokenURL = upstream.URL, upstream.URL+"/token"
+			out, err := bot.SendAnnouncement(ctx, testAnnouncementRequest())
+			require.NoError(t, err)
+			bot.runOne(ctx)
+			bot.runOne(ctx)
+			var status, detail string
+			require.NoError(t, db.QueryRow(`SELECT status,error FROM qq_bot_jobs WHERE id=$1`, out.Jobs[0].ID).Scan(&status, &detail))
+			require.Equal(t, "delivery_failed", status)
+			require.Contains(t, detail, "未返回有效消息回执")
+			require.Equal(t, 1, calls)
 		})
 	}
 }

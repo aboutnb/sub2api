@@ -63,6 +63,7 @@ func runCodexMetadataWSTurn(t *testing.T, passthrough bool, groupID int64, upstr
 		Status:      StatusActive,
 		Schedulable: true,
 		Concurrency: 1,
+		GroupIDs:    []int64{groupID},
 		Credentials: map[string]any{"api_key": "sk-test"},
 		Extra:       extra,
 	}
@@ -106,6 +107,13 @@ func runCodexMetadataWSTurn(t *testing.T, passthrough bool, groupID int64, upstr
 		readCtx, cancelRead := context.WithTimeout(context.Background(), 3*time.Second)
 		_, event, readErr := clientConn.Read(readCtx)
 		cancelRead()
+		if readErr != nil {
+			select {
+			case serverErr := <-serverErrCh:
+				t.Fatalf("websocket read failed: %v; gateway error: %v", readErr, serverErr)
+			default:
+			}
+		}
 		require.NoError(t, readErr)
 		received = append(received, event)
 		if gjson.GetBytes(event, "type").String() == "response.completed" {
@@ -114,7 +122,11 @@ func runCodexMetadataWSTurn(t *testing.T, passthrough bool, groupID int64, upstr
 	}
 	_ = clientConn.Close(coderws.StatusNormalClosure, "done")
 	select {
-	case <-serverErrCh:
+	case shutdownErr := <-serverErrCh:
+		// The client was deliberately closed or canceled above.
+		if shutdownErr != nil {
+			t.Logf("websocket shutdown: %v", shutdownErr)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for the websocket session to end")
 	}

@@ -1005,6 +1005,10 @@ async function pollCustomTaskResult(
     }
     if (state === 'success') {
       try {
+        if (profile.provider === 'sb2api-async' && Array.isArray(getByPath(taskPayload, 'result.data'))) {
+          const { images, rawImageUrls } = await parseImagesApiResponse(getByPath(taskPayload, 'result') as ImageApiResponse, mime, signal)
+          return { images, ...(rawImageUrls?.length ? { rawImageUrls } : {}) }
+        }
         return await extractCustomImages(taskPayload, poll.result, mime, signal)
       } catch (err) {
         if (!signal?.aborted && isRecoverablePollingError(err)) continue

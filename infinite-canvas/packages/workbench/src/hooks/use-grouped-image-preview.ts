@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { readImageBlob } from "@workbench/services/image-storage";
+import { imagePreviewSource } from "@workbench/services/image-storage";
 
 export type GroupedPreviewSource = {
     id: string;
@@ -28,13 +28,13 @@ type GroupedPreview = {
  */
 export function useGroupedImagePreview() {
     const [preview, setPreview] = useState<GroupedPreview | null>(null);
-    const current = useRef<{ id: string; controller: AbortController; urls: string[] } | null>(null);
+    const current = useRef<{ id: string; controller: AbortController; releases: (() => void)[] } | null>(null);
 
     const close = useCallback(() => {
         const record = current.current;
         current.current = null;
         record?.controller.abort();
-        for (const url of record?.urls ?? []) URL.revokeObjectURL(url);
+        for (const release of record?.releases ?? []) release();
         setPreview(null);
     }, []);
 
@@ -42,7 +42,7 @@ export function useGroupedImagePreview() {
         const record = current.current;
         current.current = null;
         record?.controller.abort();
-        for (const url of record?.urls ?? []) URL.revokeObjectURL(url);
+        for (const release of record?.releases ?? []) release();
     }, []);
 
     const open = useCallback((sources: GroupedPreviewSource[], start = 0) => {
@@ -50,13 +50,13 @@ export function useGroupedImagePreview() {
         const previous = current.current;
         current.current = null;
         previous?.controller.abort();
-        for (const url of previous?.urls ?? []) URL.revokeObjectURL(url);
+        for (const release of previous?.releases ?? []) release();
 
         const id = crypto.randomUUID();
         const controller = new AbortController();
-        const urls: string[] = [];
+        const releases: (() => void)[] = [];
         const cache = new Map<number, string>();
-        current.current = { id, controller, urls };
+        current.current = { id, controller, releases };
         const startIndex = Math.min(Math.max(Math.trunc(start) || 0, 0), sources.length - 1);
         let loading: AbortController | undefined;
 
@@ -69,15 +69,13 @@ export function useGroupedImagePreview() {
             const signals = [controller.signal, request.signal, ...(source.signal ? [source.signal] : [])];
             const signal = AbortSignal.any(signals);
             try {
-                const blob = source.read ? await source.read(signal) : await readImageBlob(source.storageKey, source.url, { signal });
-                signal.throwIfAborted();
-                const url = URL.createObjectURL(blob);
+                const { src: url, release } = await imagePreviewSource(source.storageKey, source.url, signal, source.read);
                 if (signal.aborted || current.current?.id !== id) {
-                    URL.revokeObjectURL(url);
+                    release?.();
                     return;
                 }
                 cache.set(order, url);
-                urls.push(url);
+                if (release) releases.push(release);
                 setPreview((value) => value?.id === id
                     ? { ...value, items: value.items.map((item, index) => index === order ? { ...item, src: url } : item) }
                     : value);

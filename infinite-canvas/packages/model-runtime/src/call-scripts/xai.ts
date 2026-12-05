@@ -15,7 +15,7 @@ const data = {
     model,
     prompt,
     n: options.count,
-    response_format: "url",
+    response_format: "b64_json",
 };
 if (options.ratio) {
     data.aspect_ratio = options.ratio;
@@ -47,7 +47,11 @@ const result = await utils.http.post(
 if (result.error) {
     throw new Error("image request failed");
 }
-return result.data.map(({ url }) => ({ url }));`),
+return result.data.map(({ b64_json, url }) => {
+    if (!b64_json) return { url };
+    const mime = b64_json.startsWith("/9j/") ? "image/jpeg" : b64_json.startsWith("UklGR") ? "image/webp" : "image/png";
+    return { dataUrl: "data:" + mime + ";base64," + b64_json };
+});`),
 };
 
 export const xaiScripts: CallScript[] = [imageScript, createVideoProtocolScript(

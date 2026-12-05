@@ -123,7 +123,8 @@ func formatTodayRankings(date string, entries []rankingEntry) string {
 			found = true
 			// Masking stars and email punctuation are literal text, never Markdown
 			// emphasis delimiters that can span neighboring leaderboard rows.
-			text += fmt.Sprintf("\n%d. %s", entry.Rank, replyPlainLabel(maskRankingEmail(entry.Email)))
+			// QQ continues ordered-list numbering across headings. Use explicit ranks.
+			text += fmt.Sprintf("\n第 %d 名：%s", entry.Rank, replyPlainLabel(maskRankingEmail(entry.Email)))
 		}
 		if !found {
 			text += "\n暂无上榜账号。"

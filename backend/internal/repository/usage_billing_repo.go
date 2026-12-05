@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math"
 	"strings"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -113,20 +114,21 @@ func (r *usageBillingRepository) claimUsageBillingRequest(ctx context.Context, t
 }
 
 func (r *usageBillingRepository) ReserveBatchImageBalance(ctx context.Context, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {
-	return r.applyBatchImageBalanceHold(ctx, cmd, reserveUsageBillingBatchImageBalance)
+	return r.applyBatchImageBalanceHold(ctx, cmd, "hold", reserveUsageBillingBatchImageBalance)
 }
 
 func (r *usageBillingRepository) CaptureBatchImageBalance(ctx context.Context, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {
-	return r.applyBatchImageBalanceHold(ctx, cmd, captureUsageBillingBatchImageBalance)
+	return r.applyBatchImageBalanceHold(ctx, cmd, "capture", captureUsageBillingBatchImageBalance)
 }
 
 func (r *usageBillingRepository) ReleaseBatchImageBalance(ctx context.Context, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {
-	return r.applyBatchImageBalanceHold(ctx, cmd, releaseUsageBillingBatchImageBalance)
+	return r.applyBatchImageBalanceHold(ctx, cmd, "release", releaseUsageBillingBatchImageBalance)
 }
 
 func (r *usageBillingRepository) applyBatchImageBalanceHold(
 	ctx context.Context,
 	cmd *service.BatchImageBalanceHoldCommand,
+	operation string,
 	apply func(context.Context, *sql.Tx, *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error),
 ) (_ *service.BatchImageBalanceHoldResult, err error) {
 	if cmd == nil {
@@ -138,6 +140,16 @@ func (r *usageBillingRepository) applyBatchImageBalanceHold(
 	cmd.Normalize()
 	if cmd.RequestID == "" {
 		return nil, service.ErrUsageBillingRequestIDRequired
+	}
+	expectedID := map[string]string{
+		"hold":    service.BatchImageHoldRequestID(cmd.BatchID),
+		"capture": service.BatchImageCaptureRequestID(cmd.BatchID),
+		"release": service.BatchImageReleaseRequestID(cmd.BatchID),
+	}[operation]
+	if cmd.BatchID == "" || cmd.UserID <= 0 || cmd.APIKeyID <= 0 || expectedID == "" || cmd.RequestID != expectedID ||
+		cmd.HoldAmount < 0 || cmd.ActualAmount < 0 || math.IsNaN(cmd.HoldAmount) || math.IsNaN(cmd.ActualAmount) ||
+		math.IsInf(cmd.HoldAmount, 0) || math.IsInf(cmd.ActualAmount, 0) {
+		return nil, errors.New("invalid batch image balance command")
 	}
 
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -156,6 +168,37 @@ func (r *usageBillingRepository) applyBatchImageBalanceHold(
 	}
 	if !applied {
 		return &service.BatchImageBalanceHoldResult{Applied: false}, nil
+	}
+	// Serialize all money transitions for this user before reading terminal
+	// receipts. Dedup alone only serializes retries of the same operation.
+	var userID int64
+	if err := tx.QueryRowContext(ctx, "SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL FOR NO KEY UPDATE", cmd.UserID).Scan(&userID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, service.ErrUserNotFound
+		}
+		return nil, err
+	}
+	var terminated bool
+	// Ignore our uncommitted claim, not the opposite terminal operation.
+	// One snapshot also covers a receipt moving from hot storage to archive.
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM usage_billing_dedup WHERE api_key_id=$3 AND request_id IN ($1,$2) AND request_id<>$4
+		UNION ALL
+		SELECT 1 FROM usage_billing_dedup_archive WHERE api_key_id=$3 AND request_id IN ($1,$2) AND request_id<>$4
+	)`, service.BatchImageCaptureRequestID(cmd.BatchID), service.BatchImageReleaseRequestID(cmd.BatchID), cmd.APIKeyID, cmd.RequestID).Scan(&terminated); err != nil {
+		return nil, err
+	}
+	if terminated {
+		return nil, service.ErrBatchImageTerminalConflict
+	}
+	if operation == "capture" && cmd.HoldAmount > 0 {
+		held, err := batchImageHoldClaimExists(ctx, tx, service.BatchImageHoldRequestID(cmd.BatchID), cmd.APIKeyID)
+		if err != nil {
+			return nil, err
+		}
+		if !held {
+			return nil, service.ErrBatchImageTerminalConflict
+		}
 	}
 
 	result, err := apply(ctx, tx, cmd)

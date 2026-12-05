@@ -554,10 +554,28 @@ func (s *Service) qqRequestMethod(ctx context.Context, c Config, method, path st
 type qqRequestError struct {
 	StatusCode int
 	Code       int
+	TraceID    string
 }
 
 func (e *qqRequestError) Error() string {
-	return fmt.Sprintf("QQ HTTP %d / code %d", e.StatusCode, e.Code)
+	message := fmt.Sprintf("QQ HTTP %d / code %d", e.StatusCode, e.Code)
+	if e.TraceID != "" {
+		message += " / trace " + e.TraceID
+	}
+	return message
+}
+
+func qqTraceID(value string) string {
+	// Retain only the opaque support identifier, never the upstream error body.
+	if len(value) == 0 || len(value) > 128 {
+		return ""
+	}
+	for _, ch := range value {
+		if (ch < 'a' || ch > 'z') && (ch < 'A' || ch > 'Z') && (ch < '0' || ch > '9') && ch != '-' && ch != '_' {
+			return ""
+		}
+	}
+	return value
 }
 
 // The caller may prepare credentials before acquiring a final authorization lock.
@@ -595,7 +613,7 @@ func (s *Service) qqRequestMethodWithToken(ctx context.Context, c Config, token,
 			Code int `json:"code"`
 		}
 		_ = json.Unmarshal(data, &v)
-		return nil, &qqRequestError{StatusCode: resp.StatusCode, Code: v.Code}
+		return nil, &qqRequestError{StatusCode: resp.StatusCode, Code: v.Code, TraceID: qqTraceID(resp.Header.Get("X-Tps-trace-ID"))}
 	}
 	return data, nil
 }

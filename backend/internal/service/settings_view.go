@@ -383,6 +383,7 @@ type PublicSettings struct {
 	CompactHomeEnabled                  bool
 	HideCcsImportButton                 bool
 	CheckinEnabled                      bool
+	ImageStudioEnabled                  bool
 
 	PurchaseSubscriptionEnabled bool
 	PurchaseSubscriptionURL     string

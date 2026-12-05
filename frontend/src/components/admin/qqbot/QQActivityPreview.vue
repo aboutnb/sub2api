@@ -11,8 +11,8 @@
         <article v-for="milestone in data.checkin_milestones" :key="milestone.id" class="border-b border-line py-3"><strong>{{ milestone.name }}</strong><p>{{ milestone.progress }} · {{ milestone.status || yes(milestone.eligible) }} · {{ milestone.reward }}</p></article>
       </section>
       <p>{{ t('qqbot.inviteTitle') }}: {{ yes(data.invite_eligible) }} · {{ data.invite_rule }}</p>
-      <p>{{ t('qqbot.workspace.lotteryRemaining') }}: {{ data.lottery.remaining }} · {{ t('qqbot.workspace.untilGuarantee') }}: {{ data.lottery.draws_until_guarantee }}</p>
-      <p>{{ t('qqbot.workspace.expectedCheckin') }}: ${{ data.checkin_expected.toFixed(6) }} · {{ t('qqbot.workspace.expectedLottery') }}: ${{ data.lottery_expected.toFixed(6) }} · {{ t('qqbot.workspace.expectedNext') }}: ${{ data.lottery_next_expected.toFixed(6) }}</p>
+      <p>{{ t('qqbot.workspace.lotteryRemaining') }}: {{ data.lottery.remaining }} <span v-if="!data.lottery.uses_site_rules">· {{ t('qqbot.workspace.untilGuarantee') }}: {{ data.lottery.draws_until_guarantee }}</span></p>
+      <p><span v-if="!data.checkin_uses_site_rules">{{ t('qqbot.workspace.expectedCheckin') }}: ${{ data.checkin_expected.toFixed(6) }} · </span><span v-if="!data.lottery.uses_site_rules">{{ t('qqbot.workspace.expectedLottery') }}: ${{ data.lottery_expected.toFixed(6) }} · {{ t('qqbot.workspace.expectedNext') }}: ${{ data.lottery_next_expected.toFixed(6) }}</span></p>
       <p class="text-xs text-gray-500">{{ t('coupon.costHint') }}</p>
       <article v-for="task in data.tasks" :key="task.id" class="border-t border-line py-3"><strong>{{ task.name }}</strong><p>{{ task.progress }} · {{ task.status || yes(task.eligible) }} · {{ task.reward }}</p></article>
     </div>

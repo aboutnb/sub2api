@@ -1,7 +1,6 @@
 <template>
   <AppLayout>
     <div class="space-y-5">
-      <SmartOpsNav />
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div><h1 class="text-2xl font-semibold text-gray-900 dark:text-white">{{ t('admin.requestCapture.title') }}</h1><p class="mt-1 text-sm text-gray-500">{{ t('admin.requestCapture.description') }}</p></div>
         <button type="button" class="btn btn-ghost btn-sm" :disabled="loading || busy" @click="refresh">{{ t('admin.requestCapture.refresh') }}</button>
@@ -82,7 +81,6 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import SmartOpsNav from '@/components/admin/operations/SmartOpsNav.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
 import { adminAPI } from '@/api'

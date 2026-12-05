@@ -7,6 +7,7 @@ import { wanScripts } from "./wan.js";
 import { klingScripts } from "./kling.js";
 import { viduScripts } from "./vidu.js";
 import { hailuoScripts } from "./hailuo.js";
+import { miniMaxH3Video } from './minimax-h3.js';
 import { xaiScripts } from "./xai.js";
 import { grok2apiScripts } from "./grok2api.js";
 import type { CallScript } from "@infinite-canvas/shared/models";
@@ -22,6 +23,7 @@ export const builtinCallScripts: CallScript[] = [
     ...klingScripts,
     ...viduScripts,
     ...hailuoScripts,
+    miniMaxH3Video,
     ...xaiScripts,
     ...grok2apiScripts,
 ];

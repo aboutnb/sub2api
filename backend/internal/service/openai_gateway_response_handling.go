@@ -406,6 +406,9 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 			)
 		}
 		flushPending("Client disconnected during final flush, returning collected usage")
+		if clientDisconnected {
+			c.Set("openai_recovery_terminal_completed", false)
+		}
 		if !sawTerminalEvent {
 			if openAIStreamClientOutputStarted(c, clientOutputStarted) && !clientDisconnected {
 				s.recordOpenAIProxyStreamDisconnect(account, errors.New("stream ended before terminal event"), upstreamRequestID)
@@ -529,6 +532,14 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		if data, ok := extractOpenAISSEDataLine(line); ok {
 			dataBytes := []byte(data)
 			eventType := effectiveOpenAISSEEventType(dataBytes, pendingSSEEventType)
+			regionalMeterObserveUsage(ctx, dataBytes, eventType)
+			if err := observeOpenAIAgentRecoveryOutput(c, dataBytes, true); err != nil {
+				streamEarlyErr = err
+				return
+			}
+			if openAIAgentCompletedResponse(dataBytes, true) && !clientDisconnected {
+				c.Set("openai_recovery_terminal_completed", true)
+			}
 			requesttiming.Output(ctx, false, false, timingTerminal(eventType))
 			if keepaliveEventDirect || forwardsKeepaliveDirect(eventType) {
 				keepaliveEventDirect = true
@@ -1778,6 +1789,7 @@ func (s *OpenAIGatewayService) handleNonStreamingResponse(ctx context.Context, r
 	}
 
 	usageValue, usageOK := extractOpenAIUsageFromJSONBytes(body)
+	regionalMeterObserveUsage(ctx, body, "json")
 	if !usageOK {
 		if bodyLooksLikeSSE {
 			return s.handleSSEToJSON(resp, c, account, body, originalModel, mappedModel)
@@ -1806,6 +1818,10 @@ func (s *OpenAIGatewayService) handleNonStreamingResponse(ctx context.Context, r
 	body = restoreCodexToolNamesFromContext(c, body)
 	body = restoreOpenAIResponsesInstructionsEchoInResponse(c, body)
 	body = ensureOpenAIResponseObjectCreatedAt(body)
+	if err := observeOpenAIAgentRecoveryOutput(c, body, false); err != nil {
+		return nil, err
+	}
+	c.Set("openai_recovery_terminal_completed", openAIAgentCompletedResponse(body, false))
 	responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
 	// Codex 协议要求 /responses/compact JSON 响应携带 x-codex-turn-state
 	// （codex-api/src/endpoint/compact.rs 从响应头捕获），显式回传。
@@ -1819,7 +1835,9 @@ func (s *OpenAIGatewayService) handleNonStreamingResponse(ctx context.Context, r
 	}
 
 	if !writeOpenAICompactSSEBridge(c, resp.StatusCode, body) {
-		c.Data(resp.StatusCode, contentType, body)
+		if err := writeOpenAIRecoveryBody(c, resp.StatusCode, contentType, body); err != nil {
+			return nil, err
+		}
 	}
 
 	return &openaiNonStreamingResult{
@@ -1856,6 +1874,9 @@ func bodyHasSSEFraming(body []byte) bool {
 func (s *OpenAIGatewayService) handleSSEToJSON(resp *http.Response, c *gin.Context, account *Account, body []byte, originalModel, mappedModel string) (*openaiNonStreamingResult, error) {
 	bodyText := string(body)
 	terminalType, terminalPayload, terminalOK := extractOpenAISSETerminalEvent(bodyText)
+	if c.Request != nil {
+		regionalMeterObserveUsage(c.Request.Context(), terminalPayload, terminalType)
+	}
 	if terminalOK && (terminalType == "response.failed" || terminalType == "error") {
 		msg := extractOpenAISSEErrorMessage(terminalPayload)
 		if msg == "" {
@@ -1911,6 +1932,10 @@ func (s *OpenAIGatewayService) handleSSEToJSON(resp *http.Response, c *gin.Conte
 		restoredBody = restoreCodexToolNamesFromContext(c, restoredBody)
 		restoredBody = restoreOpenAIResponsesInstructionsEchoInResponse(c, restoredBody)
 		body = ensureOpenAIResponseObjectCreatedAt(restoredBody)
+		if err := observeOpenAIAgentRecoveryOutput(c, body, false); err != nil {
+			return nil, err
+		}
+		c.Set("openai_recovery_terminal_completed", openAIAgentCompletedResponse(body, false))
 	} else {
 		if originalModel != mappedModel {
 			bodyText = s.replaceModelInSSEBody(bodyText, mappedModel, originalModel)
@@ -1934,7 +1959,9 @@ func (s *OpenAIGatewayService) handleSSEToJSON(resp *http.Response, c *gin.Conte
 		// 上游的 Content-Type（text/event-stream）已复制到响应头，而 c.Data
 		// 不会覆盖已存在的 Content-Type，这里需显式设置为聚合后的类型。
 		c.Writer.Header().Set("Content-Type", contentType)
-		c.Data(resp.StatusCode, contentType, body)
+		if err := writeOpenAIRecoveryBody(c, resp.StatusCode, contentType, body); err != nil {
+			return nil, err
+		}
 	}
 
 	return &openaiNonStreamingResult{

@@ -21,7 +21,6 @@ import (
 type ChannelHandler struct {
 	providerCancel    context.CancelFunc
 	providerWG        sync.WaitGroup
-	profitJobs        providerProfitJobs
 	providerEncryptor service.SecretEncryptor
 	providerClient    *http.Client
 	channelService    *service.ChannelService
@@ -37,6 +36,7 @@ func NewChannelHandler(channelService *service.ChannelService, billingService *s
 // --- Request / Response types ---
 
 type createChannelRequest struct {
+	PreviewQQNotice            bool                             `json:"preview_qq_notice"`
 	Name                       string                           `json:"name" binding:"required,max=100"`
 	Description                string                           `json:"description"`
 	GroupIDs                   []int64                          `json:"group_ids"`
@@ -51,6 +51,7 @@ type createChannelRequest struct {
 }
 
 type updateChannelRequest struct {
+	PreviewQQNotice            bool                              `json:"preview_qq_notice"`
 	Name                       string                            `json:"name" binding:"omitempty,max=100"`
 	Description                *string                           `json:"description"`
 	Status                     string                            `json:"status" binding:"omitempty,oneof=active disabled"`
@@ -66,6 +67,7 @@ type updateChannelRequest struct {
 }
 
 type channelModelPricingRequest struct {
+	PublishCustomPrice         bool                       `json:"publish_custom_price"`
 	Platform                   string                     `json:"platform" binding:"omitempty,max=50"`
 	Models                     []string                   `json:"models" binding:"required,min=1,max=100"`
 	BillingMode                string                     `json:"billing_mode" binding:"omitempty,oneof=token per_request image"`
@@ -124,6 +126,7 @@ type accountStatsPricingRuleRequest struct {
 }
 
 type channelResponse struct {
+	QQNoticeDraft              string                            `json:"qq_notice_draft,omitempty"`
 	ID                         int64                             `json:"id"`
 	Name                       string                            `json:"name"`
 	Description                string                            `json:"description"`
@@ -142,6 +145,7 @@ type channelResponse struct {
 }
 
 type channelModelPricingResponse struct {
+	PublishCustomPrice         bool                        `json:"publish_custom_price"`
 	ID                         int64                       `json:"id"`
 	Platform                   string                      `json:"platform"`
 	Models                     []string                    `json:"models"`
@@ -275,6 +279,7 @@ func pricingToResponse(p *service.ChannelModelPricing) channelModelPricingRespon
 		intervals = append(intervals, intervalToResponse(iv))
 	}
 	return channelModelPricingResponse{
+		PublishCustomPrice:         p.PublishCustomPrice,
 		ID:                         p.ID,
 		Platform:                   platform,
 		Models:                     models,
@@ -379,6 +384,7 @@ func pricingRequestToService(reqs []channelModelPricingRequest, allowChannelMult
 			ultrafastMultiplier = r.UltrafastMultiplier
 		}
 		result = append(result, service.ChannelModelPricing{
+			PublishCustomPrice:         r.PublishCustomPrice,
 			Platform:                   platform,
 			Models:                     r.Models,
 			BillingMode:                billingMode,
@@ -530,7 +536,11 @@ func (h *ChannelHandler) Create(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, channelToResponse(channel))
+	out := channelToResponse(channel)
+	if req.PreviewQQNotice {
+		out.QQNoticeDraft = service.ChannelCreatedNoticeDraft(channel)
+	}
+	response.Success(c, out)
 }
 
 // Update handles updating a channel
@@ -589,13 +599,19 @@ func (h *ChannelHandler) Update(c *gin.Context) {
 		input.AccountStatsPricingRules = &statsRules
 	}
 
+	var draft string
+	if req.PreviewQQNotice {
+		input.QQNoticeDraft = &draft
+	}
 	channel, err := h.channelService.Update(c.Request.Context(), id, input)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
 
-	response.Success(c, channelToResponse(channel))
+	out := channelToResponse(channel)
+	out.QQNoticeDraft = draft
+	response.Success(c, out)
 }
 
 // Delete handles deleting a channel
@@ -625,6 +641,12 @@ func (h *ChannelHandler) GetModelDefaultPricing(c *gin.Context) {
 		return
 	}
 
+	if price, ok := service.ResolveDeepSeekToolUnitPrice(c.Request.Context(), service.NewModelPricingResolver(nil, h.billingService), nil, model); ok {
+		response.Success(c, gin.H{
+			"found": true, "billing_mode": service.BillingModePerRequest, "per_request_price": price,
+		})
+		return
+	}
 	pricing, err := h.billingService.GetModelPricing(model)
 	if err != nil {
 		// 模型不在定价列表中

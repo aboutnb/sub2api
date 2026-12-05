@@ -55,3 +55,14 @@ func NormalizeVideoBillingResolutionOrDefault(resolution string) string {
 	}
 	return VideoBillingResolution480P
 }
+
+// A frozen H3 quote identifies the provider even when the user calls an alias.
+func VideoUsageResolution(resolution string, h3Quote *float64) string {
+	if h3Quote != nil {
+		switch strings.ToLower(resolution) {
+		case "768p", "2k":
+			return strings.ToLower(resolution)
+		}
+	}
+	return NormalizeVideoBillingResolutionOrDefault(resolution)
+}

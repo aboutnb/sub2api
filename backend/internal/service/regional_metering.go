@@ -213,12 +213,17 @@ func regionalTextOutputBound(body []byte) (string, int64, error) {
 	if model == "" || output <= 0 {
 		return "", 0, errors.New("explicit model and output limit required")
 	}
-	for _, field := range []string{"input", "instructions"} {
+	for _, field := range []string{"instructions"} {
 		if raw, ok := fields[field]; ok {
 			var text string
 			if err := json.Unmarshal(raw, &text); err != nil {
 				return "", 0, errors.New("only text input and instructions are bounded")
 			}
+		}
+	}
+	if raw, ok := fields["input"]; ok {
+		if err := regionalTextInput(raw); err != nil {
+			return "", 0, err
 		}
 	}
 	if raw, ok := fields["type"]; ok {
@@ -244,6 +249,54 @@ func regionalTextOutputBound(body []byte) (string, int64, error) {
 		}
 	}
 	return model, output, nil
+}
+
+// Only inline text is bounded. Item references, tool calls and media can incur
+// costs outside the locally reserved context window.
+func regionalTextInput(raw json.RawMessage) error {
+	var text string
+	if len(raw) > 0 && raw[0] == '"' && json.Unmarshal(raw, &text) == nil {
+		return nil
+	}
+	var messages []struct {
+		Type    string          `json:"type"`
+		Role    string          `json:"role"`
+		Content json.RawMessage `json:"content"`
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&messages); err != nil || len(messages) == 0 {
+		return errors.New("only inline text messages have a regional cost bound")
+	}
+	for _, message := range messages {
+		if message.Type != "" && message.Type != "message" {
+			return errors.New("unbounded input item")
+		}
+		switch message.Role {
+		case "system", "developer", "user", "assistant":
+		default:
+			return errors.New("unbounded input role")
+		}
+		content := bytes.TrimSpace(message.Content)
+		if len(content) > 0 && content[0] == '"' && json.Unmarshal(content, &text) == nil {
+			continue
+		}
+		var parts []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		}
+		d = json.NewDecoder(bytes.NewReader(content))
+		d.DisallowUnknownFields()
+		if err := d.Decode(&parts); err != nil || len(parts) == 0 {
+			return errors.New("unbounded message content")
+		}
+		for _, part := range parts {
+			if part.Type != "input_text" && part.Type != "output_text" {
+				return errors.New("unbounded media content")
+			}
+		}
+	}
+	return nil
 }
 
 func (s *OpenAIGatewayService) beginRegionalMeter(ctx context.Context, c *gin.Context, account *Account, body []byte) (context.Context, func(*OpenAIForwardResult, error) error, error) {
@@ -313,7 +366,13 @@ func (s *OpenAIGatewayService) beginRegionalMeter(ctx context.Context, c *gin.Co
 		if !attempt.sent.Load() {
 			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			defer cancel()
-			return m.Ledger.CancelBeforeStart(cleanup, r.RequestID)
+			if err := m.Ledger.CancelBeforeStart(cleanup, r.RequestID); err != nil {
+				return err
+			}
+			if result != nil && forwardErr == nil {
+				return errors.New("regional response bypassed the durable send boundary")
+			}
+			return nil
 		}
 		// Existing HTTP adapters do not all expose a terminal-usage flag. On an
 		// interrupted turn retain the hold rather than trusting partial counters.

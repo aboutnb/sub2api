@@ -34,7 +34,7 @@ function connectionOperation(config: SyncConnectionConfig, scope: PluginScope) {
         if (path.some(blockedPath) || (probe ? !ancestor || !probeMethods.has(method) : !inside && !(ancestor && ["MKCOL", "PROPFIND"].includes(method)))) throw new PluginError("PLUGIN_INVALID");
         const target = base + "/" + path.map(encodeURIComponent).join("/");
         const mapped = network.url(target, "sync");
-        if (network.kind === "server" && mapped === target && typeof location !== "undefined" && url.origin === location.origin) throw new PluginError("PLUGIN_INVALID");
+        if (network.kind === "server" && mapped === target && typeof location !== "undefined" && new URL(base).origin === location.origin) throw new PluginError("PLUGIN_INVALID");
         const signal = init.signal ? AbortSignal.any([scope.signal, init.signal]) : scope.signal;
         signal.throwIfAborted();
         const headers = new Headers(init.headers);

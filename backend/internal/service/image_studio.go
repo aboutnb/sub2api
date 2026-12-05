@@ -15,7 +15,7 @@ import (
 const ImageStudioKeyPurpose = "image_studio"
 const imageStudioKeyPrefix = "studio-internal-"
 const imageStudioSettingKey = "image_studio_enabled"
-const ImageStudioPromptRouteName = "生图智能路由"
+const ImageStudioPromptRouteName = "Infinite Canvas"
 
 type imageStudioCredentialContextKey struct{}
 
@@ -37,7 +37,14 @@ type imageStudioKeyRepository interface {
 }
 
 func (s *APIKeyService) ImageStudioKey(ctx context.Context, userID, groupID int64, create bool) (*APIKey, error) {
-	return s.imageStudioKey(ctx, userID, groupID, "AI 绘图", create)
+	key, err := s.ImageStudioPromptRouteKey(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	// Pin only this request, never the shared database row or its smart route.
+	copy := *key
+	copy.GroupID = &groupID
+	return &copy, nil
 }
 
 func (s *APIKeyService) ImageStudioPromptRouteKey(ctx context.Context, userID int64) (*APIKey, error) {
@@ -73,7 +80,13 @@ func (s *SettingService) ImageStudioEnabled(ctx context.Context) bool {
 }
 
 func (s *SettingService) SetImageStudioEnabled(ctx context.Context, enabled bool) error {
-	return s.settingRepo.SetMultiple(ctx, map[string]string{imageStudioSettingKey: fmt.Sprint(enabled)})
+	if err := s.settingRepo.SetMultiple(ctx, map[string]string{imageStudioSettingKey: fmt.Sprint(enabled)}); err != nil {
+		return err
+	}
+	if s.onUpdate != nil {
+		s.onUpdate()
+	}
+	return nil
 }
 
 type ImageStudioModel struct {

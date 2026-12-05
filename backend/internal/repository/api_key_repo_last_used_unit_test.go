@@ -31,6 +31,11 @@ func newAPIKeyRepoSQLite(t *testing.T) (*apiKeyRepository, *dbent.Client) {
 	drv := entsql.OpenDB(dialect.SQLite, db)
 	client := enttest.NewClient(t, enttest.WithOptions(dbent.Driver(drv)))
 	t.Cleanup(func() { _ = client.Close() })
+	// Smart route bindings are SQL migrations rather than Ent entities.
+	_, err = db.Exec("CREATE TABLE api_key_smart_route_groups (api_key_id INTEGER, group_id INTEGER, position INTEGER)")
+	require.NoError(t, err)
+	_, err = db.Exec("CREATE TABLE api_key_smart_routes (api_key_id INTEGER PRIMARY KEY)")
+	require.NoError(t, err)
 
 	return &apiKeyRepository{client: client, sql: db}, client
 }

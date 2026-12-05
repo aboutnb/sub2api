@@ -15,7 +15,7 @@
     "fast-json-stable-stringify": "2.1.0",
     "fflate": "^0.8.3",
     "semver": "^7.7.0",
-    "zod": "^3.25.76"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/semver": "^7.7.0",

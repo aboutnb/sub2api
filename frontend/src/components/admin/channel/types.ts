@@ -22,6 +22,7 @@ export interface IntervalFormEntry {
 }
 
 export interface PricingFormEntry {
+  publish_custom_price?: boolean
   models: string[]
   billing_mode: BillingMode
   input_price: number | string | null
@@ -139,14 +140,12 @@ export function validateTimePricing(value: TimePricingFormEntry, t: TranslateFn)
 
     const start = timeToSeconds(period.start_time, false)
     const end = timeToSeconds(period.end_time, true)
+    if (start >= end) return timePricingValidationMessage(t, 'range')
+
     if (!isValidTimePricingMultiplier(period.multiplier)) {
       return timePricingValidationMessage(t, 'multiplier')
     }
-    if (start > end) {
-      periods.push({ start, end: 86400 }, { start: 0, end })
-    } else {
-      periods.push({ start, end })
-    }
+    periods.push({ start, end })
   }
 
   const sorted = [...periods].sort((a, b) => a.start - b.start)
@@ -156,15 +155,6 @@ export function validateTimePricing(value: TimePricingFormEntry, t: TranslateFn)
     }
   }
   return null
-}
-
-// The two complementary windows use the existing wire format, so persistence,
-// billing and model-plaza display share the same schedule.
-export function peakValleyPeriods(start: string, end: string, peak: string, valley: string): TimePricingPeriodFormEntry[] {
-  return [
-    { start_time: start, end_time: end, multiplier: peak },
-    { start_time: end, end_time: start, multiplier: valley },
-  ]
 }
 
 export function formatTimezoneOffset(timezone: string, at = new Date()): string {
@@ -456,7 +446,7 @@ export function getPlatformTagClass(platform: string): string {
     case 'kimi': return 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-400'
     case 'zhipu': return 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400'
     case 'deepseek': return 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400'
-    default: return 'bg-surface-muted text-ink dark:bg-canvas/30 dark:text-ink-muted'
+    default: return 'bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-400'
   }
 }
 

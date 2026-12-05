@@ -99,6 +99,7 @@
         </section>
         <section v-show="activeTab === 'commands'" id="qqbot-settings-panel-commands" role="tabpanel" aria-labelledby="qqbot-settings-tab-commands" class="min-w-0 space-y-5" :aria-label="t('qqbot.customCommands')">
           <QQCommandInventory v-if="activeTab === 'commands'" />
+          <label class="block space-y-1 text-sm">{{ t('qqbot.statusCommand') }}<input v-model.trim="form.status_card_command" data-testid="status-card-command" class="input font-mono" :placeholder="form.custom_commands.some(c => c.command === 'status') ? '/渠道状态图' : '/status'" maxlength="33" /></label>
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-lg font-semibold">{{ t('qqbot.customCommands') }}</h2>
             <button type="button" class="btn btn-secondary" :disabled="busy || form.custom_commands.length >= 20" @click="addCustomCommand">{{ t('qqbot.addCustomCommand') }}</button>
@@ -278,7 +279,7 @@ const healthFields = [
   { key: 'cooldown_minutes', min: 0, max: 1440, step: 1 }
 ] as const
 const notificationGroupsText = ref('')
-const priceNotifications = ref({ enabled: false, scheduled: true, mention_all: false, groups: [] as string[] })
+const priceNotifications = ref({ enabled: false, scheduled: false, mention_all: false, groups: [] as string[] })
 const notificationJobs = computed(() => runtime.value?.jobs.filter(job => ['price_notification', 'health_notification', 'ranking_notification', 'announcement'].includes(job.kind)) ?? [])
 const baseline = ref<QQBotConfig | null>(null)
 const history = ref<QQConfigChange[]>([])
@@ -344,7 +345,7 @@ function apply(c: QQBotConfig, updateBaseline = true) {
   healthNotifications.value = { ...defaultHealthNotificationConfig(), ...c.health_notifications }
   healthGroupsText.value = healthNotifications.value.groups.join('\n')
   groupsText.value = (c.allowed_groups || []).join('\n')
-  priceNotifications.value = { enabled: false, scheduled: true, mention_all: false, ...c.price_notifications, groups: c.price_notifications?.groups ?? [] }
+  priceNotifications.value = { enabled: false, scheduled: false, mention_all: false, ...c.price_notifications, groups: c.price_notifications?.groups ?? [] }
   notificationGroupsText.value = priceNotifications.value.groups.join('\n')
   if (updateBaseline) baseline.value = cloneConfig(draft())
 }

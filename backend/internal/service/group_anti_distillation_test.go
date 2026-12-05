@@ -55,6 +55,7 @@ func (r *antiDistillationGroups) GetByIDLite(_ context.Context, id int64) (*Grou
 
 type antiDistillationObservation struct {
 	userID    int64
+	groupID   int64
 	requestID string
 	zero      bool
 	pause     time.Duration
@@ -75,11 +76,11 @@ type antiDistillationCacheFake struct {
 	mu              sync.Mutex
 	observations    []antiDistillationObservation
 	lowObservations []antiDistillationLowObservation
-	remaining       map[int64]time.Duration
+	remaining       map[[2]int64]time.Duration
 	err             error
 }
 
-func (f *antiDistillationCacheFake) ObserveLowTokens(_ context.Context, _ int64, requestID string, low bool, sampleCount, minSamples int, window, _ time.Duration, _ time.Time) (bool, time.Time, error) {
+func (f *antiDistillationCacheFake) ObserveLowTokens(_ context.Context, _ int64, _ int64, requestID string, low bool, sampleCount, minSamples int, window, _ time.Duration, _ time.Time) (bool, time.Time, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
@@ -89,23 +90,23 @@ func (f *antiDistillationCacheFake) ObserveLowTokens(_ context.Context, _ int64,
 	return false, time.Time{}, nil
 }
 
-func (f *antiDistillationCacheFake) PauseRemaining(_ context.Context, userID int64) (time.Duration, error) {
+func (f *antiDistillationCacheFake) PauseRemaining(_ context.Context, userID, groupID int64) (time.Duration, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
 		return 0, f.err
 	}
-	return f.remaining[userID], nil
+	return f.remaining[[2]int64{userID, groupID}], nil
 }
 
-func (f *antiDistillationCacheFake) Observe(_ context.Context, userID int64, requestID string, zero bool, pause time.Duration, startedAt time.Time) (bool, time.Time, error) {
+func (f *antiDistillationCacheFake) Observe(_ context.Context, userID, groupID int64, requestID string, zero bool, pause time.Duration, startedAt time.Time) (bool, time.Time, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
 		return false, time.Time{}, f.err
 	}
 	f.observations = append(f.observations, antiDistillationObservation{
-		userID: userID, requestID: requestID, zero: zero, pause: pause, startedAt: startedAt,
+		userID: userID, groupID: groupID, requestID: requestID, zero: zero, pause: pause, startedAt: startedAt,
 	})
 	return false, time.Time{}, nil
 }
@@ -128,7 +129,7 @@ func (f *antiDistillationCacheFake) Keys() []string {
 
 func antiDistillationTestService(t *testing.T) (*GroupAntiDistillationService, *antiDistillationCacheFake) {
 	t.Helper()
-	cache := &antiDistillationCacheFake{remaining: make(map[int64]time.Duration)}
+	cache := &antiDistillationCacheFake{remaining: make(map[[2]int64]time.Duration)}
 	settings := &antiDistillationSettings{values: make(map[string]string)}
 	groups := &antiDistillationGroups{groups: map[int64]*Group{
 		1: {ID: 1, Platform: PlatformOpenAI},
@@ -185,7 +186,7 @@ func TestGroupAntiDistillationConfigurationDefaultsAndValidation(t *testing.T) {
 	require.False(t, stored.Enabled)
 }
 
-func TestGroupAntiDistillationDelegatesUserScopeAcrossKeysAndGroups(t *testing.T) {
+func TestGroupAntiDistillationSharesKeysButIsolatesGroups(t *testing.T) {
 	svc, cache := antiDistillationTestService(t)
 	ctx := context.Background()
 	require.NoError(t, svc.SaveConfig(ctx, 1, GroupAntiDistillationConfig{Enabled: true, PauseMinutes: 5}))
@@ -199,14 +200,15 @@ func TestGroupAntiDistillationDelegatesUserScopeAcrossKeysAndGroups(t *testing.T
 	observations := cache.Observations()
 	require.Len(t, observations, 20)
 	for i, observation := range observations {
-		require.EqualValues(t, 7, observation.userID, "API keys and groups share the customer user scope")
+		require.EqualValues(t, 7, observation.userID)
+		require.EqualValues(t, i%2+1, observation.groupID, "each group has an independent evidence window")
 		require.Equal(t, fmt.Sprint(i), observation.requestID, "adapter owns hashing and deduplication")
 		require.Equal(t, i%2 == 0, observation.zero)
 		require.Equal(t, time.Duration(5+5*(i%2))*time.Minute, observation.pause, "the observing group supplies its duration")
 		require.Equal(t, startedAt, observation.startedAt)
 	}
 	cache.mu.Lock()
-	cache.remaining[7] = 10 * time.Minute
+	cache.remaining[[2]int64{7, 1}] = 10 * time.Minute
 	cache.mu.Unlock()
 	remaining, err := svc.Check(ctx, 7, 1)
 	require.NoError(t, err)
@@ -214,14 +216,17 @@ func TestGroupAntiDistillationDelegatesUserScopeAcrossKeysAndGroups(t *testing.T
 	remaining, err = svc.Check(ctx, 8, 1)
 	require.NoError(t, err)
 	require.Zero(t, remaining, "another user is isolated")
+	remaining, err = svc.Check(ctx, 7, 2)
+	require.NoError(t, err)
+	require.Zero(t, remaining, "another group is isolated")
 
 	require.NoError(t, svc.SaveConfig(ctx, 1, GroupAntiDistillationConfig{PauseMinutes: 5}))
 	remaining, err = svc.Check(ctx, 7, 1)
 	require.NoError(t, err)
-	require.Zero(t, remaining, "disabled groups ignore an active shared pause")
+	require.Zero(t, remaining, "disabled groups ignore their active pause")
 	remaining, err = svc.Check(ctx, 7, 2)
 	require.NoError(t, err)
-	require.Equal(t, 10*time.Minute, remaining, "other enabled groups still enforce it")
+	require.Zero(t, remaining, "other enabled groups remain available")
 }
 
 func TestGroupAntiDistillationInvalidSamplesAndFailuresDoNotPause(t *testing.T) {
@@ -305,7 +310,7 @@ func TestGroupAntiDistillationProbeKeyBypassesPauseAndSampling(t *testing.T) {
 	key := &APIKey{ID: 501, UserID: 91, Group: &Group{ID: 1, Platform: PlatformOpenAI}}
 	svc.Observe(ctx, key, "probe-request", 0, true, 12, 28)
 	require.Empty(t, cache.lowObservations)
-	cache.remaining[91] = time.Minute
+	cache.remaining[[2]int64{91, 1}] = time.Minute
 	remaining, err := svc.Check(ctx, 91, 1, key.ID)
 	require.NoError(t, err)
 	require.Zero(t, remaining)

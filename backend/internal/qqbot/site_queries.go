@@ -243,7 +243,7 @@ func (s *Service) querySiteActivityRules(ctx context.Context, c Config, j Job, q
 }
 
 func siteRuleMoney(amount float64) string {
-	return "USD " + decimal.NewFromFloat(amount).String()
+	return "$ " + decimal.NewFromFloat(amount).String()
 }
 
 func lotteryPrizeDescription(prize LotteryPrize) string {
@@ -266,6 +266,9 @@ func lotteryPrizeDescription(prize LotteryPrize) string {
 func siteCheckinRules(c CheckinConfig) string {
 	if !c.Enabled {
 		return "📅 **签到规则**\n签到活动未开启。"
+	}
+	if c.UseSiteRules {
+		return "📅 **签到规则**\n沿用站内配置与每日重置时间，站内和 QQ 共享每日一次。\n参与：签到（普通） / 运气签到（可能扣减余额）。\n以站内启用方式、资格限制和奖励范围为准；QQ 独立签到金额、优惠券、连续签到和里程碑奖励不叠加。记录可在站内查看。"
 	}
 	amount := siteRuleMoney(c.MinAmount)
 	if c.MinAmount != c.MaxAmount {
@@ -305,6 +308,9 @@ func siteInviteRules(c Config) string {
 }
 
 func siteLotteryRules(c LotteryConfig) string {
+	if c.Enabled && c.UseSiteRules {
+		return "抽奖使用站内奖池，共享次数、奖品库存和开奖记录。发送「抽奖活动」查看当前奖池，发送「抽奖次数」查询。"
+	}
 	if !c.Enabled {
 		return "🎉 **抽奖规则**\n抽奖活动未开启。"
 	}

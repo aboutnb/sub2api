@@ -36,6 +36,28 @@ func TestPriceNotificationDiff(t *testing.T) {
 	require.Empty(t, formatPriceChanges(PriceSnapshot{}, after, true))
 }
 
+func TestChannelChangesNeverQueueAutomatically(t *testing.T) {
+	before := priceTestSnapshot("USD 2")
+	for _, change := range []string{"price", "model", "schedule", "delete", "disable"} {
+		t.Run(change, func(t *testing.T) {
+			after := priceTestSnapshot("USD 2")
+			switch change {
+			case "price":
+				after.States[0].Fields[0].Value = "USD 8"
+			case "model":
+				after.States[0].Fields = append(after.States[0].Fields, PriceField{Key: "new", Model: "new", Value: "1"})
+			case "schedule":
+				after.States[0].Fields[1].Value = "2×"
+			case "delete":
+				after.States = nil
+			case "disable":
+				after.States[0].Status = "disabled"
+			}
+			require.Empty(t, priceChanges(before, after, true, true))
+		})
+	}
+}
+
 func TestPriceNotificationGroupRateReportedOnce(t *testing.T) {
 	snapshot := func(base, current string) PriceSnapshot {
 		return PriceSnapshot{States: []PriceState{{Key: "group:1", Kind: "group", Name: "DeepSeek", Fields: []PriceField{
@@ -260,7 +282,7 @@ func TestPriceNotificationConfigAndProactiveDelivery(t *testing.T) {
 	s.qqURL = server.URL
 	s.tokenURL = server.URL + "/token"
 	j := Job{AppID: "app", GroupID: "group", EventType: priceNotificationEvent}
-	c = expectRepairDelivery(t, s, c, 1)
+	c = expectRepairDelivery(t, s, c, 1, "notice")
 	require.NoError(t, s.sendPriceNotification(context.Background(), c, j, "通知正文"))
 	j.GroupID = "other"
 	require.ErrorIs(t, s.sendPriceNotification(context.Background(), c, j, "通知正文"), ErrDisabled)

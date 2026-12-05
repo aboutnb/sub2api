@@ -93,7 +93,7 @@ func (s *Service) SaveSetup(ctx context.Context, owner int64, req SetupRequest) 
 	}
 	for _, quota := range []float64{req.SiteQuota, req.ImageSiteQuota} {
 		if math.IsNaN(quota) || math.IsInf(quota, 0) || quota < 0 || quota > 1000000 {
-			return Config{}, errors.New("API Key 总额度须在 0～1000000 USD 之间")
+			return Config{}, errors.New("API Key 总额度须在 0～1000000 $ 之间")
 		}
 	}
 	ctx = context.WithValue(ctx, setupContextKey{}, true)

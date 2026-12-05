@@ -44,10 +44,9 @@ type opsSchedulableAccountLoadRepository interface {
 }
 
 type OpsMetricsCollector struct {
-	networkSampler *hostNetworkSampler
-	opsRepo        OpsRepository
-	settingRepo    SettingRepository
-	cfg            *config.Config
+	opsRepo     OpsRepository
+	settingRepo SettingRepository
+	cfg         *config.Config
 
 	accountRepo        AccountRepository
 	concurrencyService *ConcurrencyService

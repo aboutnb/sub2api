@@ -22,6 +22,19 @@ import (
 // Forward forwards request to OpenAI API
 func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, account *Account, body []byte) (priorityResult *OpenAIForwardResult, forwardErr error) {
 	defer func() {
+		if forwardErr != nil && OpenAIAgentRecoveryNoReplay(ctx) {
+			forwardErr = fmt.Errorf("request recovery could not complete on the admitted route; automatic replay refused: %v", forwardErr)
+		}
+	}()
+	ctx, finishMeter, meterErr := s.beginRegionalMeter(ctx, c, account, body)
+	if meterErr != nil {
+		return nil, meterErr
+	}
+	if regionalMeterAttemptFrom(ctx) != nil && c.Request != nil {
+		c.Request = c.Request.WithContext(ctx)
+	}
+	defer func() { forwardErr = regionalMeterFinishForward(ctx, priorityResult, forwardErr, finishMeter) }()
+	defer func() {
 		outcome := "success"
 		if forwardErr != nil || priorityResult == nil {
 			outcome = "failed"
@@ -32,11 +45,6 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		requesttiming.Outcome(ctx, outcome, disconnected)
 	}()
-	admittedCtx, admissionErr := s.beginPriorityLatencyTurn(ctx, c, account, gjson.GetBytes(body, "model").String())
-	if admissionErr != nil {
-		return nil, admissionErr
-	}
-	ctx = admittedCtx
 	endpoint := openAIResponsesUpstreamEndpoint
 	if IsOpenAIResponsesCompactPath(c) {
 		endpoint += "/compact"
@@ -82,6 +90,37 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			},
 		})
 		return nil, errors.New("codex_cli_only restriction: only codex official clients are allowed")
+	}
+
+	optionalModel := gjson.GetBytes(body, "model").String()
+	if err := s.validateExcelOAuthRoute(ctx, account, optionalModel); err != nil {
+		return nil, writeExcelOAuthRouteError(c)
+	}
+	if !account.IsExcelOAuth() && account.IsPrismBrowserEnabledForModel(optionalModel) {
+		// A selected adapter must fail closed when unavailable, never replay on
+		// the native transport with a different credential or billing contract.
+		return s.forwardPrismBrowser(withOpenAITransportMode(ctx, "prism_browser"), c, account, body, startTime)
+	}
+	if account.IsExcelBPSEnabledForModel(optionalModel) && s.excelBPSGloballyEnabled(ctx) {
+		return s.forwardExcelBPS(withOpenAITransportMode(ctx, "bps"), c, account, body, startTime)
+	}
+	if account.IsOpenAI() && regionalMeterAttemptFrom(ctx) == nil && GetOpenAIClientTransport(c) != OpenAIClientTransportWS &&
+		!isOpenAIResponsesCompactPath(c) && s.settingService.IsOpenAI409OmitEncryptedHistoryEnabled(ctx) {
+		recoveryCtx := s.WithOpenAIAgentMessageRecovery(ctx, c, body, s.GenerateSessionHash(c, body), optionalModel)
+		next, clean, changed, recoveryErr := s.PrepareOpenAI409ReadableContinuation(recoveryCtx, c, body, s.GenerateSessionHash(c, body), optionalModel)
+		if recoveryErr != nil {
+			return nil, recoveryErr
+		}
+		if changed {
+			if err := s.checkOpenAIAgentRecoveryDispatch(next, c, account, clean); err != nil {
+				return nil, err
+			}
+			ctx, body, recoveryErr = s.prepareOpenAI409HTTPProjection(next, c, account, clean)
+			if recoveryErr != nil {
+				return nil, fmt.Errorf("project readable HTTP history: %w", recoveryErr)
+			}
+			c.Request = c.Request.WithContext(ctx)
+		}
 	}
 
 	normalizedBody, normalized, err := normalizeOpenAICodexCompactReasoningEffortForAccount(c, account, body)
@@ -137,7 +176,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	wsDecision := s.getOpenAIWSProtocolResolver().Resolve(account)
 	// 仅允许 WS 入站请求走 WS 上游，避免出现 HTTP -> WS 协议混用。
 	wsDecision = resolveOpenAIWSDecisionByClientTransport(wsDecision, GetOpenAIClientTransport(c))
-	passthroughEnabled := account.IsOpenAIPassthroughEnabled()
+	passthroughEnabled := account.IsOpenAIPassthroughEnabled() && !openAI409UsesNativeAPIKey(ctx, account)
 	compactPath := isOpenAIResponsesCompactPath(c)
 	var namespaceErr error
 	body, namespaceErr = normalizeOpenAIResponsesNamespaces(c, account, body, wsDecision.Transport, passthroughEnabled, compactPath)
@@ -168,6 +207,13 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	}
 
 	if account.IsOpenAIApiKey() {
+		if recovery := openAIAgentRecoveryFromContext(ctx); recovery != nil && recovery.omittedHistory {
+			prepared, prepareErr := prepareOpenAI409APIKeyReplay(ctx, body, responsesLite)
+			if prepareErr != nil {
+				return nil, prepareErr
+			}
+			body, originalBody = prepared, prepared
+		}
 		if normalized, changed, normalizeErr := normalizeOpenAIParallelToolCallsWithoutTools(body, responsesLite); normalizeErr != nil {
 			return nil, normalizeErr
 		} else if changed {
@@ -417,7 +463,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	}
 	instructions := gjson.GetBytes(body, "instructions")
 	instructionsEmpty := !instructions.Exists() || instructions.Type != gjson.String || strings.TrimSpace(instructions.String()) == ""
-	if instructionsEmpty && account.UsesOpenAICodexProtocol() && !compatMessagesBridge && !nativeCNResponses {
+	if instructionsEmpty && account.UsesOpenAICodexProtocol() && !compatMessagesBridge && !nativeCNResponses && !openAIAgentRecoveryPreservesHistory(ctx) {
 		markPatchSet("instructions", defaultCodexSynthInstructions(upstreamModel))
 	}
 	if billingModel != requestedModel {
@@ -531,9 +577,17 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		if decodeErr != nil {
 			return nil, decodeErr
 		}
+		readableReplay := false
+		if recovery := openAIAgentRecoveryFromContext(ctx); recovery != nil && recovery.omittedHistory {
+			if err := prepareOpenAI409OAuthReplay(ctx, c, decoded); err != nil {
+				return nil, fmt.Errorf("prepare readable OAuth history: %w", err)
+			}
+			readableReplay = true
+			markDecodedModified()
+		}
 		// Responses OAuth 与 Chat 兼容入口保持一致：纯文本 system 可以无损提升后删除，
 		// JSON object 模式仍需在 input 中保留 JSON 指令供上游兼容校验。
-		omitPromotedSystemMessages := !strings.EqualFold(
+		omitPromotedSystemMessages := !readableReplay && !strings.EqualFold(
 			strings.TrimSpace(gjson.GetBytes(body, "text.format.type").String()),
 			"json_object",
 		)
@@ -544,6 +598,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				IsCompact:                           isCompactRequest,
 				SkipDefaultInstructions:             true,
 				PreserveToolCallIDs:                 true,
+				PreserveReadableReplay:              readableReplay,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
 				ResponsesLite:                       responsesLite,
 			})
@@ -553,6 +608,8 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			codexResult = applyCodexOAuthTransformWithOptions(decoded, codexOAuthTransformOptions{
 				IsCodexCLI:                          isCodexCLI,
 				IsCompact:                           isCompactRequest,
+				SkipDefaultInstructions:             readableReplay,
+				PreserveReadableReplay:              readableReplay,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
 				ResponsesLite:                       responsesLite,
 			})
@@ -1061,6 +1118,11 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		firstOutputTimeout = s.openAIFirstOutputTimeout(reasoningEffortValue)
 	}
 
+	if openAIAgentRecoveryFromContext(ctx) == nil && s.settingService.IsOpenAI400OmitEncryptedHistoryEnabled(ctx) && regionalMeterAttemptFrom(ctx) == nil {
+		ctx = s.WithOpenAIAgentMessageRecovery(ctx, c, body, s.GenerateSessionHash(c, originalBody), originalModel)
+		c.Request = c.Request.WithContext(ctx)
+	}
+	nativeHTTPAttempts := 0
 	httpInvalidEncryptedContentRetryTried := false
 	compactModelFallbackRetried := false
 	agentTaskRecoveryTried := false
@@ -1097,6 +1159,16 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 
 		// Send request
+		completeAgentRecovery, recoveryErr := s.prepareOpenAIAgentRecoveryAttempt(ctx, account, upstreamReq)
+		if recoveryErr != nil {
+			if headerGuard != nil {
+				headerGuard.close()
+			}
+			return nil, fmt.Errorf("admit native recovery request: %w", recoveryErr)
+		}
+		defer completeAgentRecovery(false)
+		c.Set("openai_recovery_terminal_completed", false)
+		nativeHTTPAttempts++
 		upstreamStart := time.Now()
 		// Snapshot the client-visible byte count before the attempt so the reset
 		// retry below can prove this attempt wrote nothing (keepalive comments are
@@ -1167,6 +1239,18 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 					strings.Contains(upstreamMsg, "could not be verified") &&
 					strings.Contains(upstreamMsg, "could not be decrypted or parsed"))
 			recoverableStatus := resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusConflict
+			if resp.StatusCode == http.StatusBadRequest && invalidEncryptedContentError && regionalMeterAttemptFrom(ctx) == nil {
+				if next, clean, changed := s.prepareOpenAI400HistoryRecovery(ctx, c, account, body, nativeHTTPAttempts); changed {
+					ctx, body = next, clean
+					c.Request = c.Request.WithContext(ctx)
+					requestView = newOpenAIRequestView(body)
+					reqBody = nil
+					continue
+				}
+			}
+			if openAIAgentRecoveryPreservesHistory(ctx) {
+				return s.handleErrorResponse(ctx, resp, c, account, body, resolveOpenAIErrorSchedulingModel(billingModel, upstreamModel))
+			}
 			if !httpInvalidEncryptedContentRetryTried && recoverableStatus && invalidEncryptedContentError {
 				decoded, decodeErr := ensureReqBody()
 				if decodeErr != nil {
@@ -1361,6 +1445,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			searchCount = nonStreamResult.searchCount
 		}
 		s.bindHTTPResponseAccount(ctx, c, account, responseID)
+		completeAgentRecovery(c.GetBool("openai_recovery_terminal_completed") && c.Request.Context().Err() == nil)
 
 		// Extract and save Codex usage snapshot from response headers (for OAuth accounts).
 		// 排除 spark 影子:其 codex_* 仅由 QueryUsage(/wham/usage bengalfox)更新(外审第7轮 P1)。
@@ -1513,6 +1598,10 @@ func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.
 	// 客户端回带的 x-codex-turn-state 若已知由其他账号铸造（failover 换号），
 	// 剥离后再出站——异账号 blob 与本账号的（指纹收敛后）出站身份自相矛盾。
 	s.guardOpenAICodexTurnStateEcho(c, account, req.Header)
+	if recovery := openAIAgentRecoveryFromContext(ctx); recovery != nil && recovery.omittedHistory {
+		req.Header.Del("x-codex-turn-state")
+		req.Header.Del("conversation_id")
+	}
 	if account.UsesOpenAICodexProtocol() {
 		compatMessagesBridge := isOpenAICompatMessagesBridgeContext(c) || isOpenAICompatMessagesBridgeBody(body)
 		// 清除客户端透传的 session 头，后续用隔离后的值重新设置，防止跨用户会话碰撞。

@@ -219,6 +219,18 @@ func TestChannelToResponse_WithIntervals(t *testing.T) {
 	require.Equal(t, 2, iv1.SortOrder)
 }
 
+func TestChannelPublishCustomPriceRoundTrip(t *testing.T) {
+	for _, publish := range []bool{false, true} {
+		cards := pricingRequestToService([]channelModelPricingRequest{{Models: []string{"preview-model"},
+			PublishCustomPrice: publish, InputPrice: float64Ptr(2e-6), OutputPrice: float64Ptr(8e-6)}}, true)
+		require.Len(t, cards, 1)
+		require.Equal(t, publish, cards[0].PublishCustomPrice)
+		response := pricingToResponse(&cards[0])
+		require.Equal(t, publish, response.PublishCustomPrice)
+		require.Equal(t, cards[0].InputPrice, response.InputPrice)
+	}
+}
+
 func TestChannelToResponse_MultipleEntries(t *testing.T) {
 	now := time.Now()
 	ch := &service.Channel{
@@ -635,6 +647,30 @@ func TestGetModelDefaultPricing_ReturnsFable51CacheTTLs(t *testing.T) {
 	require.NotNil(t, body.Data.CacheWrite1hPrice)
 	require.InDelta(t, 20e-6, *body.Data.CacheWrite1hPrice, 1e-12)
 	require.Empty(t, body.Data.ReasoningEffortMultipliers)
+}
+
+func TestGetModelDefaultPricing_DeepSeekToolNativeUnits(t *testing.T) {
+	router := setupModelDefaultPricingRouter()
+	for model, price := range map[string]float64{
+		"deepseek-search": .005, "deepseek-fetch": .005, "deepseek-ocr": .0015, "deepseek-tts": 300, "deepseek-asr": .78,
+		"deepseek-tools-search": .005, "deepseek-tools-fetch": .005,
+		"deepseek-tools-ocr": .0015, "deepseek-tools-tts": 300, "deepseek-tools-asr": .78,
+	} {
+		t.Run(model, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/channels/model-pricing?model="+model+"&rate_multiplier=0.3", nil))
+			require.Equal(t, http.StatusOK, w.Code)
+			var body struct {
+				Data map[string]any `json:"data"`
+			}
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+			require.Equal(t, true, body.Data["found"])
+			require.Equal(t, "per_request", body.Data["billing_mode"])
+			require.Equal(t, price, body.Data["per_request_price"])
+			require.NotContains(t, body.Data, "input_price")
+			require.NotContains(t, body.Data, "output_price")
+		})
+	}
 }
 
 func TestGetModelDefaultPricing_OmitsUnsupportedCache1hPrice(t *testing.T) {

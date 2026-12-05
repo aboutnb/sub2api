@@ -9359,7 +9359,7 @@
 import { validateSupportContacts } from "@/utils/supportContacts";
 import SupportContactsEditor from "@/components/admin/SupportContactsEditor.vue"
 import { ref, reactive, computed, onMounted, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api";
@@ -9460,6 +9460,7 @@ import {
 
 const { t, locale } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const appStore = useAppStore();
 // 关闭 step-up 开关是敏感操作：后端返回 STEP_UP_REQUIRED 时弹 TOTP 码重试
 const settingsStepUp = useStepUp();
@@ -9512,6 +9513,10 @@ const activeTab = ref<SettingsTab>(
     : "general",
 );
 const settingsTabsScroll = ref<HTMLElement | null>(null);
+watch(() => route?.query?.tab, (value) => {
+  const requested = String(value || "") as SettingsTab;
+  activeTab.value = settingsTabs.some((tab) => tab.key === requested) ? requested : "general";
+});
 
 function revealSettingsTab(): void {
   const viewport = settingsTabsScroll.value;
@@ -9550,6 +9555,9 @@ const settingsTabKeyboardActions = {
 
 function selectSettingsTab(tab: SettingsTab): void {
   activeTab.value = tab;
+  if (router && route?.query?.tab !== tab) {
+    void router.replace({ query: { ...route?.query, tab } });
+  }
 }
 
 function focusSettingsTab(tab: SettingsTab): void {

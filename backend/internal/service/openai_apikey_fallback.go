@@ -94,18 +94,6 @@ type OpenAIAPIKeyFallbackRepository interface {
 	EnableOpenAIAPIKeyFallback(context.Context, int64, string) (bool, error)
 }
 
-func (s *AccountOpsService) setOpenAIAPIKeyFallbackSLAReader(reader openAIAPIKeyFallbackSLAReader, settings *SettingService) {
-	if s == nil {
-		return
-	}
-	s.fallbackSLAReader.Store(openAIAPIKeyFallbackReader{reader: reader, settings: settings})
-	// Ops is constructed after AccountOps. Complete the full node's first SLA
-	// check as soon as its reader exists, without waiting for request traffic.
-	if s.fallbackSharedJobs.Load() {
-		s.evaluateOpenAIAPIKeyFallback(context.Background())
-	}
-}
-
 func (s *AccountOpsService) OpenAIAPIKeyFallbackStatus() OpenAIAPIKeyFallbackStatus {
 	if s != nil {
 		if status, ok := s.fallbackStatus.Load().(OpenAIAPIKeyFallbackStatus); ok {

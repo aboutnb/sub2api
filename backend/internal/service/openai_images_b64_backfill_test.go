@@ -56,6 +56,34 @@ func TestImagesURLToB64JSONEnabled(t *testing.T) {
 	require.True(t, ImagesURLToB64JSONEnabled(&Account{Extra: map[string]any{AccountExtraImagesURLToB64JSON: true}}))
 }
 
+func TestImageStudioInlineImageResults(t *testing.T) {
+	const url = "https://cdn.example.com/results%2Fcat.png?signature=test%2Bvalue/"
+	const original = `{"data":[{"url":"` + url + `"}]}`
+	upstream := &httpUpstreamRecorder{responses: []*http.Response{
+		b64BackfillImageResponse(200, "image/png", b64BackfillPNGBytes),
+		b64BackfillImageResponse(200, "image/png", b64BackfillPNGBytes),
+	}}
+	cfg := &config.Config{}
+	cfg.Security.URLAllowlist.Enabled = true
+	cfg.Security.URLAllowlist.UpstreamHosts = []string{"cdn.example.com"}
+	svc := &OpenAIGatewayService{cfg: cfg, httpUpstream: upstream}
+	ctx := WithImageStudioCredential(context.Background(), imageStudioKeyPrefix+"test")
+	body := svc.backfillOpenAIImagesB64JSON(ctx, b64BackfillAccount(false), &OpenAIImagesRequest{ResponseFormat: "url"}, []byte(original))
+	task := &ImageTask{Status: ImageTaskStatusCompleted, Result: []byte(original)}
+	svc.InlineImageStudioTaskResult(context.Background(), task)
+	require.Equal(t, original, string(task.Result))
+	svc.InlineImageStudioTaskResult(ctx, task)
+	require.JSONEq(t, string(body), string(task.Result))
+	require.Equal(t, base64.StdEncoding.EncodeToString(b64BackfillPNGBytes), gjson.GetBytes(task.Result, "data.0.b64_json").String())
+	require.Equal(t, url, gjson.GetBytes(task.Result, "data.0.url").String())
+	require.Len(t, upstream.requests, 2)
+	for _, request := range upstream.requests {
+		require.Equal(t, url, request.URL.String())
+		require.True(t, HTTPUpstreamPublicHostsOnly(request.Context()))
+		require.Empty(t, request.Header.Get("Authorization"))
+	}
+}
+
 func TestBackfillOpenAIImagesB64JSON(t *testing.T) {
 	wantB64 := base64.StdEncoding.EncodeToString(b64BackfillPNGBytes)
 

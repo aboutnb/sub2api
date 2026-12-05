@@ -1,10 +1,12 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -20,8 +22,9 @@ type QQBotHandler struct{ bot *qqbot.Service }
 
 func NewQQBotHandler(bot *qqbot.Service) *QQBotHandler { return &QQBotHandler{bot: bot} }
 
-// Route each callback to exactly one engine. Existing applications continue
-// using community operations until the full bot is explicitly enabled.
+// Route each callback to one active engine. Before activation, mirror only
+// authenticated group-message delivery into setup diagnostics while leaving
+// existing community operations responsible for the callback.
 func (h *QQBotHandler) DispatchWebhook(legacy *QQCommunityHandler) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if h == nil || h.bot == nil {
@@ -37,16 +40,56 @@ func (h *QQBotHandler) DispatchWebhook(legacy *QQCommunityHandler) gin.HandlerFu
 			c.Status(http.StatusServiceUnavailable)
 			return
 		}
-		if cfg.Enabled && cfg.AppID == c.GetHeader("X-Bot-Appid") {
+		matchesConfiguredBot := cfg.AppID != "" && cfg.AppSecret != "" && cfg.AppID == c.GetHeader("X-Bot-Appid")
+		if cfg.Enabled && matchesConfiguredBot {
 			h.Webhook(c)
 			return
 		}
 		if legacy != nil {
+			if matchesConfiguredBot && h.observeSetupGroupEvent(c, cfg) {
+				return
+			}
 			legacy.Webhook(c)
 		} else {
 			h.Webhook(c)
 		}
 	}
+}
+
+func (h *QQBotHandler) observeSetupGroupEvent(c *gin.Context, cfg qqbot.Config) bool {
+	if h == nil || h.bot == nil || c == nil || c.Request == nil || c.Request.Body == nil {
+		return false
+	}
+	const maxQQBotWebhookBody = 2 << 20
+	originalBody := c.Request.Body
+	raw, err := io.ReadAll(io.LimitReader(originalBody, maxQQBotWebhookBody+1))
+	if err != nil {
+		// Preserve the unread tail as well as the bytes used for inspection.
+		c.Request.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), originalBody))
+		return false
+	}
+	if len(raw) > maxQQBotWebhookBody {
+		c.Request.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), originalBody))
+		return false
+	}
+	c.Request.Body = io.NopCloser(bytes.NewReader(raw))
+	var p qqbot.Payload
+	if json.Unmarshal(raw, &p) != nil || p.Op != 0 || (p.Type != "GROUP_AT_MESSAGE_CREATE" && p.Type != "GROUP_MESSAGE_CREATE" && p.Type != "GROUP_MSG_RECEIVE" && p.Type != "GROUP_MSG_REJECT" && p.Type != "SUBSCRIBE_MESSAGE_STATUS") {
+		return false
+	}
+	if p.Type == "GROUP_MSG_RECEIVE" || p.Type == "GROUP_MSG_REJECT" || p.Type == "SUBSCRIBE_MESSAGE_STATUS" {
+		// Authorization observations are authoritative even while chat is disabled.
+		// Return storage failures to QQ instead of acknowledging via the legacy engine.
+		h.Webhook(c)
+		return true
+	}
+	if !qqbot.VerifySignature(cfg.AppSecret, c.GetHeader("X-Signature-Timestamp"), c.GetHeader("X-Signature-Ed25519"), raw, time.Now()) {
+		return false
+	}
+	if err := h.bot.Enqueue(c.Request.Context(), cfg, p); err != nil {
+		slog.WarnContext(c.Request.Context(), "qqbot setup group event discovery failed", "error", err)
+	}
+	return false
 }
 
 func (h *QQBotHandler) Webhook(c *gin.Context) {

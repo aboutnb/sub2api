@@ -726,17 +726,3 @@ func (s *OpenAIGatewayService) prepareOpenAI409HTTPProjection(ctx context.Contex
 	snapshot.apiReplayPrepared, snapshot.oauthReplayPrepared = false, false
 	return context.WithValue(ctx, openAIAgentRecoveryContextKey{}, &snapshot), clean, nil
 }
-
-// Account-scoped routing exclusions are applied before acquiring a candidate.
-// The same boundary remains enforced by the dispatch guard after revalidation.
-func (s *OpenAIGatewayService) openAI409AccountRouteSupported(ctx context.Context, account *Account, model string) bool {
-	r := openAIAgentRecoveryFromContext(ctx)
-	if r == nil || !r.omittedHistory {
-		return true
-	}
-	return account != nil && account.IsOpenAI() && !account.HasManagedOpenAIConnections() && account.AuthConnectionID == "" &&
-		!account.IsCopilotSDKEnabled() && !account.IsSIWCEnabled() &&
-		!account.IsExcelBPSEnabledForModel(model) && !account.IsPrismBrowserEnabledForModel(model) &&
-		s.resolveUpstreamProtocolFor(ctx, account, APIProtocolResponses, account.GetMappedModel(model)) == APIProtocolResponses &&
-		(!account.IsOpenAIPassthroughEnabled() || account.IsOpenAIApiKey())
-}

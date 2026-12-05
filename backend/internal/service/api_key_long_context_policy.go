@@ -16,18 +16,6 @@ const APIKeyDefaultContextLimit = 200_000
 
 type apiKeyLongContextOutboundModelKey struct{}
 
-// Only final forwarding checks mark this model. An unknown public alias at
-// ingress must not lower the published threshold of its known mapped target.
-func withAPIKeyLongContextOutboundModel(ctx context.Context, model string) context.Context {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	if model = strings.TrimSpace(model); model != "" {
-		return context.WithValue(ctx, apiKeyLongContextOutboundModelKey{}, model)
-	}
-	return ctx
-}
-
 // APIKeyLongContextError is a local admission failure, before an upstream request.
 type APIKeyLongContextError struct {
 	Code            string

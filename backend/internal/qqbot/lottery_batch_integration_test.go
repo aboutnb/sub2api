@@ -123,7 +123,7 @@ func TestLotteryBatchZeroPrizesConsumeChancesAndPreserveFractionalRewards(t *tes
 	require.NoError(t, err)
 	require.Contains(t, result, "谢谢参与 × 3")
 	require.Contains(t, result, "保底奖励 × 2")
-	require.Contains(t, result, "合计奖励额度：USD 0.25")
+	require.Contains(t, result, "合计奖励额度：$ 0.25")
 	require.Contains(t, result, "剩余抽奖次数：0 次")
 	require.Contains(t, result, "本次触发保底抽奖 2 次")
 	state, err := s.LotteryState(ctx, uid)

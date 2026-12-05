@@ -40,6 +40,7 @@ export interface ChannelTimePricing {
 }
 
 export interface ChannelModelPricing {
+  publish_custom_price?: boolean
   id?: number
   platform: string
   models: string[]
@@ -70,6 +71,7 @@ export interface AccountStatsPricingRule {
 }
 
 export interface Channel {
+  qq_notice_draft?: string
   id: number
   name: string
   description: string
@@ -87,6 +89,7 @@ export interface Channel {
 }
 
 export interface CreateChannelRequest {
+  preview_qq_notice?: boolean
   name: string
   description?: string
   group_ids?: number[]
@@ -100,6 +103,7 @@ export interface CreateChannelRequest {
 }
 
 export interface UpdateChannelRequest {
+  preview_qq_notice?: boolean
   name?: string
   description?: string
   status?: string
@@ -176,6 +180,8 @@ export async function remove(id: number): Promise<void> {
 
 export interface ModelDefaultPricing {
   found: boolean
+  billing_mode?: BillingMode
+  per_request_price?: number
   input_price?: number    // per-token price
   output_price?: number
   cache_write_price?: number
@@ -208,15 +214,5 @@ export async function syncPricingModels(platform: string): Promise<SyncPricingMo
   return data
 }
 
-export async function getGlobalPricing(): Promise<{ pricing: ChannelModelPricing[] }> {
-  const { data } = await apiClient.get('/admin/channels/global-pricing')
-  return data
-}
-
-export async function saveGlobalPricing(pricing: ChannelModelPricing[]): Promise<{ pricing: ChannelModelPricing[] }> {
-  const { data } = await apiClient.put('/admin/channels/global-pricing', { pricing })
-  return data
-}
-
-const channelsAPI = { list, getById, create, update, remove, getModelDefaultPricing, syncPricingModels, getGlobalPricing, saveGlobalPricing }
+const channelsAPI = { list, getById, create, update, remove, getModelDefaultPricing, syncPricingModels }
 export default channelsAPI

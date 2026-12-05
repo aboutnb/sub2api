@@ -30,11 +30,16 @@ type ChannelStatusMetric struct {
 }
 
 type ChannelStatusGroup struct {
-	Name    string
-	Metrics ChannelStatusMetric
+	Name     string
+	Platform string
+	Rate     float64
+	Health   string
+	History  [18]string
+	Metrics  ChannelStatusMetric
 }
 
 type ChannelStatusReport struct {
+	SiteName        string
 	UpdatedAt       time.Time
 	PartialCoverage bool
 	Backfilling     bool
@@ -49,12 +54,20 @@ func (s *Service) SetChannelStatusProvider(provider ChannelStatusProvider) {
 }
 
 func (s *Service) sendChannelStatus(ctx context.Context, c Config, j Job, arg string) error {
+	return s.channelStatusReply(ctx, c, j, arg, false)
+}
+
+func (s *Service) channelStatusReply(ctx context.Context, c Config, j Job, arg string, card bool) error {
+	command := "渠道状态"
+	if card {
+		command = c.statusCardAlias()
+	}
 	page := 1
 	if arg != "" {
 		var err error
 		page, err = strconv.Atoi(arg)
 		if err != nil || page < 1 {
-			return s.send(ctx, c, j, "用法：渠道状态 [页码]", nil, 1)
+			return s.send(ctx, c, j, "用法："+command+" [页码]", nil, 1)
 		}
 	}
 	if s.channelStatus == nil {
@@ -72,6 +85,23 @@ func (s *Service) sendChannelStatus(ctx context.Context, c Config, j Job, arg st
 			text = "被动监控未开启。"
 		}
 		return s.send(ctx, c, j, text, nil, 1)
+	}
+	if card && len(report.Groups) > 0 {
+		pages := (len(report.Groups) + statusCardRows - 1) / statusCardRows
+		if page > pages {
+			return s.send(ctx, c, j, fmt.Sprintf("共 %d 页，翻页：%s [页码]", pages, command), nil, 1)
+		}
+		if s.statusFont != nil {
+			face, err := s.statusFont()
+			if err == nil {
+				img, err := renderStatusCard(report, face, page, command)
+				if err != nil {
+					return err
+				}
+				return s.send(ctx, c, j, "渠道状态", img, 1)
+			}
+		}
+		return s.send(ctx, c, j, "状态图字体不可用，请发送「渠道状态」查看文字报告。", nil, 1)
 	}
 	chunks := formatChannelStatus(report)
 	// The existing passive reply path allows five messages for one source message.

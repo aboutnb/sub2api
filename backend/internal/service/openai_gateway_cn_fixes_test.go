@@ -82,7 +82,7 @@ func TestCalculateOpenAIRecordUsageCost_EmptyCandidatesIsPricingUnavailable(t *t
 
 // 硅基流动 Qwen3-Embedding-8B 走 /v1/embeddings：修前无兜底价 → 生产
 // WARN openai_usage.pricing_missing_record_zero_cost 按 0 成本记账。
-// 补兜底价后必须能算出 token 成本（$0.04/MTok），且不再是 pricing unavailable。
+// 补兜底价后按国内价格数值 0.28/MTok 计入余额，且不再是 pricing unavailable。
 func TestCalculateOpenAIRecordUsageCost_Qwen3EmbeddingFallback(t *testing.T) {
 	svc := &OpenAIGatewayService{billingService: newTestBillingService()}
 	apiKey := &APIKey{Group: &Group{ID: 1, Platform: PlatformOpenAI}}
@@ -96,12 +96,12 @@ func TestCalculateOpenAIRecordUsageCost_Qwen3EmbeddingFallback(t *testing.T) {
 	require.False(t, isUsagePricingUnavailableError(err),
 		"补兜底价后不得再按无价可循处理: %v", err)
 	require.NotNil(t, cost)
-	require.InDelta(t, 1000*0.04e-6, cost.TotalCost, 1e-12)
+	require.InDelta(t, 1000*0.28e-6, cost.TotalCost, 1e-12)
 }
 
 // 硅基流动 Qwen3-Reranker-8B 走 /v1/rerank（OpenAI 兼容 reranker，用量仅输入
 // token）：修前无兜底价 → 生产 WARN openai_usage.pricing_missing_record_zero_cost
-// 按 0 成本记账。补兜底价后必须能算出 token 成本（$0.04/MTok），且不再是
+// 按 0 成本记账。补兜底价后必须能算出国内价格数值（0.28/MTok），且不再是
 // pricing unavailable。
 func TestCalculateOpenAIRecordUsageCost_Qwen3RerankerFallback(t *testing.T) {
 	svc := &OpenAIGatewayService{billingService: newTestBillingService()}
@@ -116,7 +116,7 @@ func TestCalculateOpenAIRecordUsageCost_Qwen3RerankerFallback(t *testing.T) {
 	require.False(t, isUsagePricingUnavailableError(err),
 		"补兜底价后不得再按无价可循处理: %v", err)
 	require.NotNil(t, cost)
-	require.InDelta(t, 1000*0.04e-6, cost.TotalCost, 1e-12)
+	require.InDelta(t, 1000*0.28e-6, cost.TotalCost, 1e-12)
 }
 
 func TestResponsesStreamingFromNativeAnthropic_ClientDisconnectDrainsUsage(t *testing.T) {

@@ -28,10 +28,6 @@ const (
 	deepSeekOCRResponseLimit = 64 << 20
 )
 
-func isDeepSeekSpeechLabel(model string) bool {
-	return model == DeepSeekToolsLabelASR || model == DeepSeekToolsLabelTTS
-}
-
 // DeepSeekTTSBillableCharacters counts Han runes twice and all other runes once.
 func DeepSeekTTSBillableCharacters(text string) int {
 	count := 0

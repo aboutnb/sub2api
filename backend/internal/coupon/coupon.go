@@ -104,7 +104,7 @@ func ReadTemplate(ctx context.Context, db DB, id int64, lock bool) (Template, er
 	if err != nil {
 		return Template{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var result Template
 	if !rows.Next() {
 		if err := rows.Err(); err != nil {
@@ -221,7 +221,7 @@ func ReadOwned(ctx context.Context, db DB, couponID, userID int64, lock bool) (I
 	if err != nil {
 		return Item{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var item Item
 	var snapshot []byte
 	if !rows.Next() {

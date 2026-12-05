@@ -85,7 +85,7 @@ func TestPeakValleyPlazaScheduleMatchesBilling(t *testing.T) {
 		if hour < 2 || hour >= 22 {
 			wantRate = 1.2
 		}
-		require.InDelta(t, 1000**schedule.Tiers[0].Input*wantRate*0.7, cost.ActualCost, 1e-12)
+		require.InDelta(t, 1000**schedule.Tiers[0].Input*.7*wantRate, cost.ActualCost, 1e-12)
 	}
 }
 
@@ -106,7 +106,7 @@ func TestPeakValleyInflightReservationUsesFrozenInstant(t *testing.T) {
 			if hour == 2 {
 				wantRate = 0.8
 			}
-			require.InDelta(t, (1000*3e-6+500*15e-6)*0.7*wantRate, estimate, 1e-12)
+			require.InDelta(t, (1000*3e-6+500*15e-6)*.7*wantRate, estimate, 1e-12)
 		}
 	}
 }
@@ -131,7 +131,7 @@ func TestPeakValleyRecordUsageStreamingAndSynchronous(t *testing.T) {
 			if hour == 2 {
 				wantRate = 0.8
 			}
-			want := (1000*3e-6 + 500*15e-6) * 0.7 * wantRate
+			want := (1000*3e-6 + 500*15e-6) * .7 * wantRate
 			require.NotNil(t, logs.lastLog)
 			require.InDelta(t, want, logs.lastLog.ActualCost, 1e-12)
 			require.InDelta(t, want, users.lastAmount, 1e-12)

@@ -2,9 +2,7 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -30,28 +28,6 @@ func (c *OpenAIAuthConnection) Supports(capability string) bool {
 	}
 	for _, v := range c.Capabilities {
 		if v == capability {
-			return true
-		}
-	}
-	return false
-}
-
-func (a *Account) managedConnectionSupports(capability string) bool {
-	raw, err := json.Marshal(a.Extra["openai_auth_connections"])
-	if err != nil {
-		return false
-	}
-	var connections []*OpenAIAuthConnection
-	if json.Unmarshal(raw, &connections) != nil {
-		return false
-	}
-	for _, c := range connections {
-		if c != nil && c.Preferred {
-			return c.Supports(capability)
-		}
-	}
-	for _, c := range connections {
-		if c != nil && c.Supports(capability) {
 			return true
 		}
 	}
@@ -258,20 +234,6 @@ func (s *OpenAIOAuthReauthService) FailAuthConnection(ctx context.Context, accou
 	return err
 }
 
-func (s *OpenAIOAuthReauthService) recordConnectionUsage(ctx context.Context, accountID, apiKeyID int64, id, requestID string) {
-	repo, ok := s.repo.(interface {
-		RecordAuthConnectionUsage(context.Context, int64, int64, string, string) error
-	})
-	if !ok {
-		return
-	}
-	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-	defer cancel()
-	if err := repo.RecordAuthConnectionUsage(recordCtx, accountID, apiKeyID, id, requestID); err != nil {
-		slog.Warn("openai_connection_usage_attribution_failed", "account_id", accountID, "connection_id", id)
-	}
-}
-
 func (s *OpenAIOAuthReauthService) ValidateAuthConnectionSend(ctx context.Context, a *Account) error {
 	if a == nil || a.AuthConnectionID == "" {
 		return nil
@@ -307,11 +269,4 @@ func (s *OpenAIOAuthReauthService) validateAuthConnectionPolicy(ctx context.Cont
 		return infraerrors.Conflict("OPENAI_CONNECTION_SELECTION_CHANGED", "Managed routing was disabled; start a new request")
 	}
 	return nil
-}
-
-func (s *OpenAIGatewayService) attributeRegionalConnectionResult(ctx context.Context, c *gin.Context, account *Account, result *OpenAIForwardResult) {
-	if result == nil || !result.RegionalMetered || result.AuthConnectionID == "" || s.excelOAuthReauth == nil || account == nil {
-		return
-	}
-	s.excelOAuthReauth.recordConnectionUsage(ctx, account.ID, getAPIKeyIDFromContext(c), result.AuthConnectionID, resolveUsageBillingRequestID(ctx, result.RequestID))
 }

@@ -10,7 +10,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type qqStatusRuntimeStub struct{ runtime ChannelMonitorRuntime }
+type qqStatusRuntimeStub struct {
+	runtime  ChannelMonitorRuntime
+	siteName string
+}
+
+func (s qqStatusRuntimeStub) GetSiteName(context.Context) string { return s.siteName }
 
 func (s qqStatusRuntimeStub) GetChannelMonitorRuntime(context.Context) ChannelMonitorRuntime {
 	return s.runtime
@@ -86,7 +91,7 @@ func qqStatusAdapterFixture() (*qqBotChannelStatus, *qqStatusRepoStub, *qqStatus
 	}}
 	monitor := NewChannelMonitorV2Service(repo)
 	monitor.now = func() time.Time { return updated.Add(time.Minute) }
-	adapter := &qqBotChannelStatus{monitor: monitor, groups: groups, settings: qqStatusRuntimeStub{runtime: ChannelMonitorRuntime{Enabled: true, Mode: ChannelMonitorModeV2, HideThroughput: true}}}
+	adapter := &qqBotChannelStatus{monitor: monitor, groups: groups, settings: qqStatusRuntimeStub{runtime: ChannelMonitorRuntime{Enabled: true, Mode: ChannelMonitorModeV2, HideThroughput: true}, siteName: "测试站点"}}
 	return adapter, repo, groups
 }
 
@@ -94,6 +99,7 @@ func TestQQBotChannelStatusUsesMonitorAggregatesAndConfiguredGroups(t *testing.T
 	p, repo, _ := qqStatusAdapterFixture()
 	report, err := p.ChannelStatus(context.Background())
 	require.NoError(t, err)
+	require.Equal(t, "测试站点", report.SiteName)
 	require.Equal(t, 1, repo.configCalls)
 	require.Len(t, repo.filters, 2)
 	require.Equal(t, repo.filters[0], repo.filters[1])
@@ -260,4 +266,23 @@ func TestQQBotChannelStatusEmptyActiveScopeNeverQueriesAllGroups(t *testing.T) {
 	require.Empty(t, r.filters)
 	require.Empty(t, report.Groups)
 	require.False(t, report.Overall.HasRequests)
+}
+
+func TestQQBotChannelStatusCardMapsSparseBuckets(t *testing.T) {
+	p, repo, groups := qqStatusAdapterFixture()
+	groups.groups[0].RateMultiplier = 0.07
+	f, err := p.monitor.ParseFilter("90m", nil, nil, nil)
+	require.NoError(t, err)
+	row := &repo.matrix.Items[0]
+	row.Health.Overall = "warning"
+	row.Buckets = []ChannelMonitorV2TrendPoint{{BucketStart: f.Start.Add(17 * f.Bucket), Health: ChannelMonitorV2Health{Overall: "critical"}}, {BucketStart: f.Start, Health: ChannelMonitorV2Health{Overall: "healthy"}}, {BucketStart: f.End, Health: ChannelMonitorV2Health{Overall: "warning"}}}
+	report, err := p.ChannelStatus(context.Background())
+	require.NoError(t, err)
+	group := report.Groups[0]
+	require.Equal(t, 0.07, group.Rate)
+	require.Equal(t, "OpenAI", group.Platform)
+	require.Equal(t, "warning", group.Health)
+	require.Equal(t, "healthy", group.History[0])
+	require.Empty(t, group.History[1])
+	require.Equal(t, "critical", group.History[17])
 }

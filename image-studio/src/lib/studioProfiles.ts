@@ -1,6 +1,7 @@
 import type { StudioBootstrap } from '../../../shared/image-studio'
 import type { ApiProfile } from '../types'
 import { createDefaultOpenAIProfile } from './apiProfiles'
+import { getImageModelFamily } from './imageModels'
 
 export function studioProfiles(config: StudioBootstrap, origin: string, saved: ApiProfile[] = [], activeID = '') {
   const available: ApiProfile[] = config.groups.flatMap((group) => group.models.map((model) => ({
@@ -10,6 +11,7 @@ export function studioProfiles(config: StudioBootstrap, origin: string, saved: A
     provider: config.async_enabled ? 'sb2api-async' : 'openai',
     baseUrl: `${origin}/image-studio/groups/${group.id}/`,
     apiKey: '', model: model.id, apiMode: 'images',
+    responseFormatB64Json: getImageModelFamily({ provider: 'openai', apiMode: 'images', model: model.id }) === 'grok' ? true : undefined,
     timeout: 1800, apiProxy: false, streamImages: false,
   })))
   // 旧配置只用于轮询原任务，不能重新进入可选模型列表。

@@ -67,7 +67,7 @@ func TestCheckinMilestonesCumulativeTiersAtomicAndConcurrent(t *testing.T) {
 			wins++
 			require.Contains(t, text, "累计签到 30 天")
 			require.Contains(t, text, "连签 1 天")
-			require.Contains(t, text, "累计七天：余额 USD 1.25")
+			require.Contains(t, text, "累计七天：余额 $ 1.25")
 			require.Contains(t, text, "累计三十天：3 次抽奖机会")
 		}
 	}

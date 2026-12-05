@@ -56,7 +56,7 @@ func validateRechargeRequirement(r RechargeRequirement) error {
 		return fmt.Errorf("充值统计天数需为 1 到 %d 的整数；未设置时默认 30 天", maxRechargeWindowDays)
 	}
 	if !validRechargeThreshold(r.MinRechargeTotal) || !validRechargeThreshold(r.MinRecharge30d) {
-		return errors.New("充值参与门槛需在 0 到 1000000000 USD 之间，最多 2 位小数；0 表示不启用该门槛")
+		return errors.New("充值参与门槛需在 0 到 1000000000 $ 之间，最多 2 位小数；0 表示不启用该门槛")
 	}
 	return nil
 }
@@ -74,7 +74,7 @@ func (r RechargeRequirement) satisfied(e RechargeEligibility) bool {
 }
 
 // Avoid dollar delimiters: QQ clients can parse consecutive amounts as math.
-func money(n float64) string { return fmt.Sprintf("USD %.2f", n) }
+func money(n float64) string { return fmt.Sprintf("$ %.2f", n) }
 
 func (r RechargeRequirement) describe() string {
 	parts := make([]string, 0, 2)
@@ -91,7 +91,7 @@ func (r RechargeRequirement) describe() string {
 }
 
 func (r RechargeRequirement) failure(activity string, e RechargeEligibility) string {
-	return fmt.Sprintf("%s暂不满足：\n%s\n\n累计充值：USD %s\n近 %d 天充值：USD %s", activity, r.describe(), e.Total.StringFixed(2), r.windowDays(), e.Recent.StringFixed(2))
+	return fmt.Sprintf("%s暂不满足：\n%s\n\n累计充值：$ %s\n近 %d 天充值：$ %s", activity, r.describe(), e.Total.StringFixed(2), r.windowDays(), e.Recent.StringFixed(2))
 }
 
 func (r RechargeRequirement) invite() string {

@@ -1,11 +1,11 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <TablePageLayout class="channel-management">
       <template #filters>
-        <div class="filter-toolbar group-filter-toolbar">
+        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
           <!-- Left: Search + Filters -->
-          <div class="filter-grid">
-            <div class="relative min-w-0">
+          <div class="flex flex-1 flex-wrap items-center gap-3">
+            <div class="relative w-full sm:max-w-md sm:flex-1">
               <Icon
                 name="search"
                 size="md"
@@ -14,8 +14,8 @@
               <input
                 v-model="searchQuery"
                 type="text"
-                :placeholder="t('admin.channels.searchChannels', 'Search channels...')"
                 :aria-label="t('admin.channels.searchChannels', 'Search channels...')"
+                :placeholder="t('admin.channels.searchChannels', 'Search channels...')"
                 class="input pl-10"
                 @input="handleSearch"
               />
@@ -25,24 +25,21 @@
               v-model="filters.status"
               :options="statusFilterOptions"
               :placeholder="t('admin.channels.allStatus', 'All Status')"
-              class="min-w-0"
+              class="w-40"
               @change="loadChannels"
             />
           </div>
 
           <!-- Right: Actions -->
-          <div class="filter-actions">
+          <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
             <button
               @click="loadChannels"
               :disabled="loading"
-              type="button"
-              class="btn btn-ghost btn-icon"
-              :aria-label="t('common.refresh', 'Refresh')"
+              class="btn btn-secondary"
               :title="t('common.refresh', 'Refresh')"
             >
               <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
             </button>
-            <button @click="showGlobalPricing = true" class="btn btn-secondary">{{ t('admin.channels.globalPricing.title') }}</button>
             <button @click="openCreateDialog" class="btn btn-primary">
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.channels.createChannel', 'Create Channel') }}
@@ -102,17 +99,17 @@
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
+            <div class="flex items-center gap-2">
               <button
                 @click="openEditDialog(row)"
-                class="btn btn-ghost btn-sm"
+                class="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-primary-600 transition-colors hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-900/20"
               >
                 <Icon name="edit" size="sm" />
                 <span class="text-xs">{{ t('common.edit', 'Edit') }}</span>
               </button>
               <button
                 @click="handleDelete(row)"
-                class="btn btn-ghost text-danger"
+                class="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
               >
                 <Icon name="trash" size="sm" />
                 <span class="text-xs">{{ t('common.delete', 'Delete') }}</span>
@@ -152,13 +149,13 @@
     >
       <div class="channel-dialog-body">
         <!-- Tab Bar -->
-        <div class="flex flex-wrap items-center gap-1 flex-shrink-0" role="group" :aria-label="t('admin.channels.form.basicSettings')">
+        <div class="channel-tab-bar flex flex-shrink-0 items-center gap-2 overflow-x-auto border-b -mx-4 sm:-mx-6 px-4 sm:px-6 -mt-3 sm:-mt-4">
           <!-- Basic Settings Tab -->
           <button
             type="button"
             @click="activeTab = 'basic'"
-            class="btn btn-ghost"
-            :aria-pressed="activeTab === 'basic'"
+            class="channel-tab"
+            :class="activeTab === 'basic' ? 'channel-tab-active' : 'channel-tab-inactive'"
           >
             {{ t('admin.channels.form.basicSettings') }}
           </button>
@@ -168,16 +165,16 @@
             :key="section.platform"
             type="button"
             @click="activeTab = section.platform"
-            class="btn btn-ghost"
-            :aria-pressed="activeTab === section.platform"
+            class="channel-tab group"
+            :class="activeTab === section.platform ? 'channel-tab-active' : 'channel-tab-inactive'"
           >
             <PlatformIcon :platform="section.platform" size="xs" :class="platformTextClass(section.platform)" />
-            <span>{{ t('admin.groups.platforms.' + section.platform, catalogPlatformLabel(section.platform)) }}</span>
+            <span :class="platformTextClass(section.platform)">{{ t('admin.groups.platforms.' + section.platform, catalogPlatformLabel(section.platform)) }}</span>
           </button>
         </div>
 
         <!-- Tab Content -->
-        <form id="channel-form" @submit.prevent="handleSubmit" class="flex-1 overflow-y-auto pt-4">
+        <form id="channel-form" @submit.prevent="handleSubmit" class="channel-edit-form flex-1 overflow-y-auto pt-4">
           <!-- Basic Settings Tab -->
           <div v-show="activeTab === 'basic'" class="space-y-5">
             <!-- Name -->
@@ -242,12 +239,6 @@
 
             <!-- Billing Basis -->
             <div>
-              <label class="input-label">{{ t('admin.channels.form.billingCurrency') }}</label>
-              <Select v-model="form.billing_currency" :aria-label="t('admin.channels.form.billingCurrency')" :options="[{value: 'USD', label: 'USD · $ / 1M token'}, {value: 'CNY', label: 'CNY · ¥ / 1M token'}]" />
-              <p class="mt-1 text-xs text-ink-muted">{{ t('admin.channels.form.billingCurrencyHint') }}</p>
-              <p v-if="form.billing_currency === 'CNY'" class="mt-1 text-xs text-ink-muted">{{ t('admin.channels.form.cnyPriceHint') }}</p>
-            </div>
-            <div>
               <label class="input-label">{{ t('admin.channels.form.billingModelSource', 'Billing Basis') }}</label>
               <Select v-model="form.billing_model_source" :options="billingModelSourceOptions" />
               <p class="mt-1 text-xs text-gray-400">
@@ -258,19 +249,19 @@
             <!-- Platform Management -->
             <div class="space-y-3">
               <label class="input-label mb-0">{{ t('admin.channels.form.platformConfig') }}</label>
-              <div class="channel-platform-options flex flex-wrap gap-2">
+              <div class="flex flex-wrap gap-2">
                 <label
                   v-for="p in platformOrder"
                   :key="p"
-                  class="inline-flex min-h-9 max-w-full cursor-pointer items-center gap-2 rounded-md border-0 px-2.5 py-2 text-sm transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-primary-500"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-colors"
                   :class="activePlatforms.includes(p)
-                    ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300'
-                    : 'text-ink-muted hover:bg-surface-muted dark:text-ink-muted'"
+                    ? 'bg-primary-50 border-primary-300 dark:bg-primary-900/20 dark:border-primary-700'
+                    : 'border-gray-200 hover:bg-gray-50 dark:border-dark-600 dark:hover:bg-dark-700'"
                 >
                   <input
                     type="checkbox"
                     :checked="activePlatforms.includes(p)"
-                    class="h-4 w-4 shrink-0 rounded border-line-strong text-primary-600 focus:ring-primary-500 dark:border-line-strong dark:bg-surface"
+                    class="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                     @change="togglePlatform(p)"
                   />
                   <PlatformIcon :platform="p" size="xs" :class="platformTextClass(p)" />
@@ -304,7 +295,7 @@
             v-for="(section, sIdx) in form.platforms"
             :key="'tab-' + section.platform"
             v-show="section.enabled && activeTab === section.platform"
-            class="space-y-4"
+            class="channel-platform-content space-y-5"
           >
             <!-- Groups -->
             <div>
@@ -314,35 +305,35 @@
                   ({{ t('admin.channels.form.selectedCount', { count: section.group_ids.length }) }})
                 </span>
               </label>
-              <div data-testid="channel-group-picker" class="max-h-52 overflow-auto overscroll-contain border-t border-line py-2">
-                <div v-if="groupsLoading" class="py-2 text-center text-sm text-ink-muted">
+              <div class="max-h-40 overflow-auto rounded-lg border border-gray-200 bg-gray-50 p-2 dark:border-dark-600 dark:bg-dark-900">
+                <div v-if="groupsLoading" class="py-2 text-center text-xs text-gray-500">
                   {{ t('common.loading', 'Loading...') }}
                 </div>
-                <div v-else-if="getGroupsForPlatform(section.platform).length === 0" class="py-2 text-center text-sm text-ink-muted">
+                <div v-else-if="getGroupsForPlatform(section.platform).length === 0" class="py-2 text-center text-xs text-gray-500">
                   {{ t('admin.channels.form.noGroupsAvailable', 'No groups available') }}
                 </div>
-                <div v-else class="flex flex-wrap gap-x-1 gap-y-0.5">
+                <div v-else class="flex flex-wrap gap-1">
                   <label
                     v-for="group in getGroupsForPlatform(section.platform)"
                     :key="group.id"
-                    class="inline-flex min-h-9 max-w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-xs transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-primary-500"
+                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-gray-200 px-2 py-1 text-xs transition-colors hover:bg-gray-50 dark:border-dark-600 dark:hover:bg-dark-700"
                     :class="[
-                      section.group_ids.includes(group.id) ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-ink-muted hover:bg-surface-muted dark:text-ink-muted',
-                      isGroupInOtherChannel(group.id, section.platform) ? 'cursor-not-allowed opacity-50' : ''
+                      section.group_ids.includes(group.id) ? 'bg-primary-50 border-primary-300 dark:bg-primary-900/20 dark:border-primary-700' : '',
+                      isGroupInOtherChannel(group.id, section.platform) ? 'opacity-40' : ''
                     ]"
                   >
                     <input
                       type="checkbox"
                       :checked="section.group_ids.includes(group.id)"
                       :disabled="isGroupInOtherChannel(group.id, section.platform)"
-                      class="h-4 w-4 shrink-0 rounded border-line-strong text-primary-600 focus:ring-primary-500 dark:border-line-strong dark:bg-surface"
+                      class="h-3 w-3 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                       @change="toggleGroupInSection(sIdx, group.id)"
                     />
-                    <span :class="['min-w-0 break-words font-medium', platformTextClass(group.platform)]">{{ group.name }}</span>
+                    <span :class="['font-medium', platformTextClass(group.platform)]">{{ group.name }}</span>
                     <span
                       :class="['rounded-full px-1 py-0 text-[10px]', platformBadgeLightClass(group.platform)]"
                     >{{ group.rate_multiplier }}x</span>
-                    <span class="shrink-0 tabular-nums text-ink-muted">{{ group.account_count || 0 }}</span>
+                    <span class="text-[10px] text-gray-400">{{ group.account_count || 0 }}</span>
                     <span
                       v-if="isGroupInOtherChannel(group.id, section.platform)"
                       class="text-[10px] text-gray-400"
@@ -363,10 +354,7 @@
                     {{ t('admin.channels.form.webSearchEmulationHint') }}
                   </p>
                 </div>
-                <Toggle
-                  v-model="section.web_search_emulation"
-                  :aria-label="t('admin.channels.form.webSearchEmulation')"
-                />
+                <Toggle v-model="section.web_search_emulation" :aria-label="t('admin.channels.form.webSearchEmulation')" />
               </div>
             </div>
 
@@ -381,10 +369,7 @@
                     {{ t('admin.channels.form.codexImageGenerationBridgeHint') }}
                   </p>
                 </div>
-                <Toggle
-                  v-model="section.codex_image_generation_bridge"
-                  :aria-label="t('admin.channels.form.codexImageGenerationBridge')"
-                />
+                <Toggle v-model="section.codex_image_generation_bridge" :aria-label="t('admin.channels.form.codexImageGenerationBridge')" />
               </div>
             </div>
 
@@ -399,25 +384,21 @@
                     {{ t('admin.channels.form.bedrockCCCompatHint') }}
                   </p>
                 </div>
-                <Toggle
-                  v-model="section.bedrock_cc_compat"
-                  :aria-label="t('admin.channels.form.bedrockCCCompat')"
-                />
+                <Toggle v-model="section.bedrock_cc_compat" :aria-label="t('admin.channels.form.bedrockCCCompat')" />
               </div>
             </div>
 
             <!-- Model Mapping -->
             <div>
-              <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <div class="mb-1 flex items-center justify-between">
                 <label class="input-label text-xs mb-0">{{ t('admin.channels.form.modelMapping', 'Model Mapping') }}</label>
-                <button type="button" @click="addMappingEntry(sIdx)" class="btn btn-ghost">
-                  <Icon name="plus" size="sm" />
-                  {{ t('common.add', 'Add') }}
+                <button type="button" @click="addMappingEntry(sIdx)" class="text-xs text-primary-600 hover:text-primary-700">
+                  + {{ t('common.add', 'Add') }}
                 </button>
               </div>
               <div
                 v-if="Object.keys(section.model_mapping).length === 0"
-                class="py-3 text-sm text-ink-muted"
+                class="rounded border border-dashed border-gray-300 p-2 text-center text-xs text-gray-400 dark:border-dark-500"
               >
                 {{ t('admin.channels.form.noMappingRules', 'No mapping rules. Click "Add" to create one.') }}
               </div>
@@ -430,7 +411,7 @@
                   <input
                     :value="srcModel"
                     type="text"
-                    class="input min-w-0 flex-1 text-sm"
+                    class="input flex-1 text-xs"
                     :class="platformTextClass(section.platform)"
                     :placeholder="t('admin.channels.form.mappingSource', 'Source model')"
                     @change="renameMappingKey(sIdx, srcModel, ($event.target as HTMLInputElement).value)"
@@ -439,7 +420,7 @@
                   <input
                     :value="section.model_mapping[srcModel]"
                     type="text"
-                    class="input min-w-0 flex-1 text-sm"
+                    class="input flex-1 text-xs"
                     :class="platformTextClass(section.platform)"
                     :placeholder="t('admin.channels.form.mappingTarget', 'Target model')"
                     @input="section.model_mapping[srcModel] = ($event.target as HTMLInputElement).value"
@@ -447,8 +428,7 @@
                   <button
                     type="button"
                     @click="removeMappingEntry(sIdx, srcModel)"
-                    class="btn btn-ghost btn-icon text-danger"
-                    :aria-label="`${t('common.delete')} ${srcModel}`"
+                    class="rounded p-0.5 text-gray-400 hover:text-red-500"
                   >
                     <Icon name="trash" size="sm" />
                   </button>
@@ -458,38 +438,37 @@
 
             <!-- Model Pricing -->
             <div>
-              <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <div class="mb-1 flex items-center justify-between">
                 <label class="input-label text-xs mb-0">{{ t('admin.channels.form.modelPricing', 'Model Pricing') }}</label>
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-2">
                   <button
                     v-if="supportsPricingModelSync(section.platform)"
                     type="button"
                     @click="syncLatestModels(sIdx)"
                     :disabled="!!syncingPlatform"
-                    class="btn btn-ghost"
+                    class="text-xs text-gray-500 hover:text-primary-600 disabled:opacity-50"
                   >
                     {{ syncingPlatform === section.platform ? t('admin.channels.form.syncingModels') : t('admin.channels.form.syncLatestModels') }}
                   </button>
-                  <button type="button" data-testid="add-channel-pricing" @click="addPricingEntry(sIdx)" class="btn btn-ghost">
-                    <Icon name="plus" size="sm" />
-                    {{ t('common.add', 'Add') }}
+                  <button type="button" @click="addPricingEntry(sIdx)" class="text-xs text-primary-600 hover:text-primary-700">
+                    + {{ t('common.add', 'Add') }}
                   </button>
                 </div>
               </div>
               <div
                 v-if="section.model_pricing.length === 0"
-                class="py-3 text-sm text-ink-muted"
+                class="rounded border border-dashed border-gray-300 p-2 text-center text-xs text-gray-400 dark:border-dark-500"
               >
                 {{ t('admin.channels.form.noPricingRules', 'No pricing rules yet. Click "Add" to create one.') }}
               </div>
-              <div v-else class="space-y-2">
+              <div v-else class="space-y-3">
                 <PricingEntryCard
                   v-for="(entry, idx) in section.model_pricing"
                   :key="idx"
                   :entry="entry"
                   :platform="section.platform"
                   enable-time-pricing
-                  :currency="form.billing_currency"
+                  enable-public-pricing
                   enable-tier-multipliers
                   @update="updatePricingEntry(sIdx, idx, $event)"
                   @remove="removePricingEntry(sIdx, idx)"
@@ -498,15 +477,15 @@
             </div>
 
             <!-- Account Stats Pricing Rules (per-platform, always visible) -->
-            <div class="mt-4 space-y-4 border-t border-line pt-4">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <h4 class="text-sm font-semibold text-ink-strong">
+            <div class="mt-4 border-t border-gray-200 pt-4 dark:border-dark-700 space-y-3">
+              <div class="flex items-center justify-between">
+                <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {{ t('admin.channels.form.accountStatsPricingRules') }}
                 </h4>
                 <button
                   type="button"
                   @click="addAccountStatsRule(sIdx)"
-                  class="btn btn-ghost btn-sm"
+                  class="rounded-lg border border-primary-300 px-3 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:border-primary-600 dark:text-primary-400 dark:hover:bg-primary-900/20"
                 >
                   + {{ t('admin.channels.form.addRule') }}
                 </button>
@@ -523,16 +502,15 @@
               <div
                 v-for="(rule, ruleIndex) in section.account_stats_pricing_rules"
                 :key="ruleIndex"
-                class="min-w-0 space-y-3 border-t border-line pt-4"
+                class="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-dark-600"
               >
-                <div class="flex items-center gap-3">
+                <div class="flex items-center justify-between">
                   <input
                     v-model="rule.name"
                     :placeholder="t('admin.channels.form.ruleName')"
-                    :aria-label="t('admin.channels.form.ruleName')"
-                    class="input min-w-0 flex-1 text-sm font-medium"
+                    class="bg-transparent text-sm font-medium text-gray-700 placeholder-gray-400 outline-none dark:text-gray-300"
                   />
-                  <button type="button" @click="removeAccountStatsRule(sIdx, ruleIndex)" class="btn btn-ghost shrink-0 text-danger">
+                  <button type="button" @click="removeAccountStatsRule(sIdx, ruleIndex)" class="text-xs text-red-500 hover:text-red-700">
                     {{ t('common.delete') }}
                   </button>
                 </div>
@@ -543,13 +521,13 @@
                     <label
                       v-for="gid in section.group_ids"
                       :key="gid"
-                      class="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-primary-500"
+                      class="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors"
                       :class="rule.group_ids.includes(gid)
-                        ? 'bg-primary-50 dark:bg-primary-900/20'
-                        : 'hover:bg-surface-muted'"
+                        ? 'border-primary-300 bg-primary-50 dark:border-primary-700 dark:bg-primary-900/20'
+                        : 'border-gray-200 hover:bg-gray-50 dark:border-dark-600 dark:hover:bg-dark-700'"
                     >
                       <input type="checkbox" :checked="rule.group_ids.includes(gid)" class="h-3 w-3 rounded border-gray-300 text-primary-600 focus:ring-primary-500" @change="rule.group_ids.includes(gid) ? rule.group_ids.splice(rule.group_ids.indexOf(gid), 1) : rule.group_ids.push(gid)" />
-                      <span :class="['min-w-0 break-words font-medium', platformTextClass(section.platform)]">{{ getGroupNameById(gid) }}</span>
+                      <span :class="['font-medium', platformTextClass(section.platform)]">{{ getGroupNameById(gid) }}</span>
                     </label>
                   </div>
                   <p v-if="section.group_ids.length === 0" class="mt-1 text-xs text-gray-400">
@@ -564,10 +542,10 @@
                     <span
                       v-for="accountId in rule.account_ids"
                       :key="accountId"
-                      class="inline-flex max-w-full items-center gap-1 rounded-md bg-primary-50 py-1 pl-2 pr-1 text-xs dark:bg-primary-900/20"
+                      class="inline-flex items-center gap-1 rounded-md border border-primary-300 bg-primary-50 px-2 py-0.5 text-xs dark:border-primary-700 dark:bg-primary-900/20"
                     >
-                      <span :class="['min-w-0 break-words font-medium', platformTextClass(section.platform)]">{{ getRuleAccountLabel(accountId) }}</span>
-                      <button type="button" :aria-label="`${t('common.remove')} ${getRuleAccountLabel(accountId)}`" @click="removeRuleAccount(rule, accountId)" class="btn btn-ghost btn-icon btn-sm shrink-0">
+                      <span :class="['font-medium', platformTextClass(section.platform)]">{{ getRuleAccountLabel(accountId) }}</span>
+                      <button type="button" @click="removeRuleAccount(rule, accountId)" class="text-gray-400 hover:text-red-500">
                         <Icon name="x" size="xs" />
                       </button>
                     </span>
@@ -579,21 +557,20 @@
                       type="text"
                       class="input text-sm"
                       :placeholder="t('admin.channels.form.searchAccountPlaceholder')"
-                      :aria-label="t('admin.channels.form.searchAccountPlaceholder')"
                       @input="onRuleAccountSearchInput(section.platform, ruleIndex)"
                       @focus="onRuleAccountSearchFocus(section.platform, ruleIndex)"
                     />
                     <!-- Search results dropdown -->
                     <div
                       v-if="showRuleAccountDropdown[`${section.platform}-${ruleIndex}`] && (ruleAccountSearchResults[`${section.platform}-${ruleIndex}`]?.length ?? 0) > 0"
-                      class="workspace-options absolute z-50 mt-1 max-h-48 w-full overflow-auto"
+                      class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800"
                     >
                       <button
                         v-for="account in ruleAccountSearchResults[`${section.platform}-${ruleIndex}`]"
                         :key="account.id"
                         type="button"
                         @click="selectRuleAccount(rule, account, section.platform, ruleIndex)"
-                        class="workspace-option w-full text-left text-sm text-ink disabled:cursor-not-allowed"
+                        class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-dark-700"
                         :class="{ 'opacity-50': rule.account_ids.includes(account.id) }"
                         :disabled="rule.account_ids.includes(account.id)"
                       >
@@ -610,11 +587,11 @@
                 <div>
                   <div class="mb-1 flex items-center justify-between">
                     <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.channels.form.ruleModelPricing') }}</label>
-                    <button type="button" @click="addRulePricingEntry(sIdx, ruleIndex)" class="btn btn-ghost btn-sm">
+                    <button type="button" @click="addRulePricingEntry(sIdx, ruleIndex)" class="text-xs text-primary-600 hover:text-primary-700">
                       + {{ t('common.add') }}
                     </button>
                   </div>
-                  <div v-if="rule.pricing.length === 0" class="py-3 text-sm text-ink-muted">
+                  <div v-if="rule.pricing.length === 0" class="rounded border border-dashed border-gray-300 p-2 text-center text-xs text-gray-400 dark:border-dark-500">
                     {{ t('admin.channels.form.noPricingRules') }}
                   </div>
                   <div v-else class="space-y-2">
@@ -635,7 +612,11 @@
       </div>
 
       <template #footer>
-        <div class="flex justify-end gap-3">
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <label class="mr-auto flex items-center gap-2 text-sm text-ink-muted">
+            <input v-model="previewQQNotice" type="checkbox" :disabled="submitting" data-testid="channel-qq-notice" />
+            {{ t('qqbot.channelNoticeOptIn') }}
+          </label>
           <button @click="closeDialog" type="button" class="btn btn-secondary">
             {{ t('common.cancel', 'Cancel') }}
           </button>
@@ -656,6 +637,8 @@
       </template>
     </BaseDialog>
 
+    <AnnouncementQQDialog v-if="qqNoticeDraft !== null" :draft="qqNoticeDraft" @close="qqNoticeDraft = null" />
+
     <!-- Delete Confirmation -->
     <ConfirmDialog
       :show="showDeleteDialog"
@@ -667,12 +650,10 @@
       @confirm="confirmDelete"
       @cancel="showDeleteDialog = false"
     />
-    <GlobalPricingDialog :show="showGlobalPricing" @close="showGlobalPricing = false" />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import GlobalPricingDialog from '@/components/admin/channel/GlobalPricingDialog.vue'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -697,6 +678,7 @@ import Icon from '@/components/icons/Icon.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
+import AnnouncementQQDialog from '@/components/admin/announcements/AnnouncementQQDialog.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
 
@@ -799,6 +781,8 @@ const sortState = reactive({
 const showDialog = ref(false)
 const editingChannel = ref<Channel | null>(null)
 const submitting = ref(false)
+const previewQQNotice = ref(false)
+const qqNoticeDraft = ref<string | null>(null)
 const showDeleteDialog = ref(false)
 const deletingChannel = ref<Channel | null>(null)
 const activeTab = ref<string>('basic')
@@ -812,7 +796,6 @@ const allChannelsForConflict = ref<Channel[]>([])
 
 // Form data
 const form = reactive({
-  billing_currency: 'USD' as 'USD' | 'CNY',
   name: '',
   description: '',
   status: 'active',
@@ -940,7 +923,6 @@ function addPricingEntry(sectionIdx: number) {
   })
 }
 
-const showGlobalPricing = ref(false)
 const syncingPlatform = ref<string | null>(null)
 
 async function syncLatestModels(sectionIdx: number) {
@@ -1183,7 +1165,6 @@ function formToAPI(): { group_ids: number[], model_pricing: ChannelModelPricing[
   const featuresConfig: Record<string, unknown> = editingChannel.value?.features_config
     ? { ...editingChannel.value.features_config }
     : {}
-  featuresConfig.billing_currency = form.billing_currency
 
   for (const section of form.platforms) {
     if (!section.enabled) continue
@@ -1200,6 +1181,7 @@ function formToAPI(): { group_ids: number[], model_pricing: ChannelModelPricing[
       model_pricing.push({
         platform: section.platform,
         models: entry.models,
+        publish_custom_price: entry.publish_custom_price ?? false,
         billing_mode: entry.billing_mode,
         input_price: mTokToPerToken(entry.input_price),
         output_price: mTokToPerToken(entry.output_price),
@@ -1297,6 +1279,7 @@ function apiToForm(channel: Channel): PlatformSection[] {
       .filter(p => (p.platform || 'anthropic') === platform)
       .map(p => ({
         models: p.models || [],
+        publish_custom_price: p.publish_custom_price ?? false,
         billing_mode: p.billing_mode,
         input_price: perTokenToMTok(p.input_price),
         output_price: perTokenToMTok(p.output_price),
@@ -1420,13 +1403,13 @@ function handleSort(key: string, order: 'asc' | 'desc') {
 
 // ── Dialog ──
 function resetForm() {
+  previewQQNotice.value = false
   form.name = ''
   form.description = ''
   form.status = 'active'
   form.restrict_models = false
   form.expose_response_model = false
   form.billing_model_source = 'channel_mapped'
-  form.billing_currency = 'USD'
   form.platforms = []
   form.apply_pricing_to_account_stats = false
   activeTab.value = 'basic'
@@ -1443,6 +1426,7 @@ async function openCreateDialog() {
 }
 
 async function openEditDialog(channel: Channel) {
+  previewQQNotice.value = false
   editingChannel.value = channel
   form.name = channel.name
   form.description = channel.description || ''
@@ -1450,7 +1434,6 @@ async function openEditDialog(channel: Channel) {
   form.restrict_models = channel.restrict_models || false
   form.expose_response_model = channel.features_config?.expose_response_model === true
   form.billing_model_source = channel.billing_model_source || 'channel_mapped'
-  form.billing_currency = channel.features_config?.billing_currency === 'CNY' ? 'CNY' : 'USD'
   form.apply_pricing_to_account_stats = channel.apply_pricing_to_account_stats || false
   // Must load groups first so apiToForm can map groupID → platform
   await Promise.all([loadGroups(), loadAllChannelsForConflict()])
@@ -1674,16 +1657,12 @@ async function handleSubmit() {
 
   const { group_ids, model_pricing, model_mapping, features_config } = formToAPI()
 
-  if (form.billing_currency === 'CNY' && model_pricing.some(p => (p.billing_mode === 'token' || !p.billing_mode) &&
-    [p.input_price, p.output_price, p.cache_write_price, p.cache_read_price].some(value => value == null))) {
-    appStore.showError(t('admin.channels.form.cnyPriceRequired'))
-    return
-  }
-
   submitting.value = true
   try {
+    let saved: Channel
     if (editingChannel.value) {
       const req: UpdateChannelRequest = {
+        preview_qq_notice: previewQQNotice.value,
         name: form.name.trim(),
         description: form.description.trim() || undefined,
         status: form.status,
@@ -1696,10 +1675,11 @@ async function handleSubmit() {
         apply_pricing_to_account_stats: form.apply_pricing_to_account_stats,
         account_stats_pricing_rules: accountStatsRulesToAPI()
       }
-      await adminAPI.channels.update(editingChannel.value.id, req)
+      saved = await adminAPI.channels.update(editingChannel.value.id, req)
       appStore.showSuccess(t('admin.channels.updateSuccess', 'Channel updated'))
     } else {
       const req: CreateChannelRequest = {
+        preview_qq_notice: previewQQNotice.value,
         name: form.name.trim(),
         description: form.description.trim() || undefined,
         group_ids,
@@ -1711,8 +1691,11 @@ async function handleSubmit() {
         apply_pricing_to_account_stats: form.apply_pricing_to_account_stats,
         account_stats_pricing_rules: accountStatsRulesToAPI()
       }
-      await adminAPI.channels.create(req)
+      saved = await adminAPI.channels.create(req)
       appStore.showSuccess(t('admin.channels.createSuccess', 'Channel created'))
+    }
+    if (previewQQNotice.value) {
+      qqNoticeDraft.value = saved.qq_notice_draft || t('qqbot.channelUpdated', { name: saved.name })
     }
     closeDialog()
     loadChannels()
@@ -1780,11 +1763,37 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+:global(.modal-content:has(.channel-dialog-body)) {
+  height: min(90dvh, 960px);
+}
+:global(.modal-body:has(.channel-dialog-body)) {
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
 .channel-dialog-body {
   display: flex;
   flex-direction: column;
-  height: 70vh;
-  min-height: 400px;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.channel-edit-form { min-height: 0; padding-right: 8px; padding-bottom: 8px; scrollbar-gutter: stable; overscroll-behavior: contain; }
+.channel-tab-bar { border-color: var(--av-color-border-default); }
+.channel-platform-content > div { min-width: 0; }
+.channel-management :deep(.table-container) { border: 1px solid var(--av-color-border-default); border-radius: 14px; }
+.channel-management :deep(thead) { background: var(--av-color-brand-primary-soft); }
+.channel-dialog-body :deep(.input), .channel-dialog-body :deep(.select-trigger) { border-color: var(--av-color-border-default); box-shadow: none; }
+
+.channel-tab {
+  @apply flex min-h-12 items-center gap-1.5 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap;
 }
 
+.channel-tab-active {
+  @apply border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400;
+}
+
+.channel-tab-inactive {
+  @apply border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300;
+}
 </style>

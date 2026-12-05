@@ -4,6 +4,7 @@ package qqbot
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/stretchr/testify/require"
 	"net/http"
@@ -20,6 +21,41 @@ func (f priceSourceFunc) PriceSnapshot(ctx context.Context, at time.Time) (Price
 	return f(ctx, at)
 }
 
+func groupPriceTestSnapshot(value string) PriceSnapshot {
+	snapshot := priceTestSnapshot(value)
+	snapshot.States[0].Kind, snapshot.States[0].Key = "group", "group:1"
+	return snapshot
+}
+
+func TestLegacyChannelPriceJobsCannotSend(t *testing.T) {
+	db := testDB(t)
+	bot := savedBot(t, db)
+	ctx := context.Background()
+	c, err := bot.Config(ctx)
+	require.NoError(t, err)
+	c.PriceNotifications = PriceNotificationConfig{Enabled: true, Scheduled: true, Groups: []string{"group"}}
+	c.NotificationQuietHours = QuietHours{}
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(500)
+	}))
+	defer server.Close()
+	bot.qqURL, bot.tokenURL = server.URL, server.URL
+	for _, excluded := range []bool{false, true} {
+		raw, err := json.Marshal(map[string]any{"text": "渠道：test\n模型价格已调整", "sandbox": c.Sandbox, "manual_channels_excluded": excluded})
+		require.NoError(t, err)
+		id := randomID()
+		_, err = db.Exec(`INSERT INTO qq_bot_jobs(id,app_id,event_key,event_type,group_id,payload,kind) VALUES($1,$2,$1,$3,'group',$4,'price_notification')`, id, c.AppID, priceNotificationEvent, string(raw))
+		require.NoError(t, err)
+		bot.deliverPriceNotification(ctx, c, Job{ID: id, AppID: c.AppID, GroupID: "group", EventType: priceNotificationEvent, CreatedAt: time.Now(), Payload: raw})
+		var status string
+		require.NoError(t, db.QueryRow(`SELECT status FROM qq_bot_jobs WHERE id=$1`, id).Scan(&status))
+		require.Equal(t, "cancelled", status)
+	}
+	require.Zero(t, requests.Load(), "no token or message request may reach QQ")
+}
+
 func TestPriceNotificationsDurableDedupAndAtomicQueue(t *testing.T) {
 	db := testDB(t)
 	bot := savedBot(t, db)
@@ -29,7 +65,7 @@ func TestPriceNotificationsDurableDedupAndAtomicQueue(t *testing.T) {
 	c.PriceNotifications = PriceNotificationConfig{Enabled: true, Scheduled: true, Groups: []string{"group", "other-group"}}
 	_, err = bot.SaveConfig(ctx, c)
 	require.NoError(t, err)
-	snapshot := priceTestSnapshot("USD 2")
+	snapshot := groupPriceTestSnapshot("USD 2")
 	source := priceSourceFunc(func(context.Context, time.Time) (PriceSnapshot, error) { return snapshot, nil })
 	bot.SetPriceSnapshotProvider(source)
 	at := time.Now()
@@ -38,7 +74,7 @@ func TestPriceNotificationsDurableDedupAndAtomicQueue(t *testing.T) {
 	var count int
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM qq_bot_jobs WHERE event_type=$1`, priceNotificationEvent).Scan(&count))
 	require.Zero(t, count)
-	snapshot = priceTestSnapshot("USD 1.5")
+	snapshot = groupPriceTestSnapshot("USD 1.5")
 	// Failure for the second recipient rolls back the first recipient and baseline.
 	_, err = db.Exec(`ALTER TABLE qq_bot_jobs ADD CONSTRAINT reject_test_notice CHECK (event_type <> 'PRICE_CHANGE_NOTIFICATION' OR group_id <> 'other-group')`)
 	require.NoError(t, err)
@@ -93,12 +129,12 @@ func TestPriceNotificationsDeliveryAndRevocation(t *testing.T) {
 	c.PriceNotifications = PriceNotificationConfig{Enabled: true, Scheduled: true, Groups: []string{"group"}}
 	_, err = bot.SaveConfig(ctx, c)
 	require.NoError(t, err)
-	snapshot := priceTestSnapshot("USD 2")
+	snapshot := groupPriceTestSnapshot("USD 2")
 	bot.SetPriceSnapshotProvider(priceSourceFunc(func(context.Context, time.Time) (PriceSnapshot, error) { return snapshot, nil }))
 	at := time.Now()
 	_, err = bot.checkPriceChanges(ctx, at)
 	require.NoError(t, err)
-	snapshot = priceTestSnapshot("USD 1.5")
+	snapshot = groupPriceTestSnapshot("USD 1.5")
 	_, err = bot.checkPriceChanges(ctx, at.Add(16*time.Second))
 	require.NoError(t, err)
 	requests := 0
@@ -121,7 +157,7 @@ func TestPriceNotificationsDeliveryAndRevocation(t *testing.T) {
 	require.Contains(t, detail, "40034105")
 	bot.runOne(ctx)
 	require.Equal(t, 1, requests)
-	snapshot = priceTestSnapshot("USD 1")
+	snapshot = groupPriceTestSnapshot("USD 1")
 	_, err = bot.checkPriceChanges(ctx, at.Add(32*time.Second))
 	require.NoError(t, err)
 	c.PriceNotifications.Enabled = false
@@ -168,23 +204,31 @@ func TestPriceNotificationsScheduledOnlyAndSourceFailure(t *testing.T) {
 	sourceErr = nil
 	_, err = bot.checkPriceChanges(ctx, at.Add(time.Second))
 	require.NoError(t, err)
-	var payload string
-	require.NoError(t, db.QueryRow(`SELECT payload::text FROM qq_bot_jobs WHERE kind='price_notification'`).Scan(&payload))
-	require.Contains(t, payload, "定时切换")
+	var queued int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM qq_bot_jobs WHERE kind='price_notification'`).Scan(&queued))
+	require.Zero(t, queued, "channel schedule transitions also require explicit sending")
+	snapshot = priceTestSnapshot("USD 1.5") // Manual edit and derived rate change in one scan.
+	_, err = bot.checkPriceChanges(ctx, at.Add(time.Minute))
+	require.NoError(t, err)
+	snapshot.States = nil
+	_, err = bot.checkPriceChanges(ctx, at.Add(2*time.Minute))
+	require.NoError(t, err)
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM qq_bot_jobs WHERE kind='price_notification'`).Scan(&queued))
+	require.Zero(t, queued)
 	c.AllowedGroups = []string{"other-group"}
 	c.PriceNotifications.Groups = []string{"other-group"}
 	_, err = bot.SaveConfig(ctx, c)
 	require.NoError(t, err)
 	var count int
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM qq_bot_jobs WHERE status='cancelled'`).Scan(&count))
-	require.Equal(t, 1, count)
+	require.Zero(t, count, "no automatic channel jobs were created")
 }
 
 func TestPriceNotificationsEnableCapturesBaselineBeforeFirstScan(t *testing.T) {
 	db := testDB(t)
 	bot := savedBot(t, db)
 	ctx := context.Background()
-	snapshot := priceTestSnapshot("USD 2")
+	snapshot := groupPriceTestSnapshot("USD 2")
 	bot.SetPriceSnapshotProvider(priceSourceFunc(func(context.Context, time.Time) (PriceSnapshot, error) { return snapshot, nil }))
 	c, err := bot.Config(ctx)
 	require.NoError(t, err)
@@ -194,7 +238,7 @@ func TestPriceNotificationsEnableCapturesBaselineBeforeFirstScan(t *testing.T) {
 	var baseline string
 	require.NoError(t, db.QueryRow(`SELECT snapshot::text FROM qq_bot_price_snapshots WHERE app_id='app'`).Scan(&baseline))
 	require.Contains(t, baseline, "USD 2")
-	snapshot = priceTestSnapshot("USD 1.5")
+	snapshot = groupPriceTestSnapshot("USD 1.5")
 	// Reordering the same recipient set must not reset the baseline or lose an edit.
 	c.PriceNotifications.Groups = []string{"other-group", "group", "group"}
 	_, err = bot.SaveConfig(ctx, c)

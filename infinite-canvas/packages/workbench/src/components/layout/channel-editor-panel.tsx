@@ -7,13 +7,14 @@ import { Button as SettingsButton } from "@infinite-canvas/plugin-sdk/ui/button"
 import { Input as SettingsInput } from "@infinite-canvas/plugin-sdk/ui/input";
 import { ChevronRight, CircleAlert, CircleX, CodeXml, LoaderCircle, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ModelIcon } from "@workbench/components/model-icon";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { defaultCallScriptId, detectChannelModel } from "@workbench/lib/model-utils";
 import { channels } from "@workbench/services/channels/runtime";
+import { siteChannelId } from "@workbench/services/channels/site";
 import { channelWrites, createModelGroup, useConfigStore } from "@workbench/stores/use-config-store";
 import { listCallScripts, useCallScriptStore } from "@workbench/stores/use-call-script-store";
 import { modelCapabilities } from "@infinite-canvas/shared/models";
@@ -24,7 +25,7 @@ import { ChannelSegments } from "./channel-segments";
 import { SettingsPasswordInput } from "./settings-network-controls";
 import styles from "./app-config-modal.module.css";
 
-export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, sponsors }: { channel: ModelChannel; groupId?: string; onChange: (channel: ModelChannel) => void; newChannel?: boolean; sponsors?: ReactNode }) {
+export function ChannelEditorPanel({ channel, groupId, onChange, newChannel }: { channel: ModelChannel; groupId?: string; onChange: (channel: ModelChannel) => void; newChannel?: boolean }) {
     usePluginStore((state) => state.revision);
     const savedScripts = useCallScriptStore((state) => state.scripts);
     const removedBuiltinIds = useCallScriptStore((state) => state.removedBuiltinIds);
@@ -40,6 +41,7 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
     const request = useRef<AbortController | null>(null);
     const [callTarget, setCallTarget] = useState<{ model: ChannelModel; trigger: HTMLButtonElement } | null>(null);
     const group = channel.groups.find((item) => item.id === groupId);
+    const managed = channel.id === siteChannelId;
     const keyInputId = useId();
     const [keyDraft, setKeyDraft] = useState<string>();
     const visibleModels = group?.models.filter((model) => model.name.toLowerCase().includes(search.toLowerCase()));
@@ -81,7 +83,7 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
     };
     const addModels = (names: string[]) => {
         const current = useConfigStore.getState().config.channels.find((item) => item.id === channel.id)!;
-        onChange({ ...current, groups: current.groups.map((item) => item.id === groupId ? { ...item, models: [...item.models, ...names.filter((name) => !item.models.some((model) => model.name === name)).map(detectChannelModel)] } : item) });
+        onChange({ ...current, groups: current.groups.map((item) => item.id === groupId ? { ...item, models: [...item.models, ...names.filter((name) => !item.models.some((model) => model.name === name)).map((name) => detectChannelModel(name))] } : item) });
         setSearch("");
     };
     const addManual = () => {
@@ -150,18 +152,18 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
                             {formatControl}
                             {fetchControl}
                         </div>
-                        {sponsors}
+                        <p className="text-sm text-muted-foreground">填写服务地址和 API Key 后，拉取模型列表。</p>
                     </div>
                 ) : group ? (
                     <div className="channel-models settings-network generation-workspace-controls flex min-h-0 flex-1 flex-col gap-4 max-lg:flex-none">
                         <>
-                            <div className="channel-connection settings-network generation-workspace-controls grid min-w-0 shrink-0 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                            {!managed && <div className="channel-connection settings-network generation-workspace-controls grid min-w-0 shrink-0 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                                 <label className="grid min-w-0 gap-1.5 text-xs font-medium">
                                     <span className="flex h-6 items-center">分组名称</span>
                                     <SettingsInput className="settings-network-field text-sm! font-normal!" value={group.name} onChange={(event) => patchGroup({ name: event.target.value })} placeholder="例如：个人账号、团队账号" />
                                 </label>
                                 {keyField}
-                            </div>
+                            </div>}
                             {group.models.length ? <div className="mt-2 flex shrink-0 flex-wrap items-center gap-3">
                                 <span className="shrink-0 text-sm font-semibold">分组模型 <span className="ml-1 text-xs font-normal text-(--channel-secondary)">{group.models.length}</span></span>
                                 <label className="flex shrink-0 items-center gap-2 pr-2 has-disabled:text-muted-foreground">
@@ -185,7 +187,7 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
                                 <SettingsInput className="settings-network-field min-w-0 flex-1" aria-label="输入模型名称" value={manual} onChange={(event) => setManual(event.target.value)}
                                     onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) addManual(); }} placeholder="输入模型名称" />
                                 <SettingsButton type="button" className="shrink-0" variant="ghost" disabled={!manual} onClick={addManual}><Plus aria-hidden className="size-4" />增加模型</SettingsButton>
-                                {formatControl}
+                                {!managed && formatControl}
                                 {fetchControl}
                             </div>
                             {group.models.length ? <div className="thin-scrollbar grid min-h-0 min-w-0 flex-1 content-start gap-2 overflow-auto overscroll-contain">
@@ -210,10 +212,10 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
                                         </article>
                                     );
                                 }) : <div className="py-8 text-center text-xs text-(--channel-secondary)">没有匹配的模型，请调整搜索词。</div>}
-                            </div> : <div className="py-6 text-center text-xs text-(--channel-secondary)">填写 API Key 后点击「拉取模型列表」，拉取到的模型会显示在这里；也可以直接输入模型名称添加。</div>}
+                            </div> : <div className="py-6 text-center text-xs text-(--channel-secondary)">{managed ? '当前分组暂无模型，可点击「拉取模型列表」重试。' : '填写 API Key 后点击「拉取模型列表」，拉取到的模型会显示在这里；也可以直接输入模型名称添加。'}</div>}
                         </>
                     </div>
-                ) : <div className="py-8 text-center text-sm text-(--channel-secondary)">选择或新增 Key 分组，填写密钥并管理模型。</div>}
+                ) : <div className="py-8 text-center text-sm text-(--channel-secondary)">{managed ? '当前账户暂无可用分组。你仍可打开和编辑画布。' : '选择或新增 Key 分组，填写密钥并管理模型。'}</div>}
             </div>
             {fetched && group ? <ModelSelectModal group={group} {...fetched} onConfirm={addModels} onClose={() => setFetched(null)} /> : null}
             {callTarget ? <ModelCallSelectModal {...callTarget} onSelect={updateModel} onClose={() => setCallTarget(null)} /> : null}

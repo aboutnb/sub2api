@@ -20,14 +20,6 @@ type astraSchedulingHistory struct {
 
 var astraRecentScheduling astraSchedulingHistory
 
-func (h *astraSchedulingHistory) add(row AstraSchedulingRecord) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.rows = append([]AstraSchedulingRecord{row}, h.rows...)
-	if len(h.rows) > 3 {
-		h.rows = h.rows[:3]
-	}
-}
 func (h *astraSchedulingHistory) snapshot() []AstraSchedulingRecord {
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -32,7 +32,7 @@ function definitionFor(entry: RegisteredContribution<CanvasNodeDefinition>): Can
         if (!context) throw new PluginError("PLUGIN_INACTIVE");
         return runPluginCallback(context, `${entry.point}/${entry.id}`, callback, () => {
             const result = action();
-            if (result && typeof (result as Promise<unknown>).then === "function") return Promise.resolve(result).then((value) => { entry.assertActive(); return value; }) as T;
+            if (result && (typeof result === "object" || typeof result === "function") && "then" in result && typeof result.then === "function") return Promise.resolve(result).then((value) => { entry.assertActive(); return value; }) as T;
             entry.assertActive();
             return result;
         });

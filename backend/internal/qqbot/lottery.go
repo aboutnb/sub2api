@@ -18,6 +18,7 @@ import (
 )
 
 type LotteryState struct {
+	UsesSiteRules       bool    `json:"uses_site_rules"`
 	UserID              int64   `json:"user_id"`
 	RechargeTotal       float64 `json:"recharge_total"`
 	Earned              int64   `json:"earned"`
@@ -75,7 +76,7 @@ func lotteryResult(cfg LotteryConfig, state LotteryState, draws []lotteryOutcome
 	var b strings.Builder
 	if len(draws) == 1 {
 		draw := draws[0]
-		fmt.Fprintf(&b, "🎉 **抽奖结果**\n奖品：%s\n奖励额度：USD %.2f", replyPlainLabel(draw.prize.Name), draw.prize.Amount)
+		fmt.Fprintf(&b, "🎉 **抽奖结果**\n奖品：%s\n奖励额度：$ %.2f", replyPlainLabel(draw.prize.Name), draw.prize.Amount)
 		if draw.prize.Chances > 0 {
 			fmt.Fprintf(&b, "\n奖励抽奖次数：%d 次", draw.prize.Chances)
 		}
@@ -104,7 +105,7 @@ func lotteryResult(cfg LotteryConfig, state LotteryState, draws []lotteryOutcome
 		for _, name := range names {
 			fmt.Fprintf(&b, "\n%s × %d", replyPlainLabel(name), counts[name])
 		}
-		fmt.Fprintf(&b, "\n合计奖励额度：USD %s", total.StringFixed(2))
+		fmt.Fprintf(&b, "\n合计奖励额度：$ %s", total.StringFixed(2))
 		if bonus > 0 {
 			fmt.Fprintf(&b, "\n合计奖励抽奖次数：%d 次", bonus)
 		}
@@ -181,6 +182,12 @@ func (s *Service) LotteryState(ctx context.Context, uid int64) (LotteryState, er
 	if err != nil {
 		return LotteryState{}, err
 	}
+	if c.UseSiteRules {
+		if s.siteLottery == nil {
+			return LotteryState{}, errors.New("站内抽奖服务暂不可用")
+		}
+		return s.siteLottery.State(ctx, uid, c.SitePoolID)
+	}
 	out, err := lotteryState(ctx, tx, c, uid, false)
 	if err != nil {
 		return out, err
@@ -237,8 +244,14 @@ func (s *Service) lotteryInfo(ctx context.Context, c Config, j Job, showRules bo
 		return "", err
 	}
 	if showRules {
+		if cfg.UseSiteRules {
+			if s.siteLottery == nil {
+				return "站内抽奖服务暂不可用。", nil
+			}
+			return s.siteLottery.Info(ctx, uid, cfg.SitePoolID, true)
+		}
 		var b strings.Builder
-		fmt.Fprintf(&b, "🎉 **%s**\n累计有效充值每满 USD %.2f 送 %d 次\n每次抽奖消耗 1 次\n\n**普通奖池**", replyPlainLabel(cfg.Title), cfg.RechargeStep, cfg.ChancesPerStep)
+		fmt.Fprintf(&b, "🎉 **%s**\n累计有效充值每满 $ %.2f 送 %d 次\n每次抽奖消耗 1 次\n\n**普通奖池**", replyPlainLabel(cfg.Title), cfg.RechargeStep, cfg.ChancesPerStep)
 		for _, p := range cfg.Prizes {
 			fmt.Fprintf(&b, "\n\n%s\n%s（概率 %.2f%%）", replyPlainLabel(p.Name), p.description(), float64(p.ProbabilityBPS)/100)
 		}
@@ -250,11 +263,17 @@ func (s *Service) lotteryInfo(ctx context.Context, c Config, j Job, showRules bo
 		}
 		return b.String(), tx.Commit()
 	}
+	if cfg.UseSiteRules {
+		if s.siteLottery == nil {
+			return "站内抽奖服务暂不可用。", nil
+		}
+		return s.siteLottery.Info(ctx, uid, cfg.SitePoolID, false)
+	}
 	state, err := lotteryState(ctx, tx, cfg, uid, false)
 	if err != nil {
 		return "", err
 	}
-	result := fmt.Sprintf("🎟 **抽奖次数**\n剩余抽奖次数：%d 次\n再充值 USD %.2f 获赠", state.Remaining, state.NextRecharge)
+	result := fmt.Sprintf("🎟 **抽奖次数**\n剩余抽奖次数：%d 次\n再充值 $ %.2f 获赠", state.Remaining, state.NextRecharge)
 	if state.DrawsUntilGuarantee > 0 {
 		result += fmt.Sprintf("\n距保底 %d 次", state.DrawsUntilGuarantee)
 	}
@@ -314,6 +333,15 @@ func (s *Service) drawLotteryCount(ctx context.Context, c Config, j Job, count i
 		requestKey = c.AppID + ":message:" + j.MessageID
 	}
 	var result string
+	// Delivery retries must not change settlement mode after an administrator
+	// switches between the independent and site pools.
+	err = tx.QueryRowContext(ctx, `SELECT result_text FROM qq_bot_jobs WHERE id=$1 AND kind='lottery' AND result_text<>''`, j.ID).Scan(&result)
+	if err == nil {
+		return result, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
 	err = tx.QueryRowContext(ctx, `SELECT result_text FROM qq_bot_lottery_draws WHERE request_key=$1 AND user_id=$2 AND member_id=$3`, requestKey, uid, j.MemberID).Scan(&result)
 	if err == nil {
 		if _, err = tx.ExecContext(ctx, `UPDATE qq_bot_jobs SET kind='lottery',result_text=$2 WHERE id=$1`, j.ID, result); err != nil {
@@ -327,6 +355,19 @@ func (s *Service) drawLotteryCount(ctx context.Context, c Config, j Job, count i
 	if !cfg.Enabled {
 		return "抽奖活动未开启。", nil
 	}
+	if cfg.UseSiteRules {
+		if s.siteLottery == nil {
+			return "站内抽奖服务暂不可用。", nil
+		}
+		result, err := s.siteLottery.Draw(ctx, uid, cfg.SitePoolID, requestKey, count)
+		if err != nil {
+			return "", err
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE qq_bot_jobs SET kind='lottery',result_text=$2 WHERE id=$1`, j.ID, result); err != nil {
+			return "", err
+		}
+		return result, tx.Commit()
+	}
 	if err = validateLottery(cfg); err != nil {
 		return "", err
 	}
@@ -336,9 +377,9 @@ func (s *Service) drawLotteryCount(ctx context.Context, c Config, j Job, count i
 	}
 	if state.Remaining < int64(count) {
 		if count > 1 {
-			return fmt.Sprintf("抽奖次数不足，本次未抽奖\n需要抽奖次数：%d 次\n剩余抽奖次数：%d 次\n再充值 USD %.2f 获赠", count, state.Remaining, state.NextRecharge), nil
+			return fmt.Sprintf("抽奖次数不足，本次未抽奖\n需要抽奖次数：%d 次\n剩余抽奖次数：%d 次\n再充值 $ %.2f 获赠", count, state.Remaining, state.NextRecharge), nil
 		}
-		return fmt.Sprintf("抽奖次数不足\n再充值 USD %.2f 获赠", state.NextRecharge), nil
+		return fmt.Sprintf("抽奖次数不足\n再充值 $ %.2f 获赠", state.NextRecharge), nil
 	}
 	draws := make([]lotteryOutcome, count)
 	for i := range draws {

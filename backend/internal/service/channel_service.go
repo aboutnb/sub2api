@@ -231,10 +231,6 @@ func newEmptyChannelCache() *channelCache {
 func expandPricingToCache(cache *channelCache, ch *Channel, gid int64, platform string) {
 	for j := range ch.ModelPricing {
 		pricing := &ch.ModelPricing[j]
-		pricing.BillingCurrency = ""
-		if ch.BillingCurrency() == "CNY" {
-			pricing.BillingCurrency = "CNY"
-		}
 		if !isPlatformPricingMatch(platform, pricing.Platform) {
 			continue // 跳过非本平台的定价
 		}
@@ -750,8 +746,8 @@ func validatePricingTimePricing(pricing []ChannelModelPricing) error {
 			continue
 		}
 		mode := pricing[i].BillingMode
-		if mode != "" && mode != BillingModeToken {
-			return infraerrors.BadRequest("TIME_PRICING_UNSUPPORTED_MODE", "time pricing only supports token billing mode")
+		if mode != "" && mode != BillingModeToken && mode != BillingModePerRequest {
+			return infraerrors.BadRequest("TIME_PRICING_UNSUPPORTED_MODE", "time pricing supports token and per-request/tool billing modes")
 		}
 		if err := validateChannelTimePricing(config); err != nil {
 			return infraerrors.BadRequest("INVALID_TIME_PRICING", fmt.Sprintf(
@@ -895,9 +891,6 @@ func (s *ChannelService) Create(ctx context.Context, input *CreateChannelInput) 
 	}
 	channel.normalizeBillingModelSource()
 
-	if err := validateChannelCurrency(channel); err != nil {
-		return nil, err
-	}
 	if err := validateChannelConfig(channel.ModelPricing, channel.ModelMapping); err != nil {
 		return nil, err
 	}
@@ -936,13 +929,14 @@ func (s *ChannelService) Update(ctx context.Context, id int64, input *UpdateChan
 		return nil, fmt.Errorf("get channel: %w", err)
 	}
 
+	var draft func(*Channel) string
+	if input.QQNoticeDraft != nil {
+		draft = newChannelNoticeDraft(channel)
+	}
 	if err := s.applyUpdateInput(ctx, channel, input); err != nil {
 		return nil, err
 	}
 
-	if err := validateChannelCurrency(channel); err != nil {
-		return nil, err
-	}
 	if err := validateChannelConfig(channel.ModelPricing, channel.ModelMapping); err != nil {
 		return nil, err
 	}
@@ -954,6 +948,9 @@ func (s *ChannelService) Update(ctx context.Context, id int64, input *UpdateChan
 
 	if err := s.repo.Update(ctx, channel); err != nil {
 		return nil, fmt.Errorf("update channel: %w", err)
+	}
+	if draft != nil {
+		*input.QQNoticeDraft = draft(channel)
 	}
 
 	s.invalidateCache()
@@ -1008,7 +1005,15 @@ func (s *ChannelService) applyUpdateInput(ctx context.Context, channel *Channel,
 	}
 	if input.FeaturesConfig != nil {
 		previousCurrency := channel.BillingCurrency()
+		previousFeatures := channel.FeaturesConfig
 		channel.FeaturesConfig = mergeWebSearchEmulationDimensions(channel.FeaturesConfig, input.FeaturesConfig)
+		for _, key := range []string{plazaShowOriginal, plazaOriginalPrices, channelCustomBillingKey} {
+			if v, ok := previousFeatures[key]; ok {
+				if _, supplied := input.FeaturesConfig[key]; !supplied {
+					channel.FeaturesConfig[key] = v
+				}
+			}
+		}
 		// Older clients updating unrelated features must not reset CNY to USD.
 		if _, supplied := input.FeaturesConfig[channelBillingCurrencyKey]; !supplied && previousCurrency == "CNY" {
 			channel.FeaturesConfig[channelBillingCurrencyKey] = previousCurrency
@@ -1278,6 +1283,7 @@ type CreateChannelInput struct {
 
 // UpdateChannelInput 更新渠道输入
 type UpdateChannelInput struct {
+	QQNoticeDraft              *string
 	Name                       string
 	Description                *string
 	Status                     string

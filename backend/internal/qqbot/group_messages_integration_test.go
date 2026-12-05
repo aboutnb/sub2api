@@ -12,6 +12,7 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sync/atomic"
 	"testing"
 
@@ -186,4 +187,53 @@ func TestQQBotFullGroupCommandsAndMentionedChat(t *testing.T) {
 	var status string
 	require.NoError(t, db.QueryRow(`SELECT status FROM qq_bot_jobs WHERE message_id='expired-command'`).Scan(&status))
 	require.Equal(t, "expired", status)
+}
+
+func TestStatusCardWorkerUsesSavedAliasAndDeduplicatesQQEvents(t *testing.T) {
+	ctx := context.Background()
+	db := testDB(t)
+	s := savedBot(t, db)
+	c, err := s.Config(ctx)
+	require.NoError(t, err)
+	draft := c
+	draft.StatusCardCommand = "/站况"
+	c, err = s.SaveConfigSection(ctx, "commands", sectionVersion(c, "commands"), draft)
+	require.NoError(t, err)
+	c, err = s.Config(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "/站况", c.StatusCardCommand)
+	s.SetStatusCardFont(func() ([]byte, error) { return os.ReadFile("../../../image-studio/fonts/HarmonyOS_Sans_SC_Medium.ttf") })
+	s.SetChannelStatusProvider(channelStatusProviderFunc(func(context.Context) (*ChannelStatusReport, error) { return channelStatusFixture(), nil }))
+	var replies atomic.Int32
+	qq := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/token":
+			_, _ = w.Write([]byte(`{"access_token":"test","expires_in":7200}`))
+		case "/v2/groups/group/files":
+			_, _ = w.Write([]byte(`{"file_info":"card"}`))
+		case "/v2/groups/group/messages":
+			msg := readQQTestReply(t, r)
+			require.Equal(t, 7, msg.MsgType)
+			require.Equal(t, "ask", msg.MsgID)
+			replies.Add(1)
+			_, _ = w.Write([]byte(`{"id":"sent"}`))
+		default:
+			t.Errorf("unexpected endpoint %s", r.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer qq.Close()
+	s.qqURL, s.tokenURL = qq.URL, qq.URL+"/token"
+	e := Event{ID: "ask", GroupID: "group", Content: "/站况"}
+	e.Author.MemberID = "member"
+	raw, err := json.Marshal(e)
+	require.NoError(t, err)
+	for _, kind := range []string{groupMessageCreate, groupAtMessageCreate} {
+		require.NoError(t, s.Enqueue(ctx, c, Payload{ID: kind, Type: kind, Data: raw}))
+		s.runOne(ctx)
+	}
+	var status string
+	require.NoError(t, db.QueryRow(`SELECT status FROM qq_bot_jobs WHERE message_id='ask'`).Scan(&status))
+	require.Equal(t, "completed", status)
+	require.EqualValues(t, 1, replies.Load())
 }

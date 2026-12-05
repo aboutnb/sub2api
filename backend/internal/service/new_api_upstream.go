@@ -7,8 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/tlsfingerprint"
 	"io"
 	"math"
 	"net"
@@ -16,7 +14,9 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
+
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/tlsfingerprint"
 )
 
 const UpstreamBillingProviderExtraKey = "upstream_billing_provider"
@@ -278,18 +278,3 @@ func (s *UpstreamBillingProbeService) fetchNewAPI(ctx context.Context, a *Accoun
 	return nil, newAPIError("incomplete_inventory")
 }
 func newAPIFinite(n float64) bool { return !math.IsNaN(n) && !math.IsInf(n, 0) }
-func newAPISnapshot(a *Account, t NewAPIToken, d *newAPIData, interval int, now time.Time) *UpstreamBillingProbeSnapshot {
-	fresh := now.Add(2 * time.Duration(interval) * time.Minute)
-	snap := &UpstreamBillingProbeSnapshot{Status: UpstreamBillingProbeStatusUnsupported, LastAttemptAt: now, NextProbeAt: now.Add(nextProbeDelay(interval, 0)), LastError: "unsupported_group", Data: map[string]any{"provider": "new_api", "group": sanitizeUpstreamBalanceText(t.Group, 128), "token_id": t.ID, "object": "new_api.group_billing", "schema_version": 1, "billing_scope": "group"}, Balance: &UpstreamBalanceSnapshot{Status: UpstreamBillingProbeStatusOK, LastAttemptAt: now, ReceivedAt: probeTimePtr(now), FreshUntil: probeTimePtr(fresh), Data: map[string]any{"is_valid": true, "mode": "unrestricted", "wallet_balance": d.wallet, "remaining": d.wallet, "unit": "USD", "source": "new_api"}}}
-	if rate, ok := d.ratios[t.Group]; ok && t.Group != "auto" && !t.CrossGroupRetry && len(t.RouteGroups) <= 1 {
-		snap.Status = UpstreamBillingProbeStatusOK
-		snap.LastError = ""
-		snap.ReceivedAt = probeTimePtr(now)
-		snap.FreshUntil = probeTimePtr(fresh)
-		for _, k := range []string{"group_rate_multiplier", "resolved_rate_multiplier", "effective_rate_multiplier"} {
-			snap.Data[k] = rate
-		}
-		snap.Data["peak_rate_enabled"] = false
-	}
-	return snap
-}

@@ -4,6 +4,8 @@ package repository
 
 import (
 	"context"
+	"fmt"
+	"sync"
 	"testing"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -16,6 +18,121 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/stretchr/testify/require"
 )
+
+func TestQQSiteLotterySharedConcurrentSettlement(t *testing.T) {
+	ctx := context.Background()
+	client := testEntClient(t)
+	u := client.User.Create().SetEmail("qq-shared-lottery@example.test").SetPasswordHash("test").SetStatus(service.StatusActive).SaveX(ctx)
+	s := service.NewLotteryService(client, NewUserRepository(client, integrationDB), nil, nil, nil, nil)
+	_, err := s.SetEnabled(ctx, true)
+	require.NoError(t, err)
+	pool, err := s.SavePool(ctx, 0, service.LotteryPoolInput{Name: "shared", Mode: "cumulative", Threshold: 10})
+	require.NoError(t, err)
+	_, err = s.SavePrize(ctx, pool.ID, 0, service.LotteryPrizeInput{Name: "shared credit", Kind: "balance", Weight: 1, Stock: 20, Enabled: true, Amount: 1})
+	require.NoError(t, err)
+	_, err = s.SavePool(ctx, pool.ID, service.LotteryPoolInput{Name: "shared", Mode: "cumulative", Threshold: 10, GrantEnabled: true, DrawEnabled: true})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		for _, table := range []string{"lottery_ledger", "lottery_draws", "lottery_contributions", "lottery_accounts"} {
+			_, _ = integrationDB.ExecContext(ctx, "DELETE FROM "+table+" WHERE user_id=$1", u.ID)
+		}
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM lottery_prizes WHERE pool_id=$1", pool.ID)
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM lottery_pools WHERE id=$1", pool.ID)
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM settings WHERE key=$1", service.SettingKeyLotteryEnabled)
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM users WHERE id=$1", u.ID)
+	})
+	tx, err := client.Tx(ctx)
+	require.NoError(t, err)
+	require.NoError(t, s.RecordRechargeTx(dbent.NewTxContext(ctx, tx), u.ID, "payment", "qq-shared-grant", 50))
+	require.NoError(t, tx.Commit())
+	qq := service.NewQQSiteLotteryProvider(s)
+	first, err := qq.Draw(ctx, u.ID, pool.ID, "app:message:first", 1)
+	require.NoError(t, err)
+	retry, err := qq.Draw(ctx, u.ID, pool.ID, "app:message:first", 1)
+	require.NoError(t, err)
+	require.Equal(t, first, retry)
+	var wg sync.WaitGroup
+	for i := 0; i < 12; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			if i%2 == 0 {
+				_, _ = qq.Draw(ctx, u.ID, pool.ID, fmt.Sprintf("app:message:%d", i), 1)
+			} else {
+				_, _ = s.Draw(ctx, u.ID, pool.ID, fmt.Sprintf("web:%d", i))
+			}
+		}(i)
+	}
+	wg.Wait()
+	a := client.LotteryAccount.Query().Where(lotteryaccount.UserIDEQ(u.ID), lotteryaccount.PoolIDEQ(pool.ID)).OnlyX(ctx)
+	require.Equal(t, int64(5), a.Earned)
+	require.Equal(t, int64(5), a.Used)
+	require.Equal(t, 5, client.LotteryDraw.Query().Where(lotterydraw.UserIDEQ(u.ID)).CountX(ctx))
+	require.Equal(t, int64(15), client.LotteryPrize.Query().Where(lotteryprize.PoolIDEQ(pool.ID)).OnlyX(ctx).Stock)
+	require.Equal(t, float64(5), client.User.GetX(ctx, u.ID).Balance)
+	state, err := qq.State(ctx, u.ID, pool.ID)
+	require.NoError(t, err)
+	require.Zero(t, state.Remaining)
+}
+
+func TestAdminBalanceLotteryTransactionRetry(t *testing.T) {
+	ctx := context.Background()
+	client := testEntClient(t)
+	user := client.User.Create().SetEmail("admin-lottery@example.test").SetPasswordHash("test").SetStatus(service.StatusActive).SaveX(ctx)
+	users := NewUserRepository(client, integrationDB)
+	lottery := service.NewLotteryService(client, users, nil, nil, nil, nil)
+	_, err := lottery.SetEnabled(ctx, true)
+	require.NoError(t, err)
+	pool, err := lottery.SavePool(ctx, 0, service.LotteryPoolInput{Name: "admin recharge", Mode: "cumulative", Threshold: 10})
+	require.NoError(t, err)
+	_, err = lottery.SavePrize(ctx, pool.ID, 0, service.LotteryPrizeInput{Name: "credit", Kind: "balance", Weight: 1, Stock: 10, Enabled: true, Amount: 1})
+	require.NoError(t, err)
+	_, err = lottery.SavePool(ctx, pool.ID, service.LotteryPoolInput{Name: "admin recharge", Mode: "cumulative", Threshold: 10, GrantEnabled: true})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM admin_balance_operations WHERE user_id=$1", user.ID)
+		for _, table := range []string{"lottery_ledger", "lottery_contributions", "lottery_accounts"} {
+			_, _ = integrationDB.ExecContext(ctx, "DELETE FROM "+table+" WHERE user_id=$1", user.ID)
+		}
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM redeem_codes WHERE used_by=$1", user.ID)
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM lottery_prizes WHERE pool_id=$1", pool.ID)
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM lottery_pools WHERE id=$1", pool.ID)
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM settings WHERE key=$1", service.SettingKeyLotteryEnabled)
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM users WHERE id=$1", user.ID)
+	})
+	admin := service.ProvideAdminService(nil, users, nil, nil, nil, nil, NewRedeemCodeRepository(client),
+		nil, nil, nil, nil, nil, nil, client, nil, nil, nil, nil, nil, nil, nil, nil, nil, lottery, nil, nil)
+	opCtx := service.WithAdminBalanceOperation(ctx, "admin-1", "recharge-1")
+	var wg sync.WaitGroup
+	errs := make(chan error, 6)
+	for i := 0; i < cap(errs); i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := admin.UpdateUserBalance(opCtx, user.ID, 25, "add", "test recharge")
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		require.NoError(t, err)
+	}
+	require.Equal(t, 25.0, client.User.GetX(ctx, user.ID).Balance)
+	_, err = admin.UpdateUserBalance(opCtx, user.ID, 50, "add", "test recharge")
+	require.ErrorIs(t, err, service.ErrIdempotencyKeyConflict)
+	require.Equal(t, 25.0, client.User.GetX(ctx, user.ID).Balance)
+	account := client.LotteryAccount.Query().Where(lotteryaccount.UserIDEQ(user.ID), lotteryaccount.PoolIDEQ(pool.ID)).OnlyX(ctx)
+	require.Equal(t, int64(2), account.Earned)
+	require.Equal(t, 1, client.LotteryContribution.Query().Where(lotterycontribution.UserIDEQ(user.ID)).CountX(ctx))
+	_, err = admin.UpdateUserBalance(service.WithAdminBalanceOperation(ctx, "admin-1", "subtract-1"), user.ID, 5, "subtract", "test correction")
+	require.NoError(t, err)
+	require.Equal(t, 20.0, client.User.GetX(ctx, user.ID).Balance)
+	require.Equal(t, int64(2), client.LotteryAccount.Query().Where(lotteryaccount.UserIDEQ(user.ID), lotteryaccount.PoolIDEQ(pool.ID)).OnlyX(ctx).Earned)
+	_, err = admin.UpdateUserBalance(service.WithAdminBalanceOperation(ctx, "admin-1", "invalid-1"), user.ID, 100, "subtract", "insufficient balance")
+	require.Error(t, err)
+	require.Equal(t, 20.0, client.User.GetX(ctx, user.ID).Balance)
+}
 
 func TestLotteryRechargeDrawRetryAndRefundAccounting(t *testing.T) {
 	ctx := context.Background()
@@ -59,6 +176,20 @@ func TestLotteryRechargeDrawRetryAndRefundAccounting(t *testing.T) {
 	grantCtx := dbent.NewTxContext(ctx, grantTx)
 	require.NoError(t, lottery.RecordRechargeTx(grantCtx, int64(user.ID), "payment", "991", 25))
 	require.NoError(t, grantTx.Commit())
+
+	retryTx, err := client.Tx(ctx)
+	require.NoError(t, err)
+	require.NoError(t, lottery.RecordRechargeTx(dbent.NewTxContext(ctx, retryTx), int64(user.ID), "payment", "991", 25))
+	require.NoError(t, retryTx.Commit())
+	require.Equal(t, 1, client.LotteryContribution.Query().Where(lotterycontribution.PoolIDEQ(pool.ID)).CountX(ctx))
+	require.Equal(t, int64(2), client.LotteryAccount.Query().Where(lotteryaccount.PoolIDEQ(pool.ID), lotteryaccount.UserIDEQ(user.ID)).OnlyX(ctx).Earned)
+
+	rollbackTx, err := client.Tx(ctx)
+	require.NoError(t, err)
+	require.NoError(t, lottery.RecordRechargeTx(dbent.NewTxContext(ctx, rollbackTx), int64(user.ID), "payment", "992", 10))
+	require.NoError(t, rollbackTx.Rollback())
+	require.Equal(t, 1, client.LotteryContribution.Query().Where(lotterycontribution.PoolIDEQ(pool.ID)).CountX(ctx))
+	require.Equal(t, int64(2), client.LotteryAccount.Query().Where(lotteryaccount.PoolIDEQ(pool.ID), lotteryaccount.UserIDEQ(user.ID)).OnlyX(ctx).Earned)
 
 	first, err := lottery.Draw(ctx, int64(user.ID), pool.ID, "integration-draw-key")
 	require.NoError(t, err)

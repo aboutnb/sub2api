@@ -22,16 +22,10 @@ func cnyChannelFixture() Channel {
 	}
 }
 
-func TestChannelCurrencyValidationAndLegacyUpdate(t *testing.T) {
+func TestChannelCurrencyLegacyUpdate(t *testing.T) {
 	ch := cnyChannelFixture()
-	require.NoError(t, validateChannelCurrency(&ch))
-	ch.ModelPricing[0].InputPrice = nil
-	require.ErrorContains(t, validateChannelCurrency(&ch), "input_price")
-	ch.FeaturesConfig["billing_currency"] = "EUR"
-	require.ErrorContains(t, validateChannelCurrency(&ch), "USD or CNY")
 	ch.FeaturesConfig = nil
 	require.Equal(t, "USD", ch.BillingCurrency())
-	require.NoError(t, validateChannelCurrency(&ch))
 	ch = cnyChannelFixture()
 	svc := &ChannelService{}
 	require.NoError(t, svc.applyUpdateInput(context.Background(), &ch, &UpdateChannelInput{FeaturesConfig: map[string]any{"other": true}}))
@@ -86,13 +80,13 @@ func TestChannelCNYBillingPlazaAndReservation(t *testing.T) {
 	}{{1, 1.2}, {2, 0.8}, {22, 1.2}} {
 		at := time.Date(2026, 11, 30, tc.hour, 0, 0, 0, loc)
 		resolved := r.Resolve(ctx, PricingInput{Model: "deepseek-chat", Group: g, GroupID: &g.ID})
-		require.Equal(t, "CNY", resolved.channelPricing.BillingCurrency)
+		require.Empty(t, resolved.channelPricing.BillingCurrency, "retired currency flags do not alter the upstream channel card")
 		require.Equal(t, 10e-6, resolved.BasePricing.InputPricePerToken)
 		require.Zero(t, resolved.BasePricing.CacheCreationPricePerToken)
 		cost, err := bs.CalculateTokenCostForRequest(TokenCostRequest{Ctx: ctx, Model: "deepseek-chat", Group: g,
 			Tokens: UsageTokens{InputTokens: 1000000}, RateMultiplier: .3, PricingAt: at, Resolver: r, Resolved: resolved})
 		require.NoError(t, err)
-		require.InDelta(t, 3*tc.rate, cost.ActualCost, 1e-9, "yuan numbers must not be divided by an exchange rate")
+		require.InDelta(t, 3*tc.rate, cost.ActualCost, 1e-9, "base prices use the group multiplier without currency conversion")
 		key := &APIKey{User: &User{ID: 1}, GroupID: &g.ID, Group: g}
 		for _, contextKey := range []any{openAIPricingAtCtxKey{}, gatewayTokenRequestPricingAtCtxKey{}} {
 			frozen := context.WithValue(ctx, contextKey, at)
@@ -112,9 +106,7 @@ func TestChannelCNYBillingPlazaAndReservation(t *testing.T) {
 	plaza := &ModelPlazaService{resolver: r, billingService: bs}
 	m := PlazaModel{Name: "deepseek-chat", Platform: PlatformDeepseek}
 	plaza.fillDisplayPricing(ctx, &m, g)
-	plaza.fillChannelCurrency(ctx, &m, g)
-	require.Equal(t, "CNY", m.OfficialCurrency)
-	require.Equal(t, 10e-6, *m.OfficialPricing.InputPrice)
+	require.Nil(t, m.OfficialPricing)
 	require.InDelta(t, 10e-6, *m.Pricing.InputPrice, 1e-12)
 	require.Len(t, m.TimePricing.Periods, 2)
 	// Explicit CNY cards also work without a catalog entry and never inherit USD TTL prices.

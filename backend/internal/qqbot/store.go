@@ -115,6 +115,22 @@ FOR UPDATE OF r FOR NO KEY UPDATE OF u`, user, c.AppID).Scan(&r.MemberID, &r.Gro
 }
 
 func (s *Service) Enqueue(ctx context.Context, c Config, p Payload) (err error) {
+	if isPushEvent(p.Type) {
+		return s.recordPushEvent(ctx, c, p)
+	}
+	if !c.Enabled && isGroupMessageEvent(p.Type) {
+		// Setup callbacks must prove group delivery before activation, but a
+		// disabled bot must not moderate, retain, queue, or reply to messages.
+		var e Event
+		if err := json.Unmarshal(p.Data, &e); err != nil {
+			return err
+		}
+		if e.GroupID == "" || len(e.GroupID) > 128 {
+			return nil
+		}
+		_, err = s.db.ExecContext(ctx, `INSERT INTO qq_bot_groups(app_id,group_id,last_event) VALUES($1,$2,$3) ON CONFLICT(app_id,group_id) DO UPDATE SET last_event=EXCLUDED.last_event,last_seen_at=NOW()`, c.AppID, e.GroupID, p.Type)
+		return err
+	}
 	if s.legacyEventChecker != nil {
 		handled, checkErr := s.legacyEventChecker(ctx, c.AppID, p.ID)
 		if checkErr != nil {
@@ -153,6 +169,7 @@ func (s *Service) Enqueue(ctx context.Context, c Config, p Payload) (err error) 
 			outcome, reason = "ignored", "moderation_blocked"
 			return nil
 		}
+		e = c.statusCardEvent(e)
 	}
 	// Disabled/unapproved ambient streams do not touch storage. Enabled groups
 	// record their bounded shared context below without creating model jobs.
@@ -475,6 +492,9 @@ func (s *Service) reward(ctx context.Context, c Config, j Job, kind string) (str
 		if !cfg.Enabled {
 			return "签到活动未开启。", nil
 		}
+		if cfg.UseSiteRules {
+			return "", errCheckinModeChanged
+		}
 		requirement = cfg.RechargeRequirement
 		streakReward = cfg.streakReward()
 		streakDays = cfg.streakDays()
@@ -626,7 +646,7 @@ func (s *Service) reward(ctx context.Context, c Config, j Job, kind string) (str
 	if kind == "invite" {
 		return "🎁 邀请奖励已发放：" + c.inviteRewardDescription(), nil
 	}
-	text := fmt.Sprintf("✅ **签到成功**\n到账：USD %.2f\n累计签到 %d 天\n连签 %d 天", amount, checkinTotal, streak)
+	text := fmt.Sprintf("✅ **签到成功**\n到账：$ %.2f\n累计签到 %d 天\n连签 %d 天", amount, checkinTotal, streak)
 	if couponQuantity > 0 {
 		text += fmt.Sprintf("\n充值优惠券 × %d，发送「我的优惠券」查看", couponQuantity)
 	}
@@ -643,6 +663,14 @@ func (s *Service) reward(ctx context.Context, c Config, j Job, kind string) (str
 func (s *Service) Runtime(ctx context.Context, c Config) (Runtime, error) {
 	out := Runtime{Groups: []Group{}, Jobs: []Job{}, Rewards: []Reward{}, EncryptionReady: s.encryptionReady}
 	var err error
+	out.PushEvents, err = s.pushEvents(ctx, c.AppID)
+	if err != nil {
+		return out, err
+	}
+	out.PushStates, err = s.pushStates(ctx, c.AppID)
+	if err != nil {
+		return out, err
+	}
 	out.RecentMembers, err = s.recentMembers(ctx, c)
 	if err != nil {
 		return out, err

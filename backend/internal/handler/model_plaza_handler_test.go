@@ -26,6 +26,34 @@ func plazaGroups() []service.PlazaGroup {
 	}
 }
 
+func TestModelPlazaPublishedPriceBecomesPublicReferenceWithoutOfficialPrice(t *testing.T) {
+	input, output := 2e-6, 8e-6
+	group := service.PlazaGroup{RateMultiplier: .3, Models: []service.PlazaModel{{Name: "preview-model",
+		PublicPricing: &service.ChannelModelPricing{PublishCustomPrice: true, InputPrice: &input, OutputPrice: &output},
+	}}}
+	result := toModelPlazaGroupDTO(&group, nil)
+	require.Equal(t, &input, result.Models[0].Pricing.InputPrice)
+	require.Equal(t, &input, result.Models[0].OfficialPricing.InputPrice)
+	require.Equal(t, &output, result.Models[0].OfficialPricing.OutputPrice)
+	require.Equal(t, .3, result.RateMultiplier)
+	require.Nil(t, group.Models[0].OfficialPricing)
+}
+
+func TestModelPlazaPublicationNeverReplacesOfficialReference(t *testing.T) {
+	input, output, cache := 1e-6, 4e-6, .02e-6
+	group := service.PlazaGroup{RateMultiplier: .3, Models: []service.PlazaModel{{
+		Name:            "deepseek-v4.1-flash",
+		PublicPricing:   &service.ChannelModelPricing{PublishCustomPrice: true, InputPrice: &input, OutputPrice: &output},
+		OfficialPricing: &service.PlazaOfficialPricing{InputPrice: &input, OutputPrice: &output, CacheReadPrice: &cache},
+	}}}
+	result := toModelPlazaGroupDTO(&group, nil)
+	require.Equal(t, &input, result.Models[0].Pricing.InputPrice)
+	require.Equal(t, &input, result.Models[0].OfficialPricing.InputPrice)
+	require.Equal(t, &output, result.Models[0].OfficialPricing.OutputPrice)
+	require.Equal(t, &cache, result.Models[0].OfficialPricing.CacheReadPrice)
+	require.Equal(t, .3, result.RateMultiplier)
+}
+
 func TestFilterPlazaVisibleGroups_AnonymousSeesOnlyNonExclusive(t *testing.T) {
 	// 匿名(allowedExclusive == nil):仅非专属分组;订阅型公开分组照常可见(橱窗语义)。
 	visible := filterPlazaVisibleGroups(plazaGroups(), nil, false)
@@ -96,7 +124,7 @@ func TestToModelPlazaGroupDTO_UserRateAndFieldWhitelist(t *testing.T) {
 		Models: []service.PlazaModel{{
 			Name:     "claude-sonnet",
 			Platform: "anthropic",
-			Pricing: &service.ChannelModelPricing{
+			PublicPricing: &service.ChannelModelPricing{
 				BillingMode: service.BillingModeToken,
 				InputPrice:  testPtr(3e-6),
 			},
@@ -160,6 +188,15 @@ func TestToModelPlazaOfficialPricing_NilPassthrough(t *testing.T) {
 	require.Nil(t, toModelPlazaOfficialPricing(nil))
 }
 
+func TestToModelPlazaOfficialPricing_ToolUnitPrice(t *testing.T) {
+	price := 300.0
+	dto := toModelPlazaOfficialPricing(&service.PlazaOfficialPricing{PerRequestPrice: &price})
+	data, err := json.Marshal(dto)
+	require.NoError(t, err)
+	require.Contains(t, string(data), `"per_request_price":300`)
+	require.Contains(t, string(data), `"input_price":null`)
+}
+
 func TestToModelPlazaGroupDTO_LongContextTiersAndBasis(t *testing.T) {
 	maxTokens := 272000
 	g := service.PlazaGroup{
@@ -168,7 +205,7 @@ func TestToModelPlazaGroupDTO_LongContextTiersAndBasis(t *testing.T) {
 		Models: []service.PlazaModel{{
 			Name:     "gpt-5.4",
 			Platform: "openai",
-			Pricing: &service.ChannelModelPricing{
+			PublicPricing: &service.ChannelModelPricing{
 				BillingMode: service.BillingModeToken,
 				InputPrice:  testPtr(2.5e-6),
 				Intervals: []service.PricingInterval{
@@ -183,7 +220,7 @@ func TestToModelPlazaGroupDTO_LongContextTiersAndBasis(t *testing.T) {
 					{MinTokens: 272000, TierLabel: ">272K", InputPrice: testPtr(5e-6)},
 				},
 			},
-			LongContextBasis: service.ContextPricingBasisWholeRequest,
+			PublicLongContextBasis: service.ContextPricingBasisWholeRequest,
 		}},
 	}
 
@@ -211,6 +248,29 @@ func TestToModelPlazaGroupDTO_LongContextTiersAndBasis(t *testing.T) {
 }
 
 func testPtr(v float64) *float64 { return &v }
+
+func TestModelPlazaDTOExcludesAllPrivateAmounts(t *testing.T) {
+	private := &service.ChannelModelPricing{BillingMode: service.BillingModeToken,
+		InputPrice: testPtr(92), OutputPrice: testPtr(93), CacheReadPrice: testPtr(94),
+		ImageInputPrice: testPtr(95), PerRequestPrice: testPtr(96),
+		ReasoningEffortMultipliers: map[string]float64{"high": 97},
+		Intervals:                  []service.PricingInterval{{MinTokens: 12345, InputPrice: testPtr(98)}}}
+	for _, public := range []*service.ChannelModelPricing{nil, {BillingMode: service.BillingModeToken, InputPrice: testPtr(1e-6), OutputPrice: testPtr(4e-6)}} {
+		g := service.PlazaGroup{RateMultiplier: .3, Models: []service.PlazaModel{{Name: "deepseek-v4.1-flash", Pricing: private, DefaultPricing: private, PublicPricing: public}}}
+		dto := toModelPlazaGroupDTO(&g, nil)
+		raw, err := json.Marshal(dto)
+		require.NoError(t, err)
+		for _, secret := range []string{"92", "93", "94", "95", "96", "97", "98", "12345"} {
+			require.NotContains(t, string(raw), secret)
+		}
+		if public == nil {
+			require.Nil(t, dto.Models[0].Pricing)
+		} else {
+			require.Equal(t, 1e-6, *dto.Models[0].Pricing.InputPrice)
+			require.Equal(t, 4e-6, *dto.Models[0].Pricing.OutputPrice)
+		}
+	}
+}
 
 func TestToModelPlazaGroupDTO_TimePricing(t *testing.T) {
 	g := service.PlazaGroup{

@@ -74,6 +74,7 @@ const created = await utils.request({
         watermark: options.watermark,
     },
 });
+if (typeof created.id !== "string" || !created.id.trim()) throw new Error("Seedance 未返回任务 ID");
 return { id: created.id };`,
     },
 )];

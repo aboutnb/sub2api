@@ -472,7 +472,7 @@ func (s *OpenAIGatewayService) StoreGrokVideoPendingBilling(
 	pending.UpstreamModel = strings.TrimSpace(pending.UpstreamModel)
 	pending.OriginalModel = strings.TrimSpace(pending.OriginalModel)
 	if pending.VideoResolution != "" {
-		pending.VideoResolution = NormalizeVideoBillingResolutionOrDefault(pending.VideoResolution)
+		pending.VideoResolution = VideoUsageResolution(pending.VideoResolution, pending.MiniMaxH3BaseCost)
 	}
 	if pending.VideoDurationSeconds > 0 {
 		pending.VideoDurationSeconds = NormalizeVideoBillingDurationSecondsOrDefault(pending.VideoDurationSeconds)
@@ -769,6 +769,9 @@ func (s *OpenAIGatewayService) ForwardGrokMedia(
 				ResponseBody:    respBody,
 				ResponseHeaders: resp.Header.Clone(),
 			}
+		}
+		if isImageStudioRequest(ctx) {
+			respBody = s.backfillOpenAIImagesB64JSON(ctx, account, nil, respBody)
 		}
 	}
 	if endpoint == GrokMediaEndpointVideoStatus {

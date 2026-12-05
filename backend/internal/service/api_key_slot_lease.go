@@ -56,32 +56,6 @@ func APIKeySlotLeaseLost(ctx context.Context) bool {
 	return errors.Is(context.Cause(owner.ctx), ErrAPIKeySlotLeaseLost)
 }
 
-// Detach client cancellation, but never detach the capacity owner's stop signal.
-func detachAPIKeyUpstreamContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	base := context.WithoutCancel(ctx)
-	owner, ok := apiKeyAdmissionOwnerFromContext(ctx)
-	if !ok {
-		return base, func() {}
-	}
-	// Existing builders release immediately after constructing a request. Keep
-	// that no-op release contract: the auth owner, not the builder, owns lifetime.
-	return apiKeyUpstreamContext{Context: owner.ctx, values: base}, func() {}
-}
-
-type apiKeyUpstreamContext struct {
-	context.Context
-	values context.Context
-}
-
-func (c apiKeyUpstreamContext) Value(key any) any {
-	if value := c.values.Value(key); value != nil {
-		return value
-	}
-	// WithoutCancel hides context's cancellation-cause key; recover it from the
-	// control context while retaining newer request routing/identity values.
-	return c.Context.Value(key)
-}
-
 type APIKeySlotLeaseCache interface {
 	APIKeyConcurrencyCache
 	APIKeySlotRefreshCache

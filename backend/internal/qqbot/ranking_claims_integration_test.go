@@ -61,7 +61,7 @@ func TestPendingRankingRewardsUseSnapshotsAndDeduplicateConcurrently(t *testing.
 	bind(t, db, uid, "member")
 	text, err := s.growthTasks(ctx, c, Job{MemberID: "member", GroupID: "group"})
 	require.NoError(t, err)
-	require.Contains(t, text, "余额 USD 1.00000001")
+	require.Contains(t, text, "余额 $ 1.00000001")
 	require.NotContains(t, text, "可领取")
 	require.NotContains(t, text, "/福利")
 	other := user(t, db)

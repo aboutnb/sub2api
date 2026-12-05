@@ -71,7 +71,6 @@ var openAIAdvancedSchedulerSettingSF singleflight.Group
 type OpenAIAccountScheduleRequest struct {
 	ObservationEffort       string
 	ObservationEffortScoped bool
-	priorityLatencyPool     *priorityLatencyPool
 	HistoryModel            string
 	InboundEndpoint         string
 	GroupID                 *int64
@@ -147,7 +146,6 @@ type openAIAccountSchedulerMetrics struct {
 }
 
 type openAIAccountLoadPlan struct {
-	priorityScheduling        bool
 	allCandidates             []openAIAccountCandidateScore
 	candidates                []openAIAccountCandidateScore
 	staleSnapshotCompactRetry []openAIAccountCandidateScore
@@ -415,27 +413,8 @@ func (s *defaultOpenAIAccountScheduler) Select(
 	}
 	ctx = withOpenAIImageSizeStickyAccount(withOpenAIImageSizeStickyAccount(ctx, req.StickyAccountID), req.StickyPreviousAccountID)
 	start := time.Now()
-	latencyOwnerID := int64(0)
 	// 命名返回值保证 defer 写入的耗时同时返回给调用方。
 	defer func() {
-		if err == nil && selection != nil && selection.Account != nil {
-			denied := s.service.priorityLatencyAdmission(req, selection.Account)
-			if latencyOwnerID > 0 && selection.Account.ID != latencyOwnerID {
-				denied = priorityLatencyAdmissionError(false)
-			}
-			if denied != nil {
-				if selection.ReleaseFunc != nil {
-					selection.ReleaseFunc()
-				}
-				selection, err = nil, denied
-				decision.SelectedAccountID = 0
-				decision.SelectedAccountType = ""
-				decision.StickySessionHit, decision.StickyPreviousHit = false, false
-			} else {
-				owned := ownedPriorityScheduleRequest(req)
-				selection.priorityRequest = &owned
-			}
-		}
 		decision.LatencyMs = time.Since(start).Milliseconds()
 		s.metrics.recordSelect(decision)
 		if s.service != nil && s.service.cfg != nil {
@@ -447,72 +426,7 @@ func (s *defaultOpenAIAccountScheduler) Select(
 		}
 	}()
 
-	if priorityHardStopApplies(s.service.prioritySchedulingRuntimeConfig(), req) {
-		// Failover within this request cannot refill an already opened fallback.
-		if prior, ok := ctx.Value(prioritySelectionRequestKey{}).(OpenAIAccountScheduleRequest); ok && prior.priorityLatencyPool != nil && prior.priorityLatencyPool.fallbackActive() && prior.priorityLatencyPool.key == priorityHistoryKey(req, s.service.prioritySchedulingRuntimeConfig()) {
-			req.priorityLatencyPool = prior.priorityLatencyPool
-		}
-		prepared, prepareErr := s.preparePriorityLatencyRequest(ctx, req)
-		if prepareErr != nil {
-			return nil, decision, prepareErr
-		}
-		req = prepared
-	}
-
 	previousResponseID := strings.TrimSpace(req.PreviousResponseID)
-	// Even a nominally movable provider continuation must not be reassigned just
-	// because its owner is stopped. Resolve ownership without acquiring a slot.
-	if previousResponseID != "" && priorityHardStopApplies(s.service.prioritySchedulingRuntimeConfig(), req) {
-		store := s.service.getOpenAIWSStateStore()
-		if store != nil {
-			ownerID, readErr := store.GetResponseAccount(ctx, derefGroupID(req.GroupID), previousResponseID)
-			if readErr != nil {
-				return nil, decision, priorityLatencyAdmissionError(false)
-			}
-			if ownerID > 0 {
-				owner, readErr := s.service.getSchedulableAccount(ctx, ownerID)
-				if readErr != nil || owner == nil {
-					return nil, decision, priorityLatencyAdmissionError(false)
-				}
-				// Ownership lookup deliberately ignores routing exclusions. Excluding
-				// its stopped owner must never make the old provider ID portable.
-				if denied := s.service.priorityLatencyAdmission(req, owner); denied != nil {
-					return nil, decision, denied
-				}
-				// Provider ownership is not portable, including nominally movable IDs.
-				latencyOwnerID = ownerID
-				req.PreserveStickyBinding = true
-				req.PreviousResponseCanMove = false
-				req.StickyWeighted = false
-			} else {
-				return nil, decision, priorityLatencyAdmissionError(false)
-			}
-		} else {
-			return nil, decision, priorityLatencyAdmissionError(false)
-		}
-	}
-	if priorityLatencyOwnershipBound(req) && previousResponseID == "" && req.priorityLatencyPool != nil {
-		ownerID := req.GuardianParentAccountID
-		if ownerID <= 0 {
-			ownerID = req.StickyAccountID
-		}
-		if ownerID <= 0 && req.SessionHash != "" && s.service.cache != nil {
-			ownerID, _ = s.service.getStickySessionAccountID(ctx, req.GroupID, req.SessionHash)
-		}
-		if ownerID > 0 {
-			latencyOwnerID = ownerID
-			req.PreserveStickyBinding = true
-			req.DisableStickyEscape = true
-			req.StickyWeighted = false
-			owner, readErr := s.service.getSchedulableAccount(ctx, ownerID)
-			if readErr != nil || owner == nil {
-				return nil, decision, priorityLatencyAdmissionError(false)
-			}
-			if denied := s.service.priorityLatencyAdmission(req, owner); denied != nil {
-				return nil, decision, denied
-			}
-		}
-	}
 	if previousResponseID != "" && NormalizeOpenAICompatiblePlatform(req.Platform) == PlatformOpenAI &&
 		(!req.StickyWeighted || !req.PreviousResponseCanMove) {
 		selection, err := s.service.selectAccountByPreviousResponseIDForCapability(
@@ -771,25 +685,17 @@ func (s *defaultOpenAIAccountScheduler) shouldEscapeStickyAccount(accountID int6
 }
 
 type openAIAccountCandidateScore struct {
-	rpmEnabled                         bool
-	rpmLimit                           int
-	rpmCurrent                         int
-	priorityOAuthSpare                 int
-	priorityAPIStandby                 bool
-	priorityLatencyFactor              float64
-	priorityUnhealthy                  bool
-	priorityLatencyPenalty             bool
-	priorityLatencyRecovery            bool
-	priorityRecoveryExplorationPercent int
-	priorityExploration                bool
-	account                            *Account
-	loadInfo                           *AccountLoadInfo
-	loadKnown                          bool
-	score                              float64
-	priority                           int
-	errorRate                          float64
-	ttft                               float64
-	hasTTFT                            bool
+	rpmEnabled bool
+	rpmLimit   int
+	rpmCurrent int
+	account    *Account
+	loadInfo   *AccountLoadInfo
+	loadKnown  bool
+	score      float64
+	priority   int
+	errorRate  float64
+	ttft       float64
+	hasTTFT    bool
 }
 
 type openAIAccountCandidateHeap []openAIAccountCandidateScore
@@ -1190,9 +1096,6 @@ func (s *defaultOpenAIAccountScheduler) buildOpenAIAccountLoadPlan(
 		}
 	}
 	plan.candidates = candidates
-	if s.applyPriorityScheduling(req, &plan) {
-		return plan
-	}
 
 	plan.topK = s.service.openAIWSLBTopKForRequest(ctx)
 	if plan.topK > len(candidates) {
@@ -1213,9 +1116,6 @@ func (s *defaultOpenAIAccountScheduler) buildOpenAISelectionOrder(
 	buildSelectionOrder := func(pool []openAIAccountCandidateScore) []openAIAccountCandidateScore {
 		if len(pool) == 0 || plan.topK <= 0 {
 			return nil
-		}
-		if plan.priorityScheduling {
-			return buildPrioritySelectionOrder(pool, req)
 		}
 		groupTopK := plan.topK
 		if groupTopK > len(pool) {
@@ -1668,10 +1568,6 @@ func (s *defaultOpenAIAccountScheduler) selectByLoadBalance(
 	if err != nil {
 		return nil, 0, 0, 0, err
 	}
-	filtered, err = s.filterPriorityLatencyAccounts(req, filtered, loadMap)
-	if err != nil {
-		return nil, 0, 0, 0, err
-	}
 
 	if req.SubscriptionPriority {
 		subscriptionAccounts, regularAccounts := partitionOpenAIChatGPTSubscriptionAccounts(filtered)
@@ -1959,6 +1855,9 @@ func (s *defaultOpenAIAccountScheduler) isAccountRequestCompatibleReason(ctx con
 	if account.Concurrency < 0 {
 		return false, "negative_concurrency"
 	}
+	if !pelicanGroupTestModelAllowed(ctx, account, req.RequestedModel) {
+		return false, "quality_model_not_mapped"
+	}
 	if source, ok := CompositeRouteSourceFromContext(ctx); ok && source == CompositeRouteSourceAccount {
 		if publicModel, modelOK := RequestedPublicModelFromContext(ctx); modelOK && !explicitModelMappingClaims(*account, publicModel) {
 			return false, "account_model_not_owned"
@@ -1995,7 +1894,7 @@ func (s *defaultOpenAIAccountScheduler) isAccountRequestCompatibleReason(ctx con
 	}) {
 		return false, "shadow_parent_unhealthy"
 	}
-	if req.RequestedModel != "" && !supportsOpenAIRequestModel(account, req.RequestedModel, req.RequireCompact) {
+	if req.RequestedModel != "" && !supportsOpenAIRequestModelForCapability(account, req.RequestedModel, req.RequireCompact, req.RequiredCapability) {
 		return false, "model_not_supported"
 	}
 	if req.GroupID != nil && s != nil && s.service != nil &&
@@ -2260,11 +2159,11 @@ func cloneOpenAIAdvancedSchedulerWeightOverrides(in map[string]float64) map[stri
 	return out
 }
 
-func (s *OpenAIGatewayService) getOpenAIAccountScheduler(ctx context.Context, priority ...bool) OpenAIAccountScheduler {
+func (s *OpenAIGatewayService) getOpenAIAccountScheduler(ctx context.Context) OpenAIAccountScheduler {
 	if s == nil {
 		return nil
 	}
-	if !s.isOpenAIAdvancedSchedulerEnabled(ctx) && !(len(priority) > 0 && priority[0]) {
+	if !s.isOpenAIAdvancedSchedulerEnabled(ctx) {
 		return nil
 	}
 	s.initOpenAIAccountScheduler()
@@ -2560,10 +2459,7 @@ func (s *OpenAIGatewayService) selectAccountWithSchedulerOnce(
 	if strings.TrimSpace(previousResponseID) == "" {
 		guardianParentAccountID = s.resolveOpenAIGuardianParentAccountID(ctx, groupID)
 	}
-	identity := priorityObservationFromContext(ctx, requestedModel)
-	priority := platform == PlatformOpenAI && useUpstreamTokenCost && requiredImageCapability == "" &&
-		priorityApplies(s.prioritySchedulingRuntimeConfig(), OpenAIAccountScheduleRequest{GroupID: groupID, RequestedModel: requestedModel, HistoryModel: identity.model})
-	scheduler := s.getOpenAIAccountScheduler(ctx, priority)
+	scheduler := s.getOpenAIAccountScheduler(ctx)
 	if scheduler == nil {
 		decision.Layer = openAIAccountScheduleLayerLoadBalance
 		if selection, hit, err := s.selectLegacyAccountByPreviousResponse(ctx, groupID, previousResponseID, sessionHash, requestedModel, excludedIDs, requiredTransport, requiredCapability, requiredImageCapability, requireCompact, platform); err != nil {

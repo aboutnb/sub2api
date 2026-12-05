@@ -45,7 +45,7 @@ func (s *QQCommunityIngress) Ranking(ctx context.Context, in QQRankingInput, now
 	if err != nil {
 		return receipt, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var allowed bool
 	if err = tx.QueryRowContext(ctx, `SELECT enabled AND $2=ANY(allowed_group_ids) FROM qq_community_apps WHERE app_id=$1 FOR UPDATE`, in.App, in.Group).Scan(&allowed); err != nil || !allowed {
 		return receipt, errors.New("group unavailable")
@@ -70,13 +70,17 @@ func (s *QQCommunityIngress) Ranking(ctx context.Context, in QQRankingInput, now
 	for rows.Next() {
 		var winner QQRankedMember
 		if err = rows.Scan(&winner.User, &winner.Member, &winner.Messages); err != nil {
-			rows.Close()
+			if closeErr := rows.Close(); closeErr != nil {
+				err = errors.Join(err, closeErr)
+			}
 			return receipt, err
 		}
 		receipt.Members = append(receipt.Members, winner)
 	}
 	err = rows.Err()
-	rows.Close()
+	if closeErr := rows.Close(); closeErr != nil {
+		err = errors.Join(err, closeErr)
+	}
 	if err != nil {
 		return receipt, err
 	}

@@ -1,0 +1,78 @@
+name: aivoza-acceptance-68
+services:
+  app:
+    image: ${AIVOZA_TEST_IMAGE:?Supply the verified acceptance image ID}
+    pull_policy: never
+    restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 256
+    ports:
+      - "127.0.0.1:18088:8080"
+    volumes:
+      - ./data/app:/app/data
+    environment:
+      AUTO_SETUP: "true"
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8080"
+      SERVER_MODE: release
+      RUN_MODE: standard
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_USER: acceptance
+      DATABASE_DBNAME: acceptance
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+      DATABASE_SSLMODE: disable
+      DATABASE_MAX_OPEN_CONNS: "15"
+      DATABASE_MAX_IDLE_CONNS: "5"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_POOL_SIZE: "30"
+      REDIS_MIN_IDLE_CONNS: "2"
+      ADMIN_EMAIL: acceptance@local.test
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Required}
+      JWT_SECRET: ${JWT_SECRET:?Required}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?Required}
+      TZ: Asia/Shanghai
+      GOMEMLIMIT: 400MiB
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -T, "5", -O, /dev/null, "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 60s
+  postgres:
+    image: postgres@sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29
+    restart: unless-stopped
+    mem_limit: 384m
+    pids_limit: 128
+    command: [postgres, -c, max_connections=30, -c, shared_buffers=64MB]
+    environment:
+      POSTGRES_USER: acceptance
+      POSTGRES_DB: acceptance
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U acceptance -d acceptance"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis@sha256:ff72f74e4f471df79ed920aa8bbc35efe72ff8a1f8acdc50aad5dbb9b14a4034
+    restart: unless-stopped
+    mem_limit: 96m
+    pids_limit: 64
+    command: [redis-server, --appendonly, "yes", --maxmemory, 64mb, --maxmemory-policy, noeviction]
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20

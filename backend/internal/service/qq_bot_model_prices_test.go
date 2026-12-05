@@ -49,19 +49,21 @@ func TestQQBotModelPriceVisibilityAndPersonalRate(t *testing.T) {
 		{ID: 2, Name: "exclusive", Platform: PlatformOpenAI, Status: StatusActive, IsExclusive: true, RateMultiplier: 3},
 		{ID: 3, Name: "disabled", Platform: PlatformOpenAI, Status: StatusDisabled, RateMultiplier: 4},
 	}}
-	billing := NewBillingService(&config.Config{}, nil)
+	billing := NewBillingService(&config.Config{}, &PricingService{pricingData: map[string]*LiteLLMModelPricing{
+		"gpt-5": {Mode: "chat", InputCostPerToken: 1.25e-6, OutputCostPerToken: 10e-6},
+	}})
 	channels := NewChannelService(qqPriceChannelRepo{}, groups, nil, nil, nil)
 	p := qqBotModelPrices{groups: groups, users: qqPriceUserRepo{user: &User{ID: 1, Status: StatusActive, RestrictPublicGroups: true, AllowedGroups: []int64{1}}}, rates: qqPriceRateRepo{rates: map[int64]float64{1: .5}}, channels: channels, billing: billing, resolver: NewModelPricingResolver(channels, billing)}
 	blocks, err := p.ModelPrice(context.Background(), "gpt-5", 0, time.Now())
 	require.NoError(t, err)
 	require.Len(t, blocks, 1)
 	require.Contains(t, blocks[0], "公开报价")
-	require.Contains(t, blocks[0], "输入：2.000000")
+	require.Contains(t, blocks[0], "输入：2.500000")
 	blocks, err = p.ModelPrice(context.Background(), "gpt-5", 1, time.Now())
 	require.NoError(t, err)
 	require.Len(t, blocks, 1)
 	require.Contains(t, blocks[0], "本人报价")
-	require.Contains(t, blocks[0], "输入：0.500000")
+	require.Contains(t, blocks[0], "输入：0.625000")
 	blocks, err = p.ModelPrice(context.Background(), "made-up-claude-model", 0, time.Now())
 	require.NoError(t, err)
 	require.Empty(t, blocks)
@@ -107,10 +109,10 @@ func TestQQBotPriceQuoteDeepSeekAndLongContext(t *testing.T) {
 	peak := time.Date(2026, 10, 21, 2, 0, 0, 0, time.UTC)
 	lines, err := p.quotePriceLines(context.Background(), &g, "deepseek-v4-flash", r, 1, peak)
 	require.NoError(t, err)
-	require.Contains(t, strings.Join(lines, "\n"), "输入：0.300000")
+	require.Contains(t, strings.Join(lines, "\n"), "输入：2.000000")
 	lines, err = p.quotePriceLines(context.Background(), &g, "deepseek-v4-flash", r, 1, peak.Add(12*time.Hour))
 	require.NoError(t, err)
-	require.Contains(t, strings.Join(lines, "\n"), "输入：0.150000")
+	require.Contains(t, strings.Join(lines, "\n"), "输入：1.000000")
 	r = &ResolvedPricing{Mode: BillingModeToken, Source: PricingSourceChannel, BasePricing: &ModelPricing{InputPricePerToken: 1e-6, OutputPricePerToken: 2e-6, LongContextInputThreshold: 100, LongContextInputMultiplier: 2, LongContextOutputMultiplier: 3}, longContextPricingEnabled: true}
 	lines, err = p.quotePriceLines(context.Background(), &g, "custom", r, 1, peak)
 	require.NoError(t, err)

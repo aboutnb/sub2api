@@ -57,7 +57,7 @@ describe('AppHeader accessibility', () => {
     expect(componentSource).toContain("paymentStore.config?.enabled === true")
     expect(componentSource).toContain("paymentStore.config.balance_disabled === false")
     expect(componentSource).toContain('!authStore.isSimpleMode')
-    expect(componentSource).toContain('class="hidden whitespace-nowrap sm:inline"')
+    expect(componentSource).toContain('class="whitespace-nowrap">{{ rechargeLabel }}</span>')
     expect(componentSource).toMatch(/data-testid="header-recharge-shortcut"[\s\S]{0,500}min-h-11 min-w-11/)
     expect(componentSource).toContain('.header-recharge-link:focus-visible')
   })

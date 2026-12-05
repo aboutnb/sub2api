@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -10,8 +9,6 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 )
-
-const openAIOAuthReauthWorkerTokenEnv = "OPENAI_REAUTH_WORKER_TOKEN"
 
 type OpenAIOAuthReauthHandler struct {
 	service *service.OpenAIOAuthReauthService
@@ -118,26 +115,6 @@ type reauthWorkerFailureRequest struct {
 	Reason   string `json:"reason"`
 }
 
-type sessionExportClaimRequest struct {
-	WorkerID     string   `json:"worker_id"`
-	Capabilities []string `json:"capabilities"`
-}
-
-type sessionExportProgressRequest struct {
-	WorkerID string `json:"worker_id"`
-	Stage    string `json:"stage" binding:"required"`
-}
-
-type sessionExportResultRequest struct {
-	WorkerID string          `json:"worker_id"`
-	Session  json.RawMessage `json:"session" binding:"required"`
-}
-
-type sessionExportFailRequest struct {
-	WorkerID string `json:"worker_id"`
-	Code     string `json:"code"`
-}
-
 func (h *OpenAIOAuthReauthHandler) requireWorker(c *gin.Context) bool {
 	configured, valid := h.service.WorkerAuthentication(strings.TrimSpace(c.GetHeader("X-OpenAI-Reauth-Worker-Token")))
 	if !configured {
@@ -171,87 +148,6 @@ func (h *OpenAIOAuthReauthHandler) Claim(c *gin.Context) {
 		return
 	}
 	response.Success(c, claim)
-}
-
-func (h *OpenAIOAuthReauthHandler) ClaimSessionExport(c *gin.Context) {
-	if !h.requireWorker(c) {
-		return
-	}
-	var req sessionExportClaimRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "Invalid worker request")
-		return
-	}
-	claim, err := h.service.ClaimSessionExportTask(c.Request.Context(), req.WorkerID, req.Capabilities)
-	if err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	response.Success(c, claim)
-}
-
-func (h *OpenAIOAuthReauthHandler) SessionExportProgress(c *gin.Context) {
-	if !h.requireWorker(c) {
-		return
-	}
-	taskID, err := strconv.ParseInt(strings.TrimSpace(c.Param("task_id")), 10, 64)
-	if err != nil || taskID <= 0 {
-		response.BadRequest(c, "Invalid task ID")
-		return
-	}
-	var req sessionExportProgressRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "Invalid worker request")
-		return
-	}
-	if err := h.service.UpdateSessionExportStage(c.Request.Context(), taskID, req.WorkerID, req.Stage); err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	response.Success(c, gin.H{"accepted": true})
-}
-
-func (h *OpenAIOAuthReauthHandler) SessionExportResult(c *gin.Context) {
-	if !h.requireWorker(c) {
-		return
-	}
-	taskID, err := strconv.ParseInt(strings.TrimSpace(c.Param("task_id")), 10, 64)
-	if err != nil || taskID <= 0 {
-		response.BadRequest(c, "Invalid task ID")
-		return
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
-	var req sessionExportResultRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "Invalid worker request")
-		return
-	}
-	if err := h.service.SubmitSessionExport(c.Request.Context(), taskID, req.WorkerID, req.Session); err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	response.Success(c, gin.H{"accepted": true})
-}
-
-func (h *OpenAIOAuthReauthHandler) SessionExportFail(c *gin.Context) {
-	if !h.requireWorker(c) {
-		return
-	}
-	taskID, err := strconv.ParseInt(strings.TrimSpace(c.Param("task_id")), 10, 64)
-	if err != nil || taskID <= 0 {
-		response.BadRequest(c, "Invalid task ID")
-		return
-	}
-	var req sessionExportFailRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "Invalid worker request")
-		return
-	}
-	if err := h.service.FailSessionExport(c.Request.Context(), taskID, req.WorkerID, req.Code); err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	response.Success(c, gin.H{"accepted": true})
 }
 
 func (h *OpenAIOAuthReauthHandler) RuntimeSettings(c *gin.Context) {

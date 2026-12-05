@@ -26,27 +26,3 @@ func WithOpenAIConnectionCapabilityForRequest(ctx context.Context, c *gin.Contex
 	}
 	return context.WithValue(ctx, openAIConnectionCapabilityContextKey{}, connectionCapabilityForRequest(c))
 }
-
-func openAIConnectionCapabilityFromContext(ctx context.Context) (string, bool) {
-	if ctx == nil {
-		return "", false
-	}
-	capability, ok := ctx.Value(openAIConnectionCapabilityContextKey{}).(string)
-	return capability, ok
-}
-
-// supportsOpenAIEndpointCapabilityForRequest is the scheduling form of
-// SupportsOpenAIEndpointCapability. For an unprojected managed parent and a
-// Responses-family requirement it applies the same connection predicate as
-// prepareAuthConnection; every other account and capability is unchanged.
-func (a *Account) supportsOpenAIEndpointCapabilityForRequest(ctx context.Context, capability OpenAIEndpointCapability) bool {
-	if a.HasManagedOpenAIConnections() && a.AuthConnectionID == "" {
-		switch capability {
-		case OpenAIEndpointCapabilityChatCompletions, OpenAIEndpointCapabilityResponses, OpenAIEndpointCapabilityResponsesCompact:
-			if required, ok := openAIConnectionCapabilityFromContext(ctx); ok {
-				return a.managedConnectionSupports(required)
-			}
-		}
-	}
-	return a.SupportsOpenAIEndpointCapability(capability)
-}

@@ -34,7 +34,6 @@ func (h *ChannelHandler) StopMatureProviderRefresh() {
 		h.providerCancel()
 	}
 	h.providerWG.Wait()
-	h.profitJobs.stop()
 }
 
 func (h *ChannelHandler) RefreshDueMatureProvider(parent context.Context) (bool, error) {

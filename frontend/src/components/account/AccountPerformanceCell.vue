@@ -1,5 +1,5 @@
 <template>
-  <div class="min-w-[150px] text-xs" :title="t('accountPerformance.semantics', { minutes: windowMinutes })">
+  <div class="min-w-[150px] text-xs" :class="{ 'performance-compact': compact }" :title="t('accountPerformance.semantics', { minutes: windowMinutes })">
     <div v-for="line in lines" :key="line.key" :data-metric="line.key" class="flex justify-between gap-3 py-0.5">
       <span class="inline-flex items-center text-gray-500 dark:text-gray-400">
         {{ line.label }}
@@ -29,7 +29,7 @@ import NewFeatureBadge from '@/components/common/NewFeatureBadge.vue'
 import { NEW_FEATURE_NOTICES } from '@/constants/newFeatureNotices'
 import { firstTokenSeverity, tpsSeverity, cacheRateSeverity, LATENCY_TEXT_CLASSES, type LatencySeverity } from '@/utils/latencyHealth'
 import { upstreamErrorRateColorClass } from '@/utils/opsMetricThresholds'
-const props = withDefaults(defineProps<{ metrics?: Partial<AccountPerformance>; unavailable?: boolean; canConfigure?: boolean; noticeUserId?: number | null; upstreamErrorThreshold?: number | null }>(), {canConfigure:true})
+const props = withDefaults(defineProps<{ metrics?: Partial<AccountPerformance>; unavailable?: boolean; canConfigure?: boolean; noticeUserId?: number | null; upstreamErrorThreshold?: number | null; compact?: boolean }>(), {canConfigure:true})
 const emit = defineEmits<{configure: []}>()
 const {t}=useI18n()
 const windowMinutes = computed(() => performanceWindowMinutes(props.metrics))
@@ -72,3 +72,27 @@ const lines=computed(()=>[
  {key:'upstream',label:t('accountPerformance.upstreamErrorRate'),value:upstreamValue.value,color:upstreamColor.value}
 ])
 </script>
+
+<style scoped>
+.performance-compact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1rem;
+  row-gap: 0.125rem;
+  min-width: 22rem;
+}
+.performance-compact > [data-metric] {
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0;
+  min-height: 1.5rem;
+}
+.performance-compact > .btn {
+  justify-self: end;
+  margin-top: 0;
+  min-height: 1.5rem;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+</style>

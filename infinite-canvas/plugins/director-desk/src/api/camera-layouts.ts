@@ -53,6 +53,6 @@ export const sceneTargets = defineCommand({
 
 export const applySceneLayout = defineCommand({
     id: "director-desk:apply-layout", scope: "project",
-    input: z.object({ sceneId: z.string(), layoutId: z.string(), parameters: z.record(z.unknown()) }).strict(),
+    input: z.object({ sceneId: z.string(), layoutId: z.string(), parameters: z.record(z.string(), z.unknown()) }).strict(),
     output: z.object({ sceneId: z.string(), addedShots: z.number().int() }),
 });

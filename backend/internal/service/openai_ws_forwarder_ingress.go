@@ -84,6 +84,13 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 	if account == nil {
 		return errors.New("account is nil")
 	}
+	var meterCleanup func()
+	var meterErr error
+	ctx, hooks, meterCleanup, meterErr = s.wrapRegionalWSTurns(ctx, c, account, firstClientMessage, hooks)
+	if meterErr != nil {
+		return meterErr
+	}
+	defer meterCleanup()
 	// A handler may reuse the same gin context across account failover attempts.
 	// Never let an OAuth attempt's response aliases leak into the next account.
 	setCodexToolNameReverse(c, nil)
@@ -118,6 +125,23 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 	wsDecision := s.getOpenAIWSProtocolResolver().Resolve(account)
 	forceHTTPBridge := account.Platform == PlatformGrok ||
 		(s.pluginManager != nil && s.pluginManager.ShouldRouteOpenAIOAuth(account))
+	var agentRecovery *openAIWSAgentRecovery
+	var recoverySource []byte
+	if !forceHTTPBridge && account.IsOpenAI() && s.regionalMetering == nil && s.settingService != nil && s.settingService.IsOpenAI409OmitEncryptedHistoryEnabled(ctx) {
+		if key := getAPIKeyFromContext(c); key != nil && key.ID > 0 && key.UserID > 0 {
+			SetOpenAIWSRecoveryPrincipal(c, key.UserID, key.ID)
+		}
+		ctx = s.WithOpenAIWSAgentRecovery(ctx, c, firstClientMessage, s.GenerateSessionHash(c, firstClientMessage), gjson.GetBytes(firstClientMessage, "model").String())
+		agentRecovery = newOpenAIWSAgentRecovery(s, ctx, c)
+		ctx = context.WithValue(ctx, openAIWSAgentRecoveryKey{}, agentRecovery)
+		defer agentRecovery.abort()
+		defer func() {
+			if returnErr != nil && !IsOpenAITurnAdmissionError(returnErr) && !OpenAIWSAgentRecoveryCanRetry(ctx) {
+				// Do not expose a typed account-failover error for a submitted turn.
+				returnErr = fmt.Errorf("websocket recovery refused automatic replay: %v", returnErr)
+			}
+		}()
+	}
 	modeRouterV2Enabled := s != nil && s.cfg != nil && s.cfg.Gateway.OpenAIWS.ModeRouterV2Enabled
 	ingressMode := OpenAIWSIngressModeCtxPool
 	if modeRouterV2Enabled && !forceHTTPBridge {
@@ -131,6 +155,12 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		}
 		switch ingressMode {
 		case OpenAIWSIngressModePassthrough:
+			if agentRecovery != nil {
+				// Recovery requires per-frame integrity and terminal-delivery hooks.
+				// Keep this opt-in policy on the native managed transport.
+				ingressMode = OpenAIWSIngressModeCtxPool
+				break
+			}
 			if wsDecision.Transport != OpenAIUpstreamTransportResponsesWebsocketV2 {
 				return fmt.Errorf("websocket ingress requires ws_v2 transport, got=%s", wsDecision.Transport)
 			}
@@ -241,6 +271,32 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		// （GHSA-p3r4-jcm3-2hph），在读取任何字段之前拒绝。
 		if field, conflict := requestmodel.ConflictingField("application/json", trimmed); conflict {
 			return openAIWSClientPayload{}, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, fmt.Sprintf("websocket request payload declares field %.64q more than once", field), nil)
+		}
+		if agentRecovery != nil {
+			model := gjson.GetBytes(trimmed, "model").String()
+			if model == "" {
+				model = ingressSessionOriginalModel
+			}
+			frameCtx := s.WithOpenAIWSAgentRecovery(ctx, c, trimmed, agentRecovery.session, model)
+			next, clean, changed, err := s.PrepareOpenAI409ReadableContinuation(frameCtx, c, trimmed, agentRecovery.session, model)
+			if err != nil {
+				return openAIWSClientPayload{}, openAIWSAgentRecoveryClose(err)
+			}
+			if changed {
+				if err := s.checkOpenAIAgentRecoveryDispatch(next, c, account, clean); err != nil {
+					return openAIWSClientPayload{}, openAIWSAgentRecoveryClose(err)
+				}
+				trimmed = clean
+			}
+			// Preserve the session's shared retry fence across fresh frame scopes.
+			next = context.WithValue(next, openAIWSAgentRecoveryRetryKey{}, agentRecovery.blocked)
+			agentRecovery.ctx = next
+			recoverySource = append(recoverySource[:0], trimmed...)
+			prepared, err := agentRecovery.prepareReadable(account, trimmed)
+			if err != nil {
+				return openAIWSClientPayload{}, openAIWSAgentRecoveryClose(err)
+			}
+			trimmed = prepared
 		}
 
 		values := gjson.GetManyBytes(trimmed, "type", "model", "prompt_cache_key", "previous_response_id")
@@ -496,7 +552,9 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		defer cancel()
 		message = restoreCodexToolNamesFromContext(c, message)
 		message = rewriteCodexResponseMetadataModelsETag(getOpenAIGroupIDFromContext(c), message)
-		return clientConn.Write(writeCtx, coderws.MessageText, message)
+		return agentRecovery.write(message, func() error {
+			return clientConn.Write(writeCtx, coderws.MessageText, message)
+		})
 	}
 
 	readClientMessage := func() ([]byte, error) {
@@ -635,8 +693,8 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			bridgePayloadRaw := currentBridgePayload.payloadRaw
 			bridgePayloadBytes := currentBridgePayload.payloadBytes
 			toolOutputCoverage := AnalyzeToolCallOutputContextCoverageBytes(currentBridgePayload.payloadRaw)
-			needsBridgeReplay := currentBridgePayload.previousResponseID != "" ||
-				(toolOutputCoverage.HasFunctionCallOutput && !toolOutputCoverage.ContextCoversAllCallIDs)
+			needsBridgeReplay := !agentRecovery.storedContinuation(recoverySource) && (currentBridgePayload.previousResponseID != "" ||
+				(toolOutputCoverage.HasFunctionCallOutput && !toolOutputCoverage.ContextCoversAllCallIDs))
 			if needsBridgeReplay && historyLost {
 				return NewResponsesWSBridgeHistoryCloseError()
 			}
@@ -728,7 +786,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				disabled: !cacheTurn,
 			}
 			result, bridgeErr := s.proxyOpenAIWSHTTPBridgeTurn(
-				ctx,
+				context.WithValue(ctx, openAIWSAgentSourceKey{}, recoverySource),
 				c,
 				account,
 				token,
@@ -1048,6 +1106,18 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				upstreamPayload = listPayload
 			}
 		}
+		if err := s.admitOpenAIWSBoundTurn(ctx, c, account, payload); err != nil {
+			return nil, err
+		}
+		if err := agentRecovery.beginSocket(account, recoverySource, payload, wsURL, lease.conn.agentRecoveryHeaders, "ctx_pool"); err != nil {
+			return nil, openAIWSAgentRecoveryClose(err)
+		}
+		if err := regionalMeterValidatePayload(ctx, payload); err != nil {
+			return nil, err
+		}
+		if err := regionalMeterBeforeSend(ctx); err != nil {
+			return nil, err
+		}
 		if err := lease.WriteJSONWithContextTimeout(ctx, json.RawMessage(upstreamPayload), s.openAIWSWriteTimeout()); err != nil {
 			return nil, wrapOpenAIWSIngressTurnError(
 				"write_upstream",
@@ -1099,6 +1169,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			upstreamMessage, readErr := lease.ReadMessageWithContextTimeout(ctx, s.openAIWSReadTimeout())
 			if readErr != nil {
 				lease.MarkBroken()
+				markOpenAIWSUpstreamClose(c, readErr)
 				return nil, wrapOpenAIWSIngressTurnError(
 					"read_upstream",
 					fmt.Errorf("read upstream websocket event: %w", readErr),
@@ -1122,6 +1193,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				lastEventType = eventType
 			}
 			if openAIWSMessageShouldParseUsage(eventType, upstreamMessage) {
+				regionalMeterObserveUsage(ctx, upstreamMessage, eventType)
 				parseOpenAIWSResponseUsageFromCompletedEvent(upstreamMessage, &usage)
 			}
 			if eventType == "error" || eventType == "response.failed" {
@@ -1131,7 +1203,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				s.handleOpenAIWSErrorEventTransientFailure(ctx, account, mappedModel, lease.HandshakeHeaders(), upstreamMessage)
 				errCodeRaw, errTypeRaw, errMsgRaw := parseOpenAIWSErrorEventFields(upstreamMessage)
 				statusCode := openAIWSRejectedFieldRetryHTTPStatus(upstreamMessage)
-				if !wroteDownstream && statusCode == http.StatusBadRequest && rejectedFieldRetryState != nil {
+				if OpenAIWSAgentRecoveryCanRetry(ctx) && !wroteDownstream && statusCode == http.StatusBadRequest && rejectedFieldRetryState != nil {
 					retryBody, retryReason, changed, retryErr := normalizeOpenAIResponsesRejectedFieldRetryBody(
 						statusCode,
 						payload,
@@ -1169,7 +1241,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 					}
 				}
 				errCode, errType, errMessage := summarizeOpenAIWSErrorEventFieldsFromRaw(errCodeRaw, errTypeRaw, errMsgRaw)
-				recoverablePrevNotFound := fallbackReason == openAIWSIngressStagePreviousResponseNotFound &&
+				recoverablePrevNotFound := OpenAIWSAgentRecoveryCanRetry(ctx) && fallbackReason == openAIWSIngressStagePreviousResponseNotFound &&
 					turnPreviousResponseID != "" &&
 					!turnHasFunctionCallOutput &&
 					s.openAIWSIngressPreviousResponseRecoveryEnabled() &&
@@ -1497,6 +1569,9 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		preferredConnID = ""
 	}
 	recoverIngressPrevResponseNotFound := func(relayErr error, turn int, connID string) bool {
+		if !OpenAIWSAgentRecoveryCanRetry(ctx) {
+			return false
+		}
 		if !isOpenAIWSIngressPreviousResponseNotFound(relayErr) {
 			return false
 		}
@@ -1564,6 +1639,9 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		return true
 	}
 	retryIngressTurn := func(relayErr error, turn int, connID string) bool {
+		if !OpenAIWSAgentRecoveryCanRetry(ctx) {
+			return false
+		}
 		if !isOpenAIWSIngressTurnRetryable(relayErr) || turnRetry >= 1 {
 			return false
 		}

@@ -1115,7 +1115,7 @@ export default {
         h3SecondPrice: 'Price per second (USD/s)',
         h3RequestPrice: 'Price per request (USD/request)',
         h3Hint: 'Uniform USD pricing across resolutions. Final cost = base cost × current group multiplier. Successful jobs are settled when results are queried; failed jobs are not charged.',
-        h3DurationHint: 'Per-request billing only accepts the configured duration. Other durations are rejected before submission to the upstream.',
+        h3DurationHint: 'Per-request billing requires the configured duration. MiniMax V2 supports 4–15 seconds and compatible relays support 1–15 seconds.',
         h3Preview: 'Current group multiplier {multiplier}, final price {price}',
         title: 'Video Generation Pricing',
         description:

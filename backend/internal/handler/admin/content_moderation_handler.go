@@ -17,8 +17,8 @@ type ContentModerationHandler struct {
 	service            *service.ContentModerationService
 }
 
-func NewContentModerationHandler(svc *service.ContentModerationService) *ContentModerationHandler {
-	return &ContentModerationHandler{service: svc}
+func NewContentModerationHandler(svc *service.ContentModerationService, settings *service.SettingService, store *service.SafetyPromptStore) *ContentModerationHandler {
+	return &ContentModerationHandler{service: svc, safetyPromptConfig: settings, safetyPromptStore: store}
 }
 
 type contentModerationConfigRequest struct {

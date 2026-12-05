@@ -202,6 +202,9 @@ func (h *AsyncImageHandler) Get(c *gin.Context) {
 	if task.Status == service.ImageTaskStatusProcessing {
 		c.Header("Retry-After", "3")
 	}
+	if h.openAI != nil && h.openAI.gatewayService != nil {
+		h.openAI.gatewayService.InlineImageStudioTaskResult(c.Request.Context(), task)
+	}
 	c.JSON(http.StatusOK, task)
 }
 

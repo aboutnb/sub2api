@@ -12,6 +12,15 @@ func testAnnouncementRequest() AnnouncementRequest {
 	return AnnouncementRequest{AppID: "app", Groups: []string{"group"}, Text: "维护公告\n今晚升级", RequestID: "12345678-1234-4234-8234-123456789abc"}
 }
 
+func TestAnnouncementDeliveryFailure(t *testing.T) {
+	err := &qqRequestError{StatusCode: 400, Code: 40034105, TraceID: "trace-test"}
+	detail := announcementDeliveryFailure(err)
+	require.Contains(t, detail, "主动消息权限不足")
+	require.Contains(t, detail, "不会自动重试")
+	require.Contains(t, detail, err.Error())
+	require.Equal(t, "公告发送失败：network timeout", announcementDeliveryFailure(errors.New("network timeout")))
+}
+
 func TestAnnouncementValidation(t *testing.T) {
 	for _, tc := range []struct {
 		name string

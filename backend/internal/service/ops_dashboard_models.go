@@ -4,8 +4,8 @@ import "time"
 
 type OpsDashboardFilter struct {
 	OpenAIOAuthOnly bool
-	StartTime time.Time
-	EndTime   time.Time
+	StartTime       time.Time
+	EndTime         time.Time
 
 	Platform string
 	GroupID  *int64

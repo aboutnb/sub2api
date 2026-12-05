@@ -5,8 +5,9 @@ import AccountPerformanceCell from '../AccountPerformanceCell.vue'
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 
 describe('account performance actions', () => {
-  it('uses the shared action style and preserves configuration permissions', async () => {
-    const wrapper = mount(AccountPerformanceCell)
+  it.each([false, true])('preserves configuration permissions with compact=%s', async (compact) => {
+    const wrapper = mount(AccountPerformanceCell, { props: { compact } })
+    expect(wrapper.findAll('[data-metric]')).toHaveLength(5)
     const configure = wrapper.get('[data-testid="performance-configure"]')
     expect(configure.classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
     expect(configure.attributes('type')).toBe('button')

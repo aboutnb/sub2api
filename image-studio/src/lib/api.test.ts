@@ -31,6 +31,22 @@ describe('callImageApi', () => {
     vi.useRealTimers()
   })
 
+  it('reads each async result once and never downloads an external link when inline bytes exist', async () => {
+    const url = 'https://cdn.test/signed.png'
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ task_id: 'imgtask_existing' }, { status: 202 }))
+      .mockResolvedValueOnce(Response.json({ status: 'completed', result: { data: [
+        { url, b64_json: '/9j/AAAA' }, { url: 'data:image/png;base64,Yg==' },
+      ] } }))
+    const result = await callImageApi({
+      settings: { ...DEFAULT_SETTINGS, activeProfileId: 'async-profile', profiles: [{ ...DEFAULT_SETTINGS.profiles[0], id: 'async-profile', provider: 'sb2api-async', baseUrl: 'https://site.test/v1', apiKey: 'test-key' }] },
+      prompt: 'prompt', params: { ...DEFAULT_PARAMS }, inputImageDataUrls: [],
+    })
+    expect(result.images).toEqual(['data:image/jpeg;base64,/9j/AAAA', 'data:image/png;base64,Yg=='])
+    expect(result.rawImageUrls).toEqual([url])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps cancellation connected while an accepted asynchronous task is polling', async () => {
     const controller = new AbortController()
     const fetchMock = vi.spyOn(globalThis, 'fetch')

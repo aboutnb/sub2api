@@ -86,14 +86,21 @@ func (r *ModelPricingResolver) hasDefaultPricing(model string) bool {
 // 1. 获取基础定价（LiteLLM → Fallback）
 // 2. 如果指定了 GroupID，查找渠道定价并覆盖
 func (r *ModelPricingResolver) Resolve(ctx context.Context, input PricingInput) *ResolvedPricing {
+	// QQ and supplier exports retain their existing catalog-only contract.
+	// Model Plaza resolves billing schedules separately from its catalog quote.
+	if isPublicModelPricing(ctx) {
+		if card := r.billingService.catalogUnitPricing(input.Model); card != nil {
+			return r.resolveConfiguredPricing(card, input.Model, PricingSourceLiteLLM)
+		}
+		input.CatalogOnly = true
+	}
 	if input.CatalogOnly {
 		base, _ := r.billingService.getCatalogModelPricingAt(input.Model, time.Time{})
 		return &ResolvedPricing{Mode: BillingModeToken, Source: PricingSourceLiteLLM, BasePricing: base,
 			SupportsCacheBreakdown: base != nil && base.SupportsCacheBreakdown, longContextPricingEnabled: true}
 	}
 	if input.User != nil && input.User.DefaultModelPricing && r.hasDefaultPricing(input.Model) {
-		input.GroupID = nil
-		input.Group = nil
+		input.GroupID, input.Group = nil, nil
 	}
 	longContextPricingEnabled := input.Group == nil || input.Group.LongContextPricingEnabled
 	if groupPricing := matchGroupModelPricing(input.Group, input.Model); groupPricing != nil {
@@ -270,12 +277,7 @@ func (r *ModelPricingResolver) applyChannelOverrides(ctx context.Context, groupI
 
 // applyTokenOverrides 应用 token 模式的渠道覆盖
 func (r *ModelPricingResolver) applyTokenOverrides(chPricing *ChannelModelPricing, resolved *ResolvedPricing) {
-	if chPricing.BillingCurrency == "CNY" {
-		// A CNY card is self-contained. Do not inherit USD catalog prices or
-		// monetary long-context thresholds; explicit channel tiers still apply.
-		resolved.BasePricing = &ModelPricing{}
-		resolved.SupportsCacheBreakdown = false
-	} else if resolved.BasePricing == nil {
+	if resolved.BasePricing == nil {
 		resolved.BasePricing = &ModelPricing{}
 	} else {
 		// 防止修改 fallbackPrices 中的共享指针

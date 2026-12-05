@@ -7,9 +7,19 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
 
 	"github.com/gin-gonic/gin"
 )
+
+func ReadStatusCardFont() ([]byte, error) {
+	for _, path := range []string{"../image-studio/fonts/HarmonyOS_Sans_SC_Medium.ttf", "image-studio/fonts/HarmonyOS_Sans_SC_Medium.ttf", "resources/qqbot.ttf"} {
+		if data, err := os.ReadFile(path); err == nil {
+			return data, nil
+		}
+	}
+	return nil, os.ErrNotExist
+}
 
 // PublicSettingsProvider is an interface to fetch public settings
 // This stub is needed for compilation when frontend is not embedded

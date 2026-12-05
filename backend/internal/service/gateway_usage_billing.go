@@ -373,6 +373,18 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 	}
 
 	applyCtx, cancelApply := detachedBillingContext(ctx)
+	if durable, ok := repo.(DurableUsageBillingRepository); ok && usageLog != nil {
+		defer cancelApply()
+		if !p.SimpleModeKeyRateLimitOnly && !p.IsSubscriptionBill && p.Platform != "" && p.Cost.ActualCost > 0 {
+			cmd.PlatformQuotaCost = QuantizeUsageBillingAmount(p.Cost.ActualCost)
+			cmd.PlatformQuotaPlatform = p.Platform
+			cmd.PlatformUsageAt = usageLog.CreatedAt
+			if cmd.PlatformUsageAt.IsZero() {
+				cmd.PlatformUsageAt = time.Now().UTC()
+			}
+		}
+		return applyDurableUsageBilling(applyCtx, durable, cmd, usageLog, p, deps)
+	}
 	result, err := repo.Apply(applyCtx, cmd)
 	cancelApply()
 	if err != nil {
@@ -911,6 +923,10 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
 	}, s.billingDeps(), s.usageBillingRepo)
 
+	if s.DurableUsageBillingEnabled() {
+		// The journal owns the usage row, including retry after an apply failure.
+		return billingErr
+	}
 	if billingErr != nil {
 		usageLog.ActualCost = 0
 		writeUsageLogBestEffort(ctx, s.usageLogRepo, usageLog, "service.gateway")

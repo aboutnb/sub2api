@@ -95,7 +95,7 @@ func TestGrowthTypedRewardsAtomicAndConcurrent(t *testing.T) {
 			require.NoError(t, err)
 			require.Contains(t, reply, "已发放")
 			require.Contains(t, reply, reward.description())
-			require.NotContains(t, reply, "余额 USD 10")
+			require.NotContains(t, reply, "余额 $ 10")
 			raw, err := migrations.FS.ReadFile("403_qq_bot_growth_rewards.sql")
 			require.NoError(t, err)
 			_, err = db.Exec(string(raw))
@@ -119,17 +119,19 @@ func TestGrowthUsageTokensAndActualSpending(t *testing.T) {
 		{ID: "spend", Name: "Spend", Kind: "usage_amount", Target: 10, Enabled: true, Reward: &GrowthReward{Type: "physical", Quantity: 1, PrizeName: "cup"}},
 	}}}
 	require.NoError(t, s.SaveCheckinConfig(ctx, cfg))
-	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,actual_cost,billing_type,created_at) VALUES($1,'past',600,200,100,99,9.9999999999,1,NOW()),($1,'future',10000,0,0,0,100,0,NOW()+INTERVAL '1 day'),($2,'other',10000,0,0,0,100,0,NOW())`, uid, other)
+	// Use the application clock for historical fixtures; Docker's clock may be
+	// slightly ahead of the explicit settlement cutoff.
+	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,actual_cost,billing_type,created_at) VALUES($1,'past',600,200,100,99,9.9999999999,1,$3),($1,'future',10000,0,0,0,100,0,NOW()+INTERVAL '1 day'),($2,'other',10000,0,0,0,100,0,$3)`, uid, other, time.Now().Add(-time.Second))
 	require.NoError(t, err)
 	j := Job{GroupID: "group", MemberID: "member"}
 	text, err := s.growthTasks(ctx, c, j)
 	require.NoError(t, err)
 	require.Contains(t, text, "999/1000 Token")
-	require.Contains(t, text, "USD 9.99/10.00")
+	require.Contains(t, text, "$ 9.99/10.00")
 	var count int
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM qq_bot_reward_codes`).Scan(&count))
 	require.Zero(t, count)
-	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,cache_read_tokens,actual_cost,billing_type,created_at) VALUES($1,'new',1,0.0000000001,0,NOW())`, uid)
+	_, err = db.Exec(`INSERT INTO usage_logs(user_id,model,cache_read_tokens,actual_cost,billing_type,created_at) VALUES($1,'new',1,0.0000000001,0,$2)`, uid, time.Now().Add(-time.Second))
 	require.NoError(t, err)
 	text, err = s.growthTasks(ctx, c, j)
 	require.NoError(t, err)
@@ -138,7 +140,7 @@ func TestGrowthUsageTokensAndActualSpending(t *testing.T) {
 	require.Equal(t, 2, count)
 	text, err = s.myRewards(ctx, c, j)
 	require.NoError(t, err)
-	require.Contains(t, text, "成长：USD 1.25")
+	require.Contains(t, text, "成长：$ 1.25")
 }
 
 func TestStreakTypedRewardsAndLegacyClaims(t *testing.T) {

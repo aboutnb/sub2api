@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { exportCanvasProjects } from "@workbench/lib/canvas/canvas-export";
 import type { CanvasProject } from "@workbench/stores/canvas/use-canvas-store";
+import type { ReadonlySnapshot } from "@infinite-canvas/plugin-sdk/readonly-snapshot";
 
 export function useProjectExport() {
     const current = useRef<AbortController | null>(null);
@@ -18,7 +19,7 @@ export function useProjectExport() {
         const signal = current.current?.signal;
         if (!signal || signal.aborted) return;
         try {
-            await exportCanvasProjects(projects, fileName, signal);
+            await exportCanvasProjects(projects as readonly ReadonlySnapshot<CanvasProject>[], fileName, signal);
         } catch (error) {
             console.error("[canvas] project export", error);
             if (!signal.aborted) toast.error("导出失败，请重试。", workbenchMessageOptions.error);

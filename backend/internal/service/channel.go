@@ -89,11 +89,14 @@ type AccountStatsPricingRule struct {
 // ChannelModelPricing 渠道模型定价条目
 type ChannelModelPricing struct {
 	// Derived from the owning channel when constructing its pricing cache.
-	BillingCurrency            string              `json:"billing_currency,omitempty"`
-	ID                         int64               `json:"id,omitempty"`
-	ChannelID                  int64               `json:"channel_id,omitempty"`
-	Platform                   string              `json:"platform"` // 所属平台（anthropic/openai/gemini/...）
-	Models                     []string            `json:"models"`
+	BillingCurrency string   `json:"billing_currency,omitempty"`
+	ID              int64    `json:"id,omitempty"`
+	ChannelID       int64    `json:"channel_id,omitempty"`
+	Platform        string   `json:"platform"` // 所属平台（anthropic/openai/gemini/...）
+	Models          []string `json:"models"`
+	// PublishCustomPrice controls plaza display only. Billing always uses configured
+	// channel amounts when present, regardless of this flag.
+	PublishCustomPrice         bool                `json:"publish_custom_price"`
 	BillingMode                BillingMode         `json:"billing_mode"`
 	InputPrice                 *float64            `json:"input_price"`
 	OutputPrice                *float64            `json:"output_price"`

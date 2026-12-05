@@ -128,7 +128,13 @@ func TestProviderPricingSnapshotPublishesUniquePublicGroupModels(t *testing.T) {
 			{Platform: PlatformOpenAI, Models: []string{"video-model"}, BillingMode: BillingModeVideo, PerRequestPrice: &videoPrice},
 		}},
 	}
-	service := NewProviderPricingService(&providerPricingTestChannelRepo{channels: channels}, &providerPricingTestGroupRepo{groups: groups}, nil, nil, nil)
+	catalog := &PricingService{pricingData: map[string]*LiteLLMModelPricing{
+		"shared-model": {Mode: "chat", InputCostPerToken: 2e-6},
+		"orphan-model": {Mode: "chat", InputCostPerToken: 2e-6},
+		"image-model":  {Mode: "image_generation", TokenPricingAbsent: true, OutputCostPerImage: .1},
+	}}
+	billing := NewBillingService(nil, catalog)
+	service := NewProviderPricingService(&providerPricingTestChannelRepo{channels: channels}, &providerPricingTestGroupRepo{groups: groups}, nil, billing, NewModelPricingResolver(nil, billing))
 	snapshot, err := service.Snapshot(context.Background())
 	if err != nil {
 		t.Fatalf("snapshot: %v", err)
@@ -155,7 +161,7 @@ func TestProviderPricingSnapshotPublishesUniquePublicGroupModels(t *testing.T) {
 	if got := byGroup["orphan"]; got.Enabled || got.InputPrice == nil {
 		t.Fatalf("expected unserved configured model to be disabled, got %+v", got)
 	}
-	if got := byGroup["images"]; !got.Enabled || got.PriceUnit != "per_call" || got.UnitPrice == nil || *got.UnitPrice != 0.6 {
+	if got := byGroup["images"]; !got.Enabled || got.PriceUnit != "per_call" || got.UnitPrice == nil || *got.UnitPrice != 0.3 {
 		t.Fatalf("expected 2K image price with group multiplier, got %+v", got)
 	}
 }
@@ -241,7 +247,7 @@ func TestProviderPricingPerCallUsesBillingMultiplier(t *testing.T) {
 	}
 }
 
-func TestProviderPricingCustomModelFallsBackToConfiguredRates(t *testing.T) {
+func TestProviderPricingCustomModelNeverPublishesConfiguredRates(t *testing.T) {
 	input, output := 6e-6, 30e-6
 	billing := NewBillingService(nil, nil)
 	resolver := NewModelPricingResolver(nil, billing)
@@ -253,7 +259,7 @@ func TestProviderPricingCustomModelFallsBackToConfiguredRates(t *testing.T) {
 	row, ok := svc.buildModelRow(context.Background(), group, &providerPricingCandidate{
 		name: "provider-custom-test", platform: PlatformOpenAI, enabled: true,
 	})
-	if !ok || row.InputPrice == nil || *row.InputPrice != 1.5 || row.OutputPrice == nil || *row.OutputPrice != 7.5 {
-		t.Fatalf("expected configured fallback with group rate, got %+v", row)
+	if ok {
+		t.Fatalf("private configured price was published: %+v", row)
 	}
 }

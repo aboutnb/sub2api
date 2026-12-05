@@ -21,7 +21,6 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
-	"github.com/tidwall/gjson"
 	"go.uber.org/zap"
 )
 
@@ -203,10 +202,6 @@ func NormalizeOpenAICodexTicketModels(models []string) []string {
 	return out
 }
 
-func extractOpenAICodexTicketModel(body []byte) string {
-	return normalizeOpenAICodexTicketModel(gjson.GetBytes(body, "model").String())
-}
-
 func (s *OpenAIGatewayService) openAICodexTicketConfig() config.OpenAICodexTicketConfig {
 	cfg := config.OpenAICodexTicketConfig{}
 	if s != nil && s.cfg != nil {
@@ -350,10 +345,6 @@ func (s *OpenAIGatewayService) openAICodexTicketEnabledContext(ctx context.Conte
 		return s.settingService.GetOpenAICodexTicketEnabled(ctx, fallback)
 	}
 	return fallback
-}
-
-func (s *OpenAIGatewayService) openAICodexTicketHarvestProxyURL() string {
-	return s.openAICodexTicketHarvestProxyURLContext(context.Background())
 }
 
 // openAICodexTicketHarvestProxySetting returns the configured harvest exit
@@ -716,87 +707,6 @@ func harvestTicketSessionID(ticket *openAICodexTicket) string {
 	return strings.TrimSpace(ticket.HarvestSessionID)
 }
 
-// harvestPinnedSessionForModel 返回即将注入的有效门票上的打票 session。
-// 会话改写必须在 applyOpenAICodexTicket 之前就能判定，因为 Forward 的
-// isolate/fingerprint 发生在出站头钉票之前。
-func (s *OpenAIGatewayService) harvestPinnedSessionForModel(ctx context.Context, account *Account, model string) string {
-	if s == nil || account == nil {
-		return ""
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	if !s.openAICodexTicketEnabledContext(ctx) {
-		return ""
-	}
-	model = normalizeOpenAICodexTicketModel(model)
-	if model == "" || !s.openAICodexTicketGatedModel(model) {
-		return ""
-	}
-	ticket := s.lookupOpenAICodexTicket(account, model)
-	if !ticket.valid(time.Now(), openAICodexTicketTargetLength(account, s.openAICodexTicketConfig())) {
-		return ""
-	}
-	return harvestTicketSessionID(ticket)
-}
-
-func (s *OpenAIGatewayService) harvestPinsCodexIdentity(ctx context.Context, account *Account, model string) bool {
-	return s.harvestPinnedSessionForModel(ctx, account, model) != ""
-}
-
-// applyOpenAICodexTicket 在出站请求上覆盖 x-codex-turn-state。
-// 请求路径只注入已捕获的有效门票，不现场打票；无票则返回
-// ErrOpenAICodexTicketUnavailable。打票由后台 harvester 完成。
-func (s *OpenAIGatewayService) applyOpenAICodexTicket(ctx context.Context, account *Account, model string, h http.Header, transport ...string) error {
-	if s == nil || h == nil || !isOpenAICodexTicketAccount(account, model) || !s.openAICodexTicketEnabledContext(ctx) {
-		return nil
-	}
-	model = normalizeOpenAICodexTicketModel(model)
-	if model == "" || !s.openAICodexTicketGatedModel(model) {
-		return nil
-	}
-	if account.AuthConnectionID != "" {
-		h.Del("Cookie")
-		h.Del(openAICodexTurnStateHeader)
-		return ErrOpenAICodexTicketUnavailable
-	}
-	cfg := s.openAICodexTicketConfig()
-	if !openAICodexSkipHarvest(account) && cfg.FailClosed && s.openAICodexTicketHarvestExcluded(account) {
-		return denyOpenAITicket()
-	}
-	ticket := s.lookupOpenAICodexTicket(account, model)
-	if ticket.valid(time.Now(), openAICodexTicketTargetLength(account, cfg)) {
-		protocol := "sse"
-		if (len(transport) > 0 && transport[0] == "websocket") || h.Get("OpenAI-Beta") == openAIWSBetaV1Value || h.Get("OpenAI-Beta") == openAIWSBetaV2Value || strings.EqualFold(h.Get("Upgrade"), "websocket") {
-			protocol = "websocket"
-		}
-		if ticket.Transport != "" && ticket.Transport != protocol {
-			if h.Get(openAICodexTurnStateHeader) == ticket.State {
-				h.Del(openAICodexTurnStateHeader)
-			}
-			if cfg.FailClosed {
-				return denyOpenAITicket()
-			}
-			return nil
-		}
-
-		h.Set(openAICodexTurnStateHeader, ticket.State)
-		return nil
-	}
-	if openAICodexSkipHarvest(account) {
-		return nil
-	}
-	if openAICodexSkipHarvest(account) {
-		// Do not harvest, but the account stays usable. Own leftover tickets
-		// were injected above; missing tickets fail-open instead of pausing.
-		return nil
-	}
-	if !cfg.FailClosed {
-		return nil
-	}
-	return denyOpenAITicket()
-}
-
 // openAICodexTicketOutboundModel 预测本请求真正出站的模型名，也就是
 // applyOpenAICodexTicket 注入时读到的 body.model。
 //
@@ -855,26 +765,6 @@ func (s *OpenAIGatewayService) openAICodexTicketBlocksAccount(account *Account, 
 	}
 	ticket := s.lookupOpenAICodexTicket(account, model)
 	return !ticket.valid(time.Now(), openAICodexTicketTargetLength(account, cfg))
-}
-
-func (s *OpenAIGatewayService) openAICodexTicketReadyForRequest(account *Account, requestedModel string, requireCompact bool) bool {
-	if s == nil || account == nil || !isOpenAICodexTicketAccount(account) || !s.openAICodexTicketEnabled() {
-		return false
-	}
-	outbound := s.openAICodexTicketOutboundModel(account, requestedModel, requireCompact)
-	if !isOpenAICodexTicketAccount(account, outbound) {
-		return false
-	}
-	model := normalizeOpenAICodexTicketModel(outbound)
-	if model == "" || !s.openAICodexTicketGatedModel(model) {
-		return false
-	}
-	cfg := s.openAICodexTicketConfig()
-	if cfg.FailClosed && !openAICodexSkipHarvest(account) && s.openAICodexTicketHarvestExcluded(account) {
-		return false
-	}
-	ticket := s.lookupOpenAICodexTicket(account, model)
-	return ticket.valid(time.Now(), openAICodexTicketTargetLength(account, cfg))
 }
 
 func extraTruthy(value any) bool {
@@ -958,13 +848,6 @@ func (s *OpenAIGatewayService) markManualHarvestLiveModels(account *Account, mod
 	}
 }
 
-func (s *OpenAIGatewayService) accountHasLiveCodexTicket(account *Account) bool {
-	if s == nil || account == nil {
-		return false
-	}
-	return len(s.manualHarvestLiveModels(account, s.openAICodexTicketConfig().Models)) > 0
-}
-
 // Harvest-excluded is harvest-scope only: accounts outside selected groups
 // are not probed, and fail-closed routing will not spend their leftover
 // tickets. Per-account skip_harvest is different — it only skips probing;
@@ -981,63 +864,6 @@ func (s *OpenAIGatewayService) openAICodexTicketHarvestExcluded(account *Account
 		return false
 	}
 	return !scope.includes(account)
-}
-
-// Sticky sessions ignore account priority. A leftover 292 on a low-priority
-// account (for example a 5x that is no longer harvested) would otherwise pin
-// traffic forever even after a higher-priority account such as 20x harvests.
-func (s *OpenAIGatewayService) openAICodexTicketShouldYieldStickyTo(sticky *Account, candidates []*Account, requestedModel string, requireCompact bool, excludedIDs map[int64]struct{}) bool {
-	if s == nil || sticky == nil || !s.openAICodexTicketEnabled() {
-		return false
-	}
-	outbound := s.openAICodexTicketOutboundModel(sticky, requestedModel, requireCompact)
-	if !s.openAICodexTicketGatedModel(outbound) {
-		return false
-	}
-	stickyPriority := openAIAccountSchedulingPriority(sticky)
-	for _, account := range candidates {
-		if account == nil || account.ID == sticky.ID {
-			continue
-		}
-		if excludedIDs != nil {
-			if _, skipped := excludedIDs[account.ID]; skipped {
-				continue
-			}
-		}
-		if openAIAccountSchedulingPriority(account) >= stickyPriority {
-			continue
-		}
-		if s.isOpenAIAccountRequestRuntimeBlocked(account, requestedModel, requireCompact) {
-			continue
-		}
-		if !s.openAICodexTicketReadyForRequest(account, requestedModel, requireCompact) {
-			continue
-		}
-		return true
-	}
-	return false
-}
-
-func (s *OpenAIGatewayService) openAICodexTicketShouldYieldSticky(ctx context.Context, sticky *Account, groupID *int64, platform, requestedModel string, requireCompact bool, excludedIDs map[int64]struct{}) bool {
-	if s == nil || sticky == nil || !s.openAICodexTicketEnabled() {
-		return false
-	}
-	accounts, err := s.listSchedulableAccountsForRequest(ctx, groupID, platform, requestedModel, requireCompact, excludedIDs)
-	if err != nil || len(accounts) == 0 {
-		return false
-	}
-	candidates := make([]*Account, 0, len(accounts))
-	for i := range accounts {
-		candidates = append(candidates, &accounts[i])
-	}
-	return s.openAICodexTicketShouldYieldStickyTo(sticky, candidates, requestedModel, requireCompact, excludedIDs)
-}
-
-func (s *OpenAIGatewayService) fireOpenAICodexTicketProbe(ctx context.Context, account *Account, token, model, proxyURL string, attemptTimeout time.Duration) (state string, status int, err error) {
-	// A fresh probe must start a fresh upstream session. The resulting ticket
-	// carries that session for later conversation egress.
-	result := s.executeCodexHarvestProbe(ctx, account, token, model, proxyURL, attemptTimeout, nil, "")
-	return result.State, result.Status, result.Err
 }
 
 func (s *OpenAIGatewayService) ticketProbeCoolingDown(accountID int64, model string, now time.Time) bool {

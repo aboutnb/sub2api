@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,52 @@ import (
 	"github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 )
+
+func TestChannelMonitorV2MatrixKeepsRangeBucketsWithoutLegacySamples(t *testing.T) {
+	for _, admin := range []bool{false, true} {
+		t.Run(map[bool]string{false: "user", true: "admin"}[admin], func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+			start := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
+			end := start.Add(10 * time.Minute)
+			filter := service.ChannelMonitorV2Filter{Start: start, End: end, Bucket: 5 * time.Minute, Models: []string{"model-a"}}
+			cfg := service.ChannelMonitorV2Config{
+				Platforms: []service.ChannelMonitorV2PlatformConfig{{Platform: "openai", Enabled: true}},
+				GroupIDs:  []int64{7},
+			}
+			mock.ExpectQuery("FROM channel_monitor_v2_watermarks").WillReturnRows(sqlmock.NewRows([]string{"usage", "error", "through", "computed", "backfill"}).AddRow(start, start, end, end, start))
+			facts := sqlmock.NewRows([]string{"bucket", "platform", "group", "name", "model", "success", "errors", "affected", "attempts", "input", "output", "write", "read", "ttft", "ttft_count", "duration", "duration_count"})
+			// Deliberately return buckets out of order and include a filtered model.
+			facts.AddRow(start.Add(5*time.Minute), "openai", 7, "Group", "model-a", 2, 0, 0, 2, 20, 10, 0, 10, 200, 2, 1000, 2)
+			facts.AddRow(start, "openai", 7, "Group", "model-a", 1, 0, 0, 1, 10, 5, 0, 5, 100, 1, 500, 1)
+			facts.AddRow(start, "openai", 7, "Group", "excluded", 100, 0, 0, 100, 1000, 500, 0, 0, 10000, 100, 50000, 100)
+			mock.ExpectQuery("FROM channel_monitor_v2_metrics.* LEFT JOIN groups").WillReturnRows(facts)
+			mock.ExpectQuery("FROM channel_monitor_v2_.*histogram").WillReturnRows(sqlmock.NewRows([]string{"bucket", "platform", "group", "model", "user", "metric", "bound", "count"}).AddRow(start, "openai", 7, "model-a", 0, "ttft", 100, 1).AddRow(start.Add(5*time.Minute), "openai", 7, "model-a", 0, "ttft", 100, 2))
+			mock.ExpectQuery("SELECT id, COALESCE\\(name").WillReturnRows(sqlmock.NewRows([]string{"id", "name", "platform"}).AddRow(7, "Group", "openai"))
+			repo := &channelMonitorV2Repository{db: db}
+			matrix, err := repo.GetMatrix(context.Background(), filter, cfg, service.ChannelMonitorV2GroupByPlatformGroup, admin)
+			require.NoError(t, err)
+			require.Len(t, matrix.Items, 1)
+			row := matrix.Items[0]
+			require.Equal(t, int64(3), row.Metrics.RequestCount)
+			require.Len(t, row.Buckets, 2)
+			require.Equal(t, start, row.Buckets[0].BucketStart)
+			require.Equal(t, start.Add(5*time.Minute), row.Buckets[1].BucketStart)
+			require.Equal(t, int64(100), *row.Metrics.TTFT.P50Ms)
+			if admin {
+				require.Equal(t, int64(3), *row.Metrics.UpstreamAttemptCount)
+			} else {
+				require.Nil(t, row.Metrics.UpstreamAttemptCount)
+			}
+			body, err := json.Marshal(matrix)
+			require.NoError(t, err)
+			require.Contains(t, string(body), `"buckets":`)
+			require.NotContains(t, string(body), `"sample_buckets":`)
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
 
 func TestChannelMonitorV2DateBinOriginIsUTC(t *testing.T) {
 	require.Equal(t, "TIMESTAMPTZ '1970-01-01 00:00:00+00'", channelMonitorV2DateBinOrigin)

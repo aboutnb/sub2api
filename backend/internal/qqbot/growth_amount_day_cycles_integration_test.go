@@ -43,7 +43,7 @@ func TestGrowthAmountDayCyclesAllKindsGapsAndRebinding(t *testing.T) {
 	text, n, err := bot.processGrowthTasks(ctx, c, j, base.AddDate(0, 0, 8), true)
 	require.NoError(t, err)
 	require.Equal(t, 12, n, "three non-overlapping cycles for every metric")
-	require.Contains(t, text, "每日满 USD 10.00")
+	require.Contains(t, text, "每日满 $ 10.00")
 	var count int
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM qq_bot_growth_amount_day_progress WHERE user_id=$1 AND cycles=3`, uid).Scan(&count))
 	require.Equal(t, 4, count)

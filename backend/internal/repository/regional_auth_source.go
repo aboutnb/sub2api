@@ -37,8 +37,17 @@ func (r *regionalAuthSource) ListRegionalAuth(ctx context.Context, allowed []int
 	permissions := &userGroupRateRepository{sql: r.sql}
 	now := time.Now()
 	for _, entity := range keys {
-		// Use the canonical auth projection to keep all group/model constraints.
-		key, err := repo.GetByKeyForAuth(ctx, entity.Key)
+		// Smart routing is resolved outside APIKey CRUD on the primary. Do not
+		// silently publish its legacy group_id as a regional authorization.
+		var smartRoute bool
+		if err := r.sql.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM api_key_smart_routes WHERE api_key_id=$1)`, entity.ID).Scan(&smartRoute); err != nil {
+			return nil, err
+		}
+		if smartRoute {
+			return nil, errors.New("regional authorization does not support smart routing keys")
+		}
+		// Load by identity: hashed stored keys are intentionally not login tokens.
+		key, err := repo.GetByID(ctx, entity.ID)
 		if err != nil {
 			return nil, err
 		}

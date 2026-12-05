@@ -32,8 +32,7 @@ func (e GrokMediaEndpoint) IsMiniMaxH3() bool {
 
 func MiniMaxH3TaskKey(id string) string { return "minimax-h3:" + strings.TrimSpace(id) }
 
-// H3 uses this relay's OpenAI Videos protocol, not MiniMax's native video API.
-// Keep the original JSON so frame/reference media and future fields survive.
+// The public Videos JSON contract is shared by the relay and native V2 adapters.
 func ParseMiniMaxH3Request(body []byte) (GrokMediaRequestInfo, error) {
 	info := GrokMediaRequestInfo{N: 1, Resolution: "768p"}
 	if !gjson.ValidBytes(body) || !gjson.ParseBytes(body).IsObject() {
@@ -178,7 +177,7 @@ func buildMiniMaxH3URL(base string, endpoint GrokMediaEndpoint, taskID string) (
 	}
 	base += "/videos"
 	if endpoint != MiniMaxH3EndpointCreate {
-		if err := validateUpstreamPathSegment("MiniMax-H3 task ID", taskID); err != nil || strings.TrimSpace(taskID) == "" {
+		if !isSafeUpstreamPathSegment(taskID) {
 			return "", fmt.Errorf("invalid MiniMax-H3 task ID")
 		}
 		base += "/" + taskID
@@ -206,11 +205,16 @@ func (s *OpenAIGatewayService) ForwardMiniMaxH3(ctx context.Context, c *gin.Cont
 	if err != nil {
 		return nil, err
 	}
-	target, err := buildMiniMaxH3URL(base, endpoint, strings.TrimPrefix(taskID, "minimax-h3:"))
+	rawID := strings.TrimPrefix(taskID, "minimax-h3:")
+	target, err := buildMiniMaxH3URL(base, endpoint, rawID)
 	if err != nil {
 		return nil, err
 	}
 	method := http.MethodGet
+	native := miniMaxH3NativeOrigin(base)
+	if native != "" {
+		target = native + "/v2/query/video_generation/" + rawID
+	}
 	result := &OpenAIForwardResult{ResponseID: taskID}
 	if endpoint == MiniMaxH3EndpointCreate {
 		info, err := ParseMiniMaxH3Request(body)
@@ -222,7 +226,12 @@ func (s *OpenAIGatewayService) ForwardMiniMaxH3(ctx context.Context, c *gin.Cont
 			return nil, fmt.Errorf("this video relay only supports MiniMax-H3")
 		}
 		result.VideoResolution, result.VideoDurationSeconds = info.Resolution, info.DurationSeconds
-		body, err = sjson.SetBytes(body, "model", result.UpstreamModel)
+		if native != "" {
+			target = native + "/v2/video_generation"
+			body, result.VideoResolution, err = miniMaxH3NativeCreate(body, info, "MiniMax-H3")
+		} else {
+			body, err = sjson.SetBytes(body, "model", result.UpstreamModel)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -253,7 +262,7 @@ func (s *OpenAIGatewayService) ForwardMiniMaxH3(ctx context.Context, c *gin.Cont
 	}
 	defer func() { _ = resp.Body.Close() }()
 	result.Duration, result.ResponseHeaders = time.Since(started), resp.Header.Clone()
-	if endpoint == MiniMaxH3EndpointContent && resp.StatusCode == http.StatusFound {
+	if native == "" && endpoint == MiniMaxH3EndpointContent && resp.StatusCode == http.StatusFound {
 		location := resp.Header.Get("Location")
 		if !validMiniMaxH3OutputURL(location) {
 			return nil, fmt.Errorf("MiniMax-H3 content response has an invalid output URL")
@@ -279,6 +288,31 @@ func (s *OpenAIGatewayService) ForwardMiniMaxH3(ctx context.Context, c *gin.Cont
 	if !gjson.ValidBytes(responseBody) || !gjson.ParseBytes(responseBody).IsObject() {
 		return nil, fmt.Errorf("invalid MiniMax-H3 response")
 	}
+	c.Header("Cache-Control", "private, no-store")
+	if native != "" && endpoint != MiniMaxH3EndpointCreate {
+		status, link, err := miniMaxH3NativeStatus(responseBody, rawID)
+		if err != nil {
+			return nil, err
+		}
+		if link != "" {
+			result.VideoCount = 1
+		}
+		if endpoint == MiniMaxH3EndpointContent {
+			if link == "" {
+				c.JSON(http.StatusConflict, gin.H{"error": gin.H{"message": "MiniMax-H3 video is unavailable", "status": status}})
+				return result, nil
+			}
+			c.Header("Location", link)
+			c.Status(http.StatusFound)
+		} else {
+			data := gin.H{"id": rawID, "status": status}
+			if link != "" {
+				data["metadata"] = gin.H{"url": link}
+			}
+			c.JSON(http.StatusOK, data)
+		}
+		return result, nil
+	}
 	switch endpoint {
 	case MiniMaxH3EndpointCreate:
 		id := gjson.GetBytes(responseBody, "id").String()
@@ -289,12 +323,15 @@ func (s *OpenAIGatewayService) ForwardMiniMaxH3(ctx context.Context, c *gin.Cont
 			return nil, err
 		}
 		result.ResponseID = MiniMaxH3TaskKey(id)
+		if native != "" {
+			c.JSON(resp.StatusCode, gin.H{"id": id, "status": "queued"})
+			return result, nil
+		}
 	case MiniMaxH3EndpointStatus:
 		if gjson.GetBytes(responseBody, "status").String() == "completed" && validMiniMaxH3OutputURL(gjson.GetBytes(responseBody, "metadata.url").String()) {
 			result.VideoCount = 1
 		}
 	}
-	c.Header("Cache-Control", "private, no-store")
 	writeGrokMediaResponse(c, resp, responseBody, s.responseHeaderFilter)
 	return result, nil
 }

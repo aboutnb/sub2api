@@ -59,7 +59,7 @@ func (h *ChannelHandler) verifySupplierModel(ctx context.Context, platform, mode
 	if err != nil {
 		return service.ErrMatureProviderValidation
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var result map[string]json.RawMessage
 	if resp.StatusCode/100 != 2 || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result) != nil {
 		return service.ErrMatureProviderValidation

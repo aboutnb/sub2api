@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const recordSchema = z.record(z.unknown());
+const recordSchema = z.record(z.string(), z.unknown());
 const positionSchema = z.object({ x: z.number(), y: z.number() });
 const viewportSchema = z.object({ x: z.number(), y: z.number(), k: z.number() });
 const nodeTypeSchema = z.enum(["image", "text", "video", "audio", "group"]);
@@ -91,7 +91,7 @@ export const toolInputSchemas = {
     prompts_search: z.object({ keyword: z.string().optional(), category: z.string().optional(), tags: z.array(z.string()).optional(), page: z.number().optional(), pageSize: z.number().optional() }),
     assets_list: z.object({ ids: z.array(z.string()).optional(), includeContent: z.boolean().optional(), kind: z.enum(["all", "text", "image", "video"]).optional(), keyword: z.string().optional(), page: z.number().optional(), pageSize: z.number().optional() }),
     assets_add: z.object({ kind: z.enum(["text", "image"]), title: z.string(), content: z.string().optional(), imageUrl: z.string().optional(), source: z.string().optional(), note: z.string().optional() }),
-} satisfies Record<ToolName, z.AnyZodObject>;
+} satisfies Record<ToolName, z.ZodObject>;
 
 export const toolDescriptions: Record<ToolName, string> = {
     canvas_get_state: "读取精简画布概览：节点标识、类型、标题、位置、尺寸、状态、组成员和文本预览。可按 ids、types、selectedOnly、groupId、keyword 组合筛选；includeConnections=false 可省略连线，否则返回相关连线。一次最多返回 200 个节点，超出时 truncated 为 true，用 offset 翻页或缩小筛选范围。完整文本和生成参数用 canvas_get_nodes 按 ID 读取。所有位置均为画布绝对坐标。",

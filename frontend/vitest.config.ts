@@ -4,6 +4,16 @@ import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   plugins: [vue()],
+  server: {
+    fs: {
+      // HomeView imports this reviewed repository asset outside frontend/.
+      allow: [
+        resolve(__dirname),
+        resolve(__dirname, '../aivoza-home-pixel.html'),
+        resolve(__dirname, '../aivoza-home-pixel.html?raw')
+      ]
+    }
+  },
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),
@@ -29,12 +39,10 @@ export default defineConfig({
         'src/main.ts'
       ],
       thresholds: {
-        global: {
-          statements: 80,
-          branches: 80,
-          functions: 80,
-          lines: 80
-        }
+        statements: 80,
+        branches: 80,
+        functions: 80,
+        lines: 80
       }
     }
   }

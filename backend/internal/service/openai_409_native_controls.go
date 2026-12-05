@@ -19,7 +19,7 @@ func (s *OpenAIGatewayService) projectOpenAI409ImageControls(ctx context.Context
 		(s.cfg != nil && s.cfg.Gateway.ForceCodexCLI)
 	strip := isCodexCLI && account.CodexImageGenerationExplicitToolPolicy() == codexImageGenerationExplicitToolPolicyStrip
 	apiKey := getAPIKeyFromContext(c)
-	allowed := GroupAllowsImageGenerationLatest(c.Request.Context(), apiKeyGroup(apiKey))
+	allowed := GroupAllowsImageGeneration(apiKeyGroup(apiKey))
 	bridge := isCodexCLI && !isOpenAIResponsesLiteHeader(c.GetHeader(responsesLiteHeader)) &&
 		allowed && !strip && s.isCodexImageGenerationBridgeEnabled(ctx, account, apiKey)
 	requestedModel := gjson.GetBytes(body, "model").String()

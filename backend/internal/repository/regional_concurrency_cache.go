@@ -17,6 +17,7 @@ import (
 // regionalConcurrencyCache keeps admission, FIFO, and Live ownership in SQL.
 // Redis supplies auxiliary waiting statistics and idle ingress leases only.
 type regionalConcurrencyCache struct {
+	stopRuntime     func()
 	fundsHandler    atomic.Pointer[http.Handler]
 	runtimeConfig   *RegionalConcurrencyRuntimeConfig
 	runtimeFailed   atomic.Bool
@@ -30,6 +31,12 @@ type regionalConcurrencyCache struct {
 	keyStats   service.APIKeyConcurrencyCache
 	keyRefresh service.APIKeySlotRefreshCache
 	wsIngress  service.OpenAIWSIngressLeaseCache
+}
+
+func (c *regionalConcurrencyCache) StopRegionalRuntime() {
+	if c.stopRuntime != nil {
+		c.stopRuntime()
+	}
 }
 
 func NewRegionalConcurrencyCache(base service.ConcurrencyCache, p *slots.Primary, l *slots.Local) (service.ConcurrencyCache, error) {

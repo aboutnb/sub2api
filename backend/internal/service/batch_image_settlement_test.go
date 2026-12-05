@@ -351,6 +351,14 @@ func TestReleaseBatchImageBalanceHold_TreatsFingerprintConflictAsReleased(t *tes
 	require.Len(t, billing.releases, 1)
 }
 
+func TestReleaseBatchImageBalanceHold_DoesNotSwallowTerminalConflict(t *testing.T) {
+	job := testSettlingBatchImageJob("imgbatch_terminal_conflict")
+	billing := &fakeBatchImageBillingRepo{releaseErr: ErrBatchImageTerminalConflict}
+	err := releaseBatchImageBalanceHold(context.Background(), billing, job, "request-hash")
+	require.ErrorIs(t, err, ErrBatchImageBillingHoldFailed)
+	require.ErrorIs(t, err, ErrBatchImageTerminalConflict)
+}
+
 func TestBatchImageSettlementManifestHash(t *testing.T) {
 	job := testSettlingBatchImageJob("imgbatch_hash")
 	first := BuildBatchImageSettlementManifestHash(job)

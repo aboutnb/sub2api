@@ -6,7 +6,7 @@ import HelpMarkdown from '@/components/help/HelpMarkdown.vue'
 import { helpSections } from '@/utils/helpGuide'
 
 const mocks = vi.hoisted(() => ({ copy: vi.fn(), list: vi.fn(), groups: vi.fn(), models: vi.fn(), keys: vi.fn() }))
-vi.mock('vue-i18n', async () => ({ ...(await vi.importActual<typeof import('vue-i18n')>('vue-i18n')), useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async () => ({ ...(await vi.importActual<typeof import('vue-i18n')>('vue-i18n')), useI18n: () => ({ t: (key: string) => key, locale: { value: 'zh' } }) }))
 vi.mock('@/components/layout/AppLayout.vue', () => ({ default: { template: '<div><slot /></div>' } }))
 vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard: mocks.copy }) }))
 vi.mock('@/api/helpDocs', () => ({ default: { list: mocks.list } }))
@@ -66,6 +66,11 @@ describe('Help center guided setup', () => {
     expect(wrapper.find('nav.client-row').exists()).toBe(false)
     expect(wrapper.find('.code-call-scene').exists()).toBe(false)
     expect(wrapper.find('.api-probe').exists()).toBe(true)
+    expect(wrapper.text()).toContain('/api/v3/contents/generations/tasks/$TASK_ID')
+    expect(wrapper.text()).toContain('/v1/videos/$TASK_ID/content')
+    expect(wrapper.get('.reading-toc').text()).toContain('MiniMax-H3 视频 API')
+    await wrapper.get('input[type="search"]').setValue('seedance')
+    expect(wrapper.get('.search-results a').attributes('href').split('?')[0]).toBe('/help/api')
     expect(wrapper.findAll('#help-api-group option').map(option => option.text())).toEqual(['Claude group', 'OpenAI group', 'DeepSeek group'])
     expect(wrapper.get('.probe-protocols button[aria-pressed="true"]').text()).toBe('helpCenter.probe.messages')
     expect(wrapper.get('.probe-protocols button[aria-pressed="true"]').classes()).toContain('btn-ghost')

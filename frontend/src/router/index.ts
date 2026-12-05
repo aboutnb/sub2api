@@ -590,22 +590,10 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
-    path: '/admin/priority-scheduling',
-    name: 'AdminPriorityScheduling',
-    component: () => import('@/views/admin/PrioritySchedulingView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, title: 'Priority scheduling', titleKey: 'priorityScheduling.title' }
-  },
-  {
     path: '/admin/upstream-channels',
     name: 'AdminUpstreamChannels',
     component: () => import('@/views/admin/UpstreamChannelsView.vue'),
     meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'upstreamEntities.title' }
-  },
-  {
-    path: '/admin/profit-operations',
-    name: 'AdminProfitOperations',
-    component: () => import('@/views/admin/ProfitOperationsView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'profitOps.title', descriptionKey: 'profitOps.description' }
   },
   {
     path: '/admin/channels',
@@ -743,12 +731,6 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, requiresAdmin: true, title: 'QQ Community', titleKey: 'qqCommunity.title' }
   },
   {
-    path: '/admin/channel-operations',
-    name: 'AdminChannelOperations',
-    component: () => import('@/views/admin/ChannelOperationsView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, title: 'Channel Operations', titleKey: 'channelOps.title' }
-  },
-  {
     path: '/qq-community/transfer',
     name: 'QQCommunityTransfer',
     component: () => import('@/views/user/QQCommunityTransferView.vue'),
@@ -818,6 +800,19 @@ const routes: RouteRecordRaw[] = [
       title: 'Risk Control',
       titleKey: 'admin.riskControl.title',
       descriptionKey: 'admin.riskControl.description',
+      requiresRiskControl: true
+    }
+  },
+  {
+    path: '/admin/safety-prompt-audit',
+    name: 'AdminSafetyPromptAudit',
+    component: () => import('@/views/admin/SafetyPromptAuditView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Safety Prompt Audit',
+      titleKey: 'admin.safetyPromptAudit.title',
+      descriptionKey: 'admin.safetyPromptAudit.description',
       requiresRiskControl: true
     }
   },

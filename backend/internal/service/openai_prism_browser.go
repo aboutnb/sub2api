@@ -218,22 +218,6 @@ func prismBrowserAdapterMisconfigured(status int) bool {
 	return false
 }
 
-// prismBrowserAdapterErrorMessage tells an admin why the adapter refused a test
-// turn (unsupported model, busy browser, retained pending turn). The adapter only
-// returns fixed error codes and messages, never credentials or prompt text.
-func prismBrowserAdapterErrorMessage(status int, body []byte) string {
-	code := strings.TrimSpace(gjson.GetBytes(body, "error.type").String())
-	message := strings.TrimSpace(gjson.GetBytes(body, "error.message").String())
-	switch {
-	case code != "" && message != "":
-		return fmt.Sprintf("Prism adapter returned HTTP %d (%s): %s", status, code, truncateString(message, 300))
-	case code != "":
-		return fmt.Sprintf("Prism adapter returned HTTP %d (%s)", status, code)
-	default:
-		return fmt.Sprintf("Prism adapter returned HTTP %d", status)
-	}
-}
-
 // Only log protocol codes we own. Never copy arbitrary adapter messages or
 // reflected input into gateway logs when diagnosing fast 422 refusals.
 func prismBrowserForwardError(status int, body []byte) error {
@@ -271,6 +255,14 @@ func (s *OpenAIGatewayService) forwardPrismBrowser(ctx context.Context, c *gin.C
 	fail := func(status int, code, message string) {
 		raw, _ := json.Marshal(gin.H{"error": gin.H{"type": code, "message": message}})
 		writeError(status, raw)
+	}
+	// The browser protocol currently exposes no authoritative token usage.
+	// Refuse ordinary traffic before generation instead of serving unbillable
+	// work or inventing counters. Internal controlled experiments retain their
+	// separately admitted diagnostic path; clients cannot set that context.
+	if !isControlledExperiment(ctx) {
+		fail(http.StatusServiceUnavailable, "prism_billing_unavailable", "Prism token billing is unavailable; no upstream request was submitted")
+		return nil, errors.New("prism authoritative usage unavailable; paid forwarding disabled")
 	}
 	if isOpenAIResponsesCompactPath(c) {
 		fail(http.StatusBadRequest, "invalid_request_error", "Prism adapter does not support responses/compact")
@@ -342,16 +334,6 @@ func (s *OpenAIGatewayService) forwardPrismBrowser(ctx context.Context, c *gin.C
 		Duration:         time.Since(started),
 		UsageUnavailable: true,
 	}, nil
-}
-
-func (s *OpenAIGatewayService) callPrismBrowser(ctx context.Context, account *Account, body []byte) ([]byte, http.Header, int, error) {
-	// Admin account tests always use a fresh project, even when a client sends
-	// a session header. A previous answer must not contaminate a capability test.
-	return s.callPrismBrowserWithSession(ctx, account, body, "")
-}
-
-func (s *OpenAIGatewayService) callPrismBrowserWithSession(ctx context.Context, account *Account, body []byte, sessionID string) ([]byte, http.Header, int, error) {
-	return s.callPrismBrowserForCaller(ctx, account, body, sessionID, "")
 }
 
 func (s *OpenAIGatewayService) callPrismBrowserForCaller(ctx context.Context, account *Account, body []byte, sessionID, callerID string) ([]byte, http.Header, int, error) {

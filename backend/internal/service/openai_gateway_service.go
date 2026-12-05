@@ -7,8 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Wei-Shaw/sub2api/internal/service/basispoints"
-	"golang.org/x/sync/singleflight"
 	"log/slog"
 	"math/rand"
 	"net/http"
@@ -16,6 +14,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/service/basispoints"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
@@ -426,11 +427,6 @@ type openAIWSRetryMetrics struct {
 }
 
 type accountWriteThrottle struct {
-	closed      bool
-	cancel      context.CancelFunc
-	workers     sync.WaitGroup
-	ctx         context.Context
-	pending     map[codexWriteKey]*codexPendingWrite
 	minInterval time.Duration
 	mu          sync.Mutex
 	lastByID    map[int64]time.Time
@@ -477,7 +473,6 @@ var ErrNoAvailableCompactAccounts = errors.New("no available accounts support /r
 // OpenAIGatewayService handles OpenAI API gateway operations
 type OpenAIGatewayService struct {
 	agentMessageRecovery           openAIAgentRecoveryState
-	smartProtocolHistory           openAISmartProtocolHistory
 	requestTimezoneEgress          openAIRequestTimezoneEgress
 	requestTimezoneProber          ProxyExitInfoProber
 	codexWSAnchors                 codexWSAnchorStore
@@ -506,13 +501,8 @@ type OpenAIGatewayService struct {
 	rpmCache                       RPMCache
 	safetyPromptStore              *SafetyPromptStore
 	excelOAuthReauth               *OpenAIOAuthReauthService
-	openaiWSNodeOwnerOnce          sync.Once
-	openaiWSNodeOwnerToken         string
 	openAITurnAdmissionCache       openAITurnAdmissionLocalCache
 	excelBPSModelsCache            openAIModelsCache
-	astraCandyMu                   sync.Mutex
-	astraCandySeen                 map[[32]byte]time.Time
-	astraCandyRunning              int
 	openaiCodexTickets             sync.Map
 	openaiCodexTicketStateMu       sync.Mutex
 	openaiCodexTicketCursors       sync.Map // codexHarvestTier -> *atomic.Uint64
@@ -527,8 +517,6 @@ type OpenAIGatewayService struct {
 	regionalMetering               *RegionalMetering
 	codexHarvest                   *CodexHarvestService
 	codexHarvestRoundActive        atomic.Bool
-	priorityScheduling             prioritySchedulingState
-	priorityAnalysis               priorityAnalysisFlights
 	accountRepo                    AccountRepository
 	usageLogRepo                   UsageLogRepository
 	usageBillingRepo               UsageBillingRepository
@@ -650,22 +638,23 @@ func NewOpenAIGatewayService(
 			nil,
 			"service.openai_gateway",
 		),
-		httpUpstream:          httpUpstream,
-		deferredService:       deferredService,
-		openAITokenProvider:   openAITokenProvider,
-		grokTokenProvider:     grokTokenProvider,
-		toolCorrector:         NewCodexToolCorrector(),
-		openaiWSResolver:      NewOpenAIWSProtocolResolver(cfg),
-		resolver:              resolver,
-		channelService:        channelService,
-		balanceNotifyService:  balanceNotifyService,
-		settingService:        settingService,
-		userPlatformQuotaRepo: userPlatformQuotaRepo,
-		liveAttestation:       liveattestation.NewProvider(),
-		liveAttestationCipher: newLiveAttestationCipher(cfg),
-		responseHeaderFilter:  compileResponseHeaderFilter(cfg),
-		codexSnapshotThrottle: newAccountWriteThrottle(openAICodexSnapshotPersistMinInterval),
-		openaiModelTransient:  newOpenAIAccountModelTransientState(openAIModelTransientDefaultMax),
+		httpUpstream:               httpUpstream,
+		deferredService:            deferredService,
+		openAITokenProvider:        openAITokenProvider,
+		grokTokenProvider:          grokTokenProvider,
+		toolCorrector:              NewCodexToolCorrector(),
+		openaiWSResolver:           NewOpenAIWSProtocolResolver(cfg),
+		resolver:                   resolver,
+		channelService:             channelService,
+		balanceNotifyService:       balanceNotifyService,
+		settingService:             settingService,
+		userPlatformQuotaRepo:      userPlatformQuotaRepo,
+		liveAttestation:            liveattestation.NewProvider(),
+		liveAttestationCipher:      newLiveAttestationCipher(cfg),
+		requireLatestTurnAdmission: true,
+		responseHeaderFilter:       compileResponseHeaderFilter(cfg),
+		codexSnapshotThrottle:      newAccountWriteThrottle(openAICodexSnapshotPersistMinInterval),
+		openaiModelTransient:       newOpenAIAccountModelTransientState(openAIModelTransientDefaultMax),
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -677,6 +666,9 @@ func NewOpenAIGatewayService(
 	}
 	if openAITokenProvider != nil {
 		openAITokenProvider.SetAccountRuntimeBlocker(svc)
+	}
+	if receiver, ok := httpUpstream.(interface{ SetAstraTicketLifecycle(AstraTicketLifecycle) }); ok {
+		receiver.SetAstraTicketLifecycle(svc)
 	}
 	svc.logOpenAIWSModeBootstrap()
 	return svc

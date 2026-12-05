@@ -918,10 +918,16 @@ func (s *TokenRefreshService) refreshWithRetryWithRateGate(
 				}
 			} else if err == nil && newCredentials != nil && !attemptTimedOut {
 				newCredentials["_token_version"] = time.Now().UnixMilli()
-				if saveErr := persistAccountCredentials(attemptCtx, s.accountRepo, account, newCredentials); saveErr != nil {
-					err = fmt.Errorf("failed to save credentials: %w", saveErr)
+				var durableAccount *Account
+				durableAccount, credentialsPersisted, err = persistOAuthRefreshedCredentials(attemptCtx, s.accountRepo, account, attemptedAccount, newCredentials)
+				if err != nil {
+					err = fmt.Errorf("failed to save credentials: %w", err)
 				} else {
-					credentialsPersisted = true
+					account = durableAccount
+					if !credentialsPersisted {
+						err = errRefreshSkipped
+						shortCircuit = true
+					}
 				}
 			}
 		}

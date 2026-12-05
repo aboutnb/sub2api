@@ -167,17 +167,6 @@ type cachedSidecarController struct {
 
 var sidecarControllerCache atomic.Pointer[cachedSidecarController]
 
-func resetCodexHarvestFlow() {
-	defaultCodexHarvestFlow.mu.Lock()
-	defer defaultCodexHarvestFlow.mu.Unlock()
-	defaultCodexHarvestFlow.events = nil
-	defaultCodexHarvestFlow.skips = make(map[string]time.Time)
-	defaultCodexHarvestFlow.lastNow = ""
-	defaultCodexHarvestFlow.lastType = ""
-	defaultCodexHarvestFlow.lastAll = 0
-	defaultCodexHarvestFlow.seq.Store(0)
-}
-
 func recordCodexHarvestFlow(event CodexHarvestFlowEvent) {
 	if event.At.IsZero() {
 		event.At = time.Now()
@@ -363,70 +352,6 @@ func recordCodexHarvestTicketStore(account *Account, ticket *openAICodexTicket, 
 	recordCodexHarvestFlow(event)
 }
 
-func recordCodexHarvestTicketReject(account *Account, model, detail string, length, blocks int) {
-	event := CodexHarvestFlowEvent{
-		Stage:  "ticket",
-		Kind:   "reject",
-		Model:  model,
-		Length: length,
-		Blocks: blocks,
-		Result: "response_mismatch",
-		Detail: detail,
-	}
-	if account != nil {
-		event.AccountID = account.ID
-		event.AccountName = account.Name
-		event.ExpectedLength = openAICodexTicketExpectedLength(account)
-		event.ExpectedBlocks = openAICodexTicketExpectedBlocks(account)
-	}
-	recordCodexHarvestFlow(event)
-}
-
-func recordCodexHarvestSelect(account *Account, model, kind, reason, detail string) {
-	if kind == "skip" || kind == "failed" {
-		key := fmt.Sprintf("%d\x00%s", 0, model)
-		if account != nil {
-			key = openAICodexTicketKey(account.ID, model)
-		}
-		now := time.Now()
-		defaultCodexHarvestFlow.mu.Lock()
-		if until, ok := defaultCodexHarvestFlow.skips[key]; ok && now.Before(until) {
-			defaultCodexHarvestFlow.mu.Unlock()
-			return
-		}
-		defaultCodexHarvestFlow.skips[key] = now.Add(codexHarvestFlowSkipDebounce)
-		defaultCodexHarvestFlow.mu.Unlock()
-	}
-	event := CodexHarvestFlowEvent{
-		Stage:  "select",
-		Kind:   kind,
-		Model:  model,
-		Reason: reason,
-		Detail: detail,
-	}
-	if account != nil {
-		event.AccountID = account.ID
-		event.AccountName = account.Name
-	}
-	recordCodexHarvestFlow(event)
-}
-
-// recordCodexHarvestScheduling publishes the account-pool handoff in the same
-// redacted flow used by the harvest page. It contains no credentials, routes or
-// upstream response data; the select stage is now the scheduling timeline.
-func recordCodexHarvestScheduling(account *Account, mode, reason string, schedulable bool) {
-	kind := "schedule_leave"
-	if schedulable {
-		kind = "schedule_join"
-	}
-	event := CodexHarvestFlowEvent{Stage: "select", Kind: kind, Reason: clipFlowText(reason, 64), Detail: clipFlowText(reason, 64), Result: clipFlowText(mode, 32)}
-	if account != nil {
-		event.AccountID = account.ID
-		event.AccountName = account.Name
-	}
-	recordCodexHarvestFlow(event)
-}
-
 func clipFlowText(value string, max int) string {
 	value = strings.TrimSpace(value)
 	if max <= 0 {
@@ -437,55 +362,6 @@ func clipFlowText(value string, max int) string {
 		return value
 	}
 	return string(runes[:max])
-}
-
-func watchCodexHarvestExit(proxyURL string) func() string {
-	if !usesCodexHarvestSidecar(proxyURL) {
-		return func() string { return "" }
-	}
-	done := make(chan struct{})
-	var latest atomic.Value
-	latest.Store("")
-	go func() {
-		ticker := time.NewTicker(80 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-ticker.C:
-				if node := peekCodexHarvestExit(); node != "" {
-					latest.Store(node)
-				}
-			}
-		}
-	}()
-	return func() string {
-		close(done)
-		node, _ := latest.Load().(string)
-		if node == "" {
-			node = peekCodexHarvestExit()
-		}
-		if node == "" {
-			node = lastCodexHarvestNode()
-		}
-		return node
-	}
-}
-
-func peekCodexHarvestExit() string {
-	ctrl := loadCodexHarvestSidecarController()
-	if ctrl.controller == "" {
-		return lastCodexHarvestNode()
-	}
-	queryCtx, cancel := context.WithTimeout(context.Background(), codexHarvestSidecarQueryBudget)
-	defer cancel()
-	node, err := queryCodexRotateExit(queryCtx, ctrl.controller, ctrl.secret)
-	if err != nil || node == "" {
-		return lastCodexHarvestNode()
-	}
-	recordCodexHarvestNode(node, "", 0)
-	return node
 }
 
 func usesCodexHarvestSidecar(proxyURL string) bool {

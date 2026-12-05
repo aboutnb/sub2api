@@ -291,9 +291,9 @@ type RateLimitCacheInvalidator interface {
 }
 
 type APIKeyService struct {
-	groupAntiDistillation     *GroupAntiDistillationService
 	groupRouter               APIKeyGroupRouter
 	localAuth                 *RegionalAuthReader
+	regionalAuthRuntime       *regionalSchedulerRuntime
 	autoCredit                AutoCreditRepository
 	autoCreditBilling         *BillingCacheService
 	balanceRejectionNotifier  BalanceRejectionNotifier
@@ -754,6 +754,9 @@ func (s *APIKeyService) GetByID(ctx context.Context, id int64) (*APIKey, error) 
 
 // GetByKey 根据Key字符串获取API Key（用于认证）
 func (s *APIKeyService) GetByKey(ctx context.Context, key string) (*APIKey, error) {
+	if resolved, handled, err := s.creativeRequestKey(ctx, key); handled {
+		return resolved, err
+	}
 	if IsImageStudioCredential(key) && ctx.Value(imageStudioCredentialContextKey{}) != key {
 		return nil, ErrAPIKeyNotFound
 	}
@@ -766,6 +769,12 @@ func (s *APIKeyService) GetByKey(ctx context.Context, key string) (*APIKey, erro
 
 // RefreshQueuedKey bypasses cached authorization after an admission wait.
 func (s *APIKeyService) RefreshQueuedKey(ctx context.Context, key string) (*APIKey, error) {
+	if resolved, handled, err := s.creativeRequestKey(ctx, key); handled {
+		return resolved, err
+	}
+	if s.localAuth != nil {
+		return s.GetByKey(ctx, key)
+	}
 	if strings.HasPrefix(key, StoredAPIKeyPrefix) {
 		return nil, ErrAPIKeyNotFound
 	}
@@ -784,6 +793,9 @@ func (s *APIKeyService) RefreshQueuedKey(ctx context.Context, key string) (*APIK
 func (s *APIKeyService) getByKey(ctx context.Context, key string) (*APIKey, error) {
 	if len(key) == 0 || len(key) > MaxAPIKeyCredentialBytes || !utf8.ValidString(key) || strings.HasPrefix(key, StoredAPIKeyPrefix) {
 		return nil, ErrAPIKeyNotFound
+	}
+	if s.localAuth != nil {
+		return s.localAuth.GetByKey(ctx, key)
 	}
 	cacheKey := s.authCacheKey(key)
 
@@ -1204,9 +1216,14 @@ func (s *APIKeyService) SearchAPIKeys(ctx context.Context, userID int64, keyword
 // 与 GetAvailableGroups 的区别：这里保留普通授权分组的「橱窗」语义，不检查
 // 分组是否活跃；有效订阅也授予对应分组的可见性。返回值恒非 nil。
 func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64) (map[int64]struct{}, bool, error) {
+	allowed, restrict, _, err := s.GetUserPlazaVisibility(ctx, userID)
+	return allowed, restrict, err
+}
+
+func (s *APIKeyService) GetUserPlazaVisibility(ctx context.Context, userID int64) (map[int64]struct{}, bool, bool, error) {
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
-		return nil, false, fmt.Errorf("get user: %w", err)
+		return nil, false, false, fmt.Errorf("get user: %w", err)
 	}
 	allowed := make(map[int64]struct{}, len(user.AllowedGroups))
 	for _, id := range user.AllowedGroups {
@@ -1214,12 +1231,12 @@ func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64
 	}
 	subscriptions, err := s.userSubRepo.ListActiveByUserID(ctx, userID)
 	if err != nil {
-		return nil, false, fmt.Errorf("list active subscriptions: %w", err)
+		return nil, false, false, fmt.Errorf("list active subscriptions: %w", err)
 	}
 	for _, sub := range subscriptions {
 		allowed[sub.GroupID] = struct{}{}
 	}
-	return allowed, user.RestrictPublicGroups, nil
+	return allowed, user.RestrictPublicGroups, user.DefaultModelPricing, nil
 }
 
 // GetUserGroupRates 获取用户的专属分组倍率配置

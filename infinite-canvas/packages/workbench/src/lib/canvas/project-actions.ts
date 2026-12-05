@@ -21,10 +21,10 @@ function deleteProject(projectId: string) {
         } catch (error) {
             store.failProjectDeletion([projectId]);
             throw error;
-        } finally {
-            if (deletions.get(projectId) === deletion) deletions.delete(projectId);
         }
-    })();
+    })().finally(() => {
+        if (deletions.get(projectId) === deletion) deletions.delete(projectId);
+    });
     deletions.set(projectId, deletion);
     return deletion;
 }

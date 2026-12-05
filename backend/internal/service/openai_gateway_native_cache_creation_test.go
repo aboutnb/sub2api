@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -194,6 +195,13 @@ func assertNativeCacheRecordUsageWithSettings(t *testing.T, result *OpenAIForwar
 			CacheCreation5mPrice: 0.002, CacheCreation1hPrice: 0.004,
 		},
 	})
+	// This test uses a synthetic operator card to make cache accounting visible;
+	// it must not masquerade as a USD catalog card subject to native-price policy.
+	svc.billingService.globalPricing = &globalModelPricingStore{loadedAt: time.Now(), entries: []ChannelModelPricing{{
+		Models: []string{"kimi-k3", "k3"}, BillingMode: BillingModeToken,
+		InputPrice: float64Ptr(.001), OutputPrice: float64Ptr(.002), CacheReadPrice: float64Ptr(.0001),
+		CacheWritePrice: float64Ptr(.002), CacheWrite1hPrice: float64Ptr(.004),
+	}}}
 	channel := &Channel{ID: 1, Status: StatusActive, AccountStatsPricingRules: []AccountStatsPricingRule{{
 		AccountIDs: []int64{account.ID},
 		Pricing: []ChannelModelPricing{{

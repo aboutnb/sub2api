@@ -33,7 +33,7 @@ func postQQRanking(ctx context.Context, client *http.Client, addr string, body a
 	if err != nil {
 		return errRankingNotification
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode/100 != 2 {
 		return errRankingNotification
 	}
@@ -47,7 +47,7 @@ func (s *QQCommunityIngress) NotifyRanking(ctx context.Context, app, group, day 
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var raw []byte
 	var cipher string
 	var sent sql.NullTime

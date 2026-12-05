@@ -54,31 +54,6 @@ func (c *astraRotationCache) observe(node, host string, now time.Time) {
 	}
 	c.hosts[node] = astraNodeHost{host: host, expires: now.Add(24 * time.Hour)}
 }
-func (c *astraRotationCache) reject(target int64, node, host string, until, now time.Time) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.prune(now)
-	if c.blocked == nil {
-		c.blocked = map[astraRotationCacheKey]time.Time{}
-	}
-	for kind, value := range map[string]string{"node": node, "host": host} {
-		if value == "" {
-			continue
-		}
-		k := astraRotationCacheKey{target: target, kind: kind, value: value}
-		// A late duplicate observation must not slide an existing quiet window.
-		if _, exists := c.blocked[k]; exists {
-			continue
-		}
-		if len(c.blocked) >= 16384 {
-			for old := range c.blocked {
-				delete(c.blocked, old)
-				break
-			}
-		}
-		c.blocked[k] = until
-	}
-}
 func (c *astraRotationCache) blockedUntil(target int64, node, host string, now time.Time) time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()

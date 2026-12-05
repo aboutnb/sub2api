@@ -311,16 +311,6 @@ func (s *AccountOpsService) currentConfig() AccountOpsConfig {
 	return c
 }
 
-type accountOpsObservedKey struct{}
-
-func (s *RateLimitService) observeAccountOps(ctx context.Context, account *Account, status int, headers http.Header, body []byte) context.Context {
-	if s == nil || s.accountOps == nil || ctx.Value(accountOpsObservedKey{}) != nil {
-		return ctx
-	}
-	s.accountOps.Observe(account, status, headers, body)
-	return context.WithValue(ctx, accountOpsObservedKey{}, true)
-}
-
 func accountOpsSignalLabel(signal string) string {
 	labels := map[string]string{"balance_error_code": "明确的余额错误码", "balance_error_message": "明确的余额不足提示", "weekly_error_code": "明确的周额度错误码", "weekly_error_message": "明确的周限提示", "codex_weekly_header": "Codex 七天用量窗口已耗尽", "anthropic_weekly_header": "Anthropic 七天用量窗口已耗尽"}
 	if label, ok := labels[signal]; ok {

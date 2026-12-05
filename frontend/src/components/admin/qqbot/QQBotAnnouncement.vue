@@ -7,7 +7,7 @@
     <QQGroupPicker v-model="groups" :groups="availableGroups" :policies="config.group_policies" :names="names" :label="t('qqbot.announcement.groups')" />
     <p v-if="!availableGroups.length" class="text-sm text-gray-500">{{ t('qqbot.announcement.noGroups') }}</p>
     <label class="block space-y-1 text-sm">{{ t('qqbot.announcement.text') }}
-      <textarea v-model="text" rows="5" class="input" data-testid="qq-announcement-text" :placeholder="t('qqbot.announcement.placeholder')" />
+      <textarea v-model="text" :readonly="!!sourceId" rows="5" class="input" data-testid="qq-announcement-text" :placeholder="t('qqbot.announcement.placeholder')" />
       <span class="text-xs" :class="length > 1600 ? 'text-red-600' : 'text-gray-500'">{{ t('qqbot.announcement.length', { count: length }) }}</span>
     </label>
     <label class="flex items-center gap-2 text-sm"><input v-model="mentionAll" type="checkbox" data-testid="qq-announcement-mention-all" />{{ t('qqbot.announcement.mentionAll') }}</label>
@@ -25,18 +25,20 @@ import { useI18n } from 'vue-i18n'
 import { qqbotAPI, type QQAnnouncementRequest, type QQBotConfig } from '@/api/qqbot'
 import QQGroupPicker from './QQGroupPicker.vue'
 
-const props = defineProps<{ config: QQBotConfig; names?: Record<string, string>; disabled?: boolean }>()
+const props = defineProps<{ config: QQBotConfig; names?: Record<string, string>; disabled?: boolean; sourceId?: number; sourceText?: string }>()
 const emit = defineEmits<{ queued: [] }>()
 const { t } = useI18n()
 const groups = ref<string[]>([]), text = ref(''), mentionAll = ref(false)
 const busy = ref(false), error = ref(''), notice = ref('')
 const availableGroups = computed(() => [...new Set(props.config.allowed_groups)].filter(group => !props.config.group_policies?.some(policy => policy.group_id === group && policy.disable_notifications)))
 const length = computed(() => [...text.value.trim()].length)
-const payload = computed(() => ({ app_id: props.config.app_id, sandbox: props.config.sandbox, groups: [...groups.value].sort(), text: text.value.trim(), mention_all: mentionAll.value }))
+const payload = computed(() => ({ ...(props.sourceId ? { source_id: props.sourceId } : {}), app_id: props.config.app_id, sandbox: props.config.sandbox, groups: [...groups.value].sort(), text: text.value.trim(), mention_all: mentionAll.value }))
 const fingerprint = computed(() => JSON.stringify(payload.value))
 const queuedFingerprint = ref('')
 const canSend = computed(() => !busy.value && !props.disabled && props.config.enabled && !!props.config.app_id && groups.value.length > 0 && groups.value.every(group => availableGroups.value.includes(group)) && length.value > 0 && length.value <= 1600 && queuedFingerprint.value !== fingerprint.value)
 let requestID = '', requestFingerprint = '', revision = 0
+
+watch(() => props.sourceText, value => { if (value !== undefined) text.value = value.replace(/\r\n?/g, '\n').trim() }, { immediate: true })
 
 watch(fingerprint, () => { error.value = ''; notice.value = ''; queuedFingerprint.value = ''; requestID = ''; requestFingerprint = '' }, { flush: 'sync' })
 watch(() => JSON.stringify([props.config.app_id, props.config.sandbox]), () => {

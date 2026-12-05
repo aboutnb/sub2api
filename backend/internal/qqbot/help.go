@@ -46,9 +46,14 @@ type helpItem struct {
 	input                                      bool
 }
 
-func helpSystemItems() []helpItem {
+func helpSystemItems(config ...Config) []helpItem {
+	var c Config
+	if len(config) > 0 {
+		c = config[0]
+	}
 	return []helpItem{
 		{action: "checkin", label: "每日签到", description: "每日签到", command: "签到", section: "账户与签到"},
+		{action: "lucky_checkin", label: "运气签到", description: "按站内运气规则签到，奖励可能为负；与站内共享每日次数", command: "运气签到", section: "账户与签到"},
 		{action: "balance", label: "我的余额", description: "查询账户余额，也可发送「余额」", command: "我的余额"},
 		{action: "today_usage", label: "今日用量", description: "查看今日用量", command: "今日用量"},
 		{action: "rewards", label: "我的奖励", description: "查看累计奖励", command: "我的奖励"},
@@ -61,6 +66,7 @@ func helpSystemItems() []helpItem {
 		{action: "invites", label: "我的邀请", description: "查看邀请状态", command: "我的邀请"},
 		{action: "rankings", label: "今日排行榜", description: "查看今日排行榜", command: "今日排行榜"},
 		{action: "channels", label: "渠道状态", description: "查看渠道状态", command: "渠道状态", section: "查询与工具"},
+		{action: "channel_card", label: statusCardAction, description: "发送 " + c.statusCardAlias() + " [页码] 查看近 90 分钟状态图", command: statusCardAction},
 		{action: "image", label: "生成图片", description: "根据描述生成图片", command: "生图", usage: "生图 图片描述", input: true},
 		{action: "prices", label: "模型价格", description: "查询模型价格", command: "价格", usage: "价格 模型名", input: true},
 		{action: "bind", label: "绑定账号", description: "绑定网站账号", command: "绑定", usage: "绑定 邮箱或绑定码", section: "账号与转账", input: true},
@@ -69,7 +75,7 @@ func helpSystemItems() []helpItem {
 }
 
 func helpItems(c Config) []helpItem {
-	items := helpSystemItems()
+	items := helpSystemItems(c)
 	for _, custom := range c.CustomCommands {
 		if custom.Enabled && !isBuiltinCommand(strings.TrimPrefix(custom.Command, "/")) && !isRetiredCommand(strings.TrimPrefix(custom.Command, "/")) {
 			items = append(items, helpItem{action: "custom:" + custom.Command, label: strings.TrimPrefix(custom.Command, "/"), description: "自定义回复", command: strings.TrimPrefix(custom.Command, "/")})
@@ -134,7 +140,12 @@ func (s *Service) sendHelp(ctx context.Context, c Config, j Job, arg string) err
 		return s.send(ctx, c, j, "用法：帮助", nil, 1)
 	}
 	keyboard := &messageKeyboard{}
-	for i, item := range helpItems(c) {
+	i := 0
+	for _, item := range helpItems(c) {
+		// Keep the established eight shortcuts while exposing the new mode in text.
+		if item.action == "lucky_checkin" {
+			continue
+		}
 		if i < helpQuickActions {
 			button := helpCommandButton(item.label, item.action, item.command)
 			if i%helpColumns == 0 {
@@ -142,6 +153,7 @@ func (s *Service) sendHelp(ctx context.Context, c Config, j Job, arg string) err
 			}
 			row := &keyboard.Content.Rows[len(keyboard.Content.Rows)-1]
 			row.Buttons = append(row.Buttons, button)
+			i++
 		}
 	}
 	return s.sendFormattedWithKeyboard(ctx, c, j, helpText(c), nil, 1, keyboard)

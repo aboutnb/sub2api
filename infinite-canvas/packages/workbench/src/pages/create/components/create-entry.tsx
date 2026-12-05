@@ -100,6 +100,7 @@ function ImageResult({ log, image, index, actions }: { log: ImageLog; image: Sto
             <p className="truncate px-1 text-[11px] tabular-nums text-muted-foreground">
                 {image.width && image.height ? `${image.width} × ${image.height}` : "— × —"} · {formatBytes(image.bytes)} · {formatDuration(image.durationMs)}
             </p>
+            {!image.storageKey && /^https?:\/\//i.test(image.dataUrl || "") ? <p className="px-1 text-xs text-muted-foreground">仅保留远程链接，可能过期。请及时保存或下载原图。</p> : null}
             <div className="flex gap-1">
                 <ResultButton label="加入资产" busy={saving} icon={<FolderPlus className="size-3.5" />} onClick={async () => {
                     setSaving(true);

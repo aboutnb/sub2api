@@ -24,7 +24,7 @@ func markOpenAIWSUpstreamClose(c *gin.Context, err error) {
 	if reason == ownerUnavailable || strings.HasPrefix(reason, ownerUnavailable+":") ||
 		gjson.Get(reason, "error.code").String() == ownerUnavailable {
 		code, status = ownerUnavailable, http.StatusConflict
-		message = "Upstream reported that the encrypted agent owner is unavailable. Preserve the task and context; the current turn was not replayed."
+		message = "Upstream reported that the encrypted agent owner is unavailable. Preserve the task and context; execution state is unknown."
 	}
 	MarkOpsStreamErrorValue(c, OpsStreamError{
 		ErrType: "upstream_error", Code: code, Message: message,

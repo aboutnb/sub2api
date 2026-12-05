@@ -16,9 +16,15 @@ import (
 type canvasKeys interface {
 	GetAvailableGroups(context.Context, int64) ([]service.Group, error)
 	ImageStudioKey(context.Context, int64, int64, bool) (*service.APIKey, error)
+	RefreshCreativeSession(context.Context, int64) (*service.APIKey, []service.Group, error)
 }
 
-func registerInfiniteCanvasRoutes(v1 *gin.RouterGroup, jwt middleware.JWTAuthMiddleware, limiter *middleware.PanelRateLimiter, keys canvasKeys, settings *service.SettingService, gateway http.Handler, cfg *config.Config) {
+type canvasBridgeOptions struct {
+	routes   imageStudioPromptRouter
+	videoKey func(context.Context, *service.APIKey, string) (*service.APIKey, error)
+}
+
+func registerInfiniteCanvasRoutes(v1 *gin.RouterGroup, jwt middleware.JWTAuthMiddleware, limiter *middleware.PanelRateLimiter, keys canvasKeys, settings *service.SettingService, gateway http.Handler, cfg *config.Config, options ...canvasBridgeOptions) {
 	routes := v1.Group("/infinite-canvas", gin.HandlerFunc(jwt), middleware.BackendModeUserGuard(settings), limiter.Global())
 	routes.GET("/bootstrap", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
@@ -27,10 +33,13 @@ func registerInfiniteCanvasRoutes(v1 *gin.RouterGroup, jwt middleware.JWTAuthMid
 			response.Unauthorized(c, "User not authenticated")
 			return
 		}
-		groups, err := keys.GetAvailableGroups(c.Request.Context(), subject.UserID)
+		key, groups, err := keys.RefreshCreativeSession(c.Request.Context(), subject.UserID)
 		if err != nil {
 			response.ErrorFrom(c, err)
 			return
+		}
+		for _, option := range options {
+			invalidateCreativeSession(c.Request.Context(), option.routes, key.ID)
 		}
 		result := []gin.H{}
 		for _, group := range groups {
@@ -72,11 +81,21 @@ func registerInfiniteCanvasRoutes(v1 *gin.RouterGroup, jwt middleware.JWTAuthMid
 		}
 		// Credentials remain server-side; the normal gateway enforces user/group billing and limits.
 		key, err := keys.ImageStudioKey(c.Request.Context(), subject.UserID, groupID, true)
+		if err == nil && c.Request.Method != http.MethodPost {
+			for _, option := range options {
+				if option.videoKey != nil {
+					key, err = option.videoKey(c.Request.Context(), key, path)
+					if err != nil {
+						break
+					}
+				}
+			}
+		}
 		if err != nil {
 			response.ErrorFrom(c, err)
 			return
 		}
-		req := c.Request.Clone(service.WithImageStudioCredential(c.Request.Context(), key.Key))
+		req := c.Request.Clone(service.WithCreativeRequest(c.Request.Context(), key))
 		req.URL.Path, req.URL.RawPath = path, ""
 		query := req.URL.Query()
 		query.Del("key")
@@ -85,11 +104,19 @@ func registerInfiniteCanvasRoutes(v1 *gin.RouterGroup, jwt middleware.JWTAuthMid
 		req.Header.Del("X-API-Key")
 		req.Header.Del("X-Goog-API-Key")
 		req.Header.Set("Authorization", "Bearer "+key.Key)
-		gateway.ServeHTTP(c.Writer, req)
+		serveCreativeGateway(gateway, c.Writer, req)
 	})
 }
 
+const canvasArkTasks = "/api/v3/contents/generations/tasks"
+
 func canvasGatewayPathAllowed(method, path string) bool {
+	if path == canvasArkTasks {
+		return method == http.MethodPost
+	}
+	if id, ok := strings.CutPrefix(path, canvasArkTasks+"/"); ok {
+		return (method == http.MethodGet || method == http.MethodDelete) && service.ValidSeedanceTaskID(id)
+	}
 	if method == http.MethodPost {
 		switch path {
 		case "/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/images/generations", "/v1/images/edits", "/v1/audio/speech", "/v1/videos", "/v1/videos/generations":

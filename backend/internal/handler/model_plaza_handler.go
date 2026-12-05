@@ -2,6 +2,7 @@ package handler
 
 import (
 	"log/slog"
+	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -9,6 +10,26 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+func (h *ModelPlazaHandler) CanvasMetadata(c *gin.Context) {
+	names := c.QueryArray("model")
+	if len(names) > 200 {
+		response.BadRequest(c, "At most 200 models are allowed")
+		return
+	}
+	out := make(map[string]*service.ModelCapabilityMetadata)
+	for _, name := range names {
+		if len(name) > 256 || strings.TrimSpace(name) == "" {
+			response.BadRequest(c, "Invalid model name")
+			return
+		}
+		if metadata := h.plazaService.ModelMetadata(name); metadata != nil {
+			out[name] = metadata
+		}
+	}
+	c.Header("Cache-Control", "no-store")
+	response.Success(c, out)
+}
 
 // ModelPlazaHandler 处理「模型广场」查询。
 //
@@ -38,6 +59,7 @@ func NewModelPlazaHandler(
 
 // modelPlazaOfficialPricing 官方参考价（USD per token，与计费目录同源）。
 type modelPlazaOfficialPricing struct {
+	PerRequestPrice    *float64 `json:"per_request_price,omitempty"`
 	InputPrice         *float64 `json:"input_price"`
 	OutputPrice        *float64 `json:"output_price"`
 	CacheWritePrice    *float64 `json:"cache_write_price"`
@@ -63,16 +85,12 @@ type modelPlazaTimePricing struct {
 	Periods      []modelPlazaTimePricingPeriod `json:"periods"`
 }
 
-// modelPlazaModel 广场模型条目：实收口径展示定价（白名单形态）+ 官方参考价。
+// modelPlazaModel contains catalog or explicitly published quotes, never private prices.
 type modelPlazaModel struct {
-	OfficialCurrency        string                           `json:"official_currency,omitempty"`
-	Metadata                *service.ModelCapabilityMetadata `json:"metadata,omitempty"`
-	Name                    string                           `json:"name"`
-	Platform                string                           `json:"platform"`
-	Pricing                 *userSupportedModelPricing       `json:"pricing"`
-	DefaultPricing          *userSupportedModelPricing       `json:"default_pricing"`
-	DefaultLongContextBasis string                           `json:"default_long_context_basis,omitempty"`
-	OfficialPricing         *modelPlazaOfficialPricing       `json:"official_pricing"`
+	Name            string                     `json:"name"`
+	Platform        string                     `json:"platform"`
+	Pricing         *userSupportedModelPricing `json:"pricing"`
+	OfficialPricing *modelPlazaOfficialPricing `json:"official_pricing"`
 	// LongContextBasis 多档时的计价基准："whole_request"（整单按档）| "marginal"（仅超出部分）。
 	LongContextBasis string `json:"long_context_basis,omitempty"`
 	// TimePricing 分时倍率时段，落在时段内的请求整单乘倍率；无分时省略。
@@ -138,9 +156,10 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	// allowedGroups == nil 表示匿名；登录用户恒为非 nil（可能为空集合）。
 	var allowedGroups map[int64]struct{}
 	var restrictPublicGroups bool
+	var useDefaultPricing bool
 	var userRates map[int64]float64
 	if authed {
-		allowedGroups, restrictPublicGroups, err = h.apiKeyService.GetUserGroupVisibility(c.Request.Context(), subject.UserID)
+		allowedGroups, restrictPublicGroups, useDefaultPricing, err = h.apiKeyService.GetUserPlazaVisibility(c.Request.Context(), subject.UserID)
 		if err != nil {
 			// 可见性数据拿不到时不能静默降级成匿名视图（会错漏专属分组），直接报错。
 			response.ErrorFrom(c, err)
@@ -159,6 +178,29 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	// 广场可匿名访问，分组文案随请求语言变化，提示中间缓存按语言区分。
 	// 追加而非覆盖：CORS 中间件已为具体来源写入 Vary: Origin。
 	c.Writer.Header().Add("Vary", "Accept-Language")
+	if useDefaultPricing {
+		for i := range visible {
+			visible[i].Models = append([]service.PlazaModel(nil), visible[i].Models...)
+			for j := range visible[i].Models {
+				m := &visible[i].Models[j]
+				if m.DefaultPricing != nil {
+					m.PublicPricing = m.CatalogPricing
+					m.Pricing, m.LongContextBasis, m.TimePricing = m.DefaultPricing, m.DefaultLongContextBasis, m.DefaultTimePricing
+					// A default-price user bypasses group tiers in billing, but their
+					// public quote still uses the official catalog, not global overrides.
+					if m.PublicPricing != nil && m.PublicPricing.BillingMode == service.BillingModeToken && m.OfficialPricing != nil {
+						card := m.PublicPricing.Clone()
+						card.Intervals = m.OfficialPricing.Intervals
+						m.PublicPricing = &card
+						if len(card.Intervals) > 1 {
+							m.PublicLongContextBasis = service.ContextPricingBasisWholeRequest
+						}
+					}
+				}
+			}
+		}
+	}
+	c.Header("Cache-Control", "private, no-store")
 	out := toLocalizedModelPlazaGroups(visible, userRates, c.GetHeader("Accept-Language"))
 	response.Success(c, modelPlazaResponse{
 		Description: rt.Description,
@@ -206,17 +248,22 @@ func toModelPlazaGroupDTO(g *service.PlazaGroup, userRates map[int64]float64) mo
 	models := make([]modelPlazaModel, 0, len(g.Models))
 	for i := range g.Models {
 		m := &g.Models[i]
+		reference := m.OfficialPricing
+		if p := m.PublicPricing; reference == nil && p != nil && p.PublishCustomPrice {
+			reference = &service.PlazaOfficialPricing{
+				InputPrice: p.InputPrice, OutputPrice: p.OutputPrice,
+				CacheWritePrice: p.CacheWritePrice, CacheWrite1hPrice: p.CacheWrite1hPrice,
+				CacheWrite12hPrice: p.CacheWrite12hPrice, CacheReadPrice: p.CacheReadPrice,
+				PerRequestPrice: p.PerRequestPrice, Intervals: p.Intervals,
+			}
+		}
 		models = append(models, modelPlazaModel{
-			OfficialCurrency:        m.OfficialCurrency,
-			Metadata:                m.Metadata,
-			Name:                    m.Name,
-			Platform:                m.Platform,
-			Pricing:                 toUserPricing(m.Pricing),
-			DefaultPricing:          toUserPricing(m.DefaultPricing),
-			DefaultLongContextBasis: string(m.DefaultLongContextBasis),
-			OfficialPricing:         toModelPlazaOfficialPricing(m.OfficialPricing),
-			LongContextBasis:        string(m.LongContextBasis),
-			TimePricing:             toModelPlazaTimePricing(m.TimePricing),
+			Name:             m.Name,
+			Platform:         m.Platform,
+			Pricing:          toUserPricing(m.PublicPricing),
+			OfficialPricing:  toModelPlazaOfficialPricing(reference),
+			LongContextBasis: string(m.PublicLongContextBasis),
+			TimePricing:      toModelPlazaTimePricing(m.TimePricing),
 		})
 	}
 	dto := modelPlazaGroup{
@@ -266,6 +313,7 @@ func toModelPlazaOfficialPricing(p *service.PlazaOfficialPricing) *modelPlazaOff
 		return nil
 	}
 	return &modelPlazaOfficialPricing{
+		PerRequestPrice:    p.PerRequestPrice,
 		InputPrice:         p.InputPrice,
 		OutputPrice:        p.OutputPrice,
 		CacheWritePrice:    p.CacheWritePrice,

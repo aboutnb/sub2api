@@ -6,6 +6,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 	"io"
 	"mime"
 	"net/http"
@@ -52,6 +53,21 @@ func (h *OpenAIGatewayHandler) DeepSeekTools(c *gin.Context) {
 	if gjson.ValidBytes(body) {
 		if value := gjson.GetBytes(body, "model"); value.Type == gjson.String {
 			model = strings.TrimSpace(value.String())
+		}
+	}
+	if service.IsDeepSeekStandaloneModel(model) {
+		if service.DeepSeekStandaloneKind(model) != tool {
+			h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "Model does not match the requested endpoint")
+			return
+		}
+		label = strings.ToLower(model)
+		// model selects this gateway's price card; it is not a native tool field.
+		if gjson.ValidBytes(body) {
+			body, err = sjson.DeleteBytes(body, "model")
+			if err != nil {
+				h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "Invalid model selector")
+				return
+			}
 		}
 	}
 	if key.Group.ModelAllowlistEnabled() && (!key.Group.ModelAllowlist.Allows(label) || (model != "" && !key.Group.ModelAllowlist.Allows(model))) {

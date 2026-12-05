@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -47,30 +46,6 @@ func responseCookiePairs(resp *http.Response) []string {
 			out = append(out, pair)
 			total += len(pair)
 		}
-	}
-	return out
-}
-
-func mergeCookiePairs(existing, incoming []string) []string {
-	merged := make(map[string]string, len(existing)+len(incoming))
-	for _, pairs := range [][]string{existing, incoming} {
-		for _, pair := range pairs {
-			name, value, ok := strings.Cut(pair, "=")
-			name = strings.TrimSpace(name)
-			if !ok || name == "" || value == "" {
-				continue
-			}
-			merged[name] = value
-		}
-	}
-	names := make([]string, 0, len(merged))
-	for name := range merged {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	out := make([]string, 0, len(names))
-	for _, name := range names {
-		out = append(out, name+"="+merged[name])
 	}
 	return out
 }

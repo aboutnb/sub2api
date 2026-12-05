@@ -48,7 +48,7 @@ func TestSiteAccountBalanceUsesTrustedIdentityAndNeverWrites(t *testing.T) {
 			require.Contains(t, result.Text, "查询时间：")
 			switch scenario {
 			case "bound":
-				require.Contains(t, result.Text, "余额：USD 12.50")
+				require.Contains(t, result.Text, "余额：$ 12.50")
 				require.Equal(t, "succeeded", result.Decision.Status)
 			case "lookup failure":
 				require.Contains(t, result.Text, "账户查询失败")

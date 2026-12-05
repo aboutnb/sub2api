@@ -267,7 +267,6 @@ export default {
     channelStatus: 'Channel Status',
     qqCommunity: 'QQ Community',
     qqTransfer: 'Member Transfer',
-    channelOperations: 'Channel Operations',
     riskControl: 'Risk Control',
     securityAudit: 'Security Audit',
     contentModeration: 'Content Moderation',

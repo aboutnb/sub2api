@@ -1,4 +1,7 @@
 export default {
+  previous: '上一页',
+  next: '下一页',
+  deleted: '已删除',
   "confirmNewChannel": "确认创建此渠道：唯一标识创建后不可变；当前尚无绑定账号。",
   "save": "保存",
   "cancel": "取消",

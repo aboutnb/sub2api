@@ -50,22 +50,23 @@ jobs:
       - name: Run pnpm audit
         working-directory: frontend
         run: |
-          pnpm audit --prod --audit-level=high --json > audit.json || true
+          pnpm audit --audit-level=high --json > audit.json || true
       - name: Check audit exceptions
         run: |
+          python -m unittest discover -s tools -p 'test_check_pnpm_audit_exceptions.py'
           python tools/check_pnpm_audit_exceptions.py \
             --audit frontend/audit.json \
             --exceptions .github/audit-exceptions.yml
-      - name: Check image studio production dependencies
+      - name: Check image studio dependencies including build tools
         working-directory: image-studio
         run: |
           npm ci --ignore-scripts
-          npm audit --omit=dev --audit-level=high
-      - name: Check infinite canvas production dependencies
+          npm audit --audit-level=high
+      - name: Check infinite canvas dependencies including build tools
         working-directory: infinite-canvas
         run: |
           npm install --global pnpm@12.6.0 --force
           export PATH="$(npm prefix -g)/bin:$PATH"
           pnpm install --frozen-lockfile --filter @infinite-canvas/web...
-          pnpm audit --prod --json > audit.json || true
+          pnpm audit --json > audit.json || true
           python ../tools/check_pnpm_audit_exceptions.py --audit audit.json --exceptions ../.github/canvas-audit-exceptions.yml

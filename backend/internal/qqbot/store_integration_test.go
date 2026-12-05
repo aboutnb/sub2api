@@ -90,6 +90,12 @@ func testDB(t *testing.T) *sql.DB {
 		_, err = db.Exec(string(moderationSQL))
 		require.NoError(t, err)
 	}
+	pushSQL, err := migrations.FS.ReadFile("427_qq_bot_push_events.sql")
+	require.NoError(t, err)
+	for range 2 {
+		_, err = db.Exec(string(pushSQL))
+		require.NoError(t, err)
+	}
 	spamReportSQL, err := migrations.FS.ReadFile("413_qq_bot_spam_reports.sql")
 	require.NoError(t, err)
 	for range 2 {

@@ -411,12 +411,12 @@ func (s *OpenAIGatewayService) checkOpenAIAgentRecoveryDispatch(ctx context.Cont
 // possibly changed account or reconstructs a task from an envelope.
 func (s *OpenAIGatewayService) prepareOpenAIAgentRecoveryAttempt(ctx context.Context, account *Account, req *http.Request) (func(bool), error) {
 	noop := func(bool) {}
-	if ctx.Err() != nil {
-		return noop, ctx.Err()
-	}
 	request := openAIAgentRecoveryFromContext(ctx)
 	if request == nil || request.keyID <= 0 || request.session == "" || request.model == "" {
 		return noop, nil
+	}
+	if ctx.Err() != nil {
+		return noop, ctx.Err()
 	}
 	if request.disallowLearning {
 		if request.nativeCompaction && (request.owner != nil || request.preservesHistory() || request.previousResponseID != "") {
@@ -667,7 +667,27 @@ func (r *openAIAgentRecoveryRequest) itemKey(item [32]byte) [32]byte {
 // Capture only hashes from the final client representation, after terminal
 // output reconstruction and tool/name restoration. The attempt's completion
 // callback decides whether delivery succeeded; item.done alone grants nothing.
+func writeOpenAIRecoveryBody(c *gin.Context, status int, contentType string, body []byte) error {
+	if openAIAgentRecoveryFromContext(c.Request.Context()) == nil {
+		c.Data(status, contentType, body)
+		return nil
+	}
+	c.Header("Content-Type", contentType)
+	c.Status(status)
+	n, err := c.Writer.Write(body)
+	if err == nil && n != len(body) {
+		err = io.ErrShortWrite
+	}
+	if err != nil {
+		c.Set("openai_recovery_terminal_completed", false)
+	}
+	return err
+}
+
 func observeOpenAIAgentRecoveryOutput(c *gin.Context, body []byte, nested bool) error {
+	if c == nil || c.Request == nil {
+		return nil
+	}
 	request := openAIAgentRecoveryFromContext(c.Request.Context())
 	if request == nil || request.delivery == nil {
 		return nil

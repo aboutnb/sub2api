@@ -54,9 +54,9 @@ export function registerCanvasClipboard(session: CanvasSession, onAvailable?: (a
             if (metadata?.groupId !== undefined) metadata = { ...metadata, groupId: ids.get(metadata.groupId) };
             if (metadata && ["text", "image", "video", "audio"].includes(node.type)) {
                 for (const field of ["composerContent", "prompt"] as const) {
-                    const value = metadata[field];
+                    const value: string | undefined = metadata[field];
                     if (value === undefined) continue;
-                    const content = parseComposerTokens(value).map((token) => {
+                    const content: string = parseComposerTokens(value).map((token) => {
                         const id = token.type === "reference" ? ids.get(token.nodeId) : undefined;
                         return id === undefined ? token.value : formatConfigReference(id);
                     }).join("");

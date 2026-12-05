@@ -66,7 +66,7 @@ func (s *Service) settleGrowthBatch(ctx context.Context, c Config, after int64) 
 	}
 	periodic := false
 	for _, milestone := range cfg.Milestones {
-		periodic = periodic || (cfg.Enabled && milestone.Enabled && milestone.reward().enabled())
+		periodic = periodic || (!cfg.UseSiteRules && cfg.Enabled && milestone.Enabled && milestone.reward().enabled())
 	}
 	for _, task := range cfg.Growth.PeriodicTasks {
 		periodic = periodic || (task.Enabled && task.reward().enabled())

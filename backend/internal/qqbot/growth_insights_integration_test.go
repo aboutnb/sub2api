@@ -162,9 +162,9 @@ func TestTodayUsageBeijingBoundaryAndAccountIsolation(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, text, "请求：2 次")
 	require.Contains(t, text, "输入：30\n输出：0\n缓存读取：0\n缓存写入：0")
-	require.Contains(t, text, "费用：USD 3.7500")
-	require.Contains(t, text, "余额扣费：USD 1.2500")
-	require.Contains(t, text, "套餐消耗：USD 2.5000")
+	require.Contains(t, text, "费用：$ 3.7500")
+	require.Contains(t, text, "余额扣费：$ 1.2500")
+	require.Contains(t, text, "套餐消耗：$ 2.5000")
 	for _, hidden := range []string{"yesterday", "future", "someone-else", "999"} {
 		require.NotContains(t, text, hidden)
 	}
@@ -181,7 +181,7 @@ func TestTodayUsageBeijingBoundaryAndAccountIsolation(t *testing.T) {
 		require.NoError(t, err)
 		require.Contains(t, text, tc.want)
 		require.Contains(t, text, "请求：2 次")
-		require.Contains(t, text, "费用：USD 3.7500")
+		require.Contains(t, text, "费用：$ 3.7500")
 	}
 	text, err = s.todayUsage(ctx, c, Job{MemberID: "unbound"}, at)
 	require.NoError(t, err)

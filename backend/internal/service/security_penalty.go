@@ -281,10 +281,6 @@ type securityPenaltyContextKey struct{}
 func WithSecurityPenaltyEnforcement(ctx context.Context) context.Context {
 	return context.WithValue(ctx, securityPenaltyContextKey{}, true)
 }
-func securityPenaltyOwnsEnforcement(ctx context.Context) bool {
-	value, _ := ctx.Value(securityPenaltyContextKey{}).(bool)
-	return value
-}
 
 func (s *APIKeyService) SecurityPenaltyConfig(ctx context.Context) (SecurityPenaltyConfig, error) {
 	if s == nil || s.securityPenalties == nil {

@@ -31,7 +31,11 @@ func Init(tz string) error {
 
 	// Set the global Go time.Local to our timezone
 	// This affects time.Now() throughout the application
-	time.Local = loc
+	// Avoid a redundant global write when the process already starts in this
+	// timezone: dependency timers may already be reading time.Local.
+	if time.Local.String() != loc.String() {
+		time.Local = loc
+	}
 	location = loc
 	tzName = tz
 

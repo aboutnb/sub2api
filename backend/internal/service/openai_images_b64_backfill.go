@@ -33,18 +33,19 @@ func ImagesURLToB64JSONEnabled(account *Account) bool {
 //
 // 只处理 data[i].b64_json 缺失或为空且 url 非空的项；url 字段原样保留。
 // 单项失败仅记日志并保留该项原样，响应整体照常返回。
-// 客户端显式要求 response_format=url 时不做回填。
+// 站内绘图需要持久化原图；普通 API 调用沿用账户开关和客户端的格式选择。
 func (s *OpenAIGatewayService) backfillOpenAIImagesB64JSON(
 	ctx context.Context,
 	account *Account,
 	parsed *OpenAIImagesRequest,
 	body []byte,
 ) []byte {
-	if !ImagesURLToB64JSONEnabled(account) {
+	if !isImageStudioRequest(ctx) && (!ImagesURLToB64JSONEnabled(account) || (parsed != nil && parsed.ResponseFormat == "url")) {
 		return body
 	}
-	if parsed != nil && parsed.ResponseFormat == "url" {
-		return body
+	var accountID int64
+	if account != nil {
+		accountID = account.ID
 	}
 	if len(body) == 0 || !gjson.ValidBytes(body) {
 		return body
@@ -69,7 +70,7 @@ func (s *OpenAIGatewayService) backfillOpenAIImagesB64JSON(
 			logger.LegacyPrintf(
 				"service.openai_gateway",
 				"[OpenAI] Images b64_json backfill skipped account_id=%d index=%d err=%s",
-				account.ID,
+				accountID,
 				index,
 				sanitizeUpstreamErrorMessage(err.Error()),
 			)
@@ -80,7 +81,7 @@ func (s *OpenAIGatewayService) backfillOpenAIImagesB64JSON(
 			logger.LegacyPrintf(
 				"service.openai_gateway",
 				"[OpenAI] Images b64_json backfill skipped account_id=%d index=%d err=%s",
-				account.ID,
+				accountID,
 				index,
 				sanitizeUpstreamErrorMessage(err.Error()),
 			)
@@ -89,6 +90,13 @@ func (s *OpenAIGatewayService) backfillOpenAIImagesB64JSON(
 		body = updated
 	}
 	return body
+}
+
+// InlineImageStudioTaskResult fills only the owned polling response, never the stored task.
+func (s *OpenAIGatewayService) InlineImageStudioTaskResult(ctx context.Context, task *ImageTask) {
+	if task != nil && task.Status == ImageTaskStatusCompleted && isImageStudioRequest(ctx) {
+		task.Result = s.backfillOpenAIImagesB64JSON(ctx, nil, nil, task.Result)
+	}
 }
 
 // fetchOpenAIImageURLBase64 取得图片 url 内容的标准 base64 编码。
@@ -105,9 +113,10 @@ func (s *OpenAIGatewayService) fetchOpenAIImageURLBase64(ctx context.Context, ac
 	if s == nil || s.httpUpstream == nil {
 		return "", errors.New("http upstream is not configured")
 	}
-	downloadURL, err := s.validateOutboundURL(rawURL)
-	if err != nil {
-		return "", fmt.Errorf("invalid image url: %w", err)
+	// The base URL validator normalizes paths; the original path and query are signed.
+	downloadURL := strings.TrimSpace(rawURL)
+	if _, err := s.validateOutboundURL(downloadURL); err != nil {
+		return "", errors.New("invalid or disallowed image url")
 	}
 	if err := rejectPrivateImageHost(downloadURL); err != nil {
 		return "", err
@@ -120,11 +129,20 @@ func (s *OpenAIGatewayService) fetchOpenAIImageURLBase64(ctx context.Context, ac
 	}
 	req.Header.Set("Accept", "image/*,*/*;q=0.8")
 	proxyURL := ""
-	if account.ProxyID != nil && account.Proxy != nil {
-		proxyURL = account.Proxy.URL()
+	var accountID int64
+	var concurrency int
+	if account != nil {
+		accountID, concurrency = account.ID, account.Concurrency
+		if account.ProxyID != nil && account.Proxy != nil {
+			proxyURL = account.Proxy.URL()
+		}
 	}
-	resp, err := s.httpUpstream.Do(req, proxyURL, account.ID, account.Concurrency)
+	resp, err := s.httpUpstream.Do(req, proxyURL, accountID, concurrency)
 	if err != nil {
+		var requestError *url.Error
+		if errors.As(err, &requestError) {
+			err = requestError.Err // Do not log presigned URLs.
+		}
 		return "", fmt.Errorf("download image: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -153,7 +171,10 @@ func (s *OpenAIGatewayService) fetchOpenAIImageURLBase64(ctx context.Context, ac
 func rejectPrivateImageHost(downloadURL string) error {
 	parsed, err := url.Parse(downloadURL)
 	if err != nil {
-		return fmt.Errorf("invalid image url: %w", err)
+		return errors.New("invalid image url")
+	}
+	if parsed.User != nil {
+		return errors.New("image url must not contain credentials")
 	}
 	if host := parsed.Hostname(); urlvalidator.IsBlockedHost(host) {
 		return fmt.Errorf("image url host is not allowed: %s", host)

@@ -328,17 +328,35 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 		}
 	}
 
-	if err := s.performOpenAIWSGeneratePrewarm(
-		ctx,
-		lease,
-		decision,
-		payload,
-		previousResponseID,
-		reqBody,
-		account,
-		stateStore,
-		groupID,
-	); err != nil {
+	rawMeterPayload, meterPayloadErr := json.Marshal(payload)
+	if meterPayloadErr != nil {
+		return nil, meterPayloadErr
+	}
+	if err := s.admitOpenAIWSBoundTurn(ctx, c, account, rawMeterPayload); err != nil {
+		return nil, err
+	}
+	if regionalMeterAttemptFrom(ctx) == nil {
+		if err := s.performOpenAIWSGeneratePrewarm(
+			ctx,
+			lease,
+			decision,
+			payload,
+			previousResponseID,
+			reqBody,
+			account,
+			stateStore,
+			groupID,
+		); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.admitOpenAIWSBoundTurn(ctx, c, account, rawMeterPayload); err != nil {
+		return nil, err
+	}
+	if err := regionalMeterValidatePayload(ctx, rawMeterPayload); err != nil {
+		return nil, err
+	}
+	if err := regionalMeterBeforeSend(ctx); err != nil {
 		return nil, err
 	}
 
@@ -665,6 +683,7 @@ readLoop:
 			message = restoreCodexToolNamesFromContext(c, message)
 		}
 		if openAIWSMessageShouldParseUsage(eventType, message) {
+			regionalMeterObserveUsage(ctx, message, eventType)
 			parseOpenAIWSResponseUsageFromCompletedEvent(message, usage)
 		}
 		imageCounter.AddSSEData(message)

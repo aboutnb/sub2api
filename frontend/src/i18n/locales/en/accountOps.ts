@@ -1,9 +1,9 @@
 export default {
   "providerBalanceSource": "Provider wallet balance",
-  "providerRefreshDisabled": "Scheduled provider refresh is off. Configure it in channel operations.",
+  "providerRefreshDisabled": "Scheduled provider refresh is off. Enable it in provider settings.",
   "manageProviderBalance": "View / refresh provider balance",
   "linkProvider": "Link provider wallet",
-  "providerBalanceHint": "Link a provider from channel operations to share its balance across the group. Imported keys are grouped automatically. Notification thresholds and recipients are managed here.",
+  "providerBalanceHint": "Link a provider to share its balance across the group. Imported keys are grouped automatically. Notification thresholds and recipients are managed here.",
   "memberBalanceSource": "Use the first member’s balance",
   "loadProviders": "Load providers",
   "providersUnavailable": "Could not load the provider catalog. Try again.",

@@ -254,6 +254,7 @@ var (
 // Keep this provenance with the parsed card so billing never rereads the file.
 type tokenPriceOverrides struct {
 	input, output, cacheRead bool
+	fields                   map[string]bool
 }
 
 // LiteLLMModelPricing LiteLLM价格数据结构
@@ -1021,10 +1022,17 @@ func tokenPriceOverridesFromPatch(patch json.RawMessage) tokenPriceOverrides {
 		var rate *float64
 		return json.Unmarshal(fields[field], &rate) == nil && rate != nil && *rate >= 0
 	}
+	explicitFields := make(map[string]bool)
+	for field := range fields {
+		if explicitRate(field) {
+			explicitFields[field] = true
+		}
+	}
 	return tokenPriceOverrides{
 		input:     explicitRate("input_cost_per_token"),
 		output:    explicitRate("output_cost_per_token"),
 		cacheRead: explicitRate("cache_read_input_token_cost"),
+		fields:    explicitFields,
 	}
 }
 

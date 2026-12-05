@@ -5,6 +5,7 @@ package qqbot
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -24,7 +25,7 @@ func TestNotificationMentionPreferencePreservesBaselinesAndQueuedAlerts(t *testi
 	c.HealthNotifications.Enabled = true
 	c.HealthNotifications.Groups = []string{"group"}
 	c.HealthNotifications.FailureMinutes = 1
-	snapshot := priceTestSnapshot("USD 2")
+	snapshot := groupPriceTestSnapshot("$ 2")
 	bot.SetPriceSnapshotProvider(priceSourceFunc(func(context.Context, time.Time) (PriceSnapshot, error) { return snapshot, nil }))
 	bot.SetHealthSnapshotProvider(healthSourceFunc(func(_ context.Context, at time.Time) (HealthSnapshot, error) {
 		return HealthSnapshot{UpdatedAt: at, Complete: true, Groups: []HealthMetric{{Key: "group:1", Name: "Example", Requests: 100, ErrorRate: .5}}}, nil
@@ -33,7 +34,7 @@ func TestNotificationMentionPreferencePreservesBaselinesAndQueuedAlerts(t *testi
 	require.NoError(t, err)
 	at := time.Now()
 	require.NoError(t, bot.checkHealthChanges(ctx, at))
-	snapshot = priceTestSnapshot("USD 1.5")
+	snapshot = groupPriceTestSnapshot("$ 1.5")
 	_, err = bot.checkPriceChanges(ctx, at.Add(time.Minute))
 	require.NoError(t, err)
 	require.NoError(t, bot.checkHealthChanges(ctx, at.Add(time.Minute)))
@@ -71,7 +72,7 @@ func TestNotificationMentionPreferencePreservesBaselinesAndQueuedAlerts(t *testi
 		require.True(t, strings.HasPrefix(body.Markdown.Content, "<qqbot-at-everyone />\n"))
 		require.Equal(t, 1, strings.Count(body.Markdown.Content, "<qqbot-at-everyone />"))
 		sent = append(sent, body.Markdown.Content)
-		_, _ = w.Write([]byte(`{"id":"notice"}`))
+		_, _ = fmt.Fprintf(w, `{"id":"notice-%d"}`, len(sent))
 	}))
 	defer server.Close()
 	bot.qqURL, bot.tokenURL = server.URL, server.URL+"/token"
@@ -103,9 +104,9 @@ func TestNotificationBatchMentionsOnlyFirstMessagePerGroup(t *testing.T) {
 	c.PriceNotifications = PriceNotificationConfig{Enabled: true, MentionAll: true}
 	c.HealthNotifications.Enabled, c.HealthNotifications.MentionAll = true, true
 	c.HealthNotifications.FailureMinutes = 1
-	price := "USD 2"
+	price := "$ 2"
 	bot.SetPriceSnapshotProvider(priceSourceFunc(func(context.Context, time.Time) (PriceSnapshot, error) {
-		snapshot := priceTestSnapshot(price)
+		snapshot := groupPriceTestSnapshot(price)
 		snapshot.States = append(snapshot.States, snapshot.States[0])
 		snapshot.States[1].Key, snapshot.States[1].Name = "group:2", "另一个分组"
 		return snapshot, nil
@@ -120,7 +121,7 @@ func TestNotificationBatchMentionsOnlyFirstMessagePerGroup(t *testing.T) {
 	require.NoError(t, err)
 	at := time.Now()
 	require.NoError(t, bot.checkHealthChanges(ctx, at))
-	price = "USD 1.5"
+	price = "$ 1.5"
 	_, err = bot.checkPriceChanges(ctx, at.Add(time.Minute))
 	require.NoError(t, err)
 	require.NoError(t, bot.checkHealthChanges(ctx, at.Add(time.Minute)))

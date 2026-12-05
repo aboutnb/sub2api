@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
@@ -59,20 +60,8 @@ func (p *qqBotPriceSource) PriceSnapshot(ctx context.Context, now time.Time) (qq
 		return out, err
 	}
 	for _, ch := range channels {
-		state := qqbot.PriceState{Key: fmt.Sprintf("channel:%d", ch.ID), Kind: "channel", Name: ch.Name, Status: ch.Status}
-		// IDs and timestamps are deliberately excluded: channel saves replace pricing
-		// rows even when only a name or description changed.
+		state := channelQQPriceState(&ch, now)
 		for _, pricing := range ch.ModelPricing {
-			for _, model := range pricing.Models {
-				key := pricing.Platform + "/" + normalizeChannelPricingModelName(model) + "/"
-				subject := model + "（" + pricing.Platform + "）"
-				fields := qqPriceFields(pricing, now)
-				for _, f := range fields {
-					f.Key = key + f.Key
-					f.Model = subject
-					state.Fields = append(state.Fields, f)
-				}
-			}
 			if ch.IsActive() && pricing.TimePricing != nil && validateChannelTimePricing(pricing.TimePricing) == nil {
 				loc, err := loadChannelTimePricingLocation(pricing.TimePricing.Timezone)
 				if err == nil {
@@ -96,7 +85,7 @@ func (p *qqBotPriceSource) PriceSnapshot(ctx context.Context, now time.Time) (qq
 			{Key: "05_current", Label: "倍率", Value: qqMultiplier(g.RateMultiplier * g.PeakMultiplierAt(now)), Scheduled: true},
 		}
 		for _, pricing := range g.ModelPricing {
-			fields := qqPriceFields(pricing, now)
+			fields := qqPublicTimeFields(pricing, now)
 			for _, model := range pricing.Models {
 				platform := pricing.Platform
 				if platform == "" {
@@ -122,7 +111,95 @@ func (p *qqBotPriceSource) PriceSnapshot(ctx context.Context, now time.Time) (qq
 	return out, nil
 }
 
-func qqNumber(n float64) string     { return strconv.FormatFloat(n, 'f', -1, 64) }
+func qqNumber(n float64) string { return strconv.FormatFloat(n, 'f', -1, 64) }
+
+func channelQQPriceState(ch *Channel, now time.Time) qqbot.PriceState {
+	state := qqbot.PriceState{Key: fmt.Sprintf("channel:%d", ch.ID), Kind: "channel", Name: ch.Name, Status: ch.Status}
+	for _, pricing := range ch.ModelPricing {
+		pricing.BillingCurrency = ch.BillingCurrency()
+		fields := qqPublicTimeFields(pricing, now)
+		for _, model := range pricing.Models {
+			for _, f := range fields {
+				f.Key = pricing.Platform + "/" + normalizeChannelPricingModelName(model) + "/" + f.Key
+				f.Model = model + "（" + pricing.Platform + "）"
+				state.Fields = append(state.Fields, f)
+			}
+		}
+	}
+	return state
+}
+
+func newChannelNoticeDraft(ch *Channel) func(*Channel) string {
+	at := time.Now()
+	before := channelQQPriceState(ch, at)
+	models := channelNoticeModels(ch)
+	return func(saved *Channel) string {
+		return channelNoticeDraft(before, models, saved, at)
+	}
+}
+
+// Fingerprints stay server-side: private base prices must never enter the draft.
+type channelNoticeModel struct {
+	name    string
+	pricing string
+}
+
+func channelNoticeModels(ch *Channel) map[string]channelNoticeModel {
+	out := map[string]channelNoticeModel{}
+	for _, p := range ch.ModelPricing {
+		models := p.Models
+		p.ID, p.ChannelID = 0, 0
+		p.CreatedAt, p.UpdatedAt = time.Time{}, time.Time{}
+		p.Models = nil
+		p.Intervals = append([]PricingInterval(nil), p.Intervals...)
+		for i := range p.Intervals {
+			p.Intervals[i].ID, p.Intervals[i].PricingID = 0, 0
+			p.Intervals[i].CreatedAt, p.Intervals[i].UpdatedAt = time.Time{}, time.Time{}
+		}
+		raw, _ := json.Marshal(p)
+		for _, model := range models {
+			out[p.Platform+"/"+normalizeChannelPricingModelName(model)] = channelNoticeModel{name: model + "（" + p.Platform + "）", pricing: string(raw)}
+		}
+	}
+	return out
+}
+
+func channelNoticeDraft(before qqbot.PriceState, models map[string]channelNoticeModel, saved *Channel, at time.Time) string {
+	after := channelQQPriceState(saved, at)
+	current := channelNoticeModels(saved)
+	for key, model := range models {
+		before.Fields = append(before.Fields, qqbot.PriceField{Key: key + "/model", Model: model.name, Label: "模型配置", Value: "已上线"})
+	}
+	for key, model := range current {
+		value := "已上线"
+		if old, ok := models[key]; ok && old.pricing != model.pricing {
+			value = "计费配置已调整"
+		}
+		after.Fields = append(after.Fields, qqbot.PriceField{Key: key + "/model", Model: model.name, Label: "模型配置", Value: value})
+	}
+	return qqbot.ChannelChangeDraft(before, after)
+}
+
+// ChannelCreatedNoticeDraft only prepares text; sending requires a separate
+// explicit announcement request with selected recipients.
+func ChannelCreatedNoticeDraft(ch *Channel) string {
+	before := qqbot.PriceState{Key: fmt.Sprintf("channel:%d", ch.ID), Kind: "channel", Name: ch.Name, Status: StatusActive}
+	return channelNoticeDraft(before, nil, ch, time.Now())
+}
+
+// Custom unit prices and tier changes are administrator-only data.
+func qqPublicTimeFields(pricing ChannelModelPricing, now time.Time) []qqbot.PriceField {
+	if pricing.TimePricing == nil {
+		return nil
+	}
+	var out []qqbot.PriceField
+	for _, field := range qqPriceFields(ChannelModelPricing{TimePricing: pricing.TimePricing}, now) {
+		if field.Key == "29_time_rule" || field.Key == "31_time_current" {
+			out = append(out, field)
+		}
+	}
+	return out
+}
 func qqMultiplier(n float64) string { return qqNumber(n) + "×" }
 func qqIndependentRate(independent bool, n float64) string {
 	if !independent {
@@ -181,9 +258,7 @@ func qqPriceFields(p ChannelModelPricing, now time.Time) []qqbot.PriceField {
 			if unit == "百万 Token" {
 				n *= 1e6
 			}
-			// Stored prices are USD/token. Keep the human-facing conversion free of
-			// binary float noise while retaining ten decimal places per million.
-			v = "USD " + strings.TrimRight(strings.TrimRight(strconv.FormatFloat(n, 'f', 10, 64), "0"), ".")
+			v = "$" + strings.TrimRight(strings.TrimRight(strconv.FormatFloat(n, 'f', 10, 64), "0"), ".")
 		}
 		fields = append(fields, qqbot.PriceField{Key: key, Label: label, Value: v, Unit: unit})
 	}

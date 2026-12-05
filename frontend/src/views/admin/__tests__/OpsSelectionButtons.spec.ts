@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { parse } from 'vue/compiler-sfc'
 
 describe('operations selection button contract', () => {
-  it.each(['AIOpsView', 'ControlledExperimentsView', 'HarvestFlowView', 'GroupCacheTestView', 'LotteryView', 'DashboardView', 'orders/AdminPaymentDashboardView', '../KeyUsageView'])(
+  it.each(['HarvestFlowView', 'GroupCacheTestView', 'LotteryView', 'DashboardView', 'orders/AdminPaymentDashboardView', '../KeyUsageView'])(
     '%s uses shared pressed-state buttons without independent color overrides',
     (name) => {
       const { descriptor } = parse(readFileSync(`src/views/admin/${name}.vue`, 'utf8'))

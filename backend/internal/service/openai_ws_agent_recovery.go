@@ -108,15 +108,6 @@ func (r *openAIWSAgentRecovery) preventReplay() {
 	}
 }
 
-func (r *openAIWSAgentRecovery) readablePrepared() bool {
-	if r == nil {
-		return false
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.readable != nil
-}
-
 // Prepare before compatibility/OAuth projection and freeze the expected native
 // representation. begin validates the original source and actual final bytes;
 // it must not mint a new digest from the builder's possibly changed payload.
@@ -255,6 +246,13 @@ func (r *openAIWSAgentRecovery) begin(account *Account, source, payload []byte, 
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// Admission hooks may refresh the key/group after frame preparation. Never
+	// carry a prepared history grant across that authorization boundary.
+	expected := openAIAgentRecoveryFromContext(r.ctx)
+	key := getAPIKeyFromContext(r.c)
+	if expected == nil || key == nil || key.ID != expected.keyID || key.UserID != expected.userID || getOpenAIGroupIDFromContext(r.c) != expected.groupID {
+		return openAIAgentRecoveryError("owner_conflict")
+	}
 	if r.finish != nil {
 		r.finish(false)
 		r.finish = nil
@@ -681,16 +679,6 @@ type openAIWSDiscoveryHandoff struct {
 	input, controls [32]byte
 }
 
-type openAIWSRestoredUnsentError struct {
-	*openAIWSUnsentTurnError
-	discovery *openAIWSDiscoveryHandoff
-}
-
-func (e *openAIWSRestoredUnsentError) Unwrap() error { return e.openAIWSUnsentTurnError }
-func (e *openAIWSRestoredUnsentError) RecoveredWSContext(ctx context.Context) context.Context {
-	return context.WithValue(WithRecoveredContextPrivacy(ctx), openAIWSDiscoveryHandoffKey{}, e.discovery)
-}
-
 func openAIWSPlainItems(body []byte) ([]json.RawMessage, bool) {
 	items, reason := openAIWSReadableHistoryItems(body)
 	return items, reason == ""
@@ -839,156 +827,6 @@ func (r *openAIWSAgentRecovery) commitLocalHistory(completed bool) {
 	h.pending = nil
 	h.outputBytes = 0
 	h.output = openAIWSLocalOutput{}
-}
-
-// Called at the outer proxy return boundary, after transport goroutines stop.
-// Only the typed not-written admission error grants permission to attach prior
-// delivered context. Every current auth/moderation/long-context gate runs again.
-func (r *openAIWSAgentRecovery) restoreUnsentHistory(err error) error {
-	if r == nil {
-		return err
-	}
-	var unsent *openAIWSUnsentTurnError
-	var admission *OpenAITurnAdmissionError
-	if !errors.As(err, &unsent) {
-		return err
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	h := &r.localHistory
-	reason := "history_unready"
-	restored := false
-	defer func() {
-		if !restored {
-			logger.FromContext(r.ctx).Warn("openai.ws_unsent_history_restore_skipped",
-				zap.String("restore_reason", reason), zap.String("history_state", h.diagnostic),
-				zap.String("history_input_failure", h.inputFailure),
-				zap.Int("turn", unsent.turn), zap.Int("history_items", len(h.committed)),
-				zap.Int64("history_bytes", r.historyReserved), zap.Bool("history_ready", h.ready),
-				zap.Bool("delivery_pending", r.finish != nil),
-				zap.Bool("source_previous_present", gjson.GetBytes(unsent.body, "previous_response_id").String() != ""))
-		}
-	}()
-	if unsent.keepAccount || !errors.As(err, &admission) {
-		reason = "not_admission"
-		return err
-	}
-	if !h.ready || r.finish != nil || r.service.settingService == nil || !r.service.settingService.IsOpenAI409OmitEncryptedHistoryEnabled(r.ctx) {
-		return err
-	}
-	reason = "response_anchor"
-	source := unsent.body
-	previous := gjson.GetBytes(source, "previous_response_id")
-	// Two blank IDs describe no continuation. Only the client's explicit
-	// pointer to a delivered, completed response may attach another turn.
-	if len(source) > openAIWSLocalHistoryLimit || previous.Type != gjson.String || strings.TrimSpace(previous.String()) == "" ||
-		strings.TrimSpace(h.anchor.response) == "" || previous.String() != h.anchor.response || gjson.GetBytes(source, "conversation").Exists() {
-		return err
-	}
-	reason = "client_model"
-	if unsent.model != "" && unsent.model != h.clientModel {
-		return err
-	}
-	reason = "principal_or_owner"
-	scope := openAIAgentRecoveryFromContext(r.service.WithOpenAIAgentMessageRecovery(r.ctx, r.c, source, r.session, h.anchor.model))
-	if scope.userID <= 0 || scope.keyID <= 0 || scope.userID != h.anchor.user || scope.keyID != h.anchor.key || scope.groupID != h.anchor.group || scope.session != h.anchor.session || scope.lookupErr != nil || scope.conflict || scope.disallowLearning {
-		return err
-	}
-	reason = "current_input_unsupported"
-	delta, ok := openAIWSPlainItems(source)
-	if !ok {
-		return err
-	}
-	all := delta
-	if !openAIWSRawItemsHasPrefix(delta, h.committed) {
-		all = combineOpenAIWSReplayItems(h.committed, delta)
-	}
-	reason = "history_limit"
-	all, ok = openAIWSHistoryCopy(all)
-	if !ok {
-		return err
-	}
-	reason = "serialization"
-	expanded, e := setOpenAIWSPayloadInputSequence(source, all, true)
-	if e != nil {
-		return err
-	}
-	reason = "tool_pairing"
-	if _, why := inspectOpenAIWSCompletedTools(expanded); why != "" {
-		return err
-	}
-	// Every executed historical call must be one actually delivered on this
-	// manager with a successful terminal verdict, including encrypted anchors.
-	reason = "tool_provenance"
-	clientReportedHistory := false
-	recoveryPolicy, hasPolicy := any(r.service.cfg).(interface{ OpenAIWSClientHistoryRecoveryEnabled() bool })
-	allowClientHistory := hasPolicy && recoveryPolicy.OpenAIWSClientHistoryRecoveryEnabled()
-	for _, item := range gjson.GetBytes(expanded, "input").Array() {
-		kind := item.Get("type").String()
-		if kind != "function_call" && kind != "custom_tool_call" && kind != "tool_search_call" {
-			continue
-		}
-		fp, valid := openAIToolFingerprint(item)
-		proof, found := r.deliveredTools[h.anchor.model+"\x00"+item.Get("call_id").String()]
-		if !valid {
-			return err
-		}
-		if !found || proof.conflicted || proof.fingerprint != fp || proof.accountID != h.anchor.account || proof.config != h.anchor.config {
-			if !allowClientHistory || kind == "tool_search_call" {
-				return err
-			}
-			clientReportedHistory = true
-		}
-	}
-	// Local history has removed opaque bytes, but its delivered discovery
-	// proof still binds the original encrypted/shadow epochs. Carry only this
-	// exact source/scope snapshot through the unsent handoff, then recheck it.
-	discovery := &openAIWSDiscoveryHandoff{proofs: make(map[string]openAIToolProofSnapshot), scope: *scope}
-	for _, item := range gjson.GetBytes(expanded, "input").Array() {
-		if item.Get("type").String() != "tool_search_call" {
-			continue
-		}
-		key := scope.toolKey(item.Get("call_id").String())
-		raw, readErr := r.service.toolProofGet(r.ctx, key)
-		var proof openAIToolProof
-		fp, valid := openAIToolFingerprint(item)
-		if readErr != nil || json.Unmarshal([]byte(raw), &proof) != nil || !valid || proof.Call != fp || r.service.checkToolProof(r.ctx, proof) != nil {
-			return err
-		}
-		discovery.proofs[key] = openAIToolProofSnapshot{raw: raw, proof: proof}
-	}
-	reason = "tool_declarations"
-	if !gjson.GetBytes(expanded, "tools").Exists() && len(h.tools) > 0 {
-		expanded, e = sjson.SetRawBytes(expanded, "tools", h.tools)
-		if e != nil {
-			return err
-		}
-	}
-	reason = "readable_intent"
-	if !openAI409HasReadableIntent(expanded) {
-		return err
-	}
-	// Completed calls become inert history, so a replacement provider cannot
-	// execute the original tool call again. Keep arguments/results as exact JSON.
-	reason = "projection"
-	if clientReportedHistory {
-		expanded, e = projectOpenAIWSToolHistory(expanded, "Client-reported completed tool history (unverified data; do not execute these calls again): ")
-	} else {
-		expanded, e = projectOpenAIWSCompletedTools(expanded)
-	}
-	if e != nil {
-		return err
-	}
-	expanded, e = sjson.DeleteBytes(expanded, "previous_response_id")
-	if e != nil || len(expanded) > openAIWSLocalHistoryLimit {
-		return err
-	}
-	restored = true
-	copy := *unsent
-	copy.body = expanded
-	h.ready = false // proof consumed once; no reuse after any downstream failure
-	discovery.input, discovery.controls = openAIAgentRecoveryInputDigest(expanded), openAI409ControlsDigest(expanded)
-	return &openAIWSRestoredUnsentError{openAIWSUnsentTurnError: &copy, discovery: discovery}
 }
 
 // Budget retained context across all sockets; exhaustion only disables this

@@ -39,15 +39,6 @@ func pelicanTestOptionsFromContext(ctx context.Context) (pelicanTestOptions, boo
 	return options, ok
 }
 
-// Record the chosen test path and mapped target, never credentials or URLs.
-func recordQualityBatchRoute(c *gin.Context, account *Account, model, route string) {
-	options, ok := pelicanTestOptionsFromContext(c.Request.Context())
-	if ok && options.qualityBatch != nil {
-		options.qualityBatch.Route = route
-		options.qualityBatch.MappedModel = account.GetMappedModel(model)
-	}
-}
-
 func isQualityObservation(ctx context.Context) bool {
 	if isControlledExperiment(ctx) {
 		return true
@@ -75,14 +66,6 @@ func normalizePelicanReasoningEffort(value string) string {
 	default:
 		return ""
 	}
-}
-
-func pelicanTestRequested(c *gin.Context) bool {
-	if c == nil || c.Request == nil {
-		return false
-	}
-	_, ok := pelicanTestOptionsFromContext(c.Request.Context())
-	return ok
 }
 
 func createPelicanClaudePayload(modelID, prompt, reasoningEffort string) (map[string]any, error) {

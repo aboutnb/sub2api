@@ -48,10 +48,15 @@ func (r *studioKeysRepo) ImageStudioKey(_ context.Context, user, group int64, _,
 }
 
 func (r *studioKeysRepo) ImageStudioPromptRouteKey(_ context.Context, user int64, _, name string) (*service.APIKey, error) {
+	r.owner = user
 	if name == "" {
 		name = service.ImageStudioPromptRouteName
 	}
 	return &service.APIKey{ID: 10, UserID: user, Key: "studio-internal-test", Name: name, Purpose: service.ImageStudioKeyPurpose}, nil
+}
+
+func (r *studioKeysRepo) RefreshCreativeSession(ctx context.Context, user int64, credential string, _ []service.Group) (*service.APIKey, error) {
+	return r.ImageStudioPromptRouteKey(ctx, user, credential, service.ImageStudioPromptRouteName)
 }
 
 func (studioGroupsRepo) Create(context.Context, *service.Group) error { return nil }
@@ -94,7 +99,7 @@ func TestImageStudioRouteAuthenticationGateAndPolling(t *testing.T) {
 		{"submission requires identity", "POST", "/groups/7/images/generations", false, true, 401},
 		{"disabled blocks new work", "POST", "/groups/7/images/generations", true, false, 403},
 		{"exclusive group denied", "POST", "/groups/99/images/generations", true, true, 403},
-		{"disabled still dispatches task reads", "GET", "/groups/7/images/tasks/imgtask_test", true, false, 204},
+		{"missing task service fails closed", "GET", "/groups/7/images/tasks/imgtask_test", true, false, 503},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := &config.Config{}
@@ -396,8 +401,8 @@ func TestImageStudioPromptOptimizationRestrictedUserStaysOnGrantedGroup(t *testi
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Contains(t, w.Body.String(), "授权渠道改写")
 	require.Equal(t, 0, routes.calls)
-	require.Equal(t, int64(8), keysRepo.groupID)
-	require.Equal(t, "AI 绘图", keysRepo.name)
+	require.Zero(t, keysRepo.groupID) // persisted key is shared; the request pins group 8
+	require.Equal(t, service.ImageStudioPromptRouteName, keysRepo.name)
 	require.NotEqual(t, service.ImageStudioSmartGroupName, keysRepo.name)
 }
 

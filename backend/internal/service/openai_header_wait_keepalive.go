@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -122,47 +121,6 @@ func (w *openAIHeaderWaitWriter) writeFailure(body []byte) (int, error) {
 		return 0, err
 	}
 	return len(body), nil
-}
-
-// startOpenAIHeaderWaitKeepalive must wrap only the transport call: while it is
-// armed, the request goroutine does not access Gin/writer state. Stop joins the
-// existing guarded heartbeat writer before response/error processing resumes.
-func (s *OpenAIGatewayService) startOpenAIHeaderWaitKeepalive(c *gin.Context, stream bool) func() {
-	if !stream || c == nil || s == nil || s.cfg == nil || s.cfg.Gateway.StreamKeepaliveInterval <= 0 {
-		return func() {}
-	}
-	raw, ok := c.Get(openAIHeaderWaitWriterKey)
-	w, okWriter := raw.(*openAIHeaderWaitWriter)
-	if !ok || !okWriter || w == nil || w.writeErr != nil || w.terminalSent || openAIStreamClientOutputStarted(c, false) {
-		return func() {}
-	}
-	if existing, ok := c.Get(openAICompactSSEKeepaliveKey); ok && existing != nil {
-		return func() {}
-	}
-	return startOpenAIHeaderWaitKeepaliveInterval(c, w, time.Duration(s.cfg.Gateway.StreamKeepaliveInterval)*time.Second)
-}
-
-func startOpenAIHeaderWaitKeepaliveInterval(c *gin.Context, w *openAIHeaderWaitWriter, interval time.Duration) func() {
-	stop := startOpenAISSEKeepalive(c, interval)
-	value, _ := c.Get(openAICompactSSEKeepaliveKey)
-	k, _ := value.(*openAICompactSSEKeepalive)
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			stop()
-			if k == nil {
-				return
-			}
-			// Stop acquired k.mu: all heartbeat writes happened-before this handoff.
-			k.mu.Lock()
-			started := k.started
-			k.mu.Unlock()
-			if started && w.Status() == http.StatusOK && strings.HasPrefix(w.Header().Get("Content-Type"), "text/event-stream") {
-				w.committed = true
-			}
-			c.Set(openAICompactSSEKeepaliveKey, nil)
-		})
-	}
 }
 
 // OpenAIHeaderWaitDisconnected prevents new attempts after a failed downstream

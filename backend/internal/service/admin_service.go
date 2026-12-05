@@ -180,7 +180,6 @@ type CreateUserInput struct {
 }
 
 type UpdateUserInput struct {
-	ObserverSetup         *ObserverSetupOptions
 	RechargeBonusDisabled *bool
 	DefaultModelPricing   *bool
 	Email                 string
@@ -820,14 +819,4 @@ func NewAdminService(
 		channelCacheInvalidator: channelCacheInvalidator,
 		userPlatformQuotaRepo:   userPlatformQuotaRepo,
 	}
-}
-
-type ObserverSetupOptions struct {
-	CreateDedicatedGroup bool `json:"create_dedicated_group"`
-	RevokePublicGroups   bool `json:"revoke_public_groups"`
-	GrantResources       bool `json:"grant_resources"`
-}
-
-func (o *ObserverSetupOptions) enabled() bool {
-	return o != nil && (o.CreateDedicatedGroup || o.RevokePublicGroups || o.GrantResources)
 }

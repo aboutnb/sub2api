@@ -18,7 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/Wei-Shaw/sub2api/internal/util/urlvalidator"
 )
 
@@ -380,16 +379,6 @@ func divide(value *float64, factor float64) *float64 {
 	return &converted
 }
 
-// providerSpendWindow is the half-open interval a profit read wants priced.
-// The zero value keeps the channel-operations today probe unchanged.
-type providerSpendWindow struct {
-	From, Until time.Time
-}
-
-func (w providerSpendWindow) active() bool {
-	return !w.From.IsZero() && w.Until.After(w.From)
-}
-
 // providerProbe is what one balance probe learned about a provider account.
 type providerProbe struct {
 	metrics providerMetrics
@@ -397,11 +386,6 @@ type providerProbe struct {
 	secret string
 	// userID is the account ID that New API reports in /api/user/self.
 	userID string
-	// spend is the wallet amount for the requested window. It is not written
-	// into today_spend unless the window is the current consumption day.
-	spend         *float64
-	spendCurrency string
-	spendSource   string
 }
 
 func probeProviderWithClient(ctx context.Context, provider providerRecord, secret string, client *http.Client) (providerMetrics, error) {
@@ -409,26 +393,8 @@ func probeProviderWithClient(ctx context.Context, provider providerRecord, secre
 	return probe.metrics, err
 }
 
-func probeProviderAccount(ctx context.Context, provider providerRecord, secret string, client *http.Client) (providerProbe, error) {
-	return probeProviderAccountWindow(ctx, provider, secret, client, providerSpendWindow{})
-}
-
-func probeProviderSpend(ctx context.Context, provider providerRecord, secret string, client *http.Client, from, until time.Time) (providerProbe, error) {
-	return probeProviderAccountWindow(ctx, provider, secret, client, providerSpendWindow{From: from, Until: until})
-}
-
-func providerRecordID(provider providerRecord) int64 {
-	id, err := strconv.ParseInt(provider.ID, 10, 64)
-	if err != nil || id < 1 {
-		return 0
-	}
-	return id
-}
-
-// spendGet reads one wallet endpoint. A 429 uses the profit-sync backoff.
-// A refresh token is exchanged at most once for this call, matching the
-// channel-operations probe.
-func (r *providerRemote) spendGet(ctx context.Context, providerID int64, path string, renew func() error) (map[string]any, error) {
+// spendGet reads one wallet endpoint, refreshing an expired token at most once.
+func (r *providerRemote) spendGet(ctx context.Context, path string, renew func() error) (map[string]any, error) {
 	var data map[string]any
 	renewed := false
 	err := func() error {
@@ -454,63 +420,7 @@ func newAPIStatPath(from, until time.Time) string {
 	return fmt.Sprintf("/api/log/self/stat?type=2&start_timestamp=%d&end_timestamp=%d", from.Unix(), end)
 }
 
-// sumSnapshotActualCost totals period actual_cost from snapshot-v2. Trend is
-// preferred. Model rows are used only when trend is absent or has no
-// actual_cost. List-price cost is never substituted.
-func sumSnapshotActualCost(data map[string]any) (*float64, error) {
-	if sum, ok := seriesActualCost(data["trend"]); ok {
-		return &sum, nil
-	}
-	if sum, ok := seriesActualCost(data["models"]); ok {
-		return &sum, nil
-	}
-	return nil, errProviderResponse
-}
-
-func seriesActualCost(raw any) (float64, bool) {
-	rows, ok := raw.([]any)
-	if !ok {
-		return 0, false
-	}
-	var sum float64
-	for _, row := range rows {
-		item, ok := row.(map[string]any)
-		if !ok {
-			return 0, false
-		}
-		if _, present := item["actual_cost"]; !present {
-			return 0, false
-		}
-		value, ok := number(item["actual_cost"])
-		if !ok || value < 0 || value >= 1e12 {
-			return 0, false
-		}
-		sum += value
-	}
-	return sum, true
-}
-
-func sub2APIWindowSpend(ctx context.Context, r *providerRemote, providerID int64, renew func() error, from, until time.Time) (*float64, error) {
-	start, end, ok := service.ProfitSnapshotDates(from, until)
-	if !ok {
-		return nil, errProviderResponse
-	}
-	query := url.Values{}
-	query.Set("start_date", start)
-	query.Set("end_date", end)
-	query.Set("timezone", "Asia/Shanghai")
-	query.Set("granularity", "day")
-	query.Set("include_trend", "true")
-	query.Set("include_model_stats", "true")
-	query.Set("include_group_stats", "false")
-	data, err := r.spendGet(ctx, providerID, "/api/v1/usage/dashboard/snapshot-v2?"+query.Encode(), renew)
-	if err != nil {
-		return nil, err
-	}
-	return sumSnapshotActualCost(data)
-}
-
-func probeProviderAccountWindow(ctx context.Context, provider providerRecord, secret string, client *http.Client, window providerSpendWindow) (providerProbe, error) {
+func probeProviderAccount(ctx context.Context, provider providerRecord, secret string, client *http.Client) (providerProbe, error) {
 	r := providerRemote{client: client, base: provider.BaseURL}
 	var rotatedSecret string
 	switch provider.SiteType {
@@ -580,7 +490,6 @@ func probeProviderAccountWindow(ctx context.Context, provider providerRecord, se
 		if err != nil {
 			return providerProbe{secret: rotatedSecret}, err
 		}
-		providerID := providerRecordID(provider)
 		var renewSpend func() error
 		if credential.RefreshToken != "" {
 			renewSpend = renew
@@ -590,22 +499,13 @@ func probeProviderAccountWindow(ctx context.Context, provider providerRecord, se
 			TotalRecharge: field(profile, "total_recharged"),
 			Currency:      "USD",
 		}
-		// A historical window uses the dated user snapshot. It must not replace
-		// the today card, which still comes from dashboard/stats.
-		if window.active() && !service.ProfitWindowUsesWalletToday(window.From, window.Until, time.Now()) {
-			spend, err := sub2APIWindowSpend(ctx, &r, providerID, renewSpend, window.From, window.Until)
-			if err != nil {
-				return providerProbe{metrics: balance, secret: rotatedSecret}, err
-			}
-			return providerProbe{metrics: balance, secret: rotatedSecret, spend: spend, spendCurrency: "USD", spendSource: "sub2api_snapshot_v2"}, nil
-		}
-		stats, err := r.spendGet(ctx, providerID, "/api/v1/usage/dashboard/stats", renewSpend)
+		stats, err := r.spendGet(ctx, "/api/v1/usage/dashboard/stats", renewSpend)
 		if err != nil {
 			return providerProbe{secret: rotatedSecret}, err
 		}
 		balance.TodaySpend = field(stats, "today_actual_cost", "today_cost")
 		balance.TotalSpend = field(stats, "total_actual_cost", "total_cost")
-		return providerProbe{metrics: balance, secret: rotatedSecret, spend: balance.TodaySpend, spendCurrency: "USD", spendSource: "sub2api_dashboard_stats"}, nil
+		return providerProbe{metrics: balance, secret: rotatedSecret}, nil
 	case "newapi":
 		// The probe signs in exactly as the key operations do.
 		if err := newAPISignIn(ctx, &r, provider, secret); err != nil {
@@ -651,20 +551,10 @@ func probeProviderAccountWindow(ctx context.Context, provider providerRecord, se
 		now := time.Now().In(location)
 		statFrom := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
 		statUntil := now.Add(time.Second)
-		explicit := window.active()
-		if explicit {
-			statFrom, statUntil = window.From, window.Until
-		}
-		daily, statErr := r.spendGet(ctx, providerRecordID(provider), newAPIStatPath(statFrom, statUntil), nil)
-		if explicit && statErr != nil {
-			return providerProbe{metrics: metrics, secret: rotatedSecret, userID: newAPIAccountID(profile)}, statErr
-		}
+		daily, statErr := r.spendGet(ctx, newAPIStatPath(statFrom, statUntil), nil)
 		if statErr == nil {
-			spend := divide(field(daily, "quota"), quotaPerUnit/quotaScale)
-			if !explicit || service.ProfitWindowUsesWalletToday(window.From, window.Until, time.Now()) {
-				metrics.TodaySpend = spend
-			}
-			return providerProbe{metrics: metrics, secret: rotatedSecret, userID: newAPIAccountID(profile), spend: spend, spendCurrency: metrics.Currency, spendSource: "newapi_log_stat"}, nil
+			metrics.TodaySpend = divide(field(daily, "quota"), quotaPerUnit/quotaScale)
+			return providerProbe{metrics: metrics, secret: rotatedSecret, userID: newAPIAccountID(profile)}, nil
 		}
 		// New API self/profile has no canonical cumulative recharge field.
 		// Leave it unknown instead of presenting quota + spend as payments.

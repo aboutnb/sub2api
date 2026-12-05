@@ -317,6 +317,36 @@ func TestRelay_UpstreamDisconnect(t *testing.T) {
 	require.Equal(t, "gpt-4o", result.RequestModel)
 }
 
+func TestRelay_CloseTraceOmitsPeerReason(t *testing.T) {
+	client := newPassthroughTestFrameConn(nil, false)
+	upstream := &eofReplacementFrameConn{
+		FrameConn: newPassthroughTestFrameConn(nil, true),
+		err:       coderws.CloseError{Code: coderws.StatusInternalError, Reason: "private task token=secret"},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	var mu sync.Mutex
+	var traces []RelayTraceEvent
+	_, exit := Relay(ctx, client, upstream, []byte(`{"type":"response.create","model":"test","input":[]}`), RelayOptions{
+		OnTrace: func(event RelayTraceEvent) {
+			mu.Lock()
+			defer mu.Unlock()
+			traces = append(traces, event)
+		},
+	})
+	require.NotNil(t, exit)
+	require.Equal(t, "read_upstream", exit.Stage)
+	mu.Lock()
+	defer mu.Unlock()
+	seenClose := false
+	for _, event := range traces {
+		require.NotContains(t, event.Error, "private task")
+		require.NotContains(t, event.Error, "secret")
+		seenClose = seenClose || event.Error == "websocket closed (code=1011)"
+	}
+	require.True(t, seenClose)
+}
+
 func TestRelay_UpstreamNormalCloseBeforeResponseIDIsFailure(t *testing.T) {
 	t.Parallel()
 

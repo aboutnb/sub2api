@@ -1,43 +1,40 @@
 <template>
-  <div class="border-b border-line py-3 last:border-b-0">
+  <div class="channel-price-card" :class="{ 'channel-price-card--open': !collapsed }">
     <!-- Collapsed summary header (clickable) -->
-    <div
-      class="flex items-center gap-2"
+    <div class="flex items-center gap-2">
+    <button
+      type="button"
+      class="price-card-toggle flex min-w-0 flex-1 cursor-pointer select-none items-center gap-2 text-left"
+      :aria-expanded="!collapsed"
+      @click="collapsed = !collapsed"
     >
-      <button
-        type="button"
-        class="btn btn-ghost min-w-0 flex-1 justify-start text-left"
-        :aria-expanded="!collapsed"
-        @click="collapsed = !collapsed"
-      >
       <Icon
         :name="collapsed ? 'chevronRight' : 'chevronDown'"
         size="sm"
         :stroke-width="2"
-        class="flex-shrink-0 text-ink-muted transition-transform duration-200"
+        class="flex-shrink-0 text-gray-400 transition-transform duration-200"
       />
 
       <!-- Summary: model tags + billing badge -->
-      <div v-if="collapsed" class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+      <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
         <!-- Compact model tags (show first 3) -->
         <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1">
           <span
             v-for="(m, i) in entry.models.slice(0, 3)"
             :key="i"
-            class="inline-flex max-w-full break-all rounded px-1.5 py-0.5 text-xs"
-            :class="getPlatformTagClass(props.platform || '')"
+            class="price-card-model"
           >
             {{ m }}
           </span>
           <span
             v-if="entry.models.length > 3"
-            class="whitespace-nowrap text-xs text-ink-muted"
+            class="whitespace-nowrap text-xs text-gray-400"
           >
             +{{ entry.models.length - 3 }}
           </span>
           <span
             v-if="entry.models.length === 0"
-            class="text-sm text-ink-muted"
+            class="text-xs italic text-gray-400"
           >
             {{ t('admin.channels.form.noModels') }}
           </span>
@@ -51,18 +48,14 @@
         </span>
       </div>
 
-      <!-- Expanded: show the label "Pricing Entry" or similar -->
-      <div v-else class="flex-1 text-sm font-medium text-ink-muted dark:text-ink-muted">
-        {{ t('admin.channels.form.pricingEntry') }}
-      </div>
-      </button>
+    </button>
 
       <!-- Remove button (always visible, stop propagation) -->
       <button
         type="button"
-        @click.stop="emit('remove')"
-        class="btn btn-ghost btn-icon shrink-0 text-danger"
         :aria-label="t('common.delete')"
+        @click.stop="emit('remove')"
+        class="price-card-remove flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"
       >
         <Icon name="trash" size="sm" />
       </button>
@@ -72,12 +65,13 @@
     <div
       class="collapsible-content"
       :class="{ 'collapsible-content--collapsed': collapsed }"
+      :inert="collapsed ? true : undefined"
     >
       <div class="collapsible-inner">
         <!-- Header: Models + Billing Mode -->
-        <div class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] items-start gap-3">
-          <div class="min-w-0">
-            <label class="text-xs font-medium text-ink-muted dark:text-ink-muted">
+        <div class="price-card-models flex flex-col items-stretch gap-3 sm:flex-row sm:items-start">
+          <div class="min-w-0 flex-1">
+            <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
               {{ t('admin.channels.form.models') }} <span class="text-red-500">*</span>
             </label>
             <ModelTagInput
@@ -88,8 +82,8 @@
               class="mt-1"
             />
           </div>
-          <div class="min-w-0">
-            <label class="text-xs font-medium text-ink-muted dark:text-ink-muted">
+          <div class="w-full sm:w-48">
+            <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
               {{ t('admin.channels.form.billingMode') }}
             </label>
             <Select
@@ -106,31 +100,48 @@
           </div>
         </div>
 
+        <div v-if="enablePublicPricing" class="flex items-center justify-between gap-4 rounded-xl border border-primary-100 bg-primary-50/60 p-3 dark:border-primary-900/40 dark:bg-primary-900/10">
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-gray-800 dark:text-gray-100">{{ t('admin.channels.form.publishCustomPrice') }}</p>
+            <p class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">{{ t(entry.publish_custom_price ? 'admin.channels.form.publishCustomPriceOn' : 'admin.channels.form.publishCustomPriceOff') }}</p>
+          </div>
+          <Toggle :model-value="entry.publish_custom_price ?? false" :aria-label="t('admin.channels.form.publishCustomPrice')"
+            @update:model-value="emit('update', { ...entry, publish_custom_price: $event })" />
+        </div>
+
         <!-- Token mode -->
         <div v-if="entry.billing_mode === 'token'">
           <!-- Default prices (fallback when no interval matches) -->
-          <label class="mt-3 block text-xs font-medium text-ink-muted dark:text-ink-muted">
+          <div class="pricing-section-heading">
             {{ t('admin.channels.form.defaultPrices') }}
-            <span class="ml-1 font-normal text-ink-muted">{{ currency === 'CNY' ? '¥' : '$' }} / 1M token</span>
-          </label>
-          <div class="pricing-default-grid mt-1 grid gap-2">
+            <span class="pricing-unit">$/MTok</span>
+          </div>
+          <div class="pricing-default-grid">
+            <fieldset class="price-field-group price-field-group--primary">
+              <legend>{{ t('admin.channels.form.tokenPrices') }}</legend>
+              <div class="price-field-grid">
             <div>
-              <label class="text-xs text-ink-muted">{{ t('admin.channels.form.inputPrice') }}</label>
+              <label class="text-xs text-gray-400">{{ t('admin.channels.form.inputPrice') }}</label>
               <input :value="entry.input_price" @input="emitField('input_price', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
             <div>
-              <label class="text-xs text-ink-muted">{{ t('admin.channels.form.outputPrice') }}</label>
+              <label class="text-xs text-gray-400">{{ t('admin.channels.form.outputPrice') }}</label>
               <input :value="entry.output_price" @input="emitField('output_price', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
+              </div>
+            </fieldset>
+            <fieldset class="price-field-group">
+              <legend>{{ t('admin.channels.form.cachePrices') }}</legend>
+              <div class="price-field-grid price-field-grid--cache">
             <div>
-              <label class="text-xs text-ink-muted">{{ t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPrice' : 'admin.channels.form.cacheWrite5mPrice') }}</label>
+              <label class="text-xs text-gray-400">{{ t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPrice' : 'admin.channels.form.cacheWrite5mPrice') }}</label>
               <input :value="entry.cache_write_price" @input="emitField('cache_write_price', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
             <div v-if="props.platform !== 'openai'">
-              <label class="text-xs text-ink-muted">{{ t('admin.channels.form.cacheWrite1hPrice') }}</label>
+              <label class="text-xs text-gray-400">{{ t('admin.channels.form.cacheWrite1hPrice') }}</label>
               <input :value="entry.cache_write_1h_price" @input="emitField('cache_write_1h_price', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
@@ -140,30 +151,37 @@
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
             <div>
-              <label class="text-xs text-ink-muted">{{ t('admin.channels.form.cacheReadPrice') }}</label>
+              <label class="text-xs text-gray-400">{{ t('admin.channels.form.cacheReadPrice') }}</label>
               <input :value="entry.cache_read_price" @input="emitField('cache_read_price', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
+              </div>
+            </fieldset>
+            <fieldset class="price-field-group">
+              <legend>{{ t('admin.channels.form.imagePrices') }}</legend>
+              <div class="price-field-grid">
             <div>
-              <label class="text-xs text-ink-muted">{{ t('admin.channels.form.imageInputPrice') }}</label>
+              <label class="text-xs text-gray-400">{{ t('admin.channels.form.imageInputPrice') }}</label>
               <input :value="entry.image_input_price" @input="emitField('image_input_price', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
             <div>
-              <label class="text-xs text-ink-muted">{{ t('admin.channels.form.imageTokenPrice') }}</label>
+              <label class="text-xs text-gray-400">{{ t('admin.channels.form.imageTokenPrice') }}</label>
               <input :value="entry.image_output_price" @input="emitField('image_output_price', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
+              </div>
+            </fieldset>
           </div>
 
-          <div v-if="enableTierMultipliers" class="mt-3 grid max-w-3xl grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div v-if="enableTierMultipliers" class="pricing-multipliers">
             <div>
-              <label class="text-xs text-ink-muted">{{ t('admin.channels.form.fastMultiplier') }}</label>
+              <label class="text-xs text-gray-400">{{ t('admin.channels.form.fastMultiplier') }}</label>
               <input :value="entry.fast_multiplier" @input="emitField('fast_multiplier', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0.000001" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.multiplierPlaceholder')" />
             </div>
             <div>
-              <label class="text-xs text-ink-muted">{{ t('admin.channels.form.flexMultiplier') }}</label>
+              <label class="text-xs text-gray-400">{{ t('admin.channels.form.flexMultiplier') }}</label>
               <input :value="entry.flex_multiplier" @input="emitField('flex_multiplier', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0.000001" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.multiplierPlaceholder')" />
             </div>
@@ -175,13 +193,13 @@
           </div>
 
           <!-- Channel token intervals; the group long-context toggle controls whether tiers apply. -->
-          <div v-if="!hideTokenIntervals" class="mt-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="text-xs font-medium text-ink-muted dark:text-ink-muted">
+          <div v-if="!hideTokenIntervals" class="pricing-intervals">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
                 {{ t('admin.channels.form.intervals') }}
-                <span class="ml-1 font-normal text-ink-muted">(min, max]</span>
+                <span class="ml-1 font-normal text-gray-400">(min, max]</span>
               </label>
-              <button type="button" @click="addInterval" class="btn btn-ghost">
+              <button type="button" @click="addInterval" class="text-xs text-primary-600 hover:text-primary-700">
                 + {{ t('admin.channels.form.addInterval') }}
               </button>
             </div>
@@ -193,7 +211,6 @@
                 :platform="props.platform"
                 :mode="entry.billing_mode"
                 :enable-multipliers="enableTierMultipliers"
-                :currency="currency"
                 @update="updateInterval(idx, $event)"
                 @remove="removeInterval(idx)"
               />
@@ -210,21 +227,22 @@
         <!-- Per-request mode -->
         <div v-else-if="entry.billing_mode === 'per_request'">
           <!-- Default per-request price -->
-          <label class="mt-3 block text-xs font-medium text-ink-muted dark:text-ink-muted">
-            {{ t('admin.channels.form.defaultPerRequestPrice') }}
-            <span class="ml-1 font-normal text-ink-muted">$</span>
+          <label class="mt-3 block text-xs font-medium text-gray-500 dark:text-gray-400">
+            {{ toolUnit ? t('admin.channels.form.defaultPrices') : t('admin.channels.form.defaultPerRequestPrice') }}
+            <span class="ml-1 font-normal text-gray-400">$ {{ toolUnit ? t(`modelPlaza.table.${toolUnit.suffix}`) : '' }}</span>
           </label>
           <div class="mt-1 w-48">
-            <input :value="entry.per_request_price" @input="emitField('per_request_price', ($event.target as HTMLInputElement).value)"
+            <input :value="entry.per_request_price" :aria-label="billingModeLabel" @input="emitField('per_request_price', ($event.target as HTMLInputElement).value)"
               type="number" step="any" min="0" class="input text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
           </div>
 
           <!-- Tiers -->
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <label class="text-xs font-medium text-ink-muted dark:text-ink-muted">
+          <template v-if="!toolUnit">
+          <div class="mt-3 flex items-center justify-between">
+            <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
               {{ t('admin.channels.form.requestTiers') }}
             </label>
-            <button type="button" @click="addInterval" class="btn btn-ghost">
+            <button type="button" @click="addInterval" class="text-xs text-primary-600 hover:text-primary-700">
               + {{ t('admin.channels.form.addTier') }}
             </button>
           </div>
@@ -238,17 +256,18 @@
               @remove="removeInterval(idx)"
             />
           </div>
-          <div v-else class="mt-2 border-t border-line py-3 text-xs text-ink-muted">
+          <div v-else class="mt-2 rounded border border-dashed border-gray-300 p-3 text-center text-xs text-gray-400 dark:border-dark-500">
             {{ t('admin.channels.form.noTiersYet') }}
           </div>
+          </template>
         </div>
 
         <!-- Image/video mode -->
         <div v-else-if="entry.billing_mode === 'image' || entry.billing_mode === 'video'">
           <!-- Default image price (per-request, same as per_request mode) -->
-          <label class="mt-3 block text-xs font-medium text-ink-muted dark:text-ink-muted">
+          <label class="mt-3 block text-xs font-medium text-gray-500 dark:text-gray-400">
             {{ entry.billing_mode === 'video' ? t('admin.channels.form.defaultVideoPrice') : t('admin.channels.form.defaultImagePrice') }}
-            <span class="ml-1 font-normal text-ink-muted">$</span>
+            <span class="ml-1 font-normal text-gray-400">$</span>
           </label>
           <div class="mt-1 w-48">
             <input :value="entry.per_request_price" @input="emitField('per_request_price', ($event.target as HTMLInputElement).value)"
@@ -256,11 +275,11 @@
           </div>
 
           <!-- Image tiers -->
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <label class="text-xs font-medium text-ink-muted dark:text-ink-muted">
+          <div class="mt-3 flex items-center justify-between">
+            <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
               {{ entry.billing_mode === 'video' ? t('admin.channels.form.videoTiers') : t('admin.channels.form.imageTiers') }}
             </label>
-            <button type="button" @click="addMediaTier" class="btn btn-ghost">
+            <button type="button" @click="addMediaTier" class="text-xs text-primary-600 hover:text-primary-700">
               + {{ t('admin.channels.form.addTier') }}
             </button>
           </div>
@@ -284,7 +303,7 @@
             <button
               v-if="Object.keys(entry.reasoning_effort_multipliers || {}).length"
               type="button"
-              class="btn btn-ghost text-danger"
+              class="text-xs text-gray-500 hover:text-red-500"
               @click="emit('update', { ...entry, reasoning_effort_multipliers: null })"
             >
               {{ t('admin.channels.form.clearReasoningEffortMultipliers') }}
@@ -321,15 +340,17 @@
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Select from '@/components/common/Select.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
 import IntervalRow from './IntervalRow.vue'
 import ModelTagInput from './ModelTagInput.vue'
 import TimePricingSection from './TimePricingSection.vue'
 import type { PricingFormEntry, IntervalFormEntry } from './types'
-import { perTokenToMTok, getPlatformTagClass, isValidPositiveMultiplier, validateReasoningEffortMultipliers } from './types'
+import { perTokenToMTok, isValidPositiveMultiplier, validateReasoningEffortMultipliers } from './types'
 import { REASONING_EFFORT_LEVELS, type ReasoningEffortLevel } from '@/constants/channel'
 import type { BillingMode } from '@/api/admin/channels'
 import channelsAPI from '@/api/admin/channels'
+import { deepSeekToolUnit } from '@/utils/deepseekToolPricing'
 
 const { t } = useI18n()
 
@@ -338,13 +359,13 @@ const props = withDefaults(defineProps<{
   platform?: string
   hideTokenIntervals?: boolean
   enableTimePricing?: boolean
+  enablePublicPricing?: boolean
   enableTierMultipliers?: boolean
-  currency?: 'USD' | 'CNY'
 }>(), {
   hideTokenIntervals: false,
   enableTimePricing: false,
+  enablePublicPricing: false,
   enableTierMultipliers: false,
-  currency: 'USD',
 })
 
 const emit = defineEmits<{
@@ -354,10 +375,14 @@ const emit = defineEmits<{
 
 // Collapse state: entries with existing models default to collapsed
 const collapsed = ref(props.entry.models.length > 0)
+const toolUnit = computed(() => {
+  const units = props.entry.models.map(deepSeekToolUnit)
+  return units.length && units[0] && units.every(unit => unit?.suffix === units[0]?.suffix) ? units[0] : undefined
+})
 
 const billingModeOptions = computed(() => [
   { value: 'token', label: t('admin.channels.billingMode.token') },
-  { value: 'per_request', label: t('admin.channels.billingMode.perRequest') },
+  { value: 'per_request', label: toolUnit.value ? t(`modelPlaza.table.${toolUnit.value.label}`) : t('admin.channels.billingMode.perRequest') },
   { value: 'image', label: t('admin.channels.billingMode.image') },
   { value: 'video', label: t('admin.channels.billingMode.video') }
 ])
@@ -430,14 +455,17 @@ function removeInterval(idx: number) {
   emit('update', { ...props.entry, intervals })
 }
 
-function usesCNY(): boolean {
-  return props.currency === 'CNY'
+let priceLookupVersion = 0
+function hasConfiguredPrice(e: PricingFormEntry): boolean {
+  return [e.input_price, e.output_price, e.cache_write_price, e.cache_write_1h_price,
+    e.cache_write_12h_price, e.cache_read_price, e.per_request_price,
+    e.image_input_price, e.image_output_price].some(value => value != null && value !== '')
 }
 
 async function onModelsUpdate(newModels: string[]) {
+  const lookupVersion = ++priceLookupVersion
   const oldModels = props.entry.models
   emit('update', { ...props.entry, models: newModels })
-  if (usesCNY()) return
 
   // 仅在「空条目首次加入单个模型」时自动填充默认价：
   // 条目已有模型时（即使价格留空、按各模型的官方默认价回退）追加模型不应改写整条价格，
@@ -446,15 +474,17 @@ async function onModelsUpdate(newModels: string[]) {
   if (oldModels.length !== 0 || addedModels.length !== 1) return
 
   // 检查是否所有价格字段都为空
-  const e = props.entry
-  const hasPrice = e.input_price != null || e.output_price != null ||
-                   e.cache_write_price != null || e.cache_write_1h_price != null || e.cache_write_12h_price != null || e.cache_read_price != null
-  if (hasPrice) return
+  if (hasConfiguredPrice(props.entry)) return
 
   // 查询第一个新增模型的默认价格
   try {
     const result = await channelsAPI.getModelDefaultPricing(addedModels[0])
-    if (result.found && !usesCNY()) {
+    if (lookupVersion !== priceLookupVersion || hasConfiguredPrice(props.entry)) return
+    if (result.found) {
+      if (result.billing_mode === 'per_request' && result.per_request_price != null) {
+        emit('update', { ...props.entry, models: newModels, billing_mode: 'per_request', per_request_price: result.per_request_price })
+        return
+      }
       emit('update', {
         ...props.entry,
         models: newModels,
@@ -476,8 +506,49 @@ async function onModelsUpdate(newModels: string[]) {
 </script>
 
 <style scoped>
-.pricing-default-grid {
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+.channel-price-card {
+  padding: 8px 16px 12px;
+  border: 1px solid var(--av-color-border-default);
+  border-radius: 14px;
+  background: var(--av-color-bg-surface);
+}
+.channel-price-card--open { border-color: color-mix(in srgb, var(--av-color-brand-primary) 35%, var(--av-color-border-default)); }
+.price-card-toggle { min-height: 40px; border-radius: 6px; }
+.price-card-model { min-width: 0; overflow-wrap: anywhere; font-size: 13px; font-weight: 600; color: var(--av-color-text-strong); }
+.price-card-model + .price-card-model::before { content: '/'; margin-right: 4px; color: var(--av-color-text-muted); }
+.price-card-models { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--av-color-border-default); }
+.price-card-toggle:focus-visible, .price-card-remove:focus-visible { outline: 2px solid var(--av-color-brand-primary); outline-offset: 2px; }
+.channel-price-card :deep(.input), .channel-price-card :deep(.select-trigger) {
+  min-height: 40px;
+  border-color: var(--av-color-border-default);
+  background: var(--av-color-bg-surface);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.channel-price-card :deep(label) { color: var(--av-color-text-muted); line-height: 1.6; }
+.pricing-section-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 20px 0 10px; font-size: 12px; font-weight: 600; color: var(--av-color-text-muted); }
+.pricing-unit { padding: 2px 6px; border-radius: 4px; background: var(--av-color-brand-primary-soft); color: var(--av-color-brand-primary); font-size: 11px; font-weight: 500; }
+.pricing-default-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr); gap: 12px; }
+.price-field-group { min-width: 0; padding: 10px 12px 12px; border: 1px solid var(--av-color-border-default); border-radius: 10px; }
+.price-field-group--primary { background: color-mix(in srgb, var(--av-color-brand-primary-soft) 45%, var(--av-color-bg-surface)); }
+.price-field-group legend { padding: 0 5px; font-size: 11px; font-weight: 600; color: var(--av-color-text-muted); }
+.price-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.price-field-grid--cache { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.price-field-grid > div { min-width: 0; }
+.price-field-grid label { display: block; font-size: 11px; }
+.price-field-grid input { font-variant-numeric: tabular-nums; padding-inline: 10px; }
+.pricing-multipliers { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 200px)); gap: 12px; margin-top: 16px; }
+.pricing-intervals { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--av-color-border-default); }
+@media (max-width: 1023px) {
+  .pricing-default-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .price-field-group:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 479px) {
+  .channel-price-card { padding-inline: 12px; }
+  .pricing-default-grid { grid-template-columns: minmax(0, 1fr); }
+  .price-field-group:nth-child(2) { grid-column: auto; grid-row: auto; }
+  .price-field-grid--cache { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pricing-multipliers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .collapsible-content {
@@ -493,4 +564,5 @@ async function onModelsUpdate(newModels: string[]) {
 .collapsible-inner {
   overflow: hidden;
 }
+@media (prefers-reduced-motion: reduce) { .collapsible-content { transition: none; } }
 </style>

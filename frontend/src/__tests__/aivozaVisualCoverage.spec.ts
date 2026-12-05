@@ -37,7 +37,7 @@ const sharedOverlays = [...vueFiles(componentsRoot), ...featureSurfaces].filter(
 
 describe('Aivoza visual coverage', () => {
   it('keeps all current view-owned surfaces in the release ledger', () => {
-    expect(views).toHaveLength(133)
+    expect(views).toHaveLength(127)
 
     const undocumented = views
       .map((path) => `frontend/src/views/${relative(viewsRoot, path)}`)
@@ -83,8 +83,6 @@ describe('Aivoza visual coverage', () => {
       'user/EmbeddedUSDTView.vue', // Delegates entirely to PaymentView.
       'user/ProfileView.vue', // AppLayout/cards own surfaces; scoped styles use --av-color theme tokens.
       'admin/HelpDocumentsView.vue',
-      'admin/ProfitOperationsView.vue', // ProfitAnalytics owns themed surfaces.
-      'admin/UpstreamChannelOperationsView.vue', // UpstreamAnalytics owns themed surfaces.
       'admin/UpstreamChannelsView.vue', // AppLayout and UpstreamChannelManager own themed surfaces.
       'admin/TicketsView.vue',
       'admin/QQBotActivitiesView.vue', // AppLayout, shared buttons and semantic text own theme colors.

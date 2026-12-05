@@ -22,6 +22,17 @@ async function ready(wrapper: VueWrapper) {
   await wrapper.get('[data-testid="qq-announcement-text"]').setValue('公告内容 🌟')
 }
 describe('QQ manual announcements', () => {
+  it('binds an immutable saved site announcement without selecting recipients automatically', async () => {
+    const wrapper = mountAnnouncement()
+    await wrapper.setProps({ sourceId: 17, sourceText: 'Title\r\n\r\nBody' })
+    expect(wrapper.get('[data-testid="qq-announcement-text"]').attributes('readonly')).toBeDefined()
+    expect(wrapper.get('[data-testid="qq-announcement-send"]').attributes('disabled')).toBeDefined()
+    wrapper.getComponent(QQGroupPicker).vm.$emit('update:modelValue', ['first'])
+    await flushPromises()
+    await wrapper.get('[data-testid="qq-announcement-send"]').trigger('click')
+    await flushPromises()
+    expect(api.sendAnnouncement).toHaveBeenCalledWith(expect.objectContaining({ source_id: 17, text: 'Title\n\nBody', mention_all: false, groups: ['first'] }))
+  })
   beforeEach(() => {
     vi.resetAllMocks()
     vi.spyOn(window, 'confirm').mockReturnValue(true)

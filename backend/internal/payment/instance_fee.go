@@ -40,11 +40,6 @@ func WithInstanceQuote(ctx context.Context, subtype string, quote func(*dbent.Pa
 	return context.WithValue(ctx, instanceQuoteContextKey, instanceQuoteContext{subtype: subtype, quote: quote})
 }
 
-func quoteContext(ctx context.Context) instanceQuoteContext {
-	value, _ := ctx.Value(instanceQuoteContextKey).(instanceQuoteContext)
-	return value
-}
-
 // StripeInstanceMethods returns only the methods this application supports.
 // Empty legacy configurations retain the gateway's card-only default.
 func StripeInstanceMethods(supported string) []string {

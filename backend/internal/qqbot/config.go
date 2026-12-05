@@ -111,7 +111,7 @@ func validateConfig(c Config) error {
 		return err
 	}
 	if c.RewardBudgetDaily != nil && (math.IsNaN(*c.RewardBudgetDaily) || math.IsInf(*c.RewardBudgetDaily, 0) || *c.RewardBudgetDaily < 0 || *c.RewardBudgetDaily > 1000000 || math.Abs(*c.RewardBudgetDaily*1e8-math.Round(*c.RewardBudgetDaily*1e8)) > .001) {
-		return errors.New("每日奖励预算须为 0～1000000 USD，最多 8 位小数；0 暂停余额奖励，留空不限制")
+		return errors.New("每日奖励预算须为 0～1000000 $，最多 8 位小数；0 暂停余额奖励，留空不限制")
 	}
 	if c.AIConnection != "" && c.AIConnection != "external" && c.AIConnection != "site" {
 		return errors.New("AI 连接类型不正确")
@@ -136,7 +136,7 @@ func validateConfig(c Config) error {
 		return err
 	}
 	if math.IsNaN(c.RewardAlertDaily) || math.IsInf(c.RewardAlertDaily, 0) || c.RewardAlertDaily < 0 || c.RewardAlertDaily > 1000000 {
-		return errors.New("每日奖励预警线须在 0 到 1000000 USD 之间")
+		return errors.New("每日奖励预警线须在 0 到 1000000 $ 之间")
 	}
 	if err := validateModeration(c); err != nil {
 		return err
@@ -151,6 +151,9 @@ func validateConfig(c Config) error {
 		return err
 	}
 	if err := validateCustomCommands(c.CustomCommands); err != nil {
+		return err
+	}
+	if err := c.validateStatusCardCommand(); err != nil {
 		return err
 	}
 	if err := validateGroupAdmins(c); err != nil {
@@ -239,6 +242,7 @@ func (s *Service) SaveBasicConfig(ctx context.Context, c Config) (Config, error)
 		// Knowledge has its own independently versioned module. Legacy clients
 		// saving the full basic configuration must not erase or overwrite it.
 		c.SiteKnowledge = old.SiteKnowledge
+		c.StatusCardCommand = old.StatusCardCommand
 		c.RewardBudgetDaily = old.RewardBudgetDaily
 		c.AIConnection, c.SiteAPIKeyID, c.SiteGroupID, c.SiteOwnerID = old.AIConnection, old.SiteAPIKeyID, old.SiteGroupID, old.SiteOwnerID
 		preserveImageConnectionMetadata(&c, old)
@@ -304,6 +308,7 @@ func (s *Service) saveConfigTransaction(ctx context.Context, update func(*sql.Tx
 	c.SetupWarning = ""
 	c.Moderation.ReportEnabled = false
 	c.CustomCommands = normalizeCustomCommands(c.CustomCommands)
+	c.StatusCardCommand = strings.TrimSpace(c.StatusCardCommand)
 	c.SiteKnowledge = normalizeSiteKnowledge(old.SiteKnowledge, c.SiteKnowledge)
 	c.Autonomous = normalizeAutonomous(old.Autonomous, c.Autonomous)
 	c.AppID = strings.TrimSpace(c.AppID)

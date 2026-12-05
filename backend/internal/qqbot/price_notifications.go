@@ -208,7 +208,7 @@ func (s *Service) checkPriceChanges(ctx context.Context, now time.Time) (time.Ti
 		if err = json.Unmarshal(raw, &previous); err != nil {
 			return next, err
 		}
-		chunks := formatPriceChanges(previous, current, c.PriceNotifications.Scheduled)
+		chunks := priceChanges(previous, current, c.PriceNotifications.Scheduled, true)
 		batchID, sequence := randomID(), 0
 		for _, group := range priceNotificationGroups(c) {
 			for index, chunk := range chunks {
@@ -216,7 +216,7 @@ func (s *Service) checkPriceChanges(ctx context.Context, now time.Time) (time.Ti
 				// continuation order when several chunks share that timestamp.
 				id := fmt.Sprintf("%s-%08d", batchID, sequence)
 				sequence++
-				body, err := json.Marshal(map[string]any{"text": chunk, "sandbox": c.Sandbox, "continuation": index > 0})
+				body, err := json.Marshal(map[string]any{"text": chunk, "sandbox": c.Sandbox, "continuation": index > 0, "manual_channels_excluded": true})
 				if err != nil {
 					return next, err
 				}
@@ -238,6 +238,15 @@ func (s *Service) checkPriceChanges(ctx context.Context, now time.Time) (time.Ti
 }
 
 func formatPriceChanges(previous, current PriceSnapshot, scheduled bool) []string {
+	return priceChanges(previous, current, scheduled, false)
+}
+
+// ChannelChangeDraft is editable by the administrator and never queues a message.
+func ChannelChangeDraft(before, after PriceState) string {
+	return strings.Join(formatPriceChanges(PriceSnapshot{States: []PriceState{before}}, PriceSnapshot{States: []PriceState{after}}, false), "\n\n")
+}
+
+func priceChanges(previous, current PriceSnapshot, scheduled, automatic bool) []string {
 	// Snapshot schema changes establish a fresh baseline instead of reporting
 	// every newly tracked field as a customer-facing configuration change.
 	if previous.Version != current.Version {
@@ -283,7 +292,7 @@ func formatPriceChanges(previous, current PriceSnapshot, scheduled bool) []strin
 				lines = append(lines, changes...)
 			}
 		}
-		if len(lines) == 0 {
+		if len(lines) == 0 || (automatic && state.Kind == "channel") {
 			continue
 		}
 		chunks = append(chunks, formatPriceNotification(state, lines, onlyScheduled)...)
@@ -432,12 +441,18 @@ func (s *Service) deliverPriceNotification(parent context.Context, c Config, j J
 		return
 	}
 	var body struct {
-		Text         string `json:"text"`
-		Sandbox      bool   `json:"sandbox"`
-		Continuation bool   `json:"continuation"`
+		Text                   string `json:"text"`
+		Sandbox                bool   `json:"sandbox"`
+		Continuation           bool   `json:"continuation"`
+		ManualChannelsExcluded bool   `json:"manual_channels_excluded"`
 	}
 	if json.Unmarshal(j.Payload, &body) != nil || body.Text == "" || body.Sandbox != c.Sandbox {
 		s.finish(j, "cancelled", "通知内容无效或 QQ 环境已变更")
+		return
+	}
+	// A job queued by the previous scanner may still be waiting after an upgrade.
+	if j.EventType == priceNotificationEvent && strings.HasPrefix(body.Text, "渠道：") {
+		s.finish(j, "cancelled", "旧版渠道变更通知已取消")
 		return
 	}
 	ctx, cancel := context.WithTimeout(parent, 20*time.Second)
@@ -486,13 +501,13 @@ func (s *Service) sendPriceNotification(ctx context.Context, c Config, j Job, te
 	}
 	// Deliberately separate from passive replies: no fabricated msg_id, event_id
 	// or AI call. Unknown delivery outcomes are never auto-replayed.
-	_, err := s.authorizedQQDelivery(ctx, c, j, "/v2/groups/"+url.PathEscape(j.GroupID)+"/messages", map[string]any{
+	raw, err := s.authorizedQQDelivery(ctx, c, j, "/v2/groups/"+url.PathEscape(j.GroupID)+"/messages", map[string]any{
 		"msg_type": 2, "markdown": map[string]string{"content": text},
 	})
 	if err != nil {
 		return fmt.Errorf("通知发送失败：%w", err)
 	}
-	return nil
+	return recordNotificationReceipt(ctx, s.db, c, j, raw)
 }
 
 func allowsNotification(c Config, j Job) bool {

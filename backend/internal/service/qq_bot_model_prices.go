@@ -22,6 +22,7 @@ func qqPriceLabel(s string) string {
 }
 
 func (p *qqBotModelPrices) ModelPrice(ctx context.Context, model string, uid int64, at time.Time) ([]string, error) {
+	ctx = publicModelPricingContext(ctx)
 	groups, err := p.groups.ListActive(ctx)
 	if err != nil {
 		return nil, err
@@ -131,6 +132,11 @@ func (p *qqBotModelPrices) ModelPrice(ctx context.Context, model string, uid int
 }
 
 func (p *qqBotModelPrices) quotePriceLines(ctx context.Context, g *Group, model string, r *ResolvedPricing, rate float64, at time.Time) ([]string, error) {
+	if isPublicModelPricing(ctx) {
+		publicGroup := *g
+		publicGroup.LongContextPricingEnabled = true
+		g = &publicGroup
+	}
 	base := CostInput{Ctx: ctx, Model: model, Group: g, GroupID: &g.ID, RateMultiplier: rate, PricingAt: at, Resolver: p.resolver, Resolved: r}
 	if r.Mode != BillingModeToken {
 		base.RequestCount = 1
@@ -138,7 +144,7 @@ func (p *qqBotModelPrices) quotePriceLines(ctx context.Context, g *Group, model 
 		if err != nil {
 			return nil, err
 		}
-		lines := []string{fmt.Sprintf("默认：USD %.6f / 次", cost.ActualCost)}
+		lines := []string{fmt.Sprintf("默认：$ %.6f / 次", cost.ActualCost)}
 		for _, tier := range r.RequestTiers {
 			q := base
 			q.SizeTier = tier.TierLabel
@@ -151,7 +157,7 @@ func (p *qqBotModelPrices) quotePriceLines(ctx context.Context, g *Group, model 
 			if label == "" {
 				label = fmt.Sprintf("上下文 %d Token 起", tier.MinTokens+1)
 			}
-			lines = append(lines, fmt.Sprintf("%s：USD %.6f / 次", label, cost.ActualCost))
+			lines = append(lines, fmt.Sprintf("%s：$ %.6f / 次", label, cost.ActualCost))
 		}
 		return lines, nil
 	}
@@ -215,7 +221,7 @@ func (p *qqBotModelPrices) quotePriceLines(ctx context.Context, g *Group, model 
 		if n > 1 {
 			label = fmt.Sprintf("上下文 %d Token 起", n)
 		}
-		lines = append(lines, fmt.Sprintf("**%s**\n单位：USD / 百万 Token\n输入：%.6f\n输出：%.6f\n缓存读取：%.6f\n缓存写入（默认时长）：%.6f", label, values[0], values[1], values[2], values[3]))
+		lines = append(lines, fmt.Sprintf("**%s**\n单位：$ / 百万 Token\n输入：%.6f\n输出：%.6f\n缓存读取：%.6f\n缓存写入（默认时长）：%.6f", label, values[0], values[1], values[2], values[3]))
 	}
 	return lines, nil
 }

@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -77,38 +76,4 @@ func AdvanceOpenAITwoFAAdmission(s OpenAITwoFAAdmissionState, outcome string, st
 		s.PassStreak, s.IsolationStreak = 0, 0
 	}
 	return s, "observed"
-}
-
-func (s *adminServiceImpl) applyOpenAITwoFAAdmission(ctx context.Context, input *CreateAccountInput) error {
-	if !input.InitialOpenAITwoFA || input.Platform != PlatformOpenAI || input.Type != AccountTypeOAuth || s.settingService == nil {
-		return nil
-	}
-	if _, observer := ObserverGroupIDs(ctx); observer {
-		return nil
-	}
-	c, err := s.settingService.GetOAuthAutoConfig(ctx)
-	if err != nil {
-		return err
-	}
-	p := c.OpenAITwoFAAdmission
-	if !p.Enabled {
-		return nil
-	}
-	g, err := s.groupRepo.GetByID(ctx, p.IsolationGroupID)
-	if err != nil {
-		return err
-	}
-	if g.Platform != PlatformOpenAI || g.Status != StatusActive {
-		return fmt.Errorf("OpenAI 2FA isolation group is unavailable")
-	}
-	config := &PelicanTestConfig{QuestionKind: "candy", Prompt: CandyPrompt, ModelID: p.ModelID, ReasoningEffort: p.ReasoningEffort, ParallelCount: 1,
-		Quality: &QualityPolicy{Action: QualityActionOpenAITwoFAAdmission, ExpectedAnswer: "21", Admission: &p}}
-	now := time.Now().UTC()
-	input.InitialAdmissionPlan = &ScheduledTestPlan{ModelID: p.ModelID, CronExpression: "* * * * *", Enabled: true, MaxResults: 100, NextRunAt: &now, PelicanConfig: config}
-	input.Concurrency = 1
-	if input.Extra == nil {
-		input.Extra = map[string]any{}
-	}
-	input.Extra[OpenAITwoFAAdmissionExtraKey] = OpenAITwoFAAdmissionState{Policy: p, Phase: "pending"}
-	return nil
 }

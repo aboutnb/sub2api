@@ -29,7 +29,7 @@ func TestContentModerationEngineHandlerRoundTrip(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	settings := &moderationEngineSettings{value: `{"api_keys":["legacy-secret"],"model":"omni-moderation-latest"}`}
 	svc := service.NewContentModerationService(settings, nil, nil, nil, nil, nil, nil, nil)
-	h := NewContentModerationHandler(svc)
+	h := NewContentModerationHandler(svc, nil, nil)
 	router := gin.New()
 	router.PUT("/config", h.UpdateConfig)
 	router.GET("/config", h.GetConfig)

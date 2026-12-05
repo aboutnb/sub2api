@@ -163,6 +163,11 @@ func (r *usageBillingRepository) ApplyStagedUsageBilling(ctx context.Context, ke
 	if err = r.applyUsageBillingEffects(ctx, tx, cmd, &recovered.Result); err != nil {
 		return nil, err
 	}
+	if cmd.PlatformQuotaCost > 0 {
+		if err = incrementUsageBillingPlatformQuota(ctx, tx, cmd); err != nil {
+			return nil, err
+		}
+	}
 	if err = insertUsageBillingQuote(ctx, tx, cmd); err != nil {
 		return nil, err
 	}

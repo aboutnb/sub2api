@@ -29,6 +29,7 @@ func (s *UserSubscriptionRepoSuite) SetupTest() {
 }
 
 func TestUserSubscriptionRepoSuite(t *testing.T) {
+	resetIntegrationFixtures(t)
 	suite.Run(t, new(UserSubscriptionRepoSuite))
 }
 
