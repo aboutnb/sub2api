@@ -85,6 +85,8 @@ jobs:
             org.opencontainers.image.source=https://github.com/aboutnb/sub2api
             org.opencontainers.image.revision=${{ steps.image.outputs.sha }}
           build-args: |
+            GOPROXY=https://proxy.golang.org,direct
+            GOSUMDB=sum.golang.org
             COMMIT=${{ steps.image.outputs.sha }}
             DATE=${{ steps.image.outputs.date }}
             BUILD_TYPE=source

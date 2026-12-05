@@ -21,6 +21,14 @@ spec.loader.exec_module(release)
 
 
 class ReleaseMatrixTest(unittest.TestCase):
+    def test_github_source_image_uses_official_go_proxy(self):
+        workflow = yaml.safe_load((ROOT / '.github/workflows/preview-image.yml').read_text())
+        build = next(step for step in workflow['jobs']['build']['steps']
+                     if step.get('id') == 'build')
+        args = dict(line.split('=', 1) for line in build['with']['build-args'].splitlines())
+        self.assertEqual(args['GOPROXY'], 'https://proxy.golang.org,direct')
+        self.assertEqual(args['GOSUMDB'], 'sum.golang.org')
+
     def test_migration_ledger_large_input_and_failure_guards(self):
         source = (ROOT / 'tools/check_flowai_branch_contract.sh').read_text()
         start = source.index('check_migration_ledger() {')
