@@ -1201,15 +1201,6 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 | `backend/migrations/238_registration_protection.sql` | 注册来源、风险事件、封禁及风险账号表 | 新增结构；旧实例兼容，不做逆向删除 |
 | `backend/migrations/238_opencode_go_platform.sql` | OpenCode GO 平台约束 | 新增平台值，保留 MiniMax；与同编号注册防护迁移按完整文件名分别执行 |
 | `backend/migrations/238_purge_unlimited_user_platform_quotas.sql` | 清理三档限额均为空的记录 | 上线前确认受影响行数并备份；仅删除等价于不限额的无效记录，不改已有额度 |
-| `backend/migrations/422_usage_billing_delivery.sql` | 持久化用量交付 | 新增；幂等交付与恢复，历史 checksum 不变 |
-| `backend/migrations/423_admin_balance_operations.sql` | 管理员余额操作 | 新增；请求幂等与审计 |
-| `backend/migrations/424_regional_runtime_ledger.sql` | 区域计量账本 | 新增；区域事务恢复与去重 |
-| `backend/migrations/425_excel_oauth_credentials.sql` | 独立 Excel 授权 | 新增；加密凭据与版本并发控制 |
-| `backend/migrations/426_regional_snapshot_streams.sql` | 区域快照 | 新增；鉴权与调度同步 |
-| `backend/migrations/427_qq_bot_push_events.sql` | QQ 推送授权事件 | 新增；应用隔离、去重与乱序处理 |
-| `backend/migrations/428_retire_operations_modules.sql` | 退役三个运维模块 | 新增前向清理；专属数据随结构删除，部署前备份；共享表保留 |
-| `backend/migrations/429_channel_publish_custom_price.sql` | 手动价格公开标记 | 新增；默认不公开自定义价，官方价优先展示 |
-| `backend/migrations/430_retire_provider_profit_runtime.sql` | 退役供应商利润运行时 | 新增前向清理；保留共享供应商绑定，禁止盲目逆向 |
 <!-- FLOWAI_MIGRATION_LEDGER_END -->
 
 `backend/migrations/001_init.sql` 的内容曾为保留生产 checksum 做兼容性修复（提交
@@ -1240,6 +1231,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 是否存在于标记区，新增代码提交未登记时，CI/发布门禁失败。
 
 <!-- FLOWAI_LEDGER_NON_MERGE_BEGIN -->
+| 2026-12-06 | `ddc925e87d1df5b07e434f6b76e2dea7b8d395d0` | 汇总运行时接入、QQ 与创作功能修复、公开/计费价格隔离、依赖安全更新及确证冗余清理；保留受保护业务与 422–430 迁移 | 后端 unit、仓库/QQ 数据库集成、主前端 4314/绘图 1529/画布 237 项通过；Linux 0 issues；见 WORKTREE_INTEGRITY_REVIEW_20261206.md，真实外部验收另记 |
 | 2026-11-30 | `3e1cfe897` | 同步绘图上游 v0.9.8，保留本站认证、渠道及用户隔离，修复小屏滚动与优化开关适配 | 上游 1474、站内绘图 1526、宿主 12 项测试及构建通过；浏览器模拟生成/下载/画板/短屏滚动通过；npm audit 0 漏洞 |
 | 2026-11-30 | `0fd34c46e` | 补充社区功能及币种/时段计价文档 | 既有 README 文档提交，补登记 |
 | 2026-11-30 | `62cdfdfea` | 按用户要求恢复画布默认内部界面，仅保留宿主高度适配及圆角细边框 | 画布源码与 260970736 一致；3 项会话测试、修改文件 lint、画布生产构建通过 |
