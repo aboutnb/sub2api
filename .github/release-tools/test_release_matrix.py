@@ -21,6 +21,44 @@ spec.loader.exec_module(release)
 
 
 class ReleaseMatrixTest(unittest.TestCase):
+    def test_migration_ledger_large_input_and_failure_guards(self):
+        source = (ROOT / 'tools/check_flowai_branch_contract.sh').read_text()
+        start = source.index('check_migration_ledger() {')
+        function = source[start:source.index('\n}\n', start) + 3]
+        path = 'backend/migrations/001_test.sql'
+        script = r'''
+set -Eeuo pipefail
+failures=0
+CHANGELOG=ledger.txt
+fail() { failures=$((failures + 1)); printf '%s\n' "$1"; }
+pass() { :; }
+extract_marker_section() { cat "$CHANGELOG"; }
+git() {
+  case "$1" in
+    diff) printf '%s\n' 'backend/migrations/001_test.sql';;
+    cat-file)
+      if [[ "$3" == HEAD:* ]]; then [[ "$CASE" != deleted ]];
+      else [[ "$CASE" != added ]]; fi;;
+    *) return 99;;
+  esac
+}
+'''
+        for case, record, expected in (
+            ('added', f'| `{path}` | new |', 0),
+            ('modified', f'| `{path}` | immutable checksum |', 0),
+            ('modified', f'| `{path}` | no compatibility note |', 1),
+            ('added', '| unrelated |', 1),
+            ('deleted', f'| `{path}` | immutable |', 1),
+        ):
+            with self.subTest(case=case, record=record):
+                Path('ledger.txt').write_text(record + '\n' + ('unrelated ledger row\n' * 100000))
+                result = subprocess.run(
+                    ['bash', '-c', script + function + '\ncheck_migration_ledger base\nexit "$failures"'],
+                    env={**os.environ, 'CASE': case}, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                self.assertNotIn('Broken pipe', result.stderr)
+
     def test_source_images_include_local_modules_before_download(self):
         for filename, source in (
             ('Dockerfile', 'backend/third_party/'),

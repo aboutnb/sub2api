@@ -340,9 +340,9 @@ check_migration_ledger() {
 
     if git cat-file -e "$merge_base:$path" 2>/dev/null; then
       modified=$((modified + 1))
-      migration_record="$(printf '%s\n' "$migration_ledger" | grep -F -- "\`$path\`" | head -n 1 || true)"
+      migration_record="$(grep -F -- "\`$path\`" <<< "$migration_ledger" | sed -n '1p' || true)"
       if [[ -z "$migration_record" ]] ||
-        ! printf '%s\n' "$migration_record" | grep -Eiq 'checksum|兼容|immutable|不可编辑'; then
+        ! grep -Eiq 'checksum|兼容|immutable|不可编辑' <<< "$migration_record"; then
         fail "existing migration changed without an explicit checksum/compatibility record: $path"
         modified_without_record=$((modified_without_record + 1))
       fi
@@ -350,7 +350,8 @@ check_migration_ledger() {
       added=$((added + 1))
     fi
 
-    if printf '%s\n' "$migration_ledger" | grep -Fq -- "\`$path\`"; then
+    # A here-string avoids SIGPIPE false negatives when grep exits early.
+    if grep -Fq -- "\`$path\`" <<< "$migration_ledger"; then
       :
     else
       fail "changed migration is missing from $CHANGELOG: $path"
