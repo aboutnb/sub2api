@@ -93,7 +93,7 @@ jobs:
         run: |
           npm install --global pnpm@12.6.0 --force
           export PATH="$(npm prefix -g)/bin:$PATH"
-          pnpm install --frozen-lockfile --filter @infinite-canvas/web...
+          pnpm install --frozen-lockfile --filter @infinite-canvas/web... --filter canvas-plugin-webdav-sync...
           pnpm --filter @infinite-canvas/web exec tsc --noEmit
           pnpm --filter @infinite-canvas/workbench test
           pnpm build:web
