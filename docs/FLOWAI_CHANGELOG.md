@@ -2,6 +2,7 @@
 
 ### 2026-12-06 测试发布候选：运行时接入、功能保全与冗余清理
 
+- 本次经用户确认，仅向 68 测试环境发布，固定已验收上游基线 `667902572f6d8a064dd29cbdd05609acc549f7d6`；新发现的 205 个上游提交留待另行审阅同步，不部署正式 23。CI 和安全扫描仍为镜像发布前置条件。
 - 汇总此前未提交的运行时接入、QQ 公告/授权/签到抽奖、Seedance/H3、创作共享凭据及图片持久化修复；保留鉴权、计费、支付、基础调度和账号性能监控。移除已退役三项运维模块与确证无入口实现，不以虚假引用或关闭检查消除告警。
 - 当前定价规则取代上文历史方案：有官方价时公开官方价及其乘适用倍率后的报价，渠道自定义基础价仅用于实际计费并仍乘适用倍率；无官方价时由显式公开开关决定是否公开手动价。国内余额计价不做外币折算，峰谷系数另行应用；分时同模型合并展示。渠道修改不默认发送 QQ 通知。
 - 新增 422–430 九条迁移，历史迁移未修改；428/430 仅退役专属结构，保留共享账号、渠道及绑定数据。数据库回归覆盖空库、升级和重复启动，不代表已对服务器执行。
@@ -1201,6 +1202,10 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 | `backend/migrations/238_registration_protection.sql` | 注册来源、风险事件、封禁及风险账号表 | 新增结构；旧实例兼容，不做逆向删除 |
 | `backend/migrations/238_opencode_go_platform.sql` | OpenCode GO 平台约束 | 新增平台值，保留 MiniMax；与同编号注册防护迁移按完整文件名分别执行 |
 | `backend/migrations/238_purge_unlimited_user_platform_quotas.sql` | 清理三档限额均为空的记录 | 上线前确认受影响行数并备份；仅删除等价于不限额的无效记录，不改已有额度 |
+| `backend/migrations/427_qq_bot_push_events.sql` | QQ 推送授权事件持久化 | 新增；SHA256 `272f1bad09a6e6515dba34f84010d8a58558fe614e2a0e13947f7ec0a533ae3f`，保留已有 QQ 配置 |
+| `backend/migrations/428_retire_operations_modules.sql` | 退役渠道运维、优先调度与利润运维专属结构 | 发布前备份；保留共享账号、渠道和业务依赖；SHA256 `26169ad140bfe59008ddf5ef45f44cc33021e01eff13042b8246e54c99912f47` |
+| `backend/migrations/429_channel_publish_custom_price.sql` | 无官方价模型的手动价格公开开关 | 新增；保留现有价格与计费规则；SHA256 `989469cb7124519afdec68219d06b4133c0b64c122c5b9d90b9d48e1285915c1` |
+| `backend/migrations/430_retire_provider_profit_runtime.sql` | 退役供应商利润运行时专属结构 | 发布前备份；保留共享供应商连接及绑定；SHA256 `d33474405768b104cdcff9100bd3fdc529d8eb8057a79d41fb1e25ddc8870e3e` |
 <!-- FLOWAI_MIGRATION_LEDGER_END -->
 
 `backend/migrations/001_init.sql` 的内容曾为保留生产 checksum 做兼容性修复（提交
