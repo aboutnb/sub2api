@@ -21,6 +21,29 @@ spec.loader.exec_module(release)
 
 
 class ReleaseMatrixTest(unittest.TestCase):
+    def test_source_images_include_local_modules_before_download(self):
+        for filename, source in (
+            ('Dockerfile', 'backend/third_party/'),
+            ('deploy/Dockerfile', 'backend/third_party/'),
+            ('backend/Dockerfile', 'third_party/'),
+        ):
+            with self.subTest(filename=filename):
+                dockerfile = '\n'.join(line for line in (ROOT / filename).read_text().splitlines()
+                                       if not line.lstrip().startswith('#'))
+                self.assertLess(dockerfile.index(f'COPY {source} ./third_party/'),
+                                dockerfile.index('go mod download'))
+
+    def test_source_images_build_all_embedded_frontends_in_order(self):
+        for filename in ('Dockerfile', 'deploy/Dockerfile'):
+            with self.subTest(filename=filename):
+                dockerfile = (ROOT / filename).read_text()
+                self.assertLess(dockerfile.index('RUN pnpm run build'),
+                                dockerfile.index('WORKDIR /app/image-studio'))
+                self.assertLess(dockerfile.index('RUN npm run build'),
+                                dockerfile.index('WORKDIR /app/infinite-canvas'))
+                self.assertLess(dockerfile.index('pnpm build:web'),
+                                dockerfile.index('AS backend-builder'))
+
     def setUp(self):
         self.previous = Path.cwd()
         self.temp = tempfile.TemporaryDirectory()

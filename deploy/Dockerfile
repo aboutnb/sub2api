@@ -38,7 +38,6 @@ COPY frontend/ ./
 COPY shared/ /app/shared/
 COPY docs/legal/ /app/docs/legal/
 COPY aivoza-home-pixel.html /app/aivoza-home-pixel.html
-COPY aivoza-home-pixel.html /app/aivoza-home-pixel.html
 RUN pnpm run build
 
 WORKDIR /app/image-studio
@@ -46,6 +45,11 @@ COPY image-studio/package.json image-studio/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY image-studio/ ./
 RUN npm run build
+
+WORKDIR /app/infinite-canvas
+COPY infinite-canvas/ ./
+RUN npm install --global pnpm@12.6.0 --force && \
+    pnpm install --frozen-lockfile --filter @infinite-canvas/web... && pnpm build:web
 
 # -----------------------------------------------------------------------------
 # Stage 2: Backend Builder
@@ -70,6 +74,7 @@ WORKDIR /app/backend
 
 # Copy go mod files first (better caching)
 COPY backend/go.mod backend/go.sum ./
+COPY backend/third_party/ ./third_party/
 RUN go mod download
 
 # Copy backend source first

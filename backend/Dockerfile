@@ -22,6 +22,7 @@ COPY --from=pg-client /usr/local/lib/libpq.so.5* /usr/local/lib/
 
 # 复制go.mod和go.sum
 COPY go.mod go.sum ./
+COPY third_party/ ./third_party/
 
 # 下载依赖
 RUN go mod download
