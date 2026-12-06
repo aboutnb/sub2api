@@ -1,5 +1,16 @@
 # Aivoza 分支变更台账
 
+### 2026-12-06 23 服务器正式发布 v0.2.27
+
+- 用户确认固定已验收基线 `667902572f6d8a064dd29cbdd05609acc549f7d6`，不合入其后 207 个上游提交；版本沿用上游 0.2.27，不移动已有版本标签。生产源码提交为 `adb0403d70783345e9ff2a412b95a5844b218726`。
+- 同 SHA 的 CI `47631980302`、Security Scan `47631980288`、Aivoza Image `47633540803` 全部成功；生产固定 `ghcr.io/aboutnb/aivoza-sub2api@sha256:e827ee36069d0c509630226667899922dd29694f03c7210fd0dfd6856f89216c`，镜像 revision 与源码一致。本地严格检查仅因已抓取但未合并的新 upstream/main 失败；GitHub 按已审基线执行的严格契约通过，未篡改本地引用或跳过 CI。
+- 发布前在 `/root/flowai/backups/aivoza-v0227-adb0403d7078-20261206` 保存 PostgreSQL 自定义格式备份（约 1.2G，pg_restore 目录读取成功）、部署配置、应用/Mihomo 状态、Redis 文件和容器配置；SHA256 校验通过。生产 Redis 的 AOF 原本未启用，另补实时 RDB，redis-check-rdb 验证通过，未更改持久化策略。
+- 通过 Termius 执行现有蓝绿 prepare/promote，候选端口 3027；迁移到 `430_retire_provider_profit_runtime.sql`，历史迁移未改写，`api_key_storage_policy.hash_writes=false`。新旧容器同时健康，旧版仍可读取升级后的数据库。
+- 首次使用历史 Caddy 同步 wrapper 在 remount 步骤失败，确认 phase 仍为 ready、路由配置校验值未变、旧版持续健康。现场 `/etc/caddy/Caddyfile` 已是可写普通文件而非有效挂载点，因此仅省略 wrapper 的两条 remount 调用，保留配置验证、同步、内容比对和原 promote 全部检查，随后热切流成功；未重启 Caddy。以后回滚也须同步容器内实际配置，不能仅写宿主文件。
+- 主站、`cdn.aivoza.com`、`us.aivoza.com` 公开设置均返回 0.2.27，Guardian 内部上游也返回 0.2.27；切流期间两域名共 180 次健康探测无失败。Caddy、PostgreSQL、Redis、GM、Mihomo 的 StartedAt 均未改变。
+- 保留健康的 `flowai-app` 和 v0.2.24 回滚容器 `flowai-app-rollback-18d29fc9539a`；确认更旧 v0.2.23 无入站连接后移除其容器及无引用镜像，不清理卷、备份或其他服务。
+- 验收边界：未进行真实付费模型调用、真实支付/GM 回调或用户账号扣费测试；不将公开页面/健康探测视为这些业务的端到端验收。启动日志保留既有 URL allowlist、trusted proxies、CORS 未显式配置告警，本次未擅自改变安全及业务配置。此后纯台账提交不替换已验证生产镜像。
+
 ### 2026-12-06 正式发布候选：画布模型图标路径修复
 
 - 模型图标直接使用资源解析器返回的部署路径，避免重复拼接画布目录导致图标 404；保留未知模型图标回退和深色主题处理。
