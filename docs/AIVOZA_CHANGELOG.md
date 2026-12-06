@@ -1,5 +1,16 @@
 # Aivoza 分支变更台账
 
+### 2026-12-06 23 正式发布：BEpusdt 退役与充值布局
+
+- 用户确认包含移除 BEpusdt 的当前全部修改，已提交并推送 main；生产源码固定为 `cff292e8eb89cf659b32f1ccad1d7ad2470eb950`。沿用已审上游 `667902572f6d8a064dd29cbdd05609acc549f7d6` 和 v0.2.27，不合入之后的上游提交，不移动版本标签。
+- 同 SHA 的 CI `47646755646`、Security Scan `47646755624`、Aivoza Image `47648294501` 均成功。生产镜像固定为 `ghcr.io/aboutnb/aivoza-sub2api@sha256:579e647b47e6c3ae3c21a96592178a756ea890de3686e7aff257b266aab21830`，revision 与源码一致。本地严格契约仅因已抓取的新 upstream/main 未合入而失败；GitHub 按已审基线执行的严格契约通过，未改变引用或绕过检查。
+- 发布前备份位于 `/root/flowai/backups/aivoza-v0227-6e2851afe173-20261206`：PostgreSQL 自定义格式备份约 1.2G 且 pg_restore 目录可读，部署配置及密钥、应用/Mihomo 状态、Redis 文件和实时 RDB 均保留；SHA256SUMS 六项校验通过，RDB 校验通过。Redis AOF 原本未启用，本次不改变持久化设置。
+- Termius 核验生产仅有 5 笔 BEpusdt EXPIRED 历史订单，无待支付订单、无旧服务商实例；保留历史订单、配置、数据及迁移。新增 `431_payment_provider_supported_types_text.sql` 已应用，字段确认是 text；运行器 TrimSpace 后存储的 checksum 为 `213bd81c41138932fbba6f3b08d68f7899463066e3580109db09fb9d97d8d58a`，与源码一致，不将原文件含末尾换行的 SHA 混作迁移 checksum。
+- 使用现有蓝绿 prepare/promote 完成热切流，状态文件 `/root/flowai/deploy/state/aivoza-v0227-cff292e8eb89.json` 为 promoted。新版 `flowai-app` 使用 3028 端口，保留健康的上一版 `flowai-app-rollback-f9f35c5ea399`（3027，源码 `adb0403d70783345e9ff2a412b95a5844b218726`，digest `e827ee36069d0c509630226667899922dd29694f03c7210fd0dfd6856f89216c`）。宿主与 Caddy 容器内实际配置一致，保留配置校验、同步、比对及原 promote 检查；Caddy、PostgreSQL、Redis、GM、Mihomo 的 StartedAt 未改变。
+- 主站登录页和抽查的 4 个 JS 资源返回 200，未登录的用户及管理员接口返回 401；主站、CDN、us 域名公开设置均曾返回 0.2.27，Guardian 内部上游确认指向新版。最终连续探测中主站公网 37 次全部成功，新旧应用本机端口共 180 次全部成功。
+- 验收保留问题：从 23 服务器访问备用 `cdn.aivoza.com` 的 36 次浏览器 UA 探测中，10 次出现 456、断连或 TLS/请求超时；相同域名通过本机源站解析直连返回有效 TLS 和 HTTP 200。收尾时另从本地 Mac 检查主站、CDN、us 三域名健康接口均为 200，耗时约 1.05–1.19 秒。该结果提示 CDN/边缘路径存在网络位置相关的间歇异常，尚未完成根因确认，不能记录为公网零失败；未擅自改 CDN 防护配置。原始统计保留在备份目录的 `health-browser-cff292e8eb89.log` 和 `health-origin-cff292e8eb89.log`。
+- 确认更旧 v0.2.24 容器无入站连接后，移除 `flowai-app-rollback-18d29fc9539a` 及其无引用镜像；仅保留当前和一版回滚应用，未清理卷、备份或无关服务。未进行真实支付、GM 回调、付费模型调用或用户资金操作；后续纯发布台账提交不替换本次已验收镜像。
+
 ### 2026-12-06 23 发布候选：BEpusdt 退役与充值布局
 
 - 用户明确确认发布当前全部修改，包含完整移除 BEpusdt；下方入口开关和内置服务商修复为历史过程，最终不保留专用入口及开关。保留通用支付方式 TEXT 扩容和充值布局优化。
