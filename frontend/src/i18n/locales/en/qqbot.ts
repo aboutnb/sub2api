@@ -968,7 +968,7 @@ export default { qqbot: {
   "remainingAtDraw": "Remaining after draw",
 
   "transferTitle": "Balance transfer",
-  "transferHelp": "Let bound members transfer balance to other accounts via QQ. Each transfer requires email confirmation and expires in 15 minutes.",
+  "transferHelp": "Off by default. The member transfer entry is visible only when both QQ operations and transfers are enabled. Bound members can transfer balance with email confirmation, valid for 15 minutes.",
   "enableTransfer": "Enable balance transfer",
   "transferFeePercent": "Fee (%,  0 for no fee)",
   "transferMinAmount": "Minimum amount ($, 0 uses default 0.01)",

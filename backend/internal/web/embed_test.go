@@ -130,7 +130,7 @@ func TestInjectSiteFavicon(t *testing.T) {
 <link
   rel="icon"
   type="image/svg+xml"
-  href="/flowai-logo-mark-light.svg"
+  href="/aivoza-logo-mark-light.svg"
   data-theme-favicon
 />
 </head></html>`)
@@ -140,7 +140,7 @@ func TestInjectSiteFavicon(t *testing.T) {
 
 		assert.Contains(t, string(result), `<link rel="icon" href="/uploads/official-logo.svg" />`)
 		assert.NotContains(t, string(result), `data-theme-favicon`)
-		assert.NotContains(t, string(result), `/flowai-logo-mark-light.svg`)
+		assert.NotContains(t, string(result), `/aivoza-logo-mark-light.svg`)
 	})
 
 	t.Run("supports_relative_and_data_image_urls", func(t *testing.T) {
@@ -153,6 +153,9 @@ func TestInjectSiteFavicon(t *testing.T) {
 	t.Run("keeps_theme_marker_for_bundled_logo_variants", func(t *testing.T) {
 		html := []byte(`<link rel="icon" href="/fallback.svg" data-theme-favicon />`)
 		for _, logo := range []string{
+			"/aivoza-logo-mark.svg",
+			"/aivoza-logo-mark-light.svg",
+			"/aivoza-logo-mark-dark.svg",
 			"/flowai-logo-mark.svg",
 			"/flowai-logo-mark-light.svg",
 			"/flowai-logo-mark-dark.svg",

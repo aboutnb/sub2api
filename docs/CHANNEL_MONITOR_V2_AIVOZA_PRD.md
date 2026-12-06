@@ -36,9 +36,9 @@
 
 ### 2.1 目标
 
-1. 在 FlowAI 的现有 V2 API 上提供与线上页面一致的“分组卡片 + 最新桶指标 + 脉冲时间轴”用户视图。
+1. 在 Aivoza 的现有 V2 API 上提供与线上页面一致的“分组卡片 + 最新桶指标 + 脉冲时间轴”用户视图。
 2. 保留现有完整 V2 Ops 页面，支持无后端开关的诊断和回滚。
-3. 复用 FlowAI 现有 provider 图标、分组倍率接口、主题变量和国际化体系，不引入全局视觉重构。
+3. 复用 Aivoza 现有 provider 图标、分组倍率接口、主题变量和国际化体系，不引入全局视觉重构。
 4. 维持现有用户分组权限、吞吐量隐私和服务端特性开关边界。
 5. 在数据回填、空数据、请求取消、自动刷新和移动端布局下保持可解释且稳定的状态。
 
@@ -158,7 +158,7 @@ V2 聚合器继续负责 5m/1h/12h/1d rollup、10 分钟尾部重算、首次 2 
 - `frontend/src/views/user/ChannelStatusView.vue`：增加 V3 默认分支和 `monitor_view=v2` 回退判断。
 - `frontend/src/features/channel-monitor-v2/monitorFormat.ts`：增加 `availabilityBadgeClass`、`availabilityBarClass`、`availabilityTextClass` 等纯函数及边界测试。
 - `frontend/src/i18n/locales/{zh,en}/index.ts`：注册 V3 locale。
-- 如需样式，仅在 V3 组件使用 scoped CSS 和现有 CSS 变量；不得改动全局 body、Tailwind 主色或与 FlowAI 无关的页面。
+- 如需样式，仅在 V3 组件使用 scoped CSS 和现有 CSS 变量；不得改动全局 body、Tailwind 主色或与 Aivoza 无关的页面。
 
 ### 5.3 明确复用而不改动的模块
 
@@ -186,7 +186,7 @@ V2 聚合器继续负责 5m/1h/12h/1d rollup、10 分钟尾部重算、首次 2 
 
 ### 6.2 数据库
 
-本次不新增迁移。上线前必须确认 `194` 至 `206` 中的 V2 表、rollup 权限、5 分钟刷新和隐私默认值已在目标环境执行；`226_channel_monitor_quota_mode.sql` 等后续 FlowAI 迁移按现有部署顺序执行。
+本次不新增迁移。上线前必须确认 `194` 至 `206` 中的 V2 表、rollup 权限、5 分钟刷新和隐私默认值已在目标环境执行；`226_channel_monitor_quota_mode.sql` 等后续 Aivoza 迁移按现有部署顺序执行。
 
 ### 6.3 回滚
 
@@ -238,7 +238,7 @@ go test ./internal/handler/... ./internal/repository/... ./internal/service/... 
 
 ## 8. 风险与待确认项
 
-1. **视觉基准**：附件截图为深色卡片，线上页面为较浅的 Soft Glass 风格；本 PRD 采用“线上布局与数据语义 + FlowAI 现有主题变量”的折中，最终颜色需在 FlowAI 实例截图评审后定稿。
+1. **视觉基准**：附件截图为深色卡片，线上页面为较浅的 Soft Glass 风格；本 PRD 采用“线上布局与数据语义 + Aivoza 现有主题变量”的折中，最终颜色需在 Aivoza 实例截图评审后定稿。
 2. **分组排序**：默认按 `group_id` 升序，避免请求量波动造成卡片位置跳动；如产品要求运营优先级，应增加服务端显式排序字段，而不是前端按实时指标排序。
 3. **聚合刷新间隔**：前端倒计时跟随 `config.refresh_interval_seconds`，不硬编码线上示例中的秒数。
 4. **倍率接口可用性**：倍率是辅助信息，接口失败不能阻断监控主数据；需要确认 `groups/available` 在所有订阅用户角色下的授权行为。
@@ -249,5 +249,5 @@ go test ./internal/handler/... ./internal/repository/... ./internal/service/... 
 - PRD 评审确认 V3 默认展示、V2 回退参数和深浅主题策略。
 - 新增 V3 组件、国际化和路由分支，未改动 V2 后端数据管线。
 - 前端目标测试、类型检查、lint 和后端 V2 回归测试通过。
-- 在已配置 V2 的 FlowAI 环境完成桌面/移动端验收，并记录 `coverage`、刷新和权限结果。
+- 在已配置 V2 的 Aivoza 环境完成桌面/移动端验收，并记录 `coverage`、刷新和权限结果。
 - 发布说明明确启用设置、回退 URL 和无新增迁移。

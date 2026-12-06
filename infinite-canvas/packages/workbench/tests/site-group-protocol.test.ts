@@ -3,12 +3,13 @@ import { test } from 'node:test';
 import localforage from 'localforage';
 import { modelConnectionFingerprint } from '@infinite-canvas/shared/channels';
 import { createBrowserChannels } from '../src/services/channels/browser';
+import { initializeChannels } from '../src/services/channels/runtime';
 import { initializeStorage } from '../src/services/storage/runtime';
 import { createMemoryCollection, createMemoryStorage } from './helpers/storage';
 
 test('site calls, model lists and pending videos retain their authorized group', async t => {
     initializeStorage(createMemoryStorage());
-    const { defaultConfig, resolveModelRequestConfig } = await import('../src/stores/use-config-store');
+    const { defaultConfig, resolveModelRequestConfig, loadChannelConfig, useConfigStore } = await import('../src/stores/use-config-store');
     const { videoChannelFingerprint } = await import('../src/services/api/video');
     const origin = 'https://canvas.test';
     Object.assign(globalThis, { window: { name: 'aivoza-canvas-42' }, location: new URL(origin) });
@@ -27,12 +28,14 @@ test('site calls, model lists and pending videos retain their authorized group',
     await store.setItem('channels', [{ ...legacy, groups: [{ ...legacy.groups[0], models: legacyModels }] }]);
     let ids = [7, 8, 7];
     let requested = '';
-    t.mock.method(globalThis, 'fetch', async (path: string) => {
+    let listedModels = legacyModels.map(({ name }) => ({ id: name }));
+    t.mock.method(globalThis, 'fetch', async (path: string, init?: RequestInit) => {
         requested = path;
+        if (!path.includes('/metadata?')) assert.equal(init?.cache, 'no-store');
         if (path.endsWith('/bootstrap')) return Response.json({ data: { user_id: 42, groups: ids.map(id => ({ id, name: `G${id}`, platform: 'openai' })) } });
         if (path.includes('/metadata?')) return Response.json({ data: {} });
         assert.ok([`${baseUrl}/7/v1/models`, `${baseUrl}/8/v1/models`].includes(path));
-        return Response.json({ data: legacyModels.map(({ name }) => ({ id: name })) });
+        return Response.json({ data: listedModels });
     });
     const channels = (await adapter.load())!;
     assert.equal(channels.length, 1);
@@ -57,6 +60,14 @@ test('site calls, model lists and pending videos retain their authorized group',
     ids = [8];
     const afterRemoval = { ...config, channels: (await adapter.load())! };
     assert.throws(() => resolveModelRequestConfig(afterRemoval, 'aivoza-7::shared'), /分组已不存在/);
+    initializeChannels(adapter);
+    useConfigStore.setState({ config: { ...config, textModel: 'aivoza-7::shared' } });
+    listedModels = [{ id: 'replacement' }];
+    await loadChannelConfig();
+    assert.equal(useConfigStore.getState().config.textModel, 'aivoza-8::replacement');
+    assert.deepEqual(useConfigStore.getState().config.models, ['aivoza-8::replacement']);
     ids = [];
     assert.deepEqual((await adapter.load())![0].groups, []);
+    await loadChannelConfig();
+    assert.equal(useConfigStore.getState().config.textModel, '');
 });

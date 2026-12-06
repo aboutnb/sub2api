@@ -13,12 +13,29 @@ enableAutoUnmount(afterEach)
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
+  vi.spyOn(useAnnouncementStore(), 'fetchAnnouncements').mockResolvedValue()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   useAnnouncementStore().announcements = [{ id: 1, title: 'Notice', content: 'Details', notify_mode: 'silent', created_at: '2026-09-30', updated_at: '2026-09-30' }]
 })
 afterEach(() => { vi.restoreAllMocks(); document.body.style.overflow = '' })
 
 describe('announcement read confirmation', () => {
+  it('refreshes on opening and handles an announcement archived before reading', async () => {
+    markRead.mockRejectedValue({ status: 404 })
+    const store = useAnnouncementStore()
+    const wrapper = mount(AnnouncementBell, { global: { stubs: { Teleport: true, Transition: true, Icon: true } } })
+    await wrapper.get('button').trigger('click')
+    expect(store.fetchAnnouncements).toHaveBeenCalledWith(true)
+    await wrapper.get('.group.relative').trigger('click')
+    await flushPromises()
+    expect(store.announcements).toEqual([])
+    expect(store.unreadCount).toBe(0)
+    expect(wrapper.find('.markdown-body').exists()).toBe(false)
+    expect(showError).toHaveBeenCalledWith('announcements.unavailable')
+    expect(showError).not.toHaveBeenCalledWith('common.unknownError')
+    expect(showSuccess).not.toHaveBeenCalled()
+  })
+
   it('keeps a failed read confirmation open and only reports success after retry', async () => {
     markRead.mockRejectedValue(new Error('offline'))
     const wrapper = mount(AnnouncementBell, { global: { stubs: { Teleport: true, Transition: true, Icon: true } } })

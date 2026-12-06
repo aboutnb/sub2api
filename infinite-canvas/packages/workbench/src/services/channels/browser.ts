@@ -26,7 +26,7 @@ export function createBrowserChannels(): ChannelAdapter {
     return {
         async load() {
             if (!/^aivoza-canvas-[1-9]\d*$/.test(window.name)) return store.getItem<ModelChannel[]>("channels");
-            const response = await fetch('/api/v1/infinite-canvas/bootstrap');
+            const response = await fetch('/api/v1/infinite-canvas/bootstrap', { cache: 'no-store' });
             if (!response.ok) throw new Error('无法连接本站接口');
             const { data } = await response.json();
             if (`aivoza-canvas-${data.user_id}` !== window.name) throw new Error('登录用户已改变');
@@ -42,7 +42,7 @@ export function createBrowserChannels(): ChannelAdapter {
                 const { baseUrl } = groupConnection(site, { id });
                 // Model discovery must not prevent opening and editing local canvases.
                 // Generation still goes through the gateway's billing and access checks.
-                const modelsResponse = await fetch(`${baseUrl}/v1/models`, { signal: AbortSignal.timeout(10000) }).catch(() => null);
+                const modelsResponse = await fetch(`${baseUrl}/v1/models`, { cache: 'no-store', signal: AbortSignal.timeout(10000) }).catch(() => null);
                 const payload = modelsResponse?.ok ? await modelsResponse.json().catch(() => null) : null;
                 const available = Array.isArray(payload?.data) ? payload.data : [];
                 const names: string[] = available.filter((item: { id?: unknown }) => typeof item?.id === 'string').map((item: { id: string }) => item.id);
@@ -76,7 +76,7 @@ export function createBrowserChannels(): ChannelAdapter {
         },
         async listModels(channel, group, format, signal) {
             if (channel.id === siteChannelId) {
-                const response = await fetch(`${groupConnection(channel, group).baseUrl}/v1/models`, { signal });
+                const response = await fetch(`${groupConnection(channel, group).baseUrl}/v1/models`, { cache: 'no-store', signal });
                 if (!response.ok) throw new Error('无法加载本站模型');
                 const result = await response.json();
                 return result.data.map((item: { id: string }) => item.id);

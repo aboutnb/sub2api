@@ -26,6 +26,7 @@ const announcement = {
 describe('AnnouncementBell dialogs', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    vi.spyOn(useAnnouncementStore(), 'fetchAnnouncements').mockResolvedValue()
   })
 
   afterEach(() => {
@@ -58,7 +59,7 @@ describe('AnnouncementBell dialogs', () => {
   it('keeps details in the same drawer and restores row and trigger focus', async () => {
     const store = useAnnouncementStore()
     store.announcements = [{ ...announcement }]
-    vi.spyOn(store, 'markAsRead').mockResolvedValue()
+    vi.spyOn(store, 'markAsRead').mockResolvedValue(true)
 
     const wrapper = mount(AnnouncementBell, {
       attachTo: document.body,

@@ -39,6 +39,10 @@ function injectBranding(html: string, config: { site_name?: string; site_logo?: 
   const siteLogo = config.site_logo?.trim()
   if (siteLogo && isSafeImageUrl(siteLogo)) {
     const themeManaged = new Set([
+      '/aivoza-logo-mark.svg',
+      '/aivoza-logo-mark-light.svg',
+      '/aivoza-logo-mark-dark.svg',
+      // Existing site_logo settings keep their theme-aware behavior.
       '/flowai-logo-mark.svg',
       '/flowai-logo-mark-light.svg',
       '/flowai-logo-mark-dark.svg',

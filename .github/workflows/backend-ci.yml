@@ -19,8 +19,8 @@ jobs:
           upstream_sha="$(cat .github/aivoza-upstream-ref)"
           git fetch --no-tags https://github.com/Wei-Shaw/sub2api.git "$upstream_sha"
           git update-ref refs/remotes/upstream/main FETCH_HEAD
-          make review-flowai-upstream
-          make check-flowai-contract-strict
+          make review-aivoza-upstream
+          make check-aivoza-contract-strict
 
   shell:
     runs-on: macos-15

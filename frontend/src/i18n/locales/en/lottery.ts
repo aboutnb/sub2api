@@ -35,7 +35,7 @@ export default {
     drawFailed: 'The draw did not complete. Refresh and check your remaining draws.',
     adminTitle: 'Recharge Draw Management',
     siteEnabled: 'Enable recharge draws',
-    siteEnabledNote: 'Show active pools with available draws to users.',
+    siteEnabledNote: 'Off by default. Enable the user lottery entry independently of QQ operations. Show active pools with available draws to users.',
     siteDisabledNote: 'Users cannot draw while disabled; earned draws are retained.',
     addPool: 'Add pool',
     editPool: 'Edit pool',

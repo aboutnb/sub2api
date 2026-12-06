@@ -13,7 +13,7 @@ describe('resolveBrandLogo', () => {
   })
 
   it('does not replace an explicitly configured logo when switching themes', () => {
-    expect(resolveBrandLogo('/flowai-logo-mark.svg', true)).toBe('/flowai-logo-mark.svg')
+    expect(resolveBrandLogo('/aivoza-logo-mark.svg', true)).toBe('/aivoza-logo-mark.svg')
   })
 
   it('keeps a custom configured logo unchanged', () => {

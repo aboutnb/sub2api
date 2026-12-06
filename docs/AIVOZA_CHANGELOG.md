@@ -1,4 +1,18 @@
-# FlowAI 分支变更台账
+# Aivoza 分支变更台账
+
+### 2026-12-06 测试候选：入口控制、公告与命名整理
+
+- QQ 群成员转账入口同时受 QQ 运营和转账开关控制；抽奖入口独立默认关闭，保存后刷新公开设置。公告详情处理已下线记录，QQ 公告选择器展示群名称，修正帮助内容。
+- 模型广场与渠道查询条件统一样式；创作凭据文案统一，画布进入时重新获取授权模型并清除失效选择。项目主动维护的命名与 README 统一为 Aivoza，保留旧资源及外部配置兼容。
+- 按用户要求撤回本轮新增的 Seedance 按秒计费实现及配套改动，保留原有视频接入。本次没有数据库迁移变更。修复镜像发布脚本在 Bash 3.2 下的仓库名称小写转换。
+- 主前端 544 文件 / 4327 项测试、类型检查、修改文件 lint、画布分组刷新回归、发布脚本 16 项测试通过。完整 GitHub CI、安全扫描、镜像及服务器验收须以本候选实际结果为准。
+- 仅发布 68 测试环境，沿用用户确认的上游基线 `667902572f6d8a064dd29cbdd05609acc549f7d6`；未合并新上游，不部署 23，不改变支付或 QQ 的现有配置。
+
+### 2026-12-06 项目命名统一（本地，未部署）
+
+- 主动维护的文档、设计系统路径、检查脚本、Make 目标、CI 引用及默认图标统一使用 Aivoza；历史提交哈希和迁移文件保持不变。
+- 旧图标 URL 与外部传入的旧检查环境变量保留兼容；历史分支名、既有域名、生产容器和数据路径不做字符串替换，避免破坏已部署实例及回滚状态。
+- 新部署模板要求显式选择通过检查的 Aivoza 镜像，不再回退到旧分支镜像。此变更不执行服务器重命名、上游合并或部署。
 
 ### 2026-12-06 测试候选 CI 依赖修复
 
@@ -255,7 +269,7 @@
   2. 图片工作台（Image Studio）会话切换保护与提示词路由显式错误校验：`ImageStudioView.vue` 接入跨标签会话变更提示与重载恢复（含 `zh`/`en` `imageStudio` 文案及单元测试）；后端 `handler/image_studio.go` 与 `routes/image_studio.go` 校验可调度渠道/Composite 模型、拒绝失效提示词路由/模型选择并透传上游计费/限流状态码与安全校验后的实际响应模型。
   3. 站内工单 `Server-Timing` 与前端用户态 UI 路由识别（`/tickets`、`/tickets/*`）及注册页 OAuth 启动单测补齐。
 - 清理已完整合入 `main` 的 11 个本地历史分支与对应附属 worktree，将 `/Users/xiaobo/develop/sub2api` 主工作区切回 `main`，完整保留本地未跟踪的 `data/`、`work/`、`assets/` 数据文件。
-- 本地后端 `repository` / `handler` / `routes` / `middleware` 单元测试、`go vet`、前端 81 项专项测试、`eslint`、`vue-tsc --noEmit` 与 `make check-flowai-contract` 均通过。
+- 本地后端 `repository` / `handler` / `routes` / `middleware` 单元测试、`go vet`、前端 81 项专项测试、`eslint`、`vue-tsc --noEmit` 与 `make check-aivoza-contract` 均通过。
 
 ### 2026-11-17 v0.2.22 已发布至 23 服务器
 
@@ -346,7 +360,7 @@ PY
 ### 2026-10-29 v0.2.19 已发布至 23 服务器
 
 - 已审阅并合并上游 `a3298b46ebe239fb0720b068a1eb3383955bdac2`（67 个提交、130 个变更路径）；上游版本为 `0.2.19`。新增 Grok 账号模型目录同步/诊断、Gemini 同账号重试与模型目录更新、OpenAI OAuth 非流式兼容、分页溢出保护、图片上传大小校验、国产 Coding Plan 频率型 429 冷却及多项计费/协议修正；本次上游无数据库迁移。
-- 保留 FlowAI 主题、教程、生图智能路由、图片工作台、站内工单、充值签到、渠道监控、优先级/并发契约及 GMPay 主动查单。四处冲突按模块合并：账号仓储保留优先级排序并接入 Grok 管理目录持久化；Gemini Messages 合并模型/缓存安全与可配置同账号重试；账号编辑弹窗合并 Grok 诊断和自定义标识；密钥使用弹窗保留客户端配置/教程并接入分组模型列表。
+- 保留 Aivoza 主题、教程、生图智能路由、图片工作台、站内工单、充值签到、渠道监控、优先级/并发契约及 GMPay 主动查单。四处冲突按模块合并：账号仓储保留优先级排序并接入 Grok 管理目录持久化；Gemini Messages 合并模型/缓存安全与可配置同账号重试；账号编辑弹窗合并 Grok 诊断和自定义标识；密钥使用弹窗保留客户端配置/教程并接入分组模型列表。
 - 保留本地 GMPay 查单修复：GMPay 仅通过 POST 表单传参，避免 URL 与表单重复参数；其他 PHP 易支付渠道行为不变。此项只影响主动查单请求，不修改订单余额或支付状态。
 - 修复发布前安全扫描发现的 Vue I18n 高危 `srcdoc` XSS：从受影响的 9.14.5 升级至 11.4.16，并同步 `@intlify/message-compiler`；升级后修正支付套餐组件测试的本地化断言和英文单位空格。审阅确认当前 Composition API 用法兼容，前端 Node 20 本地验证及生产 Node 24 构建均通过。
 - 发布源码 `a518e9258a9352d68698ff05a8a6c6a36dbaca47`；同源 CI #195、Security Scan #211、Aivoza Image #151 均成功。服务器仅使用不可变镜像 `ghcr.io/aboutnb/aivoza-sub2api@sha256:c215f227b2964c1e191e42a8997b6fd1e5704abb778072395189c79013316dc3`，与产物摘要区分；工作流 #151 的源 revision 与该提交一致。
@@ -452,7 +466,7 @@ PY
   `flowai-gm` 已固定到该 digest 且健康，查单端点对非法凭据返回 HTTP 200 的安全失败响应；
   `flowai-app`、Caddy、PostgreSQL、Redis 未重建且保持健康。当前尚未执行真实链上支付。
 - 本地已通过 GMPay 全仓 Go 测试、Sub2API 全仓 Go 测试、完整 unit service/handler/provider、
-  漏洞碰撞、主动确认成功和九类不一致拒绝、RMB 旁路、待支付状态与审计专项测试；FlowAI
+  漏洞碰撞、主动确认成功和九类不一致拒绝、RMB 旁路、待支付状态与审计专项测试；Aivoza
   严格契约检查以 0 failure/0 warning 通过。GMPay 镜像构建已通过，Sub2API GitHub CI、镜像构建
   和两端生产验证待补齐。
 
@@ -605,7 +619,7 @@ PY
 - 合并前完整前端 325 文件 / 2387 测试、lint、类型检查及生产构建通过；合并后的完整验证及 GitHub 镜像为发布前门禁，不以候选记录代替生产完成证据。
 - 合并后完整前端 337 文件 / 2452 测试通过，lint、类型检查与生产构建通过。新增上游测试已适配现有 i18n、跳转按钮与分页响应；本机 Docker daemon 不可用，集成测试必须由 GitHub CI 的 Docker 环境验证通过才允许发布。
 
-> 2026-09-11 主线迁移：用户已授权以 `main` 为 Aivoza/FlowAI 唯一正式主线。
+> 2026-09-11 主线迁移：用户已授权以 `main` 为 Aivoza/Aivoza 唯一正式主线。
 > `upstream/main` 保留上游身份；旧 `sub2api-flowai` 与主题分支作为历史归档。
 > GitHub 测试通过后构建 `ghcr.io/aboutnb/aivoza-sub2api:sha-<sha12>`，生产固定 digest。
 > 本次要求不停机：新旧容器并存、健康验证、代理热切换、旧连接排空；不得直接执行旧的重建发布脚本。
@@ -614,9 +628,9 @@ PY
 
 > 适用分支：`main`
 >
-> 这不是上游项目的 release note，而是 FlowAI 分支的业务上下文和所有权记录。
+> 这不是上游项目的 release note，而是 Aivoza 分支的业务上下文和所有权记录。
 > 上游合并、功能调整和正式发布都必须以本台账与
-> [FLOWAI_BRANCH_CONTRACT.md](./FLOWAI_BRANCH_CONTRACT.md) 为准。
+> [AIVOZA_BRANCH_CONTRACT.md](./AIVOZA_BRANCH_CONTRACT.md) 为准。
 
 ## 1. 台账目的
 
@@ -691,11 +705,11 @@ OpenCode Zen/GO、订阅与密钥批量操作、站点计费模式、精度和 W
 
 新增注册来源成功配额、验证失败封禁、风险账号审核与后台注册防护页面。默认开启，24 小时同 IP 成功上限 10、同 IP/UA 上限 2；成功计数与用户创建同事务提交。保留风险授权前并发 -1、现有验证码和请求限流，邮件及 OAuth 注册入口统一核验。受保护路径为 registration_protection、registration_source_quota、auth_registration、signup_risk 及对应前端 API/页面和中英文 locale。238 迁移仅新增表和索引，旧镜像可共存，不回退删除表。验证覆盖原子配额集成测试、注册/验证码/封禁单测、前端测试、类型检查及 CI。
 
-FlowAI 分支长期保留了一组与上游 `main` 不同的产品功能、调度语义、部署方式和
+Aivoza 分支长期保留了一组与上游 `main` 不同的产品功能、调度语义、部署方式和
 数据迁移。单纯执行 `git merge upstream/main` 或按文件选择一方，可能会出现以下
 问题：
 
-- 上游同名文件覆盖 FlowAI 的业务逻辑或 i18n key；
+- 上游同名文件覆盖 Aivoza 的业务逻辑或 i18n key；
 - 账号优先级方向被改回数值越大优先；
 - 已执行迁移被重写，触发生产 checksum 错误；
 - 邮件、支付或签到状态被当作普通重试而重复发送/重复结算；
@@ -706,27 +720,27 @@ FlowAI 分支长期保留了一组与上游 `main` 不同的产品功能、调�
 
 1. 记录当前分支、HEAD、上游引用、应用版本和工作树状态。
 2. 查看 `git diff upstream/main...HEAD`、上游新增迁移和本台账的受保护路径。
-3. 对每个冲突按“上游新增行为 / FlowAI 保留行为 / 有意改变的契约”分类，禁止整树覆盖。
+3. 对每个冲突按“上游新增行为 / Aivoza 保留行为 / 有意改变的契约”分类，禁止整树覆盖。
 4. 如果语义发生变化，先更新契约、测试和本台账，再合并代码或生成发布镜像。
-5. 执行 `make check-flowai-contract` 和发布清单中的目标测试；证据写入发布记录。
+5. 执行 `make check-aivoza-contract` 和发布清单中的目标测试；证据写入发布记录。
 
 自动检查会核对本台账中的提交索引。提交信息带 `[flowai-governance]` 的文档维护提交
-可以不重复登记，但该提交只能修改 FlowAI 治理文档、部署说明、检查脚本、Makefile、
+可以不重复登记，但该提交只能修改 Aivoza 治理文档、部署说明、检查脚本、Makefile、
 `.gitignore` 和对应工作流；任何代码、迁移或合并提交都必须在后续发布前补入索引。提交
 索引和迁移索引之间的 HTML 标记是机器检查边界，不要删除、改名或把其他说明放进标记区。
 
 ## 1.1 每次上游合并的固定流程
 
-1. 复用已有 main 工作区，先 fetch origin 并快进同步 origin/main。`git fetch upstream main` 后，记录 `upstream/main` 的完整 hash，然后执行 `make review-flowai-upstream`。若有待合入提交，必须先完成人工
-   核对，再用 `FLOWAI_UPSTREAM_REVIEW_ACK=<完整 hash>` 重跑并取得通过结果。
+1. 复用已有 main 工作区，先 fetch origin 并快进同步 origin/main。`git fetch upstream main` 后，记录 `upstream/main` 的完整 hash，然后执行 `make review-aivoza-upstream`。若有待合入提交，必须先完成人工
+   核对，再用 `AIVOZA_UPSTREAM_REVIEW_ACK=<完整 hash>` 重跑并取得通过结果。
 2. 合并前查看 `git diff --name-status upstream/main...HEAD`，并单独查看上游新增迁移、
    调度代码、i18n 聚合入口、部署 compose 和锁文件。
 3. 在 main 使用 `git merge --no-ff <已审上游完整SHA>`，并更新 `.github/aivoza-upstream-ref`。冲突时按第 6 节矩阵逐项解决，禁止用
-   上游文件整文件覆盖 FlowAI 实现。
+   上游文件整文件覆盖 Aivoza 实现。
 4. 合并完成后，把合并提交 hash、每个冲突区域的保留结论和验证方式写入本台账；新增
    功能提交同时登记行为、受保护路径、测试和迁移影响。
-5. 先运行 `make check-flowai-contract`，再运行目标测试；发布候选最后运行
-   `make check-flowai-contract-strict`。任一门禁失败都不能生成发布镜像或切换生产流量；允许只读核对生产状态。
+5. 先运行 `make check-aivoza-contract`，再运行目标测试；发布候选最后运行
+   `make check-aivoza-contract-strict`。任一门禁失败都不能生成发布镜像或切换生产流量；允许只读核对生产状态。
 
 未来新增功能条目至少包含以下信息：
 
@@ -764,7 +778,7 @@ FlowAI 分支长期保留了一组与上游 `main` 不同的产品功能、调�
 - 筛选条件使用响应式网格，操作按钮独立排列；图表切换和 API key 开关使用统一控件，保留原事件和数据语义。
 - DateRangePicker 弹层挂载到 body，按视口定位，保留 Escape、Tab 和关闭后焦点恢复；相关交互回归测试必须通过。
 - 顶部社群入口保留在常用操作区，客服入口读取既有 contactInfo，通过弹窗展示和复制；兑换页面去除硬编码联系地址。
-- 控件边框、桌面密度和键盘焦点统一；触摸按钮保持独立尺寸规则。必须保留 design-system/aivoza-flowai 文档及主题、日期和社群回归测试。
+- 控件边框、桌面密度和键盘焦点统一；触摸按钮保持独立尺寸规则。必须保留 design-system/aivoza 文档及主题、日期和社群回归测试。
 - 验证：完整前端 Vitest、lint、typecheck、生产构建和严格分支契约；正式镜像由 main 的 GitHub CI 与 Security Scan 成功后构建。
 
 ## 2. 最近一次生产发布快照
@@ -789,7 +803,7 @@ FlowAI 分支长期保留了一组与上游 `main` 不同的产品功能、调�
 | 本次核对日期 | 2026-09-09（Asia/Shanghai） |
 | 业务代码基线 HEAD（本次上游合并前） | `04661fec1888ebdf93ab18d2736f9ab3329687b0` |
 | 本次核对 HEAD（上游合并后） | `76b125bb16a5e5baf72e384f9372f0430e2d7f25` |
-| FlowAI 0.2.3 版本提交 | `04661fec1888ebdf93ab18d2736f9ab3329687b0` |
+| Aivoza 0.2.3 版本提交 | `04661fec1888ebdf93ab18d2736f9ab3329687b0` |
 | 最后已审并合入的上游基线 | `upstream/main` = `270eac6973049fe1b50eb75560a74a029e82884c`（0.2.3） |
 | 上游合并提交 | `fa931c3458f91bb8cdc865d0ed77f791d22d34cf` |
 | 应用版本 | `0.2.3` |
@@ -801,7 +815,7 @@ FlowAI 分支长期保留了一组与上游 `main` 不同的产品功能、调�
 快照值会变化，当前行为契约不会因上游版本号变化而自动变化。下一次发布必须重新
 记录 HEAD、上游基线、版本、镜像 digest 和实际验收结果。
 
-### 2.1 FlowAI 0.2.3 上游合并记录（已完成）
+### 2.1 Aivoza 0.2.3 上游合并记录（已完成）
 
 2026-09-09，GitHub API 确认 `upstream/main` 已更新到
 `270eac6973049fe1b50eb75560a74a029e82884c`，已通过 SSH over 443 抓取并完成预审。
@@ -813,7 +827,7 @@ FlowAI 分支长期保留了一组与上游 `main` 不同的产品功能、调�
 - 合并保留账号 priority、并发、GM/EasyPay、充值赠送、签到、邮件、i18n 与部署边界；
   账号优先级仍为 1 最高、数值越小越优先。
 - 上游新增迁移按完整文件名保留：232/233 upstream request id、234 reasoning multiplier、
-  234 Codex manifest、235/236 model allowlist、237 MiniMax platform；与 FlowAI 同编号
+  234 Codex manifest、235/236 model allowlist、237 MiniMax platform；与 Aivoza 同编号
   迁移并存，未编辑已执行迁移。
 - 冲突处理：网关路由、上游错误归因、WebSocket 失败事件、设置公开字段、wire 注入、支付
   页面和账号创建请求头均按功能块合并；旧 `ModelsListConfig` 已适配为上游
@@ -837,14 +851,14 @@ FlowAI 分支长期保留了一组与上游 `main` 不同的产品功能、调�
 
 - 上游的 53 个提交已完整进入一个明确的合并提交；本地 `main` 未修改。上游相对该基线实际
   变更 125 个文件（新增 4008 行、删除 433 行），没有 incoming 删除。新增的 4 个 SQL
-  文件使用独立完整文件名保留，与 FlowAI 的 `232_checkin_turnstile.sql` 不冲突：
+  文件使用独立完整文件名保留，与 Aivoza 的 `232_checkin_turnstile.sql` 不冲突：
   `232_channel_cache_write_1h_pricing.sql`、`232_group_force_openai_fast.sql`、
   `232_group_reasoning_effort_over_limit.sql` 和 `233_group_free_openai_fast.sql`。
 - 上游 0.2.0 的分组模型定价、按模型推理强度策略、OpenAI Fast/free Fast 控制、缓存定价、
   API key 缓存身份、WebSocket/Responses 转发和模型映射修复已合入；相关 Ent、handler、
   service、前端管理页和中英文 locale 均按 key/逻辑块合并。
 - 合并没有文本冲突，也没有使用上游整树覆盖。重叠路径（Ent group、网关、DTO、迁移测试、
-  dashboard/overview locale 等）已逐项核对；`deploy/README.md` 同时保留 FlowAI 预构建镜像/
+  dashboard/overview locale 等）已逐项核对；`deploy/README.md` 同时保留 Aivoza 预构建镜像/
   固定数据目录说明和上游数据库启动恢复说明。
 - 提交 `213b3fcf7` 的签到 Turnstile、硬性批量防护和未活跃用户召回广播，以及
   `4dc03354a` 的普通/幸运签到确认弹窗校验，均在合并前独立提交并登记；邮件
@@ -857,8 +871,8 @@ FlowAI 分支长期保留了一组与上游 `main` 不同的产品功能、调�
 合并前预审确认命令：
 
 ```bash
-FLOWAI_UPSTREAM_REVIEW_ACK=5097b31457e6dc9f49e5f5c9c72b925ce79543b3 \
-  make review-flowai-upstream
+AIVOZA_UPSTREAM_REVIEW_ACK=5097b31457e6dc9f49e5f5c9c72b925ce79543b3 \
+  make review-aivoza-upstream
 ```
 
 确认值必须与当时的 `upstream/main` 完整 hash 一致；上游再次变化时必须重新审阅，不能
@@ -866,7 +880,7 @@ FLOWAI_UPSTREAM_REVIEW_ACK=5097b31457e6dc9f49e5f5c9c72b925ce79543b3 \
 
 ## 3. 当前行为总表
 
-| 功能域 | FlowAI 当前约定 | 主要实现入口 | 主要回归测试 |
+| 功能域 | Aivoza 当前约定 | 主要实现入口 | 主要回归测试 |
 | --- | --- | --- | --- |
 | 账号调度 | 账号 `priority` 为 1 时最高，数值越小越优先；相同优先级再比较负载、LRU、OAuth 等 | `backend/internal/service/gateway_scheduling.go`、`openai_account_scheduler.go`、`openai_gateway_scheduling.go`、`gemini_messages_compat_service.go`、`backend/internal/repository/account_repo.go` | `gateway_account_selection_test.go`、`scheduler_layered_filter_test.go`、OpenAI scheduler 测试、`account_repo_sort_integration_test.go` |
 | 用户/账号并发 | `-1` 立即拒绝，`0` 不限，正数为上限；小于 `-1` 不得写入 | `backend/internal/service/concurrency_service.go`、`backend/internal/handler/gateway_helper.go`、设置/用户管理路径 | `concurrency_service_test.go`、`gateway_helper_hotpath_test.go` |
@@ -894,7 +908,7 @@ FLOWAI_UPSTREAM_REVIEW_ACK=5097b31457e6dc9f49e5f5c9c72b925ce79543b3 \
 - 错误透传规则的 `priority` 仍是数值越小越先匹配，位于
   `backend/internal/service/error_passthrough_service.go`，不属于账号调度。
 - 历史提交 `562193408` 曾把“1 最高”实现为升序；后续合并和修复恢复为 DESC，本次
-  FlowAI 重新确认升序为当前契约。这个历史过程必须保留在上下文里，避免再次无审阅地
+  Aivoza 重新确认升序为当前契约。这个历史过程必须保留在上下文里，避免再次无审阅地
   接受上游方向。
 
 受保护路径：
@@ -920,7 +934,7 @@ FLOWAI_UPSTREAM_REVIEW_ACK=5097b31457e6dc9f49e5f5c9c72b925ce79543b3 \
 
 ### 4.3 Project Mihomo 与账号代理池
 
-FlowAI 的 Mihomo 控制面不是单一订阅 URL：
+Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 
 - 支持多个订阅 URL、稳定 key/name、URL/后端/静态三种获取模式和兼容请求头；上游
   返回 403 时要记录来源拒绝，不能把问题误判成 YAML 解析错误。
@@ -1010,12 +1024,12 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 ### 4.9 i18n、站点配置和品牌
 
 - 真正的 locale 来源是 `frontend/src/i18n/locales/zh/`、`frontend/src/i18n/locales/en/`
-  及其 `index.ts` 聚合入口；不要因上游同名文件变化删除整个目录或 FlowAI key。
+  及其 `index.ts` 聚合入口；不要因上游同名文件变化删除整个目录或 Aivoza key。
 - 中文和英文必须同时更新。账号管理文案写“1 为最高优先级，数值越小越优先使用”；错误透传
   namespace 才能写“小数值优先”。并发文案必须解释 `-1/0/正数`。
 - 社区群名称/图标/链接、用户订阅页开关、购买订阅入口、充值费用策略和公开设置注入
   是一条完整 API/store/router/UI 链路，缺少任意一层都会导致刷新后回显错误。
-- 主题初始化、主题切换、FlowAI logo/favicon、法律文档构建输入和公告弹窗属于品牌
+- 主题初始化、主题切换、Aivoza logo/favicon、法律文档构建输入和公告弹窗属于品牌
   约定；Docker ignore 变更要确保法律文档和 locale 仍进入镜像。
 
 ### 4.10 API key 智能路由与渠道监控 V3
@@ -1047,12 +1061,12 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 - 服务器不得作为正式发布构建机执行 `docker compose build`、`pnpm build` 或 `go build`。
   回滚只切换已验证的镜像 tag；数据库迁移不能用回滚镜像盲目逆向。
 
-## 5. FlowAI 迁移台账
+## 5. Aivoza 迁移台账
 
 以下文件是当前分支相对上游新增、修改或必须保护的迁移。数字前缀可能与上游其他功能
 重复，必须以完整文件名识别，不能因为编号相同而覆盖或删除。
 
-<!-- FLOWAI_MIGRATION_LEDGER_BEGIN -->
+<!-- AIVOZA_MIGRATION_LEDGER_BEGIN -->
 | `backend/migrations/276_scheduled_test_latency_budget.sql` | 功能分支新增：276_scheduled_test_latency_budget | 不可编辑；SHA256 `24f1f87ec2181bfca6b93bd1aa7f53fd0cef2aec6a8d93d0dd82168318adf8ea`；本次未执行数据库迁移 |
 | `backend/migrations/277_api_key_hash_storage_compat.sql` | 功能分支新增：277_api_key_hash_storage_compat | 不可编辑；SHA256 `919900862d67752f09fab8a9f0ea91749f19da4d2f8a4b03584e1bc39678405b`；本次未执行数据库迁移 |
 | `backend/migrations/278_user_default_model_pricing.sql` | 功能分支新增：278_user_default_model_pricing | 不可编辑；SHA256 `9e91eb18d1b53a19f7e7470b96093bcf97fbbb55a65d972a2f103b5258f26ddf`；本次未执行数据库迁移 |
@@ -1194,15 +1208,15 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 | `backend/migrations/231_user_restrict_public_groups.sql` | 用户公开分组访问限制 | 本次上游 0.1.183 新增；默认 false，保留现有用户行为 |
 | `backend/migrations/231_add_usage_log_native_compaction_v2.sql` | 标记原生 OpenAI remote compaction v2 请求 | 本次上游 0.1.184 新增；默认 false，不改历史请求状态 |
 | `backend/migrations/232_checkin_turnstile.sql` | 签到独立 Turnstile 开关 | 默认 false；只新增设置，不覆盖现有全局 Turnstile 配置或签到状态 |
-| `backend/migrations/232_channel_cache_write_1h_pricing.sql` | 上游 0.2.0 渠道缓存写入定价 | 与同编号 FlowAI 签到迁移按完整文件名并存，执行前核对 checksum |
-| `backend/migrations/232_group_force_openai_fast.sql` | 上游 0.2.0 分组 OpenAI Fast 强制策略 | 新增字段迁移，不改 FlowAI 账号优先级或并发语义 |
+| `backend/migrations/232_channel_cache_write_1h_pricing.sql` | 上游 0.2.0 渠道缓存写入定价 | 与同编号 Aivoza 签到迁移按完整文件名并存，执行前核对 checksum |
+| `backend/migrations/232_group_force_openai_fast.sql` | 上游 0.2.0 分组 OpenAI Fast 强制策略 | 新增字段迁移，不改 Aivoza 账号优先级或并发语义 |
 | `backend/migrations/232_group_reasoning_effort_over_limit.sql` | 上游 0.2.0 分组推理强度超限策略 | 新增字段迁移，按完整文件名执行并保留历史迁移不可变性 |
 | `backend/migrations/233_group_free_openai_fast.sql` | 上游 0.2.0 分组免费 OpenAI Fast 策略 | 新增字段迁移，不覆盖支付/充值赠送配置 |
 | `backend/migrations/234_api_key_smart_routing.sql` | API key 智能路由配置、候选组和功能开关 | 新增表和 `smart_routing_enabled=false` 默认值；只追加迁移，回滚镜像不得逆向删除 |
 | `backend/migrations/232_add_usage_log_upstream_request_id.sql` | 上游请求 ID 记录 | 上游 0.2.3 新增；只追加字段，不改历史迁移 |
 | `backend/migrations/233_add_usage_log_upstream_request_id_index_notx.sql` | 上游请求 ID 索引 | 上游 0.2.3 新增；按完整文件名执行并核对 checksum |
-| `backend/migrations/234_channel_max_reasoning_effort_multiplier.sql` | 渠道推理强度倍率 | 上游 0.2.3 新增；不改变 FlowAI 账号调度语义 |
-| `backend/migrations/234_group_codex_models_manifest_config.sql` | Codex models manifest 配置 | 上游 0.2.3 新增；保留与 FlowAI 智能路由的兼容处理 |
+| `backend/migrations/234_channel_max_reasoning_effort_multiplier.sql` | 渠道推理强度倍率 | 上游 0.2.3 新增；不改变 Aivoza 账号调度语义 |
+| `backend/migrations/234_group_codex_models_manifest_config.sql` | Codex models manifest 配置 | 上游 0.2.3 新增；保留与 Aivoza 智能路由的兼容处理 |
 | `backend/migrations/235_group_model_allowlist.sql` | 分组模型白名单 | 上游 0.2.3 新增；替代旧模型列表配置并由新 Ent 字段承载 |
 | `backend/migrations/236_group_model_allowlist_repair.sql` | 旧模型列表字段修复迁移 | 上游 0.2.3 新增；只做兼容性迁移，不删除生产数据 |
 | `backend/migrations/237_add_minimax_platform.sql` | MiniMax 平台支持 | 上游 0.2.3 新增；平台列表和迁移按完整文件名保留 |
@@ -1214,7 +1228,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 | `backend/migrations/428_retire_operations_modules.sql` | 退役渠道运维、优先调度与利润运维专属结构 | 发布前备份；保留共享账号、渠道和业务依赖；SHA256 `26169ad140bfe59008ddf5ef45f44cc33021e01eff13042b8246e54c99912f47` |
 | `backend/migrations/429_channel_publish_custom_price.sql` | 无官方价模型的手动价格公开开关 | 新增；保留现有价格与计费规则；SHA256 `989469cb7124519afdec68219d06b4133c0b64c122c5b9d90b9d48e1285915c1` |
 | `backend/migrations/430_retire_provider_profit_runtime.sql` | 退役供应商利润运行时专属结构 | 发布前备份；保留共享供应商连接及绑定；SHA256 `d33474405768b104cdcff9100bd3fdc529d8eb8057a79d41fb1e25ddc8870e3e` |
-<!-- FLOWAI_MIGRATION_LEDGER_END -->
+<!-- AIVOZA_MIGRATION_LEDGER_END -->
 
 `backend/migrations/001_init.sql` 的内容曾为保留生产 checksum 做兼容性修复（提交
 `71a8c43ea`、`aeac5e5d3`）。已经执行的迁移原则上不可编辑；必须通过新增迁移或
@@ -1225,7 +1239,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 
 | 冲突区域 | 合并前必须回答的问题 | 放行证据 |
 | --- | --- | --- |
-| 调度代码/SQL | `a.priority` 是否仍为 ASC？`ag.priority` 是否仍独立为 ASC？OpenAI score 是否把较小 priority 映射为更高分？ | 目标单测 + `make check-flowai-contract` |
+| 调度代码/SQL | `a.priority` 是否仍为 ASC？`ag.priority` 是否仍独立为 ASC？OpenAI score 是否把较小 priority 映射为更高分？ | 目标单测 + `make check-aivoza-contract` |
 | 并发/注册 | `-1` 是否在 Redis/等待队列前拒绝？风险账号是否先创建为 `-1`？ | concurrency、hotpath、signup risk tests |
 | i18n | zh/en key 是否都存在？聚合入口是否仍加载模块？是否把错误透传文案复制到账号文案？ | locale compile/collision/default tests |
 | 迁移/Ent/wire | 是否保留所有完整文件名？是否修改了已执行 SQL？生成代码是否与 schema 一致？ | migration runner、schema、backend tests |
@@ -1243,7 +1257,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 文档提交按上面的受限规则动态豁免，但仍会被路径检查；脚本会逐个检查功能提交 hash
 是否存在于标记区，新增代码提交未登记时，CI/发布门禁失败。
 
-<!-- FLOWAI_LEDGER_NON_MERGE_BEGIN -->
+<!-- AIVOZA_LEDGER_NON_MERGE_BEGIN -->
 | 2026-12-06 | `1bcd8915a` | GitHub 镜像构建显式使用官方 Go 代理及校验服务，规避区域镜像连接中断 | 工作流配置回归通过；完整 CI 和镜像重新验收 |
 | 2026-12-06 | `cfad49b55` | 修正迁移台账 grep 提前关闭管道造成的 Linux 偶发误报 | 大台账五种正反场景、bash 语法及 diff 检查通过；保留完整 CI 门禁 |
 | 2026-12-06 | `b32700aa6` | 修复三个源代码 Dockerfile 的本地 Go 模块复制顺序，补齐部署镜像画布构建与回归检查 | 两项打包契约测试通过；本机完整构建受 Docker Hub 连接超时阻断，需 GitHub CI/镜像重新验收 |
@@ -1455,7 +1469,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 | 2026-07-13 | `71a8c43ea` | fix: preserve applied migration checksum | 迁移 |
 | 2026-07-13 | `562193408` | fix: define priority one as highest | 历史语义漂移 |
 | 2026-07-13 | `2977d946a` | test: align priority ordering after upstream sync | 账号调度测试 |
-| 2026-07-15 | `91d6a3d64` | fix: preserve FlowAI compatibility with v0.1.156 | 兼容性 |
+| 2026-07-15 | `91d6a3d64` | fix: preserve Aivoza compatibility with v0.1.156 | 兼容性 |
 | 2026-07-16 | `eda0be6aa` | feat: improve account testing and registration flow | 账号/注册 |
 | 2026-07-16 | `d27697bc6` | test: update Project Mihomo admin service stub | Mihomo测试 |
 | 2026-07-16 | `0f97772e0` | test: complete Project Mihomo admin service stub | Mihomo测试 |
@@ -1516,7 +1530,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 | 2026-09-03 | `beed8a2f4` | feat(flowai): add API key smart routing；新增智能路由、渠道监控 V3 展示层和中英文 locale | API key/渠道监控/i18n |
 | 2026-09-03 | `46d3b617e` | fix(flowai): satisfy smart routing lint；修正 De Morgan 表达式和测试类型断言错误检查，不改变运行时路由语义 | CI/智能路由 |
 | 2026-09-03 | `6c16703c7` | fix(flowai): update settings API contract；补齐 `smart_routing_enabled=false` 的公开设置契约测试 | CI/智能路由 |
-| 2026-09-09 | `04661fec1` | chore: release FlowAI 0.2.3；仅更新嵌入式应用版本，不改变上游基线或 FlowAI 业务契约 | 版本/发布 |
+| 2026-09-09 | `04661fec1` | chore: release Aivoza 0.2.3；仅更新嵌入式应用版本，不改变上游基线或 Aivoza 业务契约 | 版本/发布 |
 | 2026-09-09 | `af997094b` | test: align upstream 0.2.3 fixtures；适配上游路由认证链、Pinia/API mock 和英文账号管理 i18n key，不改变运行时业务契约 | CI/测试/i18n |
 | 2026-09-09 | `76b125bb1` | test: update upstream 0.2.3 service fixtures；补齐上游接口变更后的单元测试夹具，不改变运行时业务契约 | CI/测试 |
 | `ef38fe7a6eb19ed15171af535e941c0176da765e` | Revert "chore: sync VERSION to 0.1.163 [skip ci]" | 历史版本同步及回退，最终版本以 0.2.4 为准 | 契约及完整 CI |
@@ -1525,7 +1539,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 | `fc9632b9038aa583fbaa30b996e0aa0cc1ab9b7b` | 合并适配：开关可访问名称、订阅测试夹具、中英状态 key、实际发布 Dockerfile 首页资源 | 前后端/部署测试与迁移验证 |
 | `cb4d0bf57b8b9fb1ac44764e9db25200c7f29684` | AIVOZA_ROLLING_DEPLOY=true 跳过启动时跨进程并发槽清扫，TTL 清理保留；保护滚动部署中的旧请求 | 前后端/部署测试与迁移验证 |
 | `b4a79197bf011474137a633cdb0d7ce6be689996` | 两阶段蓝绿发布：验证 digest 和健康后热切 Caddy，只替换应用，保留旧容器并记录回滚状态 | 前后端/部署测试与迁移验证 |
-<!-- FLOWAI_LEDGER_NON_MERGE_END -->
+<!-- AIVOZA_LEDGER_NON_MERGE_END -->
 
 ## 8. 历史合并提交索引
 
@@ -1533,7 +1547,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 以下是当前分支基线之后的合并提交；下一次执行上游合并后，必须把新的 merge hash 和
 审阅结论加入标记区。`git merge-base HEAD upstream/main` 变化后，以命令输出为准补齐。
 
-<!-- FLOWAI_LEDGER_MERGE_BEGIN -->
+<!-- AIVOZA_LEDGER_MERGE_BEGIN -->
 | `7dca3758d` | 同步上游 v0.2.27 及其后的 main | 保留本站调度、脱敏、主题与发布流程，补齐上游精简模式分组隔离 | 独立源码副本全量测试、构建及分支契约 |
 | `1648c3ee5` | 合并上游 v0.2.26 | 24 文件冲突逐块解决；保留定制鉴权、脱敏、计费和主题，修复心跳跨重试累计 | 全量前后端测试、构建和契约检查 |
 | `74bd06ab8` | 功能分支合入 main | 无冲突，保留完整功能分支历史 | 本次合并全量单元测试与构建 |
@@ -1554,7 +1568,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 | 2026-10-14 | `1905ee5ce3359087262204b653430b935a7565c3` | 合并已审上游 9c2cca9e6 v0.2.16；8 个冲突保留智能路由、错误清洗、主题及拖拽 JSON，并接入分组本地化、Vertex API Key、运营账号名称；Ent/Wire 重新生成 |
 
 | 2026-10-14 | `4c969884663455fddf57270a5d0b46700239feea` | 工单主线合入远端支付回调主动查单修复；仅台账追加冲突，保留双方记录 |
-| 2026-10-14 | `5e6e51570088647627cc7339ce9f2f65f7867cc9` | 合入当前 Aivoza `origin/main` 的 v0.2.15 生产治理记录；仅 `FLOWAI_CHANGELOG.md` 冲突，保留既有部署/Guardian 证据并追加 GMPay 已部署、Sub2API 待发布状态，支付业务代码无冲突 | 支付安全候选/主线同步 |
+| 2026-10-14 | `5e6e51570088647627cc7339ce9f2f65f7867cc9` | 合入当前 Aivoza `origin/main` 的 v0.2.15 生产治理记录；仅 `AIVOZA_CHANGELOG.md` 冲突，保留既有部署/Guardian 证据并追加 GMPay 已部署、Sub2API 待发布状态，支付业务代码无冲突 | 支付安全候选/主线同步 |
 | 2026-10-10 | `5481cb33749398679c91cf4a4e8c000e505af2eb` | 合并已审上游 3a6fd1c9d v0.2.15；11 个冲突逐块保留主题、教程共享配置、模型发现、设置路由和较新工具链；接入平台目录及两新平台，新增 242/256 迁移；审阅结论见本日候选 | 上游同步/渠道监控 |
 | 2026-10-09 | `09ab7ed2ef7d219576c00b1fc8614a1fe2fbfd06` | 合并上游 5fc0e486c3 v0.2.14；43 个冲突文件逐块保留 Aivoza 支付/邮件/主题/教程/工作台，统一优惠报价与校验，吸收安全修复、TypeSafe 和模型目录；两条增量迁移、测试结果及冲突结论见本日候选记录 | 上游同步 |
 | 2026-09-29 | `2bc658f4e2ecee46b7766047f3891870570e56c3` | 合并已审上游 0.2.10，五处冲突逐块保留定制服务与主题；无新增上游迁移，客户端配置验证通过 | 上游同步 |
@@ -1563,18 +1577,18 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 | 2026-09-18 | `8763b72af0a325f17f2656429ced6b60370118e9` | 合并已审上游 efe9aab1e；四处冲突保留 Aivoza 弹窗、充值赠送、监控和发票，吸收增量修复；无迁移 | 上游同步 |
 | 2026-09-16 | `76f1cec2eae3d7a9d8026026fb011f4cbf24a75a` | 合入上游 v0.2.5；逐块解决 51 个冲突文件，保留 Aivoza 主题、优先级 1 最高、-1 并发拒绝、GM/EasyPay、充值赠送、智能路由、签到/邮件防重、注册防护和滚动发布契约；新增两条 238 迁移按完整文件名登记 |
 | 2026-09-12 | `469d3af9146bb364c043dc7ca0f12a6a8224d468` | 合入 fix/aivoza-controls-release 新客服功能，无冲突；保留注册防护和视图登记 |
-| 2026-09-12 | `081aa696696108b6c59643336350228bf04e2424` | PR 4 合并注册防护及原子配额，保留 FlowAI 契约，238 迁移已上线 |
+| 2026-09-12 | `081aa696696108b6c59643336350228bf04e2424` | PR 4 合并注册防护及原子配额，保留 Aivoza 契约，238 迁移已上线 |
 | 2026-09-12 | `5eb066016e84f0abfff653a5c4b0fa61d54660fd` | 合并已发布 main，无冲突；保留注册功能和上次界面变更 |
-| 2026-09-11 | `f7518913e4c56f69102d95715fb1ebf0d0f819c5` | PR 3 合并控件布局发布；保留 FlowAI 行为 |
+| 2026-09-11 | `f7518913e4c56f69102d95715fb1ebf0d0f819c5` | PR 3 合并控件布局发布；保留 Aivoza 行为 |
 | 日期 | 合并提交 | 说明 |
 | --- | --- | --- |
-| 2026-09-09 | `fa931c345` | Merge upstream main 0.2.3；完整合入 260 个上游提交，逐项解决 13 个冲突文件；保留 FlowAI 账号优先级 1 最高、-1 并发拒绝、GM/EasyPay、充值赠送、签到/邮件防重、i18n 和预构建部署，适配上游 GroupModelAllowlist、Codex manifest、MiniMax、上游请求 ID 与渠道策略 |
-| 2026-09-02 | `88ad9b765` | Merge upstream main 0.2.0；完整合入 53 个上游提交，无文本冲突和 incoming 删除；保留 FlowAI 优先级、并发、GM/赠送、签到 Turnstile、邮件防重、i18n 和预构建部署，吸收分组定价、推理强度、Fast/free Fast、缓存定价及 WebSocket/Responses 修复 |
-| 2026-09-01 | `651b92209` | Merge upstream main 0.1.185 hotfixes；保留 FlowAI 错误脱敏、Project Mihomo、优先级、并发和支付行为，吸收 Kimi 原生 Responses 与 Anthropic fallbacks 清理 |
-| 2026-09-01 | `41fda3b26` | Merge upstream main 0.1.185；保留 FlowAI 优先级、并发、GM/赠送、签到 Turnstile、邮件召回和 i18n，吸收定价目录、数据库重试及 Codex/WebSocket 修复 |
-| 2026-08-31 | `03c0c8289` | Merge upstream main 0.1.184；保留 FlowAI 优先级、并发、GM/充值赠送和 i18n，吸收 TTFT、compaction、Ollama 与稳定性更新 |
-| 2026-08-29 | `ea2096d33` | Merge upstream main 0.1.183 updates；保留 FlowAI 支付布局、i18n 和账号调度，吸收上游流式/定价/智谱团队版更新 |
-| 2026-08-29 | `828348048` | Merge upstream main 0.1.183 into sub2api-flowai；保留 FlowAI 调度/i18n/支付/并发，并修正邮箱换绑与注册别名规则冲突 |
+| 2026-09-09 | `fa931c345` | Merge upstream main 0.2.3；完整合入 260 个上游提交，逐项解决 13 个冲突文件；保留 Aivoza 账号优先级 1 最高、-1 并发拒绝、GM/EasyPay、充值赠送、签到/邮件防重、i18n 和预构建部署，适配上游 GroupModelAllowlist、Codex manifest、MiniMax、上游请求 ID 与渠道策略 |
+| 2026-09-02 | `88ad9b765` | Merge upstream main 0.2.0；完整合入 53 个上游提交，无文本冲突和 incoming 删除；保留 Aivoza 优先级、并发、GM/赠送、签到 Turnstile、邮件防重、i18n 和预构建部署，吸收分组定价、推理强度、Fast/free Fast、缓存定价及 WebSocket/Responses 修复 |
+| 2026-09-01 | `651b92209` | Merge upstream main 0.1.185 hotfixes；保留 Aivoza 错误脱敏、Project Mihomo、优先级、并发和支付行为，吸收 Kimi 原生 Responses 与 Anthropic fallbacks 清理 |
+| 2026-09-01 | `41fda3b26` | Merge upstream main 0.1.185；保留 Aivoza 优先级、并发、GM/赠送、签到 Turnstile、邮件召回和 i18n，吸收定价目录、数据库重试及 Codex/WebSocket 修复 |
+| 2026-08-31 | `03c0c8289` | Merge upstream main 0.1.184；保留 Aivoza 优先级、并发、GM/充值赠送和 i18n，吸收 TTFT、compaction、Ollama 与稳定性更新 |
+| 2026-08-29 | `ea2096d33` | Merge upstream main 0.1.183 updates；保留 Aivoza 支付布局、i18n 和账号调度，吸收上游流式/定价/智谱团队版更新 |
+| 2026-08-29 | `828348048` | Merge upstream main 0.1.183 into sub2api-flowai；保留 Aivoza 调度/i18n/支付/并发，并修正邮箱换绑与注册别名规则冲突 |
 | 2026-08-25 | `1e1b7e9ed` | Merge upstream main 0.1.181 into sub2api-flowai |
 | 2026-08-24 | `bd3b7b205` | merge upstream main 0.1.180 into sub2api-flowai |
 | 2026-08-24 | `75c324cf3` | Merge branch Wei-Shaw main into sub2api-flowai |
@@ -1645,7 +1659,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 | `74468f31938e205290e9716c4bf734dab9f3766a` | 主题合并到上游 0.2.4；12 文件逐块解决，保留模型白名单/Toggle/菜单滚动/注册开关/Markdown/MiniMax/排名隐私开关，套用主题样式 | 完整 CI 和严格契约 |
 | `0efaa80cefa284cf0f7d423bdfa348f6b95bd6bb` | 合入第一份 PR 的 GitHub 临时 merge ref 检查；无业务变更 | 完整 CI 和严格契约 |
 | `3ab944445a425e010cc2b25cd4fe78d488b0dd92` | 合入已通过 GitHub CI 的 main PR #1；无文件变化，保留完整分支历史 | 完整 CI 和严格契约 |
-<!-- FLOWAI_LEDGER_MERGE_END -->
+<!-- AIVOZA_LEDGER_MERGE_END -->
 
 ## 9. 发布记录模板
 
@@ -1659,7 +1673,7 @@ FlowAI 的 Mihomo 控制面不是单一订阅 URL：
 发布前 HEAD：
 上游基线：
 应用版本：
-本次 FlowAI 变更（提交 hash + 功能）：
+本次 Aivoza 变更（提交 hash + 功能）：
 上游合并提交及冲突结论：
 契约检查：PASS / FAIL（命令与输出）：
 提交台账检查：PASS / FAIL：

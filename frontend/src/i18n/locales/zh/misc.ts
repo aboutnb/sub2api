@@ -93,6 +93,8 @@ export default {
 
   // Announcements Page
   announcements: {
+    unavailable: '此公告已下线或过期，列表已更新',
+    markReadFailed: '标记已读失败，请稍后重试；仍可查看公告内容',
     latestFirst: '最新消息优先展示',
     viewFull: '查看完整公告',
     title: '公告',

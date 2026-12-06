@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 
-# Read-only pre-merge review for the FlowAI fork.
+# Read-only pre-merge review for the Aivoza fork.
 set -Eeuo pipefail
 
+AIVOZA_REQUIRE_CLEAN="${AIVOZA_REQUIRE_CLEAN:-${FLOWAI_REQUIRE_CLEAN:-0}}"
+AIVOZA_UPSTREAM_REVIEW_ACK="${AIVOZA_UPSTREAM_REVIEW_ACK:-${FLOWAI_UPSTREAM_REVIEW_ACK:-}}"
+
 EXPECTED_BRANCH="main"
-UPSTREAM_REVIEW_ACK="${FLOWAI_UPSTREAM_REVIEW_ACK:-}"
+UPSTREAM_REVIEW_ACK="${AIVOZA_UPSTREAM_REVIEW_ACK:-}"
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 
 if [[ -z "$ROOT" ]]; then
@@ -52,7 +55,7 @@ is_protected_path() {
     frontend/src/i18n/*|\
     frontend/src/i18n/**/*|\
     deploy/docker-compose.preview.yml|\
-    deploy/Caddyfile.flowai|\
+    deploy/Caddyfile.aivoza|\
     deploy/Dockerfile|\
     deploy/.env.example|\
     deploy/.env.preview.example|\
@@ -68,7 +71,7 @@ is_protected_path() {
   esac
 }
 
-printf 'FlowAI upstream pre-merge review\n'
+printf 'Aivoza upstream pre-merge review\n'
 printf 'root: %s\n' "$ROOT"
 
 branch="$(git symbolic-ref --quiet --short HEAD || true)"
@@ -96,8 +99,8 @@ if [[ "$failures" -gt 0 ]]; then
 fi
 
 if [[ -n "$(git status --porcelain=v1)" ]]; then
-  if [[ "${FLOWAI_REQUIRE_CLEAN:-0}" == "1" ]]; then
-    fail "worktree is dirty (FLOWAI_REQUIRE_CLEAN=1); preserve local files and review from a clean worktree"
+  if [[ "${AIVOZA_REQUIRE_CLEAN:-0}" == "1" ]]; then
+    fail "worktree is dirty (AIVOZA_REQUIRE_CLEAN=1); preserve local files and review from a clean worktree"
   else
     warn "worktree has local changes; the review is read-only, but merge only after preserving them"
   fi
@@ -115,17 +118,17 @@ printf 'upstream/main: %s\n' "$upstream_head"
 incoming_count="$(git rev-list --count HEAD..upstream/main)"
 local_only_count="$(git rev-list --count upstream/main..HEAD)"
 printf 'incoming commits: %s\n' "$incoming_count"
-printf 'FlowAI-only commits: %s\n' "$local_only_count"
+printf 'Aivoza-only commits: %s\n' "$local_only_count"
 
 if [[ "$incoming_count" -eq 0 ]]; then
-  pass "upstream/main has no commits not already in the FlowAI branch"
+  pass "upstream/main has no commits not already in the Aivoza branch"
 else
   printf '\nIncoming commits:\n'
   git log --format='  %h %s' HEAD..upstream/main
   if [[ "$UPSTREAM_REVIEW_ACK" == "$upstream_head" ]]; then
     pass "upstream review acknowledgement matches $upstream_head"
   elif [[ -z "$UPSTREAM_REVIEW_ACK" ]]; then
-    fail "upstream review acknowledgement is required; inspect the report, then rerun with FLOWAI_UPSTREAM_REVIEW_ACK=$upstream_head"
+    fail "upstream review acknowledgement is required; inspect the report, then rerun with AIVOZA_UPSTREAM_REVIEW_ACK=$upstream_head"
   else
     fail "upstream review acknowledgement does not match upstream/main: expected $upstream_head, got $UPSTREAM_REVIEW_ACK"
   fi
@@ -138,10 +141,10 @@ overlap_paths="$(comm -12 \
   <(printf '%s\n' "$incoming_paths" | sed '/^$/d'))"
 
 if [[ -n "$overlap_paths" ]]; then
-  warn "upstream and FlowAI both changed these paths; review each one before merging"
+  warn "upstream and Aivoza both changed these paths; review each one before merging"
   printf '%s\n' "$overlap_paths" | sed 's/^/  /'
 else
-  pass "no path overlap between upstream-only and FlowAI-only changes"
+  pass "no path overlap between upstream-only and Aivoza-only changes"
 fi
 
 protected_incoming=""
@@ -156,11 +159,11 @@ if [[ -n "$protected_incoming" ]]; then
   if [[ "$UPSTREAM_REVIEW_ACK" == "$upstream_head" ]]; then
     pass "protected upstream paths were explicitly acknowledged for review"
   else
-    fail "upstream changed FlowAI-protected paths; review the conflict matrix before acknowledging"
+    fail "upstream changed Aivoza-protected paths; review the conflict matrix before acknowledging"
   fi
   printf '%b' "$protected_incoming" | sed 's/^/  /'
 else
-  pass "upstream did not change a FlowAI-protected path"
+  pass "upstream did not change a Aivoza-protected path"
 fi
 
 incoming_migrations="$(git diff --name-status "$merge_base" upstream/main -- 'backend/migrations/*.sql' || true)"

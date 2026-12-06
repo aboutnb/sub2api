@@ -19,6 +19,11 @@ func ProvideQQBotService(db *sql.DB, encryptor SecretEncryptor, cfg *config.Conf
 	})
 	s.SetBindingEmailDelivery(&qqBotBindingEmail{email: email, settings: settings, users: users})
 	s.SetActivationHook(activateQQBotCommunity)
+	s.SetConfigUpdatedHook(func() {
+		if settings != nil && settings.onUpdate != nil {
+			settings.onUpdate()
+		}
+	})
 	s.SetSiteCheckinProvider(&qqBotCheckin{service: checkin})
 	if lottery != nil {
 		s.SetSiteLotteryProvider(NewQQSiteLotteryProvider(lottery))

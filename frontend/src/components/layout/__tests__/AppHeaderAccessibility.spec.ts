@@ -48,6 +48,12 @@ describe('AppHeader accessibility', () => {
     expect(componentSource).toContain('.balance-focus:focus-visible')
   })
 
+  it('shows the lottery entry only when its own feature switch is enabled', () => {
+    const entry = componentSource.split('\n').find(line => line.includes('to="/lottery"'))
+    expect(entry).toContain('user && lotteryEnabled &&')
+    expect(componentSource).toContain('isFeatureFlagEnabled(FeatureFlags.lottery)')
+  })
+
   it('integrates a compact recharge action into the balance control', () => {
     expect(componentSource).toContain('data-testid="header-recharge-shortcut"')
     expect(componentSource).toContain("v-if=\"showRechargeShortcut\"")

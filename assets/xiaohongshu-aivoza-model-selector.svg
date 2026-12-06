@@ -12,7 +12,7 @@
   <rect width="900" height="1200" fill="url(#page)"/>
   <circle cx="114" cy="141" r="84" fill="#FFD967" opacity="0.75"/>
   <circle cx="804" cy="1080" r="128" fill="#75D8CC" opacity="0.25"/>
-  <text x="66" y="92" fill="#174B58" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="27" font-weight="700" letter-spacing="3">FLOWAI</text>
+  <text x="66" y="92" fill="#174B58" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="27" font-weight="700" letter-spacing="3">AIVOZA</text>
   <text x="66" y="137" fill="#4D727C" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="25">模型和套餐，在一个页面里看</text>
 
   <g filter="url(#phoneShadow)">
@@ -25,7 +25,7 @@
     <rect width="544" height="50" rx="15" fill="#F0F7F6"/>
     <circle cx="25" cy="25" r="11" fill="#46B7A9"/>
     <path d="M20 25H30M25 20V30" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
-    <text x="272" y="32" text-anchor="middle" fill="#245960" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="20" font-weight="600">FlowAI · 模型选择</text>
+    <text x="272" y="32" text-anchor="middle" fill="#245960" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="20" font-weight="600">Aivoza · 模型选择</text>
   </g>
 
   <text x="180" y="382" fill="#143B4B" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="40" font-weight="800">今天想用哪个模型？</text>

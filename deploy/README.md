@@ -56,7 +56,7 @@ See [APPLE_CONTAINER.md](./APPLE_CONTAINER.md) for configuration, upgrades, pers
 
 Reuse `main` for development, reviewed upstream merges, and releases. Do not
 create a branch for each change or deployment. The historical `sub2api-flowai`
-branches are not release sources. Follow `docs/FLOWAI_RELEASE_CHECKLIST.md`.
+branches are not release sources. Follow `docs/AIVOZA_RELEASE_CHECKLIST.md`.
 GitHub builds `ghcr.io/aboutnb/aivoza-sub2api` only after CI and Security Scan
 pass for the same main SHA. Use an immutable commit tag for every
 release and pin its digest on the server:
@@ -84,16 +84,16 @@ Use the automated preparation script for a fresh server deployment:
 
 ```bash
 # Download and run the preparation script
-curl -sSL https://raw.githubusercontent.com/aboutnb/sub2api/sub2api-flowai/deploy/docker-deploy.sh | bash
+curl -sSL https://raw.githubusercontent.com/aboutnb/sub2api/main/deploy/docker-deploy.sh | bash
 
 # Or download first, then run
-curl -sSL https://raw.githubusercontent.com/aboutnb/sub2api/sub2api-flowai/deploy/docker-deploy.sh -o docker-deploy.sh
+curl -sSL https://raw.githubusercontent.com/aboutnb/sub2api/main/deploy/docker-deploy.sh -o docker-deploy.sh
 chmod +x docker-deploy.sh
 ./docker-deploy.sh
 ```
 
 **What the script does:**
-- Downloads the `sub2api-flowai` branch `docker-compose.yml` and `.env.example`
+- Downloads the `main` branch `docker-compose.yml` and `.env.example`
 - Automatically generates secure secrets (JWT_SECRET, TOTP_ENCRYPTION_KEY, POSTGRES_PASSWORD)
 - Creates a `.env` file with generated secrets
 - Uses new Docker-managed named volumes for application, PostgreSQL, and Redis state
@@ -120,7 +120,7 @@ If you prefer manual control:
 
 ```bash
 # Clone repository
-git clone --branch sub2api-flowai https://github.com/aboutnb/sub2api.git
+git clone --branch main https://github.com/aboutnb/sub2api.git
 cd sub2api/deploy
 
 # Configure environment

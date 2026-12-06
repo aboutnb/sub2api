@@ -95,6 +95,8 @@ export default {
 
   // Announcements Page
   announcements: {
+    unavailable: 'This announcement is no longer available. The list has been updated.',
+    markReadFailed: 'Could not mark as read. Please retry later; the announcement is still available to read.',
     latestFirst: 'Latest updates first',
     viewFull: 'Read full announcement',
     title: 'Announcements',

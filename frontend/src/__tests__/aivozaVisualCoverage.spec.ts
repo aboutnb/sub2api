@@ -10,7 +10,7 @@ const viewsRoot = resolve(frontendRoot, 'src/views')
 const componentsRoot = resolve(frontendRoot, 'src/components')
 const featuresRoot = resolve(frontendRoot, 'src/features')
 const ledger = readFileSync(
-  resolve(repoRoot, 'design-system/aivoza-flowai/COVERAGE.md'),
+  resolve(repoRoot, 'design-system/aivoza/COVERAGE.md'),
   'utf8',
 )
 

@@ -26,6 +26,18 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('announcement fetch ownership', () => {
+  it('removes archived announcements from both the list and popup queue on refresh', async () => {
+    const store = useAnnouncementStore()
+    list.mockResolvedValueOnce([notice(1), notice(2)]).mockResolvedValueOnce([])
+    await store.fetchAnnouncements()
+    expect(store.currentPopup?.id).toBe(1)
+    await store.fetchAnnouncements(true)
+    expect(store.announcements).toEqual([])
+    expect(store.currentPopup).toBeNull()
+    await store.dismissPopup()
+    expect(store.currentPopup).toBeNull()
+  })
+
   it('does not restore announcements or popups after logout resets the store', async () => {
     const store = useAnnouncementStore()
     const old = pendingList()

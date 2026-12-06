@@ -18,6 +18,7 @@ import (
 )
 
 type Service struct {
+	configUpdated         func()
 	activationHook        func(context.Context, *sql.Tx, Config) error
 	legacyEventChecker    func(context.Context, string, string) (bool, error)
 	managedSiteBase       string
@@ -50,6 +51,10 @@ type Service struct {
 	cancel                context.CancelFunc
 	wg                    sync.WaitGroup
 }
+
+// SetConfigUpdatedHook invalidates host settings after a committed save.
+// Set it before Start.
+func (s *Service) SetConfigUpdatedHook(hook func()) { s.configUpdated = hook }
 
 // SetActivationHook lets the host migrate existing community data atomically
 // with enabling this engine. Set it before Start.

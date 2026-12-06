@@ -41,6 +41,15 @@ describe('FeatureFlags.subscription', () => {
   })
 })
 
+describe.each([FeatureFlags.qqTransfer, FeatureFlags.lottery])('community entry $key', flag => {
+  it('defaults off and follows only an explicit enable', () => {
+    expect(resolveFeatureFlag(null, flag)).toBe(false)
+    expect(resolveFeatureFlag({}, flag)).toBe(false)
+    expect(resolveFeatureFlag({ [flag.key]: false }, flag)).toBe(false)
+    expect(resolveFeatureFlag({ [flag.key]: true }, flag)).toBe(true)
+  })
+})
+
 describe('FeatureFlags.imageStudio', () => {
   it('hides until enabled and reacts immediately to settings changes', () => {
     setActivePinia(createPinia())

@@ -9,6 +9,8 @@ const savePool = vi.hoisted(() => vi.fn())
 const saveSettings = vi.hoisted(() => vi.fn())
 const deletePool = vi.hoisted(() => vi.fn())
 const deletePrize = vi.hoisted(() => vi.fn())
+const refreshSettings = vi.hoisted(() => vi.fn().mockResolvedValue(null))
+vi.mock('@/stores/app', () => ({ useAppStore: () => ({ fetchPublicSettings: refreshSettings }) }))
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return { ...actual, useI18n: () => ({ t: (key: string) => key, locale: { value: 'en' } }) }
@@ -24,6 +26,15 @@ const pool = { id: 9, name: 'Operations pool', mode: 'single', threshold: 25, gr
 const page = { items: [], total: 0, page: 1, page_size: 20, pages: 0 }
 
 describe('Admin LotteryView', () => {
+  it('refreshes public entry visibility after saving the switch', async () => {
+    saveSettings.mockResolvedValue({ enabled: false })
+    const wrapper = mount(LotteryView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } } })
+    await flushPromises()
+    wrapper.findComponent(Toggle).vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(saveSettings).toHaveBeenCalledWith(false)
+    expect(refreshSettings).toHaveBeenCalledWith(true)
+  })
   beforeEach(() => {
     vi.clearAllMocks()
     settings.mockResolvedValue({ enabled: true })

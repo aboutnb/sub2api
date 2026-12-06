@@ -1163,7 +1163,7 @@ router.beforeEach(async (to, _from, next) => {
     return
   }
 
-  // Both site billing mode and the FlowAI user subscription switch gate this route.
+  // Both site billing mode and the Aivoza user subscription switch gate this route.
   if (
     (to.meta.requiresUserSubscriptions || to.meta.requiresSubscription) &&
     appStore.publicSettingsLoaded &&
@@ -1172,6 +1172,15 @@ router.beforeEach(async (to, _from, next) => {
   ) {
     next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
     return
+  }
+
+  if (to.path === '/qq-community/transfer' || to.path === '/lottery') {
+    await appStore.fetchPublicSettings(true).catch(() => null)
+    const key = to.path === '/lottery' ? 'lottery_enabled' : 'qq_transfer_enabled'
+    if (appStore.cachedPublicSettings?.[key] !== true) {
+      next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+      return
+    }
   }
 
   // 简易模式下限制访问某些页面

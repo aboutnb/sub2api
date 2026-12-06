@@ -94,6 +94,8 @@ function defineFlag<K extends keyof PublicSettings>(
  * public-settings-driven switch; see the "Adding a new flag" checklist above.
  */
 export const FeatureFlags = {
+  qqTransfer: defineFlag({ key: 'qq_transfer_enabled', mode: 'opt-in', label: 'QQ Member Transfer' }),
+  lottery: defineFlag({ key: 'lottery_enabled', mode: 'opt-in', label: 'Lottery' }),
   supportTickets: defineFlag({
     key: 'support_tickets_enabled',
     mode: 'opt-in',

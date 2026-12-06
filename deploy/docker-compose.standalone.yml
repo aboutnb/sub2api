@@ -12,7 +12,7 @@
 
 services:
   sub2api:
-    image: ${SUB2API_IMAGE:-ghcr.io/aboutnb/sub2api:sub2api-flowai}
+    image: ${SUB2API_IMAGE:?Set SUB2API_IMAGE to a verified ghcr.io/aboutnb/aivoza-sub2api digest}
     container_name: sub2api
     restart: unless-stopped
     security_opt:

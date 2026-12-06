@@ -263,7 +263,8 @@ func injectSiteFavicon(html, settingsJSON []byte) []byte {
 
 func isThemeManagedLogo(logoURL string) bool {
 	switch logoURL {
-	case "/flowai-logo-mark.svg", "/flowai-logo-mark-light.svg", "/flowai-logo-mark-dark.svg":
+	case "/aivoza-logo-mark.svg", "/aivoza-logo-mark-light.svg", "/aivoza-logo-mark-dark.svg",
+		"/flowai-logo-mark.svg", "/flowai-logo-mark-light.svg", "/flowai-logo-mark-dark.svg":
 		return true
 	default:
 		return false

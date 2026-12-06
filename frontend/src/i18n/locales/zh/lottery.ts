@@ -35,7 +35,7 @@ export default {
     drawFailed: '抽奖未完成，请刷新后确认次数再重试。',
     adminTitle: '充值抽奖管理',
     siteEnabled: '启用抽奖活动',
-    siteEnabledNote: '用户端展示已开放且有抽奖次数的奖池。',
+    siteEnabledNote: '默认关闭，开启后显示用户端抽奖入口；不依赖 QQ 运营开关。用户端展示已开放且有抽奖次数的奖池。',
     siteDisabledNote: '关闭后用户端不可抽奖，已有次数会保留。',
     addPool: '新建奖池',
     editPool: '编辑奖池',

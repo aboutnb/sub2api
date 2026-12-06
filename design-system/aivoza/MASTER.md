@@ -1,4 +1,4 @@
-# Aivoza FlowAI UI system
+# Aivoza UI system
 
 ## Active goal override - 2026-11-29
 

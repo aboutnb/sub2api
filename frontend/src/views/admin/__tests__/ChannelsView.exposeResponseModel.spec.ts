@@ -111,6 +111,16 @@ describe('ChannelsView expose response model', () => {
     })
   })
 
+  it('uses shared query styling for search and status without restyling actions', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const controls = wrapper.get('.query-controls')
+    expect(controls.get('input').attributes('aria-label')).toBe('admin.channels.searchChannels')
+    expect(controls.get('select-stub').attributes('aria-label')).toBe('admin.channels.allStatus')
+    expect(controls.find('button').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it.each([true, false])('creates and reopens a channel with expose_response_model %s', async enabled => {
     const wrapper = mountView()
     await flushPromises()

@@ -38,6 +38,10 @@ export const useAnnouncementStore = defineStore('announcements', () => {
       const all = await announcementsAPI.list(false)
       if (generation !== fetchGeneration) return
       announcements.value = all.slice(0, 20)
+      popupQueue.value = popupQueue.value.filter(p => all.some(a => a.id === p.id))
+      if (currentPopup.value && !all.some(a => a.id === currentPopup.value?.id)) {
+        currentPopup.value = null
+      }
       enqueueNewPopups()
     } catch (err: any) {
       if (generation !== fetchGeneration) return
@@ -98,6 +102,13 @@ export const useAnnouncementStore = defineStore('announcements', () => {
       }
       return true
     } catch (err: any) {
+      if (err?.status === 404 || err?.response?.status === 404) {
+        // An announcement can expire or be archived after the list was loaded.
+        announcements.value = announcements.value.filter(a => a.id !== id)
+        popupQueue.value = popupQueue.value.filter(a => a.id !== id)
+        if (currentPopup.value?.id === id) currentPopup.value = null
+        return false
+      }
       console.error('Failed to mark announcement as read:', err)
       return false
     }

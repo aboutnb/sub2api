@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 
-# Read-only release gate for the FlowAI fork. It checks semantic anchors rather
+# Read-only release gate for the Aivoza fork. It checks semantic anchors rather
 # than inferring behavior from commit names.
 set -Eeuo pipefail
 
+# Retain externally supplied release settings from installations predating the rename.
+AIVOZA_REQUIRE_CLEAN="${AIVOZA_REQUIRE_CLEAN:-${FLOWAI_REQUIRE_CLEAN:-0}}"
+
 EXPECTED_BRANCH="main"
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-CHANGELOG="docs/FLOWAI_CHANGELOG.md"
-CONTRACT="docs/FLOWAI_BRANCH_CONTRACT.md"
-RELEASE_CHECKLIST="docs/FLOWAI_RELEASE_CHECKLIST.md"
-GOVERNANCE_MARKER="[flowai-governance]"
+CHANGELOG="docs/AIVOZA_CHANGELOG.md"
+CONTRACT="docs/AIVOZA_BRANCH_CONTRACT.md"
+RELEASE_CHECKLIST="docs/AIVOZA_RELEASE_CHECKLIST.md"
+GOVERNANCE_MARKER="[aivoza-governance]"
 
 if [[ -z "$ROOT" ]]; then
   printf '[FAIL] not inside a git worktree\n' >&2
@@ -199,7 +202,7 @@ validate_ledger_section() {
 
 governance_path_allowed() {
   case "$1" in
-    AGENTS.md|.gitignore|Makefile|.github/workflows/preview-image.yml|.github/workflows/release.yml|.github/workflows/backend-ci.yml|.github/aivoza-upstream-ref|tools/check_flowai_branch_contract.sh|tools/review_flowai_upstream.sh|docs/FLOWAI_*.md|deploy/README.md)
+    tools/check_flowai_branch_contract.sh|tools/review_flowai_upstream.sh|docs/FLOWAI_*.md|AGENTS.md|.gitignore|Makefile|.github/workflows/preview-image.yml|.github/workflows/release.yml|.github/workflows/backend-ci.yml|.github/aivoza-upstream-ref|tools/check_aivoza_branch_contract.sh|tools/review_aivoza_upstream.sh|docs/AIVOZA_*.md|deploy/README.md)
       return 0
       ;;
     *)
@@ -216,7 +219,7 @@ is_governance_commit() {
 
   subject="$(git show -s --format=%s "$commit")"
   case "$subject" in
-    *"$GOVERNANCE_MARKER"*) ;;
+    *"$GOVERNANCE_MARKER"*|*"[flowai-governance]"*) ;;
     *) return 1 ;;
   esac
 
@@ -263,13 +266,13 @@ check_commit_ledger() {
   local prefix
 
   if ! nonmerge_ledger="$(extract_marker_section "$CHANGELOG" \
-    '<!-- FLOWAI_LEDGER_NON_MERGE_BEGIN -->' \
-    '<!-- FLOWAI_LEDGER_NON_MERGE_END -->')"; then
+    '<!-- AIVOZA_LEDGER_NON_MERGE_BEGIN -->' \
+    '<!-- AIVOZA_LEDGER_NON_MERGE_END -->')"; then
     fail "could not read the non-merge commit ledger"
   fi
   if ! merge_ledger="$(extract_marker_section "$CHANGELOG" \
-    '<!-- FLOWAI_LEDGER_MERGE_BEGIN -->' \
-    '<!-- FLOWAI_LEDGER_MERGE_END -->')"; then
+    '<!-- AIVOZA_LEDGER_MERGE_BEGIN -->' \
+    '<!-- AIVOZA_LEDGER_MERGE_END -->')"; then
     fail "could not read the merge commit ledger"
   fi
 
@@ -322,8 +325,8 @@ check_migration_ledger() {
   local migration_record
 
   if ! migration_ledger="$(extract_marker_section "$CHANGELOG" \
-    '<!-- FLOWAI_MIGRATION_LEDGER_BEGIN -->' \
-    '<!-- FLOWAI_MIGRATION_LEDGER_END -->')"; then
+    '<!-- AIVOZA_MIGRATION_LEDGER_BEGIN -->' \
+    '<!-- AIVOZA_MIGRATION_LEDGER_END -->')"; then
     fail "could not read the migration ledger"
     return
   fi
@@ -334,7 +337,7 @@ check_migration_ledger() {
 
     if ! git cat-file -e "HEAD:$path" 2>/dev/null; then
       deleted=$((deleted + 1))
-      fail "migration was deleted from the FlowAI branch: $path"
+      fail "migration was deleted from the Aivoza branch: $path"
       continue
     fi
 
@@ -364,35 +367,35 @@ check_migration_ledger() {
   fi
 }
 
-printf 'FlowAI branch contract check\n'
+printf 'Aivoza branch contract check\n'
 printf 'root: %s\n' "$ROOT"
 
 for path in "$CHANGELOG" "$CONTRACT" "$RELEASE_CHECKLIST"; do
-  require_file "$path" "FlowAI governance document"
+  require_file "$path" "Aivoza governance document"
 done
 require_marker_section "$CHANGELOG" \
-  '<!-- FLOWAI_MIGRATION_LEDGER_BEGIN -->' \
-  '<!-- FLOWAI_MIGRATION_LEDGER_END -->' \
+  '<!-- AIVOZA_MIGRATION_LEDGER_BEGIN -->' \
+  '<!-- AIVOZA_MIGRATION_LEDGER_END -->' \
   'migration ledger markers'
 require_marker_section "$CHANGELOG" \
-  '<!-- FLOWAI_LEDGER_NON_MERGE_BEGIN -->' \
-  '<!-- FLOWAI_LEDGER_NON_MERGE_END -->' \
+  '<!-- AIVOZA_LEDGER_NON_MERGE_BEGIN -->' \
+  '<!-- AIVOZA_LEDGER_NON_MERGE_END -->' \
   'non-merge commit ledger markers'
 require_marker_section "$CHANGELOG" \
-  '<!-- FLOWAI_LEDGER_MERGE_BEGIN -->' \
-  '<!-- FLOWAI_LEDGER_MERGE_END -->' \
+  '<!-- AIVOZA_LEDGER_MERGE_BEGIN -->' \
+  '<!-- AIVOZA_LEDGER_MERGE_END -->' \
   'merge commit ledger markers'
 require_text "$CHANGELOG" \
   '每次合并上游或发布前' \
   'changelog requires a pre-merge and pre-release review'
 require_text "$CONTRACT" \
-  '只修改代码、不更新本文件或变更台账的提交，不能作为 FlowAI 发布候选。' \
+  '只修改代码、不更新本文件或变更台账的提交，不能作为 Aivoza 发布候选。' \
   'contract requires documentation for behavior changes'
 require_text "$RELEASE_CHECKLIST" \
-  'FLOWAI_CHANGELOG.md' \
+  'AIVOZA_CHANGELOG.md' \
   'release checklist points to the change ledger'
 require_text "$RELEASE_CHECKLIST" \
-  'make review-flowai-upstream' \
+  'make review-aivoza-upstream' \
   'release checklist points to the upstream pre-merge review'
 require_file AGENTS.md 'repository workflow instructions'
 require_text AGENTS.md \
@@ -448,11 +451,11 @@ else
   fail "working tree diff contains whitespace errors"
 fi
 
-if [[ "${FLOWAI_REQUIRE_CLEAN:-0}" == "1" ]]; then
+if [[ "${AIVOZA_REQUIRE_CLEAN:-0}" == "1" ]]; then
   if [[ -z "$(git status --porcelain=v1)" ]]; then
     pass "worktree is clean"
   else
-    fail "worktree is dirty (FLOWAI_REQUIRE_CLEAN=1); review staged, unstaged, and untracked files"
+    fail "worktree is dirty (AIVOZA_REQUIRE_CLEAN=1); review staged, unstaged, and untracked files"
   fi
 else
   if [[ -z "$(git status --porcelain=v1)" ]]; then
@@ -583,7 +586,7 @@ require_text backend/internal/service/signup_risk_grant_test.go \
   'TestSignupRiskGrantWritesUnlimitedConcurrencyAfterApproval' \
   'risk signup applies the grant only after approval'
 
-# Required FlowAI feature, migration, i18n, and deployment surfaces.
+# Required Aivoza feature, migration, i18n, and deployment surfaces.
 for path in \
   backend/migrations/185_auth_ip_bans.sql \
   backend/migrations/191_daily_checkin.sql \
@@ -605,7 +608,7 @@ for path in \
   deploy/README.md \
   deploy/docker-compose.preview.yml \
   deploy/deploy-preview-image.sh \
-  tools/review_flowai_upstream.sh \
+  tools/review_aivoza_upstream.sh \
   .github/workflows/preview-image.yml; do
   require_file "$path"
 done

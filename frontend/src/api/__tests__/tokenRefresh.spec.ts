@@ -68,7 +68,7 @@ describe('refreshAuthTokens', () => {
     expect(localStorage.getItem('refresh_token')).toBe('new-refresh')
   })
 
-  it('attaches the FlowAI publish key to refresh requests', async () => {
+  it('attaches the Aivoza publish key to refresh requests', async () => {
     window.__APP_CONFIG__ = {
       public_access_guard_enabled: true,
       public_access_publish_key: 'pub-test-key',

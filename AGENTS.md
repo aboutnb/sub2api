@@ -10,8 +10,8 @@
 - Preserve uncommitted work and untracked data. If the current checkout is dirty
   or historical, inspect `git worktree list` and reuse the existing clean `main`
   worktree instead of resetting files or creating another release branch.
-- Read `docs/FLOWAI_CHANGELOG.md`, `docs/FLOWAI_BRANCH_CONTRACT.md`, and
-  `docs/FLOWAI_RELEASE_CHECKLIST.md` before merging upstream or deploying.
+- Read `docs/AIVOZA_CHANGELOG.md`, `docs/AIVOZA_BRANCH_CONTRACT.md`, and
+  `docs/AIVOZA_RELEASE_CHECKLIST.md` before merging upstream or deploying.
 - Fetch `origin/main` and `upstream/main`, review the incoming changes, then merge
   the reviewed upstream SHA into `main`. Never replace the custom tree with
   upstream files. Update `.github/aivoza-upstream-ref` and the change ledger.

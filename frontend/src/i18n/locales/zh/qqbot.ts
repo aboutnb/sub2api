@@ -968,7 +968,7 @@ export default { qqbot: {
   "remainingAtDraw": "抽奖后剩余",
 
   "transferTitle": "余额转账",
-  "transferHelp": "允许已绑定账号的群成员通过 QQ 机器人向其他账号转账余额，转账需邮件确认，15 分钟内有效。",
+  "transferHelp": "默认关闭。仅在 QQ 运营和转账均开启时显示群成员转账入口。已绑定成员可转账余额，需邮件确认，15 分钟内有效。",
   "enableTransfer": "开启余额转账",
   "transferFeePercent": "手续费（%，0 表示免手续费）",
   "transferMinAmount": "最小转账金额（$，0 使用默认 0.01）",

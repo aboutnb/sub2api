@@ -7,7 +7,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./Caddyfile.flowai:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile.aivoza:/etc/caddy/Caddyfile:ro
       - ${CADDY_DATA_DIR:-/root/flowai-preview-data/caddy/data}:/data
       - ${CADDY_CONFIG_DIR:-/root/flowai-preview-data/caddy/config}:/config
     networks:

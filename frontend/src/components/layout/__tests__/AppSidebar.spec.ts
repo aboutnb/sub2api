@@ -14,6 +14,12 @@ const roseShellStylePath = resolve(dirname(fileURLToPath(import.meta.url)), '../
 const roseShellStyleSource = readFileSync(roseShellStylePath, 'utf8')
 
 describe('AppSidebar custom SVG styles', () => {
+  it('gates the user transfer entry without hiding admin configuration', () => {
+    const entry = componentSource.split('\n').find(line => line.includes("path: '/qq-community/transfer'"))
+    expect(entry).toContain('makeSidebarFlag(FeatureFlags.qqTransfer)')
+    const admin = componentSource.split('\n').find(line => line.includes("path: '/admin/qq-community'"))
+    expect(admin).not.toContain('FeatureFlags.qqTransfer')
+  })
   it('does not override uploaded SVG fill or stroke colors', () => {
     expect(componentSource).toContain('.sidebar-svg-icon {')
     expect(componentSource).toContain('color: currentColor;')

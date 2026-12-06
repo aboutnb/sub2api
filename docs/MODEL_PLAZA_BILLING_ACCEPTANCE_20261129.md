@@ -42,7 +42,7 @@ DeepSeek 工具使用现有分组、渠道和全局模型价格管理，不增�
 - 实际 PostgreSQL/Redis 测试容器：`go test -tags=integration ./internal/repository -run 'TestMiniMaxH3TariffDatabaseRoundTrip|TestUsageBillingRepositoryApply_' -count=1` 通过。覆盖 H3 价目创建、更新、零价、轻量读取和关闭，以及实际余额/额度记账和幂等。
 - 五类工具的受控上游响应通过转发进入 `RecordUsage`，校验账单金额、倍率、模型标识；handler 测试验证请求准入、只转发一次、失败后的槽位释放。
 - Chrome 验证分组新增入口、H3 开关、按秒/按次切换、6 秒输入和金额预览，未写入现有分组配置。
-- `git diff --check` 通过；开发态 `make check-flowai-contract` 通过，保留工作树有改动警告。
+- `git diff --check` 通过；开发态 `make check-aivoza-contract` 通过，保留工作树有改动警告。
 
 日志在本机 `/tmp/plaza-final-frontend-tests.log`、`/tmp/plaza-final-build.log`、`/tmp/plaza-all-backend-tests.log`、`/tmp/plaza-final-go-regression.log`、`/tmp/plaza-final-focused-go.log`、`/tmp/plaza-final-db-tests.log`、`/tmp/plaza-contract-check.log`。
 

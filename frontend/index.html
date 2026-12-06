@@ -5,7 +5,7 @@
     <link
       rel="icon"
       type="image/svg+xml"
-      href="/flowai-logo-mark-light.svg"
+      href="/aivoza-logo-mark-light.svg"
       data-theme-favicon
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -31,12 +31,15 @@
         const faviconHref = favicon?.getAttribute('href') || ''
         const themeManagedFavicon = favicon?.hasAttribute('data-theme-favicon')
           || [
+            '/aivoza-logo-mark.svg',
+            '/aivoza-logo-mark-light.svg',
+            '/aivoza-logo-mark-dark.svg',
             '/flowai-logo-mark.svg',
             '/flowai-logo-mark-light.svg',
             '/flowai-logo-mark-dark.svg',
           ].includes(faviconHref)
         if (favicon && themeManagedFavicon) {
-          favicon.href = isDark ? '/flowai-logo-mark-dark.svg' : '/flowai-logo-mark-light.svg'
+          favicon.href = isDark ? '/aivoza-logo-mark-dark.svg' : '/aivoza-logo-mark-light.svg'
         }
       })()
     </script>

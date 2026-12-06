@@ -57,7 +57,7 @@ jobs:
           upstream_sha="$(cat .github/aivoza-upstream-ref)"
           git fetch --no-tags https://github.com/Wei-Shaw/sub2api.git "$upstream_sha"
           git update-ref refs/remotes/upstream/main FETCH_HEAD
-          make check-flowai-contract-strict
+          make check-aivoza-contract-strict
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:

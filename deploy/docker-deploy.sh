@@ -25,7 +25,7 @@ NC='\033[0m' # No Color
 # deliberately when deploying another source: GITHUB_REPO=owner/repo
 # GITHUB_BRANCH=main ./docker-deploy.sh
 GITHUB_REPO="${GITHUB_REPO:-aboutnb/sub2api}"
-GITHUB_BRANCH="${GITHUB_BRANCH:-sub2api-flowai}"
+GITHUB_BRANCH="${GITHUB_BRANCH:-main}"
 GITHUB_RAW_URL="https://raw.githubusercontent.com/${GITHUB_REPO}/${GITHUB_BRANCH}/deploy"
 
 # Print colored message

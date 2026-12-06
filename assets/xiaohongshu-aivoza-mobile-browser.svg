@@ -6,5 +6,5 @@
   <text x="195" y="31" text-anchor="middle" fill="#245B58" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="14" font-weight="600">flowai.cyou</text>
   <circle cx="354" cy="27" r="5" fill="#CFE8E4"/>
   <rect x="15" y="50" width="360" height="460" rx="18" fill="#FFFFFF"/>
-  <image href="xiaohongshu-flowai-mobile.png" x="15" y="50" width="360" height="460" preserveAspectRatio="xMidYMid slice"/>
+  <image href="xiaohongshu-aivoza-mobile.png" x="15" y="50" width="360" height="460" preserveAspectRatio="xMidYMid slice"/>
 </svg>

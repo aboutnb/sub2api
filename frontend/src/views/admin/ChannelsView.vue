@@ -4,12 +4,12 @@
       <template #filters>
         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
           <!-- Left: Search + Filters -->
-          <div class="flex flex-1 flex-wrap items-center gap-3">
-            <div class="relative w-full sm:max-w-md sm:flex-1">
+          <div class="query-controls flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            <div class="relative w-full sm:flex-1">
               <Icon
                 name="search"
                 size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
+                class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
               />
               <input
                 v-model="searchQuery"
@@ -25,6 +25,7 @@
               v-model="filters.status"
               :options="statusFilterOptions"
               :placeholder="t('admin.channels.allStatus', 'All Status')"
+              :aria-label="t('admin.channels.allStatus', 'All Status')"
               class="w-40"
               @change="loadChannels"
             />

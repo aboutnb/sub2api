@@ -447,5 +447,8 @@ func (s *Service) saveConfigTransaction(ctx context.Context, update func(*sql.Tx
 		return c, err
 	}
 	s.wakePriceMonitor()
+	if s.configUpdated != nil {
+		s.configUpdated()
+	}
 	return c.Public(), nil
 }

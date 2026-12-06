@@ -105,7 +105,10 @@ function formatDate(value: string): string {
     year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
   })
 }
-function openModal() { isModalOpen.value = true }
+function openModal() {
+  isModalOpen.value = true
+  void announcementStore.fetchAnnouncements(true)
+}
 defineExpose({ openModal })
 function closeModal() {
   isModalOpen.value = false
@@ -127,7 +130,14 @@ async function closeDetail() {
 async function markAsRead(id: number) {
   try {
     const marked = await announcementStore.markAsRead(id)
-    if (!marked) appStore.showError(t('common.unknownError'))
+    if (!marked) {
+      if (!announcements.value.some(a => a.id === id)) {
+        if (selectedAnnouncement.value?.id === id) await closeDetail()
+        appStore.showError(t('announcements.unavailable'))
+      } else {
+        appStore.showError(t('announcements.markReadFailed'))
+      }
+    }
     return marked
   } catch (err: any) {
     appStore.showError(err?.message || t('common.unknownError'))

@@ -30,7 +30,7 @@ class ReleaseMatrixTest(unittest.TestCase):
         self.assertEqual(args['GOSUMDB'], 'sum.golang.org')
 
     def test_migration_ledger_large_input_and_failure_guards(self):
-        source = (ROOT / 'tools/check_flowai_branch_contract.sh').read_text()
+        source = (ROOT / 'tools/check_aivoza_branch_contract.sh').read_text()
         start = source.index('check_migration_ledger() {')
         function = source[start:source.index('\n}\n', start) + 3]
         path = 'backend/migrations/001_test.sql'

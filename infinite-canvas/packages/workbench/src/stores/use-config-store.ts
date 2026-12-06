@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { createSettingsWriter } from "@workbench/utils/settings-writer";
 import { channels } from "@workbench/services/channels/runtime";
-import { groupConnection } from "@workbench/services/channels/site";
+import { groupConnection, siteChannelId } from "@workbench/services/channels/site";
 import { defaultCallScriptId } from "@workbench/lib/model-utils";
 import { defaultGenerationOptions, normalizeGenerationOptions, type GenerationOptions } from "@workbench/lib/generation-options";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -345,6 +345,9 @@ function withChannels(config: AiConfig, channels: ModelChannel[]): AiConfig {
 function pickDefaultModel(config: AiConfig, capability: ModelCapability, current: string) {
     const options = selectableModelsByCapability(config, capability);
     const normalized = normalizeModelOptionValue(current, config.channels);
+    if (config.channels.some(channel => channel.id === siteChannelId)) {
+        return options.includes(normalized) ? normalized : options[0] || "";
+    }
     return current ? normalized : options[0] || "";
 }
 

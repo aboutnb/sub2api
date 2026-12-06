@@ -24,6 +24,8 @@ const appStore = vi.hoisted(() => ({
   publicSettingsLoaded: false,
   cachedPublicSettings: null as null | {
     payment_enabled?: boolean
+    qq_transfer_enabled?: boolean
+    lottery_enabled?: boolean
     risk_control_enabled?: boolean
     user_subscriptions_enabled?: boolean
     subscription_enabled?: boolean
@@ -119,6 +121,23 @@ describe('feature route guard', () => {
     appStore.publicSettingsLoaded = false
     appStore.cachedPublicSettings = null
     appStore.fetchPublicSettings.mockReset()
+  })
+
+  it.each([
+    ['/qq-community/transfer', 'qq_transfer_enabled'],
+    ['/lottery', 'lottery_enabled'],
+  ])('refreshes and gates %s using its independent switch', async (path, key) => {
+    for (const enabled of [undefined, false, true]) {
+      appStore.fetchPublicSettings.mockImplementation(async () => {
+        appStore.cachedPublicSettings = { [key]: enabled }
+        return appStore.cachedPublicSettings
+      })
+      const { navigation, next } = runGuard({}, path)
+      await navigation
+      expect(appStore.fetchPublicSettings).toHaveBeenCalledWith(true)
+      if (enabled) expect(next).toHaveBeenCalledWith()
+      else expect(next).toHaveBeenCalledWith('/dashboard')
+    }
   })
 
   it('waits for the first public-settings request before deciding payment access', async () => {

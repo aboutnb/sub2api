@@ -51,7 +51,7 @@
         <div class="header-navigation-links">
         <router-link v-if="user && !appStore.backendModeEnabled" to="/dashboard" class="rose-top-link"><Icon name="home" size="md" />{{ t('nav.dashboard') }}</router-link>
         <CheckinShortcut v-if="user && !authStore.isSimpleMode && checkinEnabled" />
-        <router-link v-if="user && !appStore.backendModeEnabled && !authStore.isSimpleMode" to="/lottery" class="rose-top-link"><Icon name="lotteryWheel" size="sm" />{{ t('nav.lotteryShort') }}</router-link>
+        <router-link v-if="user && lotteryEnabled && !appStore.backendModeEnabled && !authStore.isSimpleMode" to="/lottery" class="rose-top-link"><Icon name="lotteryWheel" size="sm" />{{ t('nav.lotteryShort') }}</router-link>
 
         <router-link
           v-if="user"
@@ -418,6 +418,7 @@ const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
 const userSubscriptionsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.userSubscriptions))
 const checkinEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.checkin))
+const lotteryEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.lottery))
 const paymentEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.payment))
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
 const availableBalance = computed(() => Number(user.value?.balance || 0))

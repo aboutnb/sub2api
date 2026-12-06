@@ -194,6 +194,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyHideCcsImportButton,
 		SettingKeyCheckinEnabled,
 		imageStudioSettingKey,
+		"qq_bot_config",
+		SettingKeyLotteryEnabled,
 		SettingKeyPurchaseSubscriptionEnabled,
 		SettingKeyPurchaseSubscriptionURL,
 		SettingKeyTableDefaultPageSize,
@@ -316,7 +318,15 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		balanceLowNotifyThreshold = v
 	}
 
+	// Expose effective switches only, never bot credentials.
+	var community struct {
+		Enabled         bool `json:"enabled"`
+		TransferEnabled bool `json:"transfer_enabled"`
+	}
+	communityValid := json.Unmarshal([]byte(settings["qq_bot_config"]), &community) == nil
 	return &PublicSettings{
+		QQTransferEnabled:                   communityValid && community.Enabled && community.TransferEnabled,
+		LotteryEnabled:                      settings[SettingKeyLotteryEnabled] == "true",
 		RegistrationEnabled:                 settings[SettingKeyRegistrationEnabled] == "true",
 		EmailVerifyEnabled:                  emailVerifyEnabled,
 		ForceEmailOnThirdPartySignup:        settings[SettingKeyForceEmailOnThirdPartySignup] == "true",
@@ -645,6 +655,8 @@ type PublicSettingsInjectionPayload struct {
 	HideCcsImportButton                 bool                     `json:"hide_ccs_import_button"`
 	CheckinEnabled                      bool                     `json:"checkin_enabled"`
 	ImageStudioEnabled                  bool                     `json:"image_studio_enabled"`
+	QQTransferEnabled                   bool                     `json:"qq_transfer_enabled"`
+	LotteryEnabled                      bool                     `json:"lottery_enabled"`
 	PurchaseSubscriptionEnabled         bool                     `json:"purchase_subscription_enabled"`
 	PurchaseSubscriptionURL             string                   `json:"purchase_subscription_url"`
 	TableDefaultPageSize                int                      `json:"table_default_page_size"`
@@ -751,6 +763,8 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		HideCcsImportButton:                 settings.HideCcsImportButton,
 		CheckinEnabled:                      settings.CheckinEnabled,
 		ImageStudioEnabled:                  settings.ImageStudioEnabled,
+		QQTransferEnabled:                   settings.QQTransferEnabled,
+		LotteryEnabled:                      settings.LotteryEnabled,
 		PurchaseSubscriptionEnabled:         settings.PurchaseSubscriptionEnabled,
 		PurchaseSubscriptionURL:             settings.PurchaseSubscriptionURL,
 		TableDefaultPageSize:                settings.TableDefaultPageSize,

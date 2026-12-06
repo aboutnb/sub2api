@@ -56,6 +56,35 @@ func (s *settingPublicRepoStub) Delete(ctx context.Context, key string) error {
 	panic("unexpected Delete call")
 }
 
+func TestSettingService_CommunityVisibility(t *testing.T) {
+	for _, tc := range []struct {
+		name, raw, lottery string
+		transfer, draw     bool
+	}{
+		{"defaults", "", "", false, false},
+		{"disabled bot", `{"enabled":false,"transfer_enabled":true}`, "false", false, false},
+		{"disabled transfer", `{"enabled":true,"transfer_enabled":false}`, "false", false, false},
+		{"enabled", `{"enabled":true,"transfer_enabled":true,"app_secret":"secret"}`, "true", true, true},
+		{"independent lottery", `{"enabled":false}`, "true", false, true},
+		{"invalid config", `{"enabled":true,"transfer_enabled":true,`, "", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := NewSettingService(&settingPublicRepoStub{values: map[string]string{"qq_bot_config": tc.raw, SettingKeyLotteryEnabled: tc.lottery}}, &config.Config{})
+			settings, err := svc.GetPublicSettings(context.Background())
+			require.NoError(t, err)
+			require.Equal(t, tc.transfer, settings.QQTransferEnabled)
+			require.Equal(t, tc.draw, settings.LotteryEnabled)
+			payload, err := svc.GetPublicSettingsForInjection(context.Background())
+			require.NoError(t, err)
+			require.Equal(t, tc.transfer, payload.(*PublicSettingsInjectionPayload).QQTransferEnabled)
+			require.Equal(t, tc.draw, payload.(*PublicSettingsInjectionPayload).LotteryEnabled)
+			raw, err := json.Marshal(payload)
+			require.NoError(t, err)
+			require.NotContains(t, string(raw), "app_secret")
+		})
+	}
+}
+
 func TestSettingService_GetPublicSettings_ExposesImageStudioEnabled(t *testing.T) {
 	for _, value := range []string{"", "false", "true"} {
 		t.Run("value="+value, func(t *testing.T) {

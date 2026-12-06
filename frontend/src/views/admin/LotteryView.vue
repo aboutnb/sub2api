@@ -114,6 +114,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useAppStore } from '@/stores/app'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -187,7 +188,7 @@ async function confirmDelete() {
   } catch (err) { writeError(err) } finally { saving.value = false; deleting.value = null }
 }
 function setEnabled(value: boolean) { if (saving.value || loading.value) return; enabled.value = value; void saveEnabled() }
-async function saveEnabled() { saving.value = true; try { const result = await adminLotteryAPI.saveSettings(enabled.value); enabled.value = result.enabled } catch (err) { writeError(err); enabled.value = !enabled.value } finally { saving.value = false } }
+async function saveEnabled() { saving.value = true; try { const result = await adminLotteryAPI.saveSettings(enabled.value); enabled.value = result.enabled; await useAppStore().fetchPublicSettings(true).catch(() => null) } catch (err) { writeError(err); enabled.value = !enabled.value } finally { saving.value = false } }
 onMounted(load)
 </script>
 

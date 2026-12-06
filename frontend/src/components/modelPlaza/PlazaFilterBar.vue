@@ -1,6 +1,6 @@
 <template>
   <div class="plaza-filters">
-    <div class="plaza-filter-controls">
+    <div class="plaza-filter-controls query-controls">
       <div class="relative min-w-0 max-sm:col-span-2">
         <Icon name="search" size="md" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" />
         <input
@@ -11,7 +11,7 @@
           @input="$emit('update:search', ($event.target as HTMLInputElement).value)"
         />
         <button v-if="search" type="button" :aria-label="t('common.clear')"
-          class="plaza-clear absolute right-0 top-0 flex h-12 w-11 items-center justify-center rounded-xl text-ink-muted hover:text-primary-600"
+          class="plaza-clear absolute right-0 top-0 flex h-full w-11 items-center justify-center text-ink-muted hover:text-primary-600"
           @click="$emit('update:search', '')">
           <Icon name="x" size="sm" />
         </button>
@@ -83,17 +83,8 @@ const rateOptions = computed(() => [
 <style scoped>
 .plaza-filter-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(150px, 220px) minmax(120px, 160px);
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
   gap: 12px;
-}
-.plaza-search.input,
-.plaza-filter-select :deep(.select-trigger) {
-  height: 48px;
-  border: 1px solid var(--av-color-border-default);
-  border-radius: 12px;
-  background: var(--av-color-bg-surface);
-  box-shadow: none;
-  font-size: 14px;
 }
 .plaza-search::-webkit-search-cancel-button { display: none; }
 .plaza-platforms {

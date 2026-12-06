@@ -21,6 +21,14 @@ function render() {
 }
 
 describe('PlazaFilterBar', () => {
+  it('uses shared query styling and keeps search full-width on mobile', () => {
+    const wrapper = render()
+    expect(wrapper.get('.plaza-filter-controls').classes()).toContain('query-controls')
+    expect(wrapper.get('input').element.parentElement?.classList.contains('max-sm:col-span-2')).toBe(true)
+    expect(wrapper.get('.plaza-clear').classes()).toContain('h-full')
+    expect(wrapper.findAllComponents(Select)).toHaveLength(2)
+  })
+
   it('preserves dependent filters and emits selected values', async () => {
     const wrapper = render()
     const button = (text: string) => wrapper.findAll('button').find(b => b.text() === text)!

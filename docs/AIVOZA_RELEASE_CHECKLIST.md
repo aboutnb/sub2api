@@ -1,6 +1,6 @@
-# FlowAI 合并与发布核对清单
+# Aivoza 合并与发布核对清单
 
-> 2026-09-11 主线迁移：用户已授权以 `main` 为 Aivoza/FlowAI 唯一正式主线。
+> 2026-09-11 主线迁移：用户已授权以 `main` 为 Aivoza/Aivoza 唯一正式主线。
 > `upstream/main` 保留上游身份；旧 `sub2api-flowai` 与主题分支作为历史归档。
 > GitHub 测试通过后构建 `ghcr.io/aboutnb/aivoza-sub2api:sha-<sha12>`，生产固定 digest。
 > 本次要求不停机：新旧容器并存、健康验证、代理热切换、旧连接排空；不得直接执行旧的重建发布脚本。
@@ -37,38 +37,38 @@ grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' backend/cmd/server/VERSION
 
 ## 2. 上游合并前核对
 
-本清单必须与 `docs/FLOWAI_CHANGELOG.md`（变更台账）和
-`docs/FLOWAI_BRANCH_CONTRACT.md`（行为契约）一起使用；只看上游 release note
+本清单必须与 `docs/AIVOZA_CHANGELOG.md`（变更台账）和
+`docs/AIVOZA_BRANCH_CONTRACT.md`（行为契约）一起使用；只看上游 release note
 不能替代分支台账核对。
 
 - [ ] 已阅读变更台账的当前行为总表、受保护路径和上游合并冲突矩阵。
 - [ ] 已确认本次功能提交已先写入“功能与提交台账”；仅治理文档提交才可使用
-      `[flowai-governance]` 标记，且不得夹带业务代码。
-- [ ] 已确认上游变更没有覆盖 FlowAI 的调度、并发、i18n、支付、签到、邮件、迁移或部署
+      `[aivoza-governance]` 标记，且不得夹带业务代码（历史标记仅作兼容识别）。
+- [ ] 已确认上游变更没有覆盖 Aivoza 的调度、并发、i18n、支付、签到、邮件、迁移或部署
       行为；有冲突时已在发布记录中写明保留哪一方及测试证据。
 
 - [ ] 已更新上游引用并记录明确 SHA；未审阅的上游代码尚未进入本地 main。
 - [ ] 如果 `upstream/main` 已前进，已完成预审并用完整 SHA 显式确认；未确认时不得合并或发布。
-- [ ] 已查看 git diff upstream/main...HEAD 的文件清单，标出 FlowAI 专属文件。
+- [ ] 已查看 git diff upstream/main...HEAD 的文件清单，标出 Aivoza 专属文件。
 - [ ] 已查看上游新增迁移，并确认没有同名文件覆盖或丢失。
 - [ ] 已阅读分支契约第 2 至第 6 节，尤其是账号优先级、-1/0 并发、邮件防重、i18n、支付
       和迁移 checksum 条款。
-- [ ] 冲突解决保留了 FlowAI 行为；没有用上游文件整文件覆盖本分支实现。
+- [ ] 冲突解决保留了 Aivoza 行为；没有用上游文件整文件覆盖本分支实现。
 
 建议命令：
 
 ~~~bash
 git fetch upstream main
-make review-flowai-upstream
+make review-aivoza-upstream
 # 人工核对报告后才允许确认；SHA 必须是本次实际 upstream/main 的完整值
-FLOWAI_UPSTREAM_REVIEW_ACK=<upstream-main-full-sha> make review-flowai-upstream
+AIVOZA_UPSTREAM_REVIEW_ACK=<upstream-main-full-sha> make review-aivoza-upstream
 git diff --stat upstream/main...HEAD
 git diff --name-status upstream/main...HEAD
 git log --oneline --no-merges $(git merge-base HEAD upstream/main)..HEAD
 ~~~
 
 上游合并完成后，先保存冲突结论和新合并 hash，再更新
-`docs/FLOWAI_CHANGELOG.md` 的合并提交标记区。功能代码提交不能用“以后补文档”放行；
+`docs/AIVOZA_CHANGELOG.md` 的合并提交标记区。功能代码提交不能用“以后补文档”放行；
 若门禁提示提交未登记，停止发布并先补齐行为、路径、测试和迁移记录。
 
 如果预审报告出现冲突、受保护路径变更或无法解释的删除，保持当前分支不变；不要用
@@ -93,14 +93,14 @@ git diff --check
 
 ## 3. 自动契约检查
 
-- [ ] make check-flowai-contract 通过。
-- [ ] 发布候选使用 `make check-flowai-contract-strict`；该命令必须在工作树无暂存、未暂存
+- [ ] make check-aivoza-contract 通过。
+- [ ] 发布候选使用 `make check-aivoza-contract-strict`；该命令必须在工作树无暂存、未暂存
       和未跟踪文件时通过。
 - [ ] 检查报告确认当前分支包含已获取的 upstream/main，与 .github/aivoza-upstream-ref 的已审 SHA 一致。
 - [ ] 账号调度仍为 1 最高、数值越小越优先；没有把错误透传规则的优先级规则混入账号调度。
 - [ ] -1 在用户槽位和等待队列前立即拒绝，0 保持不限制，小于 -1 不会写入。
 - [ ] 风险注册在授权判断前仍为 -1，授权成功后才应用实际并发。
-- [ ] i18n、FlowAI 迁移、预构建镜像脚本和工作流文件均存在。
+- [ ] i18n、Aivoza 迁移、预构建镜像脚本和工作流文件均存在。
 - [ ] 已执行迁移的 checksum 保护代码仍存在。
 - [ ] API key 智能路由默认关闭；启用时候选组不超过 20 个、平台/计费类型一致，且无效
       权重、倍率、模型或账号状态会被拒绝或安全排除。
@@ -110,11 +110,11 @@ git diff --check
 本地默认检查允许存在未提交的跟踪文件改动，但会明确警告。正式发布前使用严格模式：
 
 ~~~bash
-make check-flowai-contract-strict
+make check-aivoza-contract-strict
 ~~~
 
-`make check-flowai-contract` 适合开发过程中保留本地素材时进行语义检查；正式合并或发布
-使用 `make check-flowai-contract-strict`。严格模式发现未跟踪文件时，先确认它们不属于发布
+`make check-aivoza-contract` 适合开发过程中保留本地素材时进行语义检查；正式合并或发布
+使用 `make check-aivoza-contract-strict`。严格模式发现未跟踪文件时，先确认它们不属于发布
 提交，不要用删除本地素材的方式清理工作树。
 
 如果检查因有意的重构失败，先更新测试和本契约，再继续；不要通过删除检查项来放行。
@@ -143,7 +143,7 @@ make check-flowai-contract-strict
 
 ~~~bash
 git diff --check
-make check-flowai-contract
+make check-aivoza-contract
 make test-backend
 make test-frontend
 docker compose --env-file deploy/.env.preview -f deploy/docker-compose.preview.yml config --quiet
@@ -243,7 +243,7 @@ JWT、TOTP、支付密钥或 SSH 私钥写入本清单。
 HEAD：
 上游基线（upstream/main）：
 应用版本：
-FlowAI 专属变更：
+Aivoza 专属变更：
 契约检查：PASS / FAIL（命令与输出位置）
 测试结果：
 新增迁移及执行结果：

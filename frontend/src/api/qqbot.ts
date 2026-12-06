@@ -1,4 +1,15 @@
 import { apiClient } from './client'
+import { getActivePinia } from 'pinia'
+import { useAppStore } from '@/stores/app'
+
+async function refreshCommunityVisibility<T>(save: Promise<T>): Promise<T> {
+  const result = await save
+  if (getActivePinia()) {
+    // A refresh failure must not turn an already committed save into an error.
+    await useAppStore().fetchPublicSettings(true).catch(() => null)
+  }
+  return result
+}
 function versions(headers: Record<string, unknown>) {
  const extra: { _version?: string; _sections?: Record<string, string> } = { _version: (headers?.['x-qqbot-config-version'] || headers?.etag) as string | undefined }
  if (headers?.['x-qqbot-checkin-version']) extra._sections = Object.fromEntries(['checkin', 'tasks', 'periodic_tasks'].map(key => [key, headers[`x-qqbot-${key}-version`] as string]))
@@ -273,7 +284,7 @@ export const qqbotAPI = {
   sendAnnouncement: async (request: QQAnnouncementRequest) => (await apiClient.post<QQAnnouncementResult>('/admin/qqbot/announcements', request)).data,
   setupOptions: async () => (await apiClient.get<QQSetupOptions>('/admin/qqbot/setup/options')).data,
   setupChecks: async () => (await apiClient.get<QQSetupReadiness>('/admin/qqbot/setup/checks')).data,
-  saveSetup: async (request: QQSetupRequest) => (await apiClient.put<QQBotConfig>('/admin/qqbot/setup', request)).data,
+  saveSetup: async (request: QQSetupRequest) => refreshCommunityVisibility(apiClient.put<QQBotConfig>('/admin/qqbot/setup', request).then(r => r.data)),
   setupProbe: async (kind: string) => (await apiClient.post<QQSetupProbe>('/admin/qqbot/setup/probe/' + kind, { confirm: true }, { timeout: 230000 })).data,
   activityTemplates: async () => (await apiClient.get<Record<'current' | 'light' | 'active', QQActivityBundle>>('/admin/qqbot/activity-templates')).data,
   applyActivityTemplate: async (request: { version: string; template: 'light' | 'active'; budget: number; confirmed: boolean }) => (await apiClient.post<QQBotConfig>('/admin/qqbot/activity-templates', request)).data,
@@ -284,7 +295,7 @@ export const qqbotAPI = {
  moderationRecords: async (params: Record<string, string | number>) => (await apiClient.get<{ items: QQModerationRecord[]; total: number; page: number; page_size: number }>('/admin/qqbot/moderation-records', { params })).data,
  transferHistory: async (search: string, page: number) => (await apiClient.get<QQTransferHistory>('/admin/qqbot/transfers', { params: { search, page } })).data,
  activityPreview: async (user_id: number) => (await apiClient.get<QQActivityPreview>('/admin/qqbot/activity-preview', { params: { user_id } })).data,
-  saveSection: async (section: string, version: string, config: QQBotConfig) => (await apiClient.put<QQBotConfig>(`/admin/qqbot/config/${section}`, { version, config })).data,
+  saveSection: async (section: string, version: string, config: QQBotConfig) => refreshCommunityVisibility(apiClient.put<QQBotConfig>(`/admin/qqbot/config/${section}`, { version, config }).then(r => r.data)),
   configHistory: async () => (await apiClient.get<QQConfigChange[]>('/admin/qqbot/config-history')).data,
   overview: async () => (await apiClient.get<QQOverview>('/admin/qqbot/overview')).data,
   jobs: async (params: Record<string, string | number>) => (await apiClient.get<QQJobPage>('/admin/qqbot/jobs', { params })).data,
@@ -300,13 +311,13 @@ export const qqbotAPI = {
   checkinConfig: async () => versionedGet<QQCheckinConfig>('/admin/qqbot/checkin'),
   saveCheckin: async (config: QQCheckinConfig) => versionedPut('/admin/qqbot/checkin', config),
   transferConfig: async () => versionedGet<QQTransferConfig>('/admin/qqbot/transfer'),
-  saveTransfer: async (config: QQTransferConfig) => versionedPut('/admin/qqbot/transfer', config),
+  saveTransfer: async (config: QQTransferConfig) => refreshCommunityVisibility(versionedPut('/admin/qqbot/transfer', config)),
   lotteryConfig: async () => versionedGet<QQLotteryConfig>('/admin/qqbot/lottery'),
   saveLottery: async (config: QQLotteryConfig) => versionedPut('/admin/qqbot/lottery', config),
   lotteryState: async (userID: number) => (await apiClient.get<QQLotteryState>(`/admin/qqbot/lottery/users/${userID}`)).data,
   lotteryDraws: async (search: string, page: number) => (await apiClient.get<QQLotteryDrawsPage>('/admin/qqbot/lottery/draws', { params: { search, page } })).data,
   config: async () => versionedGet<QQBotConfig>('/admin/qqbot/config'),
-  save: async (config: QQBotConfig) => versionedPut('/admin/qqbot/config', config),
+  save: async (config: QQBotConfig) => refreshCommunityVisibility(versionedPut('/admin/qqbot/config', config)),
   runtime: async () => (await apiClient.get<QQBotRuntime>('/admin/qqbot/runtime')).data,
   deleteDiscoveredGroup: async (groupID: string) => (await apiClient.delete('/admin/qqbot/groups', { data: { group_id: groupID } })).data,
   bindings: async (search: string, page: number) => (await apiClient.get<QQAdminBindingsPage>('/admin/qqbot/bindings', { params: { search, page, page_size: 20 } })).data,

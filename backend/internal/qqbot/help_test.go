@@ -97,7 +97,9 @@ func TestHelpListsAllCommandsInOneMessage(t *testing.T) {
 			}
 			for _, section := range []string{"账户与签到", "活动与奖励", "查询与工具", "账号与转账"} {
 				require.Contains(t, reply.text(), "\n\n**"+section+"**\n\n- **")
+				require.Equal(t, 1, strings.Count(reply.text(), "**"+section+"**"))
 			}
+			require.NotContains(t, reply.text(), "次数不足整批不抽")
 			require.Equal(t, count > 0, strings.Contains(reply.text(), "**自定义指令**"))
 			require.Contains(t, reply.text(), "**抽奖 [次数]**：")
 			require.NotContains(t, reply.text(), `\[次数\]`)

@@ -82,6 +82,8 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		HideCcsImportButton:                 settings.HideCcsImportButton,
 		CheckinEnabled:                      settings.CheckinEnabled,
 		ImageStudioEnabled:                  settings.ImageStudioEnabled,
+		QQTransferEnabled:                   settings.QQTransferEnabled,
+		LotteryEnabled:                      settings.LotteryEnabled,
 		PurchaseSubscriptionEnabled:         settings.PurchaseSubscriptionEnabled,
 		PurchaseSubscriptionURL:             settings.PurchaseSubscriptionURL,
 		TableDefaultPageSize:                settings.TableDefaultPageSize,

@@ -35,7 +35,7 @@
 - 后端定向回归：145 个测试及子测试通过，无失败（final-tests.jsonl）。覆盖未乘倍率默认价和后台回读、价卡缓存、模型广场同源报价、上下文档位、三个分时时段及边界、同步/流式入账、指定用户默认价与 QQ/供应商报价兼容。
 - 真实 PostgreSQL：2 项集成测试通过，CI=1 禁止无 Docker 时静默跳过。覆盖保存、缓存刷新、重新加载、广场报价及扣费（postgres-final.log）。使用独立测试容器，不操作现有站点数据库。
 - 定向竞态检查通过（race-final.log），服务端构建通过。
-- make check-flowai-contract：0 失败、1 脏工作区警告（contract.log）；不将开发检查通过表述为严格发布门禁通过。
+- make check-aivoza-contract：0 失败、1 脏工作区警告（contract.log）；不将开发检查通过表述为严格发布门禁通过。
 
 service、handler、handler/admin 三个包的完整 unit 检查仍有三个既有 WebSocket 测试失败：TestCodexResponseMetadataModelsETagIsTranslatedOverWebSocket、TestCodexResponseMetadataUnknownModelsETagIsRemovedOverWebSocket、TestCodexResponseMetadataETagNotRewrittenAfterConfiguredManifestOverWebSocket，错误均为读取帧头 EOF。使用恢复前源码备份的 Go overlay 复测也能复现（websocket-baseline.log），不是本次渠道定价恢复引入。没有删除或改写这些测试，不声称完整后端全绿。
 

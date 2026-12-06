@@ -294,6 +294,8 @@ export interface PublicSettings {
   hide_ccs_import_button: boolean
   checkin_enabled?: boolean
   image_studio_enabled?: boolean
+  qq_transfer_enabled?: boolean
+  lottery_enabled?: boolean
   payment_enabled: boolean
   risk_control_enabled: boolean
   table_default_page_size: number
