@@ -1561,6 +1561,55 @@ func (s *GatewayService) GetAvailableModels(ctx context.Context, groupID *int64,
 	return cloneStringSlice(models)
 }
 
+// GetCreativeModels lists configured models for an authorized creative group.
+// Unlike the public compatibility catalog, it never supplements static defaults
+// and reads current accounts instead of the short-lived model-list cache.
+func (s *GatewayService) GetCreativeModels(ctx context.Context, group *Group) ([]string, error) {
+	models := make([]string, 0)
+	if group == nil || group.ID <= 0 {
+		return models, nil
+	}
+	accounts, err := s.listModelCatalogAccounts(ctx, &group.ID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range accounts {
+		account := &accounts[i]
+		if group.Platform != PlatformComposite && account.Platform != group.Platform && !mixedListingAccountAllowed(group.Platform, account) {
+			continue
+		}
+		candidates := make([]string, 0)
+		for model := range stringMappingFromRaw(account.Credentials["model_mapping"]) {
+			candidates = append(candidates, model)
+		}
+		candidates = append(candidates, account.GroupAllowedModels(group.ID)...)
+		if group.ModelAllowlistEnabled() {
+			candidates = append(candidates, group.ModelAllowlist.Models...)
+		}
+		for _, model := range candidates {
+			model = strings.TrimSpace(model)
+			if model == "" || strings.Contains(model, "*") || !account.IsModelSupportedInGroup(&group.ID, model) {
+				continue
+			}
+			if group.Platform != PlatformComposite && account.Platform != group.Platform && !mixedListingModelAllowed(group.Platform, model) {
+				continue
+			}
+			models = append(models, model)
+		}
+	}
+	if group.Platform == PlatformComposite && len(accounts) > 0 {
+		routes, err := s.GetCompositeRouteModels(ctx, &group.ID, "", true)
+		if err != nil {
+			return nil, err
+		}
+		models = append(models, routes...)
+	}
+	if group.ModelAllowlistEnabled() {
+		models = group.ModelAllowlist.FilterForListing(models)
+	}
+	return dedupeAndSortModelIDs(models), nil
+}
+
 func availableModelsFromAccounts(accounts []Account, groupID *int64, platform string) []string {
 	// Filter by platform if specified. Mixed scheduling (a gemini group routing
 	// to antigravity accounts) is honoured here as well, so the advertised list

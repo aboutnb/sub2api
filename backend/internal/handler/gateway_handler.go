@@ -1179,6 +1179,24 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 // Falls back to default models if no whitelist is configured
 func (h *GatewayHandler) Models(c *gin.Context) {
 	apiKey, _ := middleware2.GetAPIKeyFromContext(c)
+	if apiKey != nil && apiKey.Purpose == service.ImageStudioKeyPurpose {
+		c.Header("Cache-Control", "no-store")
+		groups := []*service.Group{apiKey.Group}
+		if routing, ok := middleware2.GetSmartRouteFromContext(c); ok {
+			groups = routing.RuntimeGroups
+		}
+		models := make([]string, 0)
+		for _, group := range groups {
+			available, err := h.gatewayService.GetCreativeModels(c.Request.Context(), group)
+			if err != nil {
+				c.JSON(http.StatusServiceUnavailable, gin.H{"error": gin.H{"message": "Unable to load creative models", "type": "service_unavailable"}})
+				return
+			}
+			models = mergeModelIDs(models, available)
+		}
+		writeModelsList(c, service.PlatformOpenAI, models)
+		return
+	}
 	if routing, ok := middleware2.GetSmartRouteFromContext(c); ok {
 		modelIDs := make([]string, 0)
 		for _, group := range routing.RuntimeGroups {
