@@ -1,5 +1,10 @@
 # Aivoza visual coverage ledger
 
+- 2026-12-06: retired the BEpusdt CryptoPaymentView and EmbeddedUSDTView.
+  Current view inventory is 125; shared overlay inventory remains 90.
+  Recharge amount range stays inside the input and preset amounts use compact
+  cards. Earlier BEpusdt entries below document retired surfaces.
+
 - 2026-12-04: restored upstream channel/model-plaza functionality while retaining
   the shared public shell, heading scale, theme colors and explicit Toggle names.
   Removed the retired GlobalPricingDialog; shared overlay inventory is now 90.
