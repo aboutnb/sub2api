@@ -7,5 +7,5 @@ import { modelOptionName } from "@workbench/stores/use-config-store";
 export function ModelIcon({ model, className }: { model: string; className?: string }) {
     const icon = resolveModelIcon(modelOptionName(model));
     if (!icon) return <Cpu aria-hidden="true" className={cn("size-4 shrink-0 opacity-70", className)} />;
-    return <img src={`${import.meta.env.BASE_URL}${icon.slice(1)}`} alt="" className={cn("size-4 shrink-0 object-contain", isMonochromeModelIcon(icon) && "dark:invert", className)} />;
+    return <img src={icon} alt="" className={cn("size-4 shrink-0 object-contain", isMonochromeModelIcon(icon) && "dark:invert", className)} />;
 }
