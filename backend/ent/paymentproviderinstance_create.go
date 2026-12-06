@@ -299,11 +299,6 @@ func (_c *PaymentProviderInstanceCreate) check() error {
 	if _, ok := _c.mutation.SupportedTypes(); !ok {
 		return &ValidationError{Name: "supported_types", err: errors.New(`ent: missing required field "PaymentProviderInstance.supported_types"`)}
 	}
-	if v, ok := _c.mutation.SupportedTypes(); ok {
-		if err := paymentproviderinstance.SupportedTypesValidator(v); err != nil {
-			return &ValidationError{Name: "supported_types", err: fmt.Errorf(`ent: validator failed for field "PaymentProviderInstance.supported_types": %w`, err)}
-		}
-	}
 	if _, ok := _c.mutation.Enabled(); !ok {
 		return &ValidationError{Name: "enabled", err: errors.New(`ent: missing required field "PaymentProviderInstance.enabled"`)}
 	}

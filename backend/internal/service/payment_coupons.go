@@ -357,9 +357,6 @@ func (s *PaymentService) toPaidWithCoupon(ctx context.Context, order *dbent.Paym
 	defer func() { _ = tx.Rollback() }()
 	now := time.Now()
 	grace := now.Add(-paymentGraceMinutes * time.Minute)
-	if providerKey == payment.TypeBEpusdt {
-		grace = now.Add(-3 * time.Hour)
-	}
 	updated, err := tx.PaymentOrder.Update().Where(
 		paymentorder.IDEQ(order.ID),
 		paymentorder.Or(

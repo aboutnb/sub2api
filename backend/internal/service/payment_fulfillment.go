@@ -159,9 +159,6 @@ func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo 
 		})
 		return err
 	}
-	if pk == payment.TypeBEpusdt && (o.PaymentTradeNo == "" || o.PaymentTradeNo != tradeNo) {
-		return fmt.Errorf("crypto transaction identity mismatch")
-	}
 	if !isValidProviderAmount(paid) {
 		s.writeAuditLog(ctx, o.ID, "PAYMENT_INVALID_AMOUNT", pk, map[string]any{
 			"expected": o.PayAmount,
@@ -215,9 +212,6 @@ func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, trad
 	previousStatus := o.Status
 	now := time.Now()
 	grace := now.Add(-paymentGraceMinutes * time.Minute)
-	if pk == payment.TypeBEpusdt {
-		grace = now.Add(-3 * time.Hour)
-	}
 	c, err := s.entClient.PaymentOrder.Update().Where(
 		paymentorder.IDEQ(o.ID),
 		paymentorder.Or(

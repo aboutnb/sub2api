@@ -83,8 +83,6 @@ var (
 	NameValidator func(string) error
 	// DefaultSupportedTypes holds the default value on creation for the "supported_types" field.
 	DefaultSupportedTypes string
-	// SupportedTypesValidator is a validator for the "supported_types" field. It is called by the builders before save.
-	SupportedTypesValidator func(string) error
 	// DefaultEnabled holds the default value on creation for the "enabled" field.
 	DefaultEnabled bool
 	// DefaultPaymentMode holds the default value on creation for the "payment_mode" field.

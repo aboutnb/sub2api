@@ -654,7 +654,6 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelMonitor },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagUserSubscriptions },
     { path: '/purchase', label: purchaseNavLabel.value, icon: RechargeSubscriptionIcon, hideInSimpleMode: true, featureFlag: flagPayment },
-    { path: '/purchase/usdt', label: t('nav.usdtRecharge'), icon: { render: () => h(Icon, { name: 'coins', size: 'md' }) }, hideInSimpleMode: true, featureFlag: flagPayment },
     { path: '/orders', label: t('nav.myOrders'), icon: OrderListIcon, hideInSimpleMode: true, featureFlag: flagPayment },
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
     { path: '/qq-community/transfer', label: t('nav.qqTransfer'), icon: { render: () => h(Icon, { name: 'transfer', size: 'md' }) }, hideInSimpleMode: true, featureFlag: makeSidebarFlag(FeatureFlags.qqTransfer) },

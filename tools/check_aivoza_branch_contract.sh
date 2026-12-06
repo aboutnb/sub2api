@@ -604,7 +604,6 @@ for path in \
   docs/DAILY_CHECK_IN_PRD.md \
   docs/PAYMENT.md \
   docs/PAYMENT_CN.md \
-  BEPUSDT_USDT_INTEGRATION_DESIGN.md \
   deploy/README.md \
   deploy/docker-compose.preview.yml \
   deploy/deploy-preview-image.sh \

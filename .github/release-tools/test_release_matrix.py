@@ -67,7 +67,9 @@ git() {
                 self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
                 self.assertNotIn('Broken pipe', result.stderr)
 
-    def test_source_images_include_local_modules_before_download(self):
+    def test_source_images_do_not_copy_retired_local_modules(self):
+        go_mod = (ROOT / 'backend/go.mod').read_text()
+        self.assertNotIn('./third_party/', go_mod)
         for filename, source in (
             ('Dockerfile', 'backend/third_party/'),
             ('deploy/Dockerfile', 'backend/third_party/'),
@@ -76,8 +78,8 @@ git() {
             with self.subTest(filename=filename):
                 dockerfile = '\n'.join(line for line in (ROOT / filename).read_text().splitlines()
                                        if not line.lstrip().startswith('#'))
-                self.assertLess(dockerfile.index(f'COPY {source} ./third_party/'),
-                                dockerfile.index('go mod download'))
+                self.assertNotIn(f'COPY {source} ./third_party/', dockerfile)
+                self.assertIn('go mod download', dockerfile)
 
     def test_source_images_build_all_embedded_frontends_in_order(self):
         for filename in ('Dockerfile', 'deploy/Dockerfile'):

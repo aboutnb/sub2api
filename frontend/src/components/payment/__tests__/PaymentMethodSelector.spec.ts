@@ -87,24 +87,21 @@ describe('PaymentMethodSelector', () => {
     wrapper.unmount()
   })
 
-  it('keeps USDT methods in a separate menu without changing regular payment options', async () => {
+  it('keeps GM custom methods selectable alongside regular payments', async () => {
     const wrapper = mount(PaymentMethodSelector, {
       props: {
         selected: 'alipay',
         methods: [
           { type: 'alipay', fee_rate: 0, available: true },
-          { type: 'usdt.trc20', fee_rate: 0, available: true },
-          { type: 'usdc.base', fee_rate: 0, available: true },
+          { type: 'usdt_trc20', fee_rate: 0, available: true },
         ],
       },
     })
 
     expect(wrapper.findAll('[data-testid="payment-method-label"]')).toHaveLength(2)
-    expect(wrapper.text()).toContain('payment.usdtPayments')
-    await wrapper.get('[aria-label="payment.paymentCategory"] button:nth-child(2)').trigger('click')
-    expect(wrapper.findAll('[data-testid="payment-method-label"]')).toHaveLength(1)
-    expect(wrapper.text()).toContain('usdt.trc20')
-    await wrapper.get('[aria-label="payment.paymentCategory"] button:nth-child(1)').trigger('click')
-    expect(wrapper.findAll('[data-testid="payment-method-label"]')).toHaveLength(2)
+    expect(wrapper.find('[role="group"]').exists()).toBe(false)
+    await wrapper.get('button[title="usdt_trc20"]').trigger('click')
+    expect(wrapper.emitted('select')).toEqual([['usdt_trc20']])
+    wrapper.unmount()
   })
 })

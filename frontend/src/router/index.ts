@@ -442,18 +442,6 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
-    path: '/purchase/usdt',
-    name: 'EmbeddedUSDTRecharge',
-    component: () => import('@/views/user/EmbeddedUSDTView.vue'),
-    meta: { requiresAuth: true, requiresPayment: true, titleKey: 'nav.usdtRecharge' }
-  },
-  {
-    path: '/payment/crypto/:outTradeNo',
-    name: 'CryptoPayment',
-    component: () => import('@/views/user/CryptoPaymentView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: false, title: 'Crypto Payment', titleKey: 'payment.cryptoCheckout.title', requiresPayment: true }
-  },
-  {
     path: '/payment/stripe',
     name: 'StripePayment',
     component: () => import('@/views/user/StripePaymentView.vue'),
@@ -1145,6 +1133,7 @@ router.beforeEach(async (to, _from, next) => {
 
   // Only an explicit value from successfully loaded settings can disable a route.
   // A transient settings failure is unknown state, not a confirmed feature toggle.
+
   if (
     to.meta.requiresPayment &&
     appStore.publicSettingsLoaded &&

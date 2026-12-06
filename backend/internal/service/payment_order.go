@@ -259,9 +259,6 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		tm = defaultOrderTimeoutMin
 	}
 	exp := time.Now().Add(time.Duration(tm) * time.Minute)
-	if sel != nil && sel.ProviderKey == payment.TypeBEpusdt && tm < 2 {
-		exp = time.Now().Add(2 * time.Minute)
-	}
 	outTradeNo, err := s.allocateOutTradeNo(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -410,10 +407,6 @@ func buildPaymentOrderProviderSnapshot(sel *payment.InstanceSelection, req Creat
 	}
 	if providerKey == payment.TypeStripe {
 		snapshot["currency"] = paymentProviderConfigCurrency(providerKey, sel.Config)
-	}
-	if providerKey == payment.TypeBEpusdt {
-		snapshot["currency"] = paymentProviderConfigCurrency(providerKey, sel.Config)
-		snapshot["collection_mode"] = "embedded"
 	}
 	if providerKey == payment.TypeAirwallex {
 		if accountID := strings.TrimSpace(sel.Config["accountId"]); accountID != "" {

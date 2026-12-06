@@ -3,10 +3,6 @@
     <label v-if="!hideLabel" class="mb-3 block text-sm font-medium text-ink dark:text-ink-muted">
       {{ t('payment.paymentMethod') }}
     </label>
-    <div v-if="hasCryptoMethods && hasRegularMethods" class="mb-3 flex flex-wrap gap-1" role="group" :aria-label="t('payment.paymentCategory')">
-      <button type="button" class="btn btn-ghost" :aria-pressed="activeCategory === 'regular'" @click="activeCategory = 'regular'">{{ t('payment.regularPayments') }}</button>
-      <button type="button" class="btn btn-ghost" :aria-pressed="activeCategory === 'crypto'" @click="activeCategory = 'crypto'">{{ t('payment.usdtPayments') }}</button>
-    </div>
     <div
       data-testid="payment-method-grid"
       class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
@@ -42,10 +38,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
-import { BEPUSDT_TRADE_TYPES, METHOD_ORDER, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from './providerConfig'
+import { METHOD_ORDER, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from './providerConfig'
 import alipayIcon from '@/assets/icons/alipay.svg'
 import wxpayIcon from '@/assets/icons/wxpay.svg'
 import stripeIcon from '@/assets/icons/stripe.svg'
@@ -70,16 +66,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const cryptoTypes = new Set(BEPUSDT_TRADE_TYPES.map(method => method.value))
-const isCryptoMethod = (type: string) => type.startsWith('usdt.') && cryptoTypes.has(type)
-const hasCryptoMethods = computed(() => props.methods.some(method => isCryptoMethod(method.type)))
-const hasRegularMethods = computed(() => props.methods.some(method => !isCryptoMethod(method.type)))
-const activeCategory = ref<'regular' | 'crypto'>(
-  props.methods.some(method => method.type === props.selected && isCryptoMethod(method.type)) ? 'crypto' : 'regular',
-)
-watch(() => props.selected, selected => {
-  activeCategory.value = isCryptoMethod(selected) ? 'crypto' : 'regular'
-})
 
 const METHOD_ICONS: Record<string, string> = {
   alipay: alipayIcon,
@@ -91,7 +77,7 @@ const METHOD_ICONS: Record<string, string> = {
 
 const sortedMethods = computed(() => {
   const order: readonly string[] = METHOD_ORDER
-  return props.methods.filter(method => !hasCryptoMethods.value || !hasRegularMethods.value || (activeCategory.value === 'crypto') === isCryptoMethod(method.type)).sort((a, b) => {
+  return [...props.methods].sort((a, b) => {
     const ai = order.indexOf(a.type)
     const bi = order.indexOf(b.type)
     return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi)

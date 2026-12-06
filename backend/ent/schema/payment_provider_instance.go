@@ -39,7 +39,7 @@ func (PaymentProviderInstance) Fields() []ent.Field {
 		field.String("config").
 			SchemaType(map[string]string{dialect.Postgres: "text"}),
 		field.String("supported_types").
-			MaxLen(200).
+			SchemaType(map[string]string{dialect.Postgres: "text"}).
 			Default(""),
 		field.Bool("enabled").
 			Default(true),

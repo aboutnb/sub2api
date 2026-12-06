@@ -28,7 +28,7 @@
         <template v-else>
           <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div class="min-w-0">
-              <h1 class="text-2xl font-semibold text-gray-950 dark:text-white">{{ t(props.embeddedUsdtOnly ? 'nav.usdtRecharge' : 'payment.title') }}</h1>
+              <h1 class="text-2xl font-semibold text-gray-950 dark:text-white">{{ t('payment.title') }}</h1>
               <div v-if="activeTab === 'recharge'" class="mt-1 flex min-w-0 items-center gap-2 text-sm text-ink-muted dark:text-ink-muted">
                 <Icon name="userCircle" size="sm" class="shrink-0" />
                 <span class="truncate">{{ user?.username || '' }}</span>
@@ -70,8 +70,8 @@
             </div>
             <div v-else data-test="recharge-checkout-layout" class="grid overflow-hidden rounded-lg border border-line bg-white shadow-sm lg:grid-cols-[minmax(0,1fr)_340px] dark:border-line dark:bg-surface/60">
               <section class="min-w-0">
-                <div class="border-b border-line p-5 sm:p-6 dark:border-line">
-                  <div class="mb-5 flex items-center gap-3">
+                <div class="border-b border-line p-4 sm:p-5 dark:border-line">
+                  <div class="mb-4 flex items-center gap-3">
                     <span class="font-mono text-xs font-semibold text-primary-600 dark:text-primary-400">01</span>
                     <span class="h-px w-6 bg-primary-500/60" />
                     <h2 class="text-sm font-semibold text-gray-950 dark:text-white">{{ t('payment.amountLabel') }}</h2>
@@ -96,8 +96,9 @@
                     :bonus-mode="rechargeBonusMode"
                     :multiplier="balanceRechargeMultiplier"
                     :currency="selectedCurrency"
-                    :min="globalMinAmount"
-                    :max="globalMaxAmount"
+                    :currency-symbol="currencySymbol(selectedCurrency)"
+                    :min="selectedLimit?.single_min ?? globalMinAmount"
+                    :max="selectedLimit?.single_max ?? globalMaxAmount"
                   />
                   <div v-if="rechargeCoupons.length" class="mt-4 max-w-md">
                     <label for="recharge-coupon" class="input-label">{{ t('payment.coupon.select') }}</label>
@@ -112,8 +113,8 @@
                     <span>{{ amountError }}</span>
                   </p>
                 </div>
-                <div class="p-5 sm:p-6">
-                  <div class="mb-5 flex items-center gap-3">
+                <div class="p-4 sm:p-5">
+                  <div class="mb-4 flex items-center gap-3">
                     <span class="font-mono text-xs font-semibold text-primary-600 dark:text-primary-400">02</span>
                     <span class="h-px w-6 bg-primary-500/60" />
                     <h2 class="text-sm font-semibold text-gray-950 dark:text-white">{{ t('payment.paymentMethod') }}</h2>
@@ -387,7 +388,7 @@ import { formatBalanceRechargeMultiplier, normalizeRechargeBonusMode, normalizeR
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
-import { BEPUSDT_TRADE_TYPES, METHOD_ORDER, getPaymentPopupFeaturesForMethod } from '@/components/payment/providerConfig'
+import { METHOD_ORDER, getPaymentPopupFeaturesForMethod } from '@/components/payment/providerConfig'
 import {
   formatRechargeBonusPercent,
   resolveRechargeBonusPercent,
@@ -416,7 +417,6 @@ import { hasWechatResumeQuery, parseWechatResumeRoute, stripWechatResumeQuery } 
 
 const i18n = useI18n()
 const { t } = i18n
-const props = defineProps<{ embeddedUsdtOnly?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
@@ -657,7 +657,7 @@ const renderedBonusNotice = computed(() => {
 
 // 订阅功能开关（public settings 的 subscription_enabled，opt-out）。关闭后购买页只保留充值：
 // 不再渲染「订阅」tab，只剩单个 tab 时顶部切换器也随之隐藏。
-const subscriptionEnabled = computed(() => !props.embeddedUsdtOnly && resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
+const subscriptionEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
 
 const tabs = computed(() => {
   const result: { key: 'recharge' | 'subscription'; label: string }[] = []
@@ -675,13 +675,7 @@ watch(tabs, (available) => {
   if (leavingSubscription) selectedPlan.value = null
 })
 
-const embeddedUSDTMethods = new Set(BEPUSDT_TRADE_TYPES.map(method => method.value).filter(type => type.startsWith('usdt.')))
-const visibleMethods = computed(() => {
-  const methods = getVisibleMethods(checkout.value.methods)
-  return props.embeddedUsdtOnly
-    ? Object.fromEntries(Object.entries(methods).filter(([type]) => embeddedUSDTMethods.has(type)))
-    : methods
-})
+const visibleMethods = computed(() => getVisibleMethods(checkout.value.methods))
 const enabledMethods = computed(() => Object.keys(visibleMethods.value))
 const validAmount = computed(() => amount.value ?? 0)
 const balanceRechargeMultiplier = computed(() => {
@@ -1386,7 +1380,7 @@ onMounted(async () => {
       })
       selectedMethod.value = sorted[0]
     }
-    if (!props.embeddedUsdtOnly && typeof window !== 'undefined') {
+    if (typeof window !== 'undefined') {
       if (hasWechatResumeQuery(route.query)) {
         removeRecoverySnapshot()
       }
@@ -1411,7 +1405,7 @@ onMounted(async () => {
         removeRecoverySnapshot()
       }
     }
-    if (!props.embeddedUsdtOnly) await resumeWechatPaymentFromQuery()
+    await resumeWechatPaymentFromQuery()
     // balance_disabled → the tabs watcher above moves activeTab to the subscription tab (when enabled).
     // Handle renewal navigation: ?tab=subscription&group=123 (ignored when subscriptions are disabled)
     if (route.query.tab === 'subscription' && subscriptionEnabled.value) {

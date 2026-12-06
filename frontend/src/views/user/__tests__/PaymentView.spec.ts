@@ -152,7 +152,7 @@ function checkoutInfoFixture(overrides: Partial<CheckoutInfoResponse> = {}) {
   }
 }
 
-async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}, embeddedUsdtOnly = false) {
+async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}) {
   vi.useRealTimers()
   routeState.path = '/purchase'
   routeState.query = { tab: 'recharge' }
@@ -160,7 +160,6 @@ async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}, embed
   window.localStorage.clear()
 
   const wrapper = shallowMount(PaymentView, {
-    props: { embeddedUsdtOnly },
     global: {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
@@ -177,13 +176,22 @@ async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}, embed
 }
 
 describe('PaymentView balance recharge credited fee', () => {
-  it('only offers embedded USDT networks in the dedicated recharge menu', async () => {
+  it('shows the selected payment method range and currency instead of the combined range', async () => {
     const method = checkoutInfoFixture().data.methods.wxpay
-    const wrapper = await mountRecharge({ methods: { wxpay: method, usdt_trc20: method, 'usdt.trc20': method } }, true)
+    const wrapper = await mountRecharge({ methods: {
+      wxpay: { ...method, single_min: 10, single_max: 200, currency: 'CNY' },
+      'usdt.trc20': { ...method, single_min: 50, single_max: 0, currency: 'USD' },
+    } })
     const selector = wrapper.findComponent({ name: 'PaymentMethodSelector' })
-    expect(selector.props('methods').map((option: { type: string }) => option.type)).toEqual(['usdt.trc20'])
-    expect(selector.props('selected')).toBe('usdt.trc20')
+    selector.vm.$emit('select', 'wxpay')
+    await nextTick()
+    const input = wrapper.getComponent(AmountInput)
+    expect(input.props()).toMatchObject({ min: 10, max: 200, currencySymbol: '¥' })
+    selector.vm.$emit('select', 'usdt.trc20')
+    await nextTick()
+    expect(input.props()).toMatchObject({ min: 50, max: 0, currencySymbol: '$' })
   })
+
   it('limits recharge quick amounts to 500', async () => {
     const wrapper = await mountRecharge()
     const amountInput = wrapper.findComponent({ name: 'AmountInput' })

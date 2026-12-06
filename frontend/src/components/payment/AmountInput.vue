@@ -1,11 +1,11 @@
 <template>
-  <div class="space-y-3">
+  <div class="space-y-4">
     <div>
       <label :for="amountInputId" class="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-muted">
         {{ t('payment.customAmount') }}
       </label>
       <div class="relative">
-        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-medium text-ink-muted dark:text-ink-muted">
+        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base font-medium text-ink-muted">
           {{ currencySymbol }}
         </span>
         <input
@@ -14,13 +14,13 @@
           inputmode="decimal"
           :value="customText"
           :placeholder="placeholderText"
-          class="input h-14 w-full rounded-md pl-9 pr-4 text-xl font-semibold tabular-nums"
+          class="input h-11 w-full rounded-md pl-9 pr-3 text-base font-semibold tabular-nums"
           @input="handleInput"
         />
       </div>
     </div>
 
-    <div>
+    <div v-if="filteredAmounts.length">
       <p :id="quickAmountsId" class="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-muted">
         {{ t('payment.quickAmounts') }}
       </p>
@@ -31,20 +31,25 @@
           type="button"
           :aria-pressed="modelValue === amt"
           :aria-label="amountAriaLabel(amt)"
-          class="btn btn-ghost min-w-0 flex-col text-center tabular-nums"
+          class="min-h-16 min-w-0 rounded-lg border px-3 py-2.5 text-left tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+          :class="modelValue === amt
+            ? 'border-primary-500 bg-brand-soft text-primary-700 dark:text-primary-300'
+            : 'border-line bg-surface text-ink hover:border-primary-300 hover:bg-brand-soft'"
           :data-testid="`quick-amount-${amt}`"
           @click="selectAmount(amt)"
         >
-          {{ currencySymbol }}{{ amt }}
-          <span
-            v-if="amountBadges[amt] || quoteFor(amt).percent > 0"
-            aria-hidden="true"
-            data-testid="quick-amount-badge"
-            class="badge max-w-full rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-medium leading-snug text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
-          >
-            {{ amountBadges[amt] || badgeText(amt) }}
+          <span class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span class="text-base font-semibold leading-5">{{ currencySymbol }}{{ amt }}</span>
+            <span
+              v-if="amountBadges[amt] || quoteFor(amt).percent > 0"
+              aria-hidden="true"
+              data-testid="quick-amount-badge"
+              class="max-w-full rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+            >
+              {{ amountBadges[amt] || badgeText(amt) }}
+            </span>
           </span>
-          <span v-if="showSecondLine" class="block text-[10px] font-normal" data-testid="quick-amount-credited">{{ secondLine(amt) }}</span>
+          <span v-if="showSecondLine" class="mt-1 block text-xs font-normal leading-4 text-ink-muted" data-testid="quick-amount-credited">{{ secondLine(amt) }}</span>
         </button>
       </div>
     </div>
@@ -134,10 +139,8 @@ function secondLine(amt: number): string {
 }
 
 const placeholderText = computed(() => {
-  if (props.min > 0 && props.max > 0) return `${props.min} - ${props.max}`
-  if (props.min > 0) return `≥ ${props.min}`
-  if (props.max > 0) return `≤ ${props.max}`
-  return t('payment.enterAmount')
+  const minimum = props.min > 0 ? props.min : 0
+  return `${minimum} - ${props.max > 0 ? props.max : t('payment.amountNoUpperLimit')}`
 })
 
 const AMOUNT_PATTERN = /^\d*(\.\d{0,2})?$/

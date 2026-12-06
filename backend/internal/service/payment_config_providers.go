@@ -32,7 +32,7 @@ func (s *PaymentConfigService) validateProviderConfig(providerKey string, config
 // --- Provider Instance CRUD ---
 
 func (s *PaymentConfigService) ListProviderInstances(ctx context.Context) ([]*dbent.PaymentProviderInstance, error) {
-	return s.entClient.PaymentProviderInstance.Query().Order(paymentproviderinstance.BySortOrder()).All(ctx)
+	return s.entClient.PaymentProviderInstance.Query().Where(paymentproviderinstance.ProviderKeyIn(payment.SupportedProviderKeys()...)).Order(paymentproviderinstance.BySortOrder()).All(ctx)
 }
 
 // ProviderInstanceResponse is the API response for a provider instance.
@@ -53,6 +53,7 @@ type ProviderInstanceResponse struct {
 // ListProviderInstancesWithConfig returns provider instances with decrypted config.
 func (s *PaymentConfigService) ListProviderInstancesWithConfig(ctx context.Context) ([]ProviderInstanceResponse, error) {
 	instances, err := s.entClient.PaymentProviderInstance.Query().
+		Where(paymentproviderinstance.ProviderKeyIn(payment.SupportedProviderKeys()...)).
 		Order(paymentproviderinstance.BySortOrder()).All(ctx)
 	if err != nil {
 		return nil, err
@@ -123,7 +124,6 @@ var providerSensitiveConfigFields = map[string]map[string]struct{}{
 // all provider identity fields that are snapshotted into orders or used by
 // webhook/refund verification.
 var providerPendingOrderProtectedConfigFields = map[string]map[string]struct{}{
-	payment.TypeBEpusdt:   {"currency": {}, "mode": {}, "notifyurl": {}, "returnurl": {}},
 	payment.TypeEasyPay:   {"pkey": {}, "pid": {}},
 	payment.TypeAlipay:    {"privatekey": {}, "publickey": {}, "alipaypublickey": {}, "appid": {}},
 	payment.TypeWxpay:     {"privatekey": {}, "apiv3key": {}, "publickey": {}, "appid": {}, "mpappid": {}, "mchid": {}, "publickeyid": {}, "certserial": {}},
@@ -179,14 +179,10 @@ func (s *PaymentConfigService) countPendingOrdersByPlan(ctx context.Context, pla
 }
 
 var validProviderKeys = map[string]bool{
-	payment.TypeBEpusdt: true,
 	payment.TypeEasyPay: true, payment.TypeAlipay: true, payment.TypeWxpay: true, payment.TypeStripe: true, payment.TypeAirwallex: true,
 }
 
 func (s *PaymentConfigService) CreateProviderInstance(ctx context.Context, req CreateProviderInstanceRequest) (*dbent.PaymentProviderInstance, error) {
-	if req.ProviderKey == payment.TypeBEpusdt && (req.RefundEnabled || req.AllowUserRefund) {
-		return nil, infraerrors.BadRequest("VALIDATION_ERROR", "embedded crypto refunds are not supported")
-	}
 	typesStr := joinTypes(req.SupportedTypes)
 	if err := validateProviderRequest(req.ProviderKey, req.Name, typesStr); err != nil {
 		return nil, err
@@ -225,13 +221,6 @@ func validateProviderRequest(providerKey, name, supportedTypes string) error {
 		return infraerrors.BadRequest("VALIDATION_ERROR", fmt.Sprintf("invalid provider key: %s", providerKey))
 	}
 	// supported_types can be empty (provider accepts no payment types until configured)
-	if providerKey == payment.TypeBEpusdt {
-		for _, method := range splitTypes(supportedTypes) {
-			if !payment.IsBEpusdtTradeType(method) {
-				return infraerrors.BadRequest("VALIDATION_ERROR", "unsupported crypto network")
-			}
-		}
-	}
 	return nil
 }
 
@@ -327,13 +316,8 @@ func (s *PaymentConfigService) UpdateProviderInstance(ctx context.Context, id in
 	if req.SupportedTypes != nil {
 		nextSupportedTypes = joinTypes(req.SupportedTypes)
 	}
-	if current.ProviderKey == payment.TypeBEpusdt {
-		if (req.RefundEnabled != nil && *req.RefundEnabled) || (req.AllowUserRefund != nil && *req.AllowUserRefund) {
-			return nil, infraerrors.BadRequest("VALIDATION_ERROR", "embedded crypto refunds are not supported")
-		}
-		if err := validateProviderRequest(current.ProviderKey, current.Name, nextSupportedTypes); err != nil {
-			return nil, err
-		}
+	if !validProviderKeys[current.ProviderKey] {
+		return nil, infraerrors.BadRequest("VALIDATION_ERROR", "payment provider is no longer supported")
 	}
 	if err := s.validateVisibleMethodEnablementConflicts(ctx, id, current.ProviderKey, nextSupportedTypes, nextEnabled); err != nil {
 		return nil, err
@@ -476,6 +460,7 @@ func (s *PaymentConfigService) UpdateProviderInstance(ctx context.Context, id in
 func (s *PaymentConfigService) GetUserRefundEligibleInstanceIDs(ctx context.Context) ([]string, error) {
 	instances, err := s.entClient.PaymentProviderInstance.Query().
 		Where(
+			paymentproviderinstance.ProviderKeyIn(payment.SupportedProviderKeys()...),
 			paymentproviderinstance.RefundEnabledEQ(true),
 			paymentproviderinstance.AllowUserRefundEQ(true),
 		).Select(paymentproviderinstance.FieldID).All(ctx)

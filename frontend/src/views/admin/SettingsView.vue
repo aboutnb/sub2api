@@ -8870,10 +8870,6 @@
           />
         </div>
 
-        <!-- Tab: USDT collection, independent from the legacy payment provider settings. -->
-        <div v-show="activeTab === 'usdt'" class="space-y-6">
-          <BEpusdtManager />
-        </div>
 
         <div v-show="activeTab === 'email'" class="space-y-6">
           <!-- Email disabled hint - show when email_verify_enabled is off -->
@@ -9409,7 +9405,6 @@ import {
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
 import PaymentProviderList from "@/components/payment/PaymentProviderList.vue";
-import BEpusdtManager from "@/components/payment/BEpusdtManager.vue";
 import PaymentProviderDialog from "@/components/payment/PaymentProviderDialog.vue";
 import GroupBadge from "@/components/common/GroupBadge.vue";
 import GroupOptionItem from "@/components/common/GroupOptionItem.vue";
@@ -9491,7 +9486,6 @@ type SettingsTab =
   | "users"
   | "gateway"
   | "payment"
-  | "usdt"
   | "email"
   | "backup";
 const settingsTabs = [
@@ -9502,7 +9496,6 @@ const settingsTabs = [
   { key: "users" as SettingsTab, icon: "user" as const },
   { key: "gateway" as SettingsTab, icon: "server" as const },
   { key: "payment" as SettingsTab, icon: "creditCard" as const },
-  { key: "usdt" as SettingsTab, icon: "creditCard" as const },
   { key: "email" as SettingsTab, icon: "mail" as const },
   { key: "backup" as SettingsTab, icon: "database" as const },
 ];
@@ -13090,7 +13083,6 @@ async function saveBetaPolicySettings() {
 // ==================== Provider Management ====================
 
 const allPaymentTypes = computed(() => [
-  { value: "bepusdt", label: t("admin.settings.payment.providerBEpusdt") },
   { value: "easypay", label: t("payment.methods.easypay") },
   { value: "alipay", label: t("payment.methods.alipay") },
   { value: "wxpay", label: t("payment.methods.wxpay") },
@@ -13153,7 +13145,6 @@ const providerKeyOptions = computed(() => [
   { value: "wxpay", label: t("admin.settings.payment.providerWxpay") },
   { value: "stripe", label: t("admin.settings.payment.providerStripe") },
   { value: "airwallex", label: t("admin.settings.payment.providerAirwallex") },
-  { value: "bepusdt", label: t("admin.settings.payment.providerBEpusdt") },
 ]);
 
 const enabledProviderKeyOptions = computed(() => {

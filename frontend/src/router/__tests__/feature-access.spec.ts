@@ -206,6 +206,7 @@ describe('feature route guard', () => {
   })
 })
 
+
 describe('subscription route guard (opt-out flag)', () => {
   beforeEach(() => {
     authStore.isAdmin = false

@@ -21,8 +21,13 @@ const (
 	TypeLink         PaymentType = "link"
 	TypeEasyPay      PaymentType = "easypay"
 	TypeAirwallex    PaymentType = "airwallex"
-	TypeBEpusdt      PaymentType = "bepusdt"
 )
+
+// SupportedProviderKeys excludes retired providers from new checkout routing.
+// Their persisted instances and historical orders remain available for audit.
+func SupportedProviderKeys() []string {
+	return []string{TypeEasyPay, TypeAlipay, TypeWxpay, TypeStripe, TypeAirwallex}
+}
 
 // Order status constants shared across payment and service layers.
 const (

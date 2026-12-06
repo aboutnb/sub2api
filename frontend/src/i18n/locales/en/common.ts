@@ -252,7 +252,6 @@ export default {
     github: 'GitHub',
     mySubscriptions: 'My Subscriptions',
     buySubscription: 'Recharge / Subscription',
-    usdtRecharge: 'USDT Recharge',
     recharge: 'Recharge',
     subscribe: 'Subscription',
     docs: 'Docs',

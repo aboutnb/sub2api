@@ -1847,8 +1847,6 @@ func init() {
 	paymentproviderinstanceDescSupportedTypes := paymentproviderinstanceFields[3].Descriptor()
 	// paymentproviderinstance.DefaultSupportedTypes holds the default value on creation for the supported_types field.
 	paymentproviderinstance.DefaultSupportedTypes = paymentproviderinstanceDescSupportedTypes.Default.(string)
-	// paymentproviderinstance.SupportedTypesValidator is a validator for the "supported_types" field. It is called by the builders before save.
-	paymentproviderinstance.SupportedTypesValidator = paymentproviderinstanceDescSupportedTypes.Validators[0].(func(string) error)
 	// paymentproviderinstanceDescEnabled is the schema descriptor for enabled field.
 	paymentproviderinstanceDescEnabled := paymentproviderinstanceFields[4].Descriptor()
 	// paymentproviderinstance.DefaultEnabled holds the default value on creation for the enabled field.

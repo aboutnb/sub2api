@@ -267,11 +267,6 @@ func (_u *PaymentProviderInstanceUpdate) check() error {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "PaymentProviderInstance.name": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.SupportedTypes(); ok {
-		if err := paymentproviderinstance.SupportedTypesValidator(v); err != nil {
-			return &ValidationError{Name: "supported_types", err: fmt.Errorf(`ent: validator failed for field "PaymentProviderInstance.supported_types": %w`, err)}
-		}
-	}
 	if v, ok := _u.mutation.PaymentMode(); ok {
 		if err := paymentproviderinstance.PaymentModeValidator(v); err != nil {
 			return &ValidationError{Name: "payment_mode", err: fmt.Errorf(`ent: validator failed for field "PaymentProviderInstance.payment_mode": %w`, err)}
@@ -610,11 +605,6 @@ func (_u *PaymentProviderInstanceUpdateOne) check() error {
 	if v, ok := _u.mutation.Name(); ok {
 		if err := paymentproviderinstance.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "PaymentProviderInstance.name": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.SupportedTypes(); ok {
-		if err := paymentproviderinstance.SupportedTypesValidator(v); err != nil {
-			return &ValidationError{Name: "supported_types", err: fmt.Errorf(`ent: validator failed for field "PaymentProviderInstance.supported_types": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.PaymentMode(); ok {

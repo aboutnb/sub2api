@@ -22,7 +22,7 @@ describe('AmountInput quick amount badges', () => {
 
     const badges = wrapper.findAll('[data-testid="quick-amount-badge"]')
     expect(badges.map(badge => badge.text())).toEqual(['赠5%', '赠10%'])
-    expect(wrapper.findAll('button').map(button => button.text())).toEqual(['$10', '$50 赠5%', '$100 赠10%'])
+    expect(wrapper.findAll('button').map(button => button.text())).toEqual(['$10', '$50赠5%', '$100赠10%'])
     expect(wrapper.findAll('button')[1].attributes('aria-label')).toBe('$50, 赠5%')
   })
 })
@@ -32,12 +32,32 @@ function mountInput(value: number | null = null) {
 }
 
 describe('recharge amount input', () => {
+  it.each([
+    [10, 500, '10 - 500'],
+    [10, 0, '10 - payment.amountNoUpperLimit'],
+    [0, 500, '0 - 500'],
+    [0, 0, '0 - payment.amountNoUpperLimit'],
+  ])('displays the configured range %s to %s', (min, max, expected) => {
+    const wrapper = mount(AmountInput, { props: { modelValue: null, min: Number(min), max: Number(max) } })
+    expect(wrapper.get('input').attributes('placeholder')).toBe(expected)
+    expect(wrapper.find('[data-testid="amount-range"]').exists()).toBe(false)
+  })
+
+  it('updates the range and selected card with the props', async () => {
+    const wrapper = mount(AmountInput, { props: { modelValue: 50, min: 10, max: 100 } })
+    expect(wrapper.get('[data-testid="quick-amount-50"]').classes()).toContain('border-primary-500')
+    await wrapper.setProps({ min: 100, max: 500, modelValue: 100 })
+    expect(wrapper.get('input').attributes('placeholder')).toBe('100 - 500')
+    expect(wrapper.find('[data-testid="quick-amount-50"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="quick-amount-100"]').attributes('aria-pressed')).toBe('true')
+  })
+
   it('associates the input and amount group labels and preserves quick selection', async () => {
     const wrapper = mountInput()
     expect(wrapper.get('label').attributes('for')).toBe(wrapper.get('input').attributes('id'))
     const group = wrapper.get('[data-testid="quick-amounts"]')
     expect(wrapper.get(`p[id="${group.attributes('aria-labelledby')}"]`).text()).toBe('payment.quickAmounts')
-    expect(wrapper.get('[data-testid="quick-amount-50"]').classes()).toEqual(expect.arrayContaining(['btn', 'btn-ghost']))
+    expect(wrapper.get('[data-testid="quick-amount-50"]').classes()).toContain('min-h-16')
     await wrapper.get('[data-testid="quick-amount-50"]').trigger('click')
     expect(wrapper.emitted('update:modelValue')).toEqual([[50]])
     expect((wrapper.get('input').element as HTMLInputElement).value).toBe('50')

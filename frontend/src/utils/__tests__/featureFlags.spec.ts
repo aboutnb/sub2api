@@ -13,6 +13,7 @@ vi.mock('@/api/auth', () => ({
   getPublicSettings: vi.fn(),
 }))
 
+
 describe('FeatureFlags.subscription', () => {
   beforeEach(() => {
     setActivePinia(createPinia())

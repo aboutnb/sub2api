@@ -31,4 +31,11 @@ assert_line deploy/Dockerfile 'COPY --from=backend-builder --chown=sub2api:sub2a
 assert_count .goreleaser.yaml '      - backend/resources' 4
 assert_count .goreleaser.simple.yaml '      - backend/resources' 1
 
+# Retired vendored modules must not leave missing COPY sources in clean builds.
+for dockerfile in Dockerfile deploy/Dockerfile backend/Dockerfile; do
+  if grep -Eq '^COPY .*third_party/' "$dockerfile"; then
+    fail "$dockerfile still copies retired third_party modules"
+  fi
+done
+
 printf 'docker runtime resources test passed\n'

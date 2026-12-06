@@ -80,7 +80,6 @@ describe('Aivoza visual coverage', () => {
       'user/DashboardView.vue',
       'user/ImageStudioView.vue',
       'user/HelpCenterView.vue',
-      'user/EmbeddedUSDTView.vue', // Delegates entirely to PaymentView.
       'user/ProfileView.vue', // AppLayout/cards own surfaces; scoped styles use --av-color theme tokens.
       'admin/HelpDocumentsView.vue',
       'admin/UpstreamChannelsView.vue', // AppLayout and UpstreamChannelManager own themed surfaces.

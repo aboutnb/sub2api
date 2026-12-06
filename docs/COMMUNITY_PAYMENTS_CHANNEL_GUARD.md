@@ -1,5 +1,7 @@
 # Community payments and channel protection
 
+> Historical integration record. The embedded BEpusdt implementation was removed on 2026-12-06 at the user's request. GM/EasyPay remains supported; the original scope below is not the current feature inventory.
+
 ## Baseline and status
 
 - Requested on 2026-11-21; branch: `feature/community-payments-channel-guard`.

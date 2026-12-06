@@ -16,7 +16,6 @@ import (
 	"time"
 
 	_ "github.com/Wei-Shaw/sub2api/ent/runtime"
-	"github.com/Wei-Shaw/sub2api/internal/bepusdt"
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
@@ -155,11 +154,6 @@ func runMainServer() {
 	}
 	defer app.Cleanup()
 	defer app.ProviderRefresh.StopMatureProviderRefresh()
-	bepusdt.SetDataDir(setup.GetDataDir())
-	defer bepusdt.Stop()
-	if err := bepusdt.Resume(); err != nil {
-		log.Printf("Built-in BEpusdt unavailable: %v", err)
-	}
 	if app.PluginManager != nil {
 		if err := app.PluginManager.Start(context.Background()); err != nil {
 			log.Printf("Plugin manager started in degraded state: %v", err)
