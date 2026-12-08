@@ -35,11 +35,11 @@
     --av-rgb-bg-surface-muted: 250 239 244;
     --av-rgb-bg-surface-elevated: 255 255 255;
     --av-rgb-text-strong: 77 55 64;
-    --av-rgb-text-default: 93 68 80;
-    --av-rgb-text-muted: 122 96 109;
+    --av-rgb-text-default: 72 49 61;
+    --av-rgb-text-muted: 91 68 79;
     --av-rgb-text-inverse: 255 255 255;
-    --av-rgb-border-default: 237 222 229;
-    --av-rgb-border-strong: 211 186 198;
+    --av-rgb-border-default: 218 198 207;
+    --av-rgb-border-strong: 185 157 171;
     /* Control boundaries are deliberately darker than decorative dividers (>= 3:1). */
     --av-rgb-border-control: 151 119 134;
     --av-rgb-focus: 163 79 106;
@@ -204,10 +204,10 @@
     --av-rgb-bg-surface-elevated: 38 49 71;
     --av-rgb-text-strong: 247 245 242;
     --av-rgb-text-default: 231 227 222;
-    --av-rgb-text-muted: 166 168 173;
+    --av-rgb-text-muted: 196 198 204;
     --av-rgb-text-inverse: 23 32 51;
-    --av-rgb-border-default: 52 64 86;
-    --av-rgb-border-strong: 74 86 108;
+    --av-rgb-border-default: 70 82 104;
+    --av-rgb-border-strong: 98 111 134;
     --av-rgb-border-control: 117 129 148;
     --av-rgb-focus: 74 203 187;
     --av-rgb-brand-primary: 47 185 170;

@@ -3,7 +3,11 @@ import { installRandomUUID } from "../../../../shared/browser-crypto";
 
 installRandomUUID();
 
-void Promise.resolve().then(connectAivoza).then(() => import("@infinite-canvas/workbench/startup/browser")).then(({ startBrowser }) => startBrowser()).then(() => import("./bootstrap")).catch((error) => {
+const startup = import("@infinite-canvas/workbench/startup/browser");
+void Promise.all([startup, Promise.resolve().then(connectAivoza)]).then(async ([{ startBrowser }]) => {
+    await startBrowser();
+    await import("./bootstrap");
+}).catch((error) => {
     console.error("[web] startup failed", error);
     const root = document.getElementById("root")!;
     root.textContent = `暂时无法打开画布。${error instanceof Error ? error.message : "请确认登录状态和浏览器存储权限，然后重试。"}`;

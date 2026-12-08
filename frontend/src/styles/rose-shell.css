@@ -1,5 +1,5 @@
 /* Navigation composition follows the same rose tokens as the feature pages. */
-.rose-shell { --rose-ink:#4d3740; --rose-muted:#856d76; --rose-accent:#a34f6a; --rose-line:#eddee3; --rose-paper:#fffdfd; --rose-tab:#f9e8ee; --rose-main-vertical-space:64px; background:#fffafa; }
+.rose-shell { --rose-ink:#3f2b34; --rose-muted:#57434c; --rose-accent:#913d5b; --rose-line:#d2bbc5; --rose-paper:#fffdfd; --rose-tab:#f9e8ee; --rose-main-vertical-space:64px; background:#fffafa; }
 .rose-shell .app-shell-backdrop { background:radial-gradient(ellipse at 75% 10%,#f9e7ee80,transparent 55%),#fffafa; }
 .rose-shell .sidebar { background:var(--rose-paper); border-right:1px solid var(--rose-line); box-shadow:none; }
 .rose-shell .sidebar-link { border:0; border-radius:8px; box-shadow:none; color:var(--rose-ink); font-weight:400; min-height:44px; }
@@ -21,9 +21,9 @@
 .rose-shell .header-wallet { margin-left:auto; background:#fff2f5; }
 .rose-shell .header-balance-value { max-width:none; color:var(--rose-accent); }
 .rose-shell .app-main { padding:32px; }
-.rose-shell .app-main-content { max-width:1440px; }
+.rose-shell .app-main-content { width:100%; max-width:100%; }
 .rose-shell .sidebar-group-title { color:var(--rose-muted); font-size:12px; padding:18px 12px 8px; }
-.dark .rose-shell { --rose-ink:#f3e7ed; --rose-muted:#c6b2bd; --rose-accent:#eab3ca; --rose-line:#493740; --rose-paper:#241d22; --rose-tab:#3b2933; background:#201a1f; }
+.dark .rose-shell { --rose-ink:#fff5f8; --rose-muted:#ddcbd3; --rose-accent:#f0b4ca; --rose-line:#66505b; --rose-paper:#241d22; --rose-tab:#3b2933; background:#201a1f; }
 .dark .rose-shell .app-shell-backdrop { background:#201a1f; }
 .dark .rose-shell .sidebar-link:hover,.dark .rose-shell .sidebar-link-active,.dark .rose-shell .header-wallet { background:#3b2933; }
 .rose-shell { --rose-header-height:153px; }

@@ -32,7 +32,7 @@
         class="app-main min-w-0 max-w-full p-4 focus:outline-none md:p-6 lg:p-8"
         tabindex="-1"
       >
-        <div class="app-main-content mx-auto w-full min-w-0 max-w-[1680px]">
+        <div class="app-main-content w-full min-w-0 max-w-full">
           <header v-if="route.path.startsWith('/admin') && route.path !== '/admin/dashboard' && pageTitle" class="app-page-heading mb-5">
             <h1 class="text-xl font-semibold text-ink-strong">{{ pageTitle }}</h1>
           </header>
