@@ -5,10 +5,13 @@
         <button type="button" class="btn btn-ghost btn-icon lg:hidden" :aria-label="t('common.toggleMenu')" :aria-expanded="mobileOpen" aria-controls="app-sidebar" @click="toggleMobileSidebar">
           <Icon name="menu" size="md" />
         </button>
-      <router-link :to="route.path.startsWith('/admin') ? '/admin/dashboard' : '/dashboard'" class="flex min-w-0 items-center gap-2" :aria-label="appStore.siteName">
-        <img :src="resolveBrandLogo(appStore.siteLogo)" alt="" class="rose-header-logo" />
-        <span class="rose-header-name">{{ appStore.siteName || 'Sub2API' }}</span>
-      </router-link>
+        <router-link :to="authStore.isAdmin ? '/admin/dashboard' : '/dashboard'" class="flex min-w-0 items-center gap-2" :aria-label="appStore.siteName">
+          <img :src="resolveBrandLogo(appStore.siteLogo, isDark)" alt="" class="rose-header-logo" />
+          <span class="rose-header-name">{{ appStore.siteName || 'Sub2API' }}</span>
+        </router-link>
+        <span class="rose-header-version" data-testid="header-version">
+          <VersionBadge :version="appStore.siteVersion" />
+        </span>
       </div>
       <!-- Left: Mobile Menu Toggle + Page Title -->
       <div class="app-header-leading flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
@@ -360,6 +363,7 @@ import { useHoverDisclosure } from '@/composables/useHoverDisclosure'
 import { useAppStore, useAuthStore, useOnboardingStore, usePaymentStore } from '@/stores'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
+import VersionBadge from '@/components/common/VersionBadge.vue'
 import SubscriptionProgressMini from '@/components/common/SubscriptionProgressMini.vue'
 import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
 import CheckinShortcut from '@/components/checkin/CheckinShortcut.vue'

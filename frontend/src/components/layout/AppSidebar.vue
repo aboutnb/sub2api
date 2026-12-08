@@ -14,35 +14,7 @@
     ]"
     @keydown.esc.stop.prevent="closeMobile(true)"
   >
-    <!-- Logo/Brand -->
-    <div class="sidebar-header" :class="{ 'sidebar-header-collapsed': sidebarCollapsed }">
-      <!-- Custom Logo or Default Logo -->
-      <router-link
-        :to="homePath"
-        class="sidebar-logo flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl transition-transform hover:-translate-y-0.5"
-        :aria-label="siteName"
-        @click="handleMenuItemClick(homePath)"
-      >
-        <img v-if="settingsLoaded" :src="siteLogo || '/logo.svg'" :alt="`${siteName} logo`" class="h-full w-full object-contain" />
-      </router-link>
-      <div
-        class="sidebar-brand"
-        :class="{ 'sidebar-brand-collapsed': sidebarCollapsed }"
-        :aria-hidden="sidebarCollapsed ? 'true' : undefined"
-        :inert="sidebarCollapsed ? true : undefined"
-      >
-        <router-link
-          :to="homePath"
-          class="sidebar-brand-title text-lg font-bold text-ink-strong transition-colors hover:text-primary-600 dark:text-white dark:hover:text-primary-400"
-          @click="handleMenuItemClick(homePath)"
-        >
-          {{ siteName }}
-        </router-link>
-        <!-- Version Badge -->
-        <span class="sidebar-version">
-          <VersionBadge :version="siteVersion" />
-        </span>
-      </div>
+    <div v-if="!isDesktopViewport" class="flex shrink-0 items-center justify-end px-3 pt-3">
       <button type="button" class="btn btn-ghost btn-icon ml-auto shrink-0 lg:hidden" :aria-label="t('common.close')" @click="closeMobile(true)">
         <Icon name="x" size="md" />
       </button>
@@ -230,11 +202,8 @@
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useThemeMode } from '@/composables/useThemeMode'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
-import VersionBadge from '@/components/common/VersionBadge.vue'
 import CheckinCenterIcon from '@/components/icons/CheckinCenterIcon.vue'
-import { resolveBrandLogo } from '@/utils/branding'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { FeatureFlags, isFeatureFlagEnabled, makeSidebarFlag } from '@/utils/featureFlags'
@@ -286,7 +255,6 @@ const appStore = useAppStore()
 const authStore = useAuthStore()
 const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
-const { isDark } = useThemeMode()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 
 const sidebarCollapsed = computed(() => isDesktopViewport.value && appStore.sidebarCollapsed)
@@ -299,8 +267,6 @@ const desktopSidebarMedia = typeof window === 'undefined'
   : window.matchMedia('(min-width: 1024px)')
 const isDesktopViewport = ref(desktopSidebarMedia?.matches ?? true)
 
-const homePath = computed(() => (isAdmin.value ? '/admin/dashboard' : '/dashboard'))
-
 // Per-group expand/collapse overrides. A group with no entry follows the
 // automatic behavior (expanded while the active route is one of its children);
 // a chevron click records the user's choice, which wins over the automatic
@@ -309,9 +275,6 @@ const groupExpandOverrides = ref<Map<string, boolean>>(new Map())
 
 // Site settings from appStore (cached, no flicker)
 const siteName = computed(() => appStore.siteName)
-const siteLogo = computed(() => resolveBrandLogo(appStore.siteLogo, isDark.value))
-const siteVersion = computed(() => appStore.siteVersion)
-const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 
 // SVG Icon Components
 const DashboardIcon = { render: () => h(Icon, { name: 'home', size: 'md' }) }
@@ -1026,65 +989,11 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.sidebar-logo {
-  flex: 0 0 2.75rem;
-  min-width: 2.75rem;
-  border: 0;
-  background: var(--av-surface);
-  box-shadow: none;
-}
-
-.sidebar-logo:hover {
-  box-shadow: none;
-}
-
-.sidebar-header-collapsed {
-  gap: 0;
-  padding-left: 0.875rem;
-  padding-right: 0.875rem;
-}
-
-.sidebar-brand {
-  min-width: 0;
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  white-space: nowrap;
-  transition:
-    max-width 0.22s ease,
-    opacity 0.14s ease,
-    transform 0.14s ease;
-  max-width: 12rem;
-}
-
-.sidebar-brand-collapsed {
-  max-width: 0;
-  overflow: hidden;
-  opacity: 0;
-  transform: translateX(-4px);
-  pointer-events: none;
-}
-
-.sidebar-brand-title {
-  display: block;
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 900;
-  letter-spacing: 0.025em;
-}
-
-.sidebar-version {
-  flex: 0 0 auto;
-}
-
 .sidebar-link-collapsed {
+  justify-content: center;
   gap: 0;
-  padding-left: 0.875rem;
-  padding-right: 0.875rem;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 .sidebar-section-title {
@@ -1154,6 +1063,8 @@ onBeforeUnmount(() => {
 }
 
 .sidebar-label-collapsed {
+  width: 0;
+  flex: 0 0 0;
   max-width: 0;
   opacity: 0;
   transform: translateX(-4px);

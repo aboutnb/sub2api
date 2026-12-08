@@ -561,8 +561,14 @@
   }
 
   .input-reveal-button {
-    @apply absolute inset-y-0 right-0 flex min-h-11 w-11 items-center justify-center rounded-lg text-ink-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50;
+    @apply absolute inset-y-0 right-0 flex min-h-0 w-11 items-center justify-center rounded-lg p-0 text-ink-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50;
     @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500;
+  }
+
+  .input-reveal-button > svg {
+    display: block;
+    flex-shrink: 0;
+    margin: 0;
   }
 
   .btn-ghost {

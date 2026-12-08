@@ -6,8 +6,6 @@ import { describe, expect, it } from 'vitest'
 
 const componentPath = resolve(dirname(fileURLToPath(import.meta.url)), '../AppSidebar.vue')
 const componentSource = readFileSync(componentPath, 'utf8')
-const stylePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../style.css')
-const styleSource = readFileSync(stylePath, 'utf8')
 const workspaceStylePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../styles/workspaces.css')
 const workspaceStyleSource = readFileSync(workspaceStylePath, 'utf8')
 const roseShellStylePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../styles/rose-shell.css')
@@ -62,33 +60,13 @@ describe('AppSidebar collapsible groups', () => {
 })
 
 describe('AppSidebar header styles', () => {
-  it('does not clip the version badge dropdown', () => {
-    const sidebarHeaderBlockMatch = styleSource.match(/\.sidebar-header\s*\{[\s\S]*?\n {2}\}/)
-    const sidebarBrandBlockMatch = componentSource.match(/\.sidebar-brand\s*\{[\s\S]*?\n\}/)
-
-    expect(sidebarHeaderBlockMatch).not.toBeNull()
-    expect(sidebarBrandBlockMatch).not.toBeNull()
-    expect(sidebarHeaderBlockMatch?.[0]).not.toContain('@apply overflow-hidden;')
-    expect(sidebarBrandBlockMatch?.[0]).not.toContain('overflow: hidden;')
-  })
-
-  it('keeps the 44px version control beside the brand instead of above the viewport', () => {
-    const sidebarBrandBlockMatch = componentSource.match(/\.sidebar-brand\s*\{[\s\S]*?\n\}/)
-
-    expect(componentSource).toContain('class="sidebar-version"')
-    expect(sidebarBrandBlockMatch?.[0]).toContain('display: flex;')
-    expect(sidebarBrandBlockMatch?.[0]).toContain('align-items: center;')
-    expect(componentSource).toContain('.sidebar-version {')
-    expect(roseShellStyleSource).toContain('.rose-shell .sidebar-header { display:flex; }')
-    expect(roseShellStyleSource).toContain('.rose-shell .sidebar-version { display:inline-flex; }')
-  })
-
-  it('keeps the brand mark at 44px in both expanded and 72px collapsed shells', () => {
-    expect(componentSource).toContain('sidebar-logo flex h-11 w-11')
-    expect(componentSource).toContain('flex: 0 0 2.75rem;')
-    expect(componentSource).toContain('min-width: 2.75rem;')
-    expect(componentSource).toContain('padding-left: 0.875rem;')
-    expect(componentSource).toContain('padding-right: 0.875rem;')
+  it('leaves branding and version details in the header without duplicating them in the sidebar', () => {
+    expect(componentSource).not.toContain('sidebar-logo')
+    expect(componentSource).not.toContain('sidebar-brand')
+    expect(componentSource).not.toContain('VersionBadge')
+    expect(componentSource).not.toContain('sidebar-header')
+    expect(componentSource).toContain('v-if="!isDesktopViewport"')
+    expect(componentSource).toContain(':aria-label="t(\'common.close\')" @click="closeMobile(true)"')
   })
 })
 

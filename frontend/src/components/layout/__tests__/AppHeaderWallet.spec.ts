@@ -24,6 +24,7 @@ const state = vi.hoisted(() => ({
     push: vi.fn(),
   },
   appStore: {
+    siteName: 'Aivoza',
     siteVersion: '0.2.27',
     currentVersion: '',
     fetchVersion: vi.fn().mockResolvedValue(null),
@@ -181,17 +182,26 @@ afterEach(() => {
 })
 
 describe('AppHeader wallet and recharge control', () => {
-  it('does not duplicate the admin version in the top header', async () => {
+  it('keeps the admin version beside the single header brand and opens its details', async () => {
     state.authStore.isAdmin = true
     state.route.path = '/admin/dashboard'
     const mounted = mountHeader()
     await flushPromises()
 
-    expect(mounted.find('[data-testid="header-version"]').exists()).toBe(false)
+    expect(mounted.findAll('.rose-header-brand')).toHaveLength(1)
+    expect(mounted.findAll('.rose-header-name')).toHaveLength(1)
+    const version = mounted.get('.rose-header-brand [data-testid="header-version"]')
+    const trigger = version.get('button')
+    expect(trigger.text()).toContain('v0.2.27')
+    await trigger.trigger('click')
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(version.text()).toContain('version.currentVersion')
   })
 
   it('does not add the admin version control to the regular user header', () => {
-    expect(mountHeader().find('[data-testid="header-version"]').exists()).toBe(false)
+    const version = mountHeader().get('[data-testid="header-version"]')
+    expect(version.text()).toBe('v0.2.27')
+    expect(version.find('button').exists()).toBe(false)
   })
 
   it('keeps recharge hidden while payment configuration is loading or failed', async () => {
