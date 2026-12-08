@@ -92,6 +92,7 @@ export const defaultConfig: AiConfig = {
 };
 
 type ConfigStore = {
+    channelLoadStatus: "pending" | "loading" | "ready" | "error";
     config: AiConfig;
     isConfigOpen: boolean;
     configSelection: { tab: string; channelId?: string; groupId?: string };
@@ -148,6 +149,9 @@ export function selectableModelsByCapability(config: AiConfig, capability?: Mode
 }
 
 export function getModelConfigIssue(config: AiConfig, value: string, scripts: CallScript[] = listCallScripts(), requestedScriptId?: string) {
+    if (typeof window !== "undefined" && /^aivoza-canvas-[1-9]\d*$/.test(window.name) && useConfigStore.getState().channelLoadStatus !== "ready") {
+        return { message: "模型列表尚未就绪，请等待刷新完成；失败后可在顶部重试。", channelId: undefined, groupId: undefined };
+    }
     const decoded = decodeGroupModel(value);
     const name = modelOptionName(value);
     const { channel, group, model } = findGroupModel(config, value) || {};
@@ -169,6 +173,7 @@ export function getModelConfigIssue(config: AiConfig, value: string, scripts: Ca
 
 export const useConfigStore = create<ConfigStore>()(persist(
     (set) => ({
+        channelLoadStatus: "pending",
         config: defaultConfig,
         isConfigOpen: false,
         configSelection: { tab: "builtin:channels" },
@@ -284,10 +289,17 @@ export const channelWrites = createSettingsWriter(async (value: ModelChannel[]) 
 });
 
 export async function loadChannelConfig() {
-    const saved = await channels.load();
-    const initial = saved === null ? await channels.save(defaultConfig.channels) : saved;
-    useConfigStore.setState((state) => ({ config: withChannels(state.config, initial.map(createModelChannel)) }));
-    void importChannelFromUrl();
+    if (useConfigStore.getState().channelLoadStatus === "loading") return;
+    useConfigStore.setState({ channelLoadStatus: "loading" });
+    try {
+        const saved = await channels.load();
+        const initial = saved === null ? await channels.save(defaultConfig.channels) : saved;
+        useConfigStore.setState((state) => ({ channelLoadStatus: "ready", config: withChannels(state.config, initial.map(createModelChannel)) }));
+        void importChannelFromUrl();
+    } catch (error) {
+        useConfigStore.setState({ channelLoadStatus: "error" });
+        throw error;
+    }
 }
 
 /** 地址栏带 baseUrl 与 apiKey 时补齐渠道与分组，读取后立即从地址栏移除；模型由渠道设置面板自动拉取。 */

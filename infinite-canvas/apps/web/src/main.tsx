@@ -5,7 +5,7 @@ installRandomUUID();
 
 const startup = import("@infinite-canvas/workbench/startup/browser");
 void Promise.all([startup, Promise.resolve().then(connectAivoza)]).then(async ([{ startBrowser }]) => {
-    await startBrowser();
+    await startBrowser({ deferChannels: true });
     await import("./bootstrap");
 }).catch((error) => {
     console.error("[web] startup failed", error);

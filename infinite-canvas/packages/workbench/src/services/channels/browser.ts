@@ -26,7 +26,7 @@ export function createBrowserChannels(): ChannelAdapter {
     return {
         async load() {
             if (!/^aivoza-canvas-[1-9]\d*$/.test(window.name)) return store.getItem<ModelChannel[]>("channels");
-            const response = await fetch('/api/v1/infinite-canvas/bootstrap', { cache: 'no-store' });
+            const response = await fetch('/api/v1/infinite-canvas/bootstrap', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
             if (!response.ok) throw new Error('无法连接本站接口');
             const { data } = await response.json();
             if (`aivoza-canvas-${data.user_id}` !== window.name) throw new Error('登录用户已改变');

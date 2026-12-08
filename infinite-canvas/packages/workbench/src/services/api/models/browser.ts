@@ -8,6 +8,13 @@ import { observeModels } from "./observe";
 import { ModelExecutionError, modelErrorMessages, type ModelMediaInput } from "@infinite-canvas/shared/model-http";
 import { imageToDataUrl } from "@workbench/services/image-storage";
 import { readMediaBlob } from "@workbench/services/file-storage";
+import { useConfigStore } from "@workbench/stores/use-config-store";
+
+function requireSiteModelsReady() {
+    if (/^aivoza-canvas-[1-9]\d*$/.test(window.name) && useConfigStore.getState().channelLoadStatus !== "ready") {
+        throw new Error("模型列表尚未就绪，请等待刷新完成后再生成。");
+    }
+}
 
 type ModelReference = { kind: "image"; media: ModelMediaInput } | { kind: "media"; media: ModelMediaInput; temporaryUrls: Map<string, Blob> };
 
@@ -39,13 +46,15 @@ async function readReferences(references: ModelReference[], signal?: AbortSignal
     return results.map((result) => (result as PromiseFulfilledResult<string>).value);
 }
 
-function browserRun(call: ModelCall, options?: ModelRequestOptions) {
+function browserRun(call: ModelCall, options?: ModelRequestOptions, submitting = true) {
+    if (submitting) requireSiteModelsReady();
     return { call, config: call, scripts: useCallScriptStore.getState(), signal: options?.signal, onUpstream: options?.onUpstream };
 }
 
 export function createBrowserModels(): ModelAdapter {
     return observeModels({
         async fetchText(config, protocol, url, init) {
+            requireSiteModelsReady();
             const target = network.url(url);
             try { return await fetch(target, init); }
             catch (error) {
@@ -88,7 +97,7 @@ export function createBrowserModels(): ModelAdapter {
             }
         },
         async queryVideoTask({ call, taskId }, options) {
-            const state = await executeModel({ ...browserRun(call, options), action: "video-query", taskId }, createBrowserScriptHost(options?.signal));
+            const state = await executeModel({ ...browserRun(call, options, false), action: "video-query", taskId }, createBrowserScriptHost(options?.signal));
             return state.status === "failed" ? { status: "failed", error: state.message ?? modelErrorMessages.MODEL_TASK_FAILED } : state;
         },
     });

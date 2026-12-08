@@ -55,6 +55,11 @@
 .rose-shell .sidebar { top:var(--rose-header-height); height:calc(100dvh - var(--rose-header-height)); }
 .rose-shell .sidebar-nav { padding:20px 16px; }
 .rose-shell .sidebar-link { margin-bottom:6px; }
+/* Desktop navigation stays below header dropdowns; mobile drawers retain their modal layer. */
+@media (min-width:1024px) {
+ .rose-shell .sidebar { z-index:20; }
+ .rose-shell .sidebar-edge-toggle { z-index:21; }
+}
 .rose-shell .app-workspace { min-height:calc(100dvh - var(--rose-header-height)); }
 @media(min-width:1280px){
  .rose-shell { --rose-header-height:65px; }

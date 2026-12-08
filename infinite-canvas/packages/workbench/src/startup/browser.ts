@@ -11,7 +11,7 @@ import { loadWorkspaceConfig } from "../stores/use-workspace-config-store";
 import { initializeStorageInspection } from "../services/storage-inspection/runtime";
 import { createBrowserStorageInspection } from "../services/storage-inspection/browser";
 
-export async function startBrowser() {
+export async function startBrowser({ deferChannels = false } = {}) {
     await prepareBrowserStorage();
     const storage = createBrowserStorage();
     initializeStorage(storage);
@@ -25,7 +25,7 @@ export async function startBrowser() {
     const { createBrowserChannels } = await import("../services/channels/browser");
     initializeChannels(createBrowserChannels());
     const { loadChannelConfig } = await import("../stores/use-config-store");
-    await loadChannelConfig();
+    if (!deferChannels) await loadChannelConfig();
     initializeModels(createBrowserModels());
     const { createBrowserPlugins } = await import("../services/plugins/browser");
     initializePlugins(createBrowserPlugins());

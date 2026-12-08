@@ -8,11 +8,14 @@ import { initializeStorage } from '../src/services/storage/runtime';
 import { createMemoryCollection, createMemoryStorage } from './helpers/storage';
 
 test('site calls, model lists and pending videos retain their authorized group', async t => {
+    const memory = new Map<string, string>();
+    Object.assign(globalThis, { localStorage: { getItem: (key: string) => memory.get(key) ?? null, setItem: (key: string, value: string) => memory.set(key, value), removeItem: (key: string) => memory.delete(key) } });
+    t.after(() => Reflect.deleteProperty(globalThis, 'localStorage'));
     initializeStorage(createMemoryStorage());
     const { defaultConfig, resolveModelRequestConfig, loadChannelConfig, useConfigStore } = await import('../src/stores/use-config-store');
     const { videoChannelFingerprint } = await import('../src/services/api/video');
     const origin = 'https://canvas.test';
-    Object.assign(globalThis, { window: { name: 'aivoza-canvas-42' }, location: new URL(origin) });
+    Object.assign(globalThis, { window: { name: 'aivoza-canvas-42', localStorage }, location: new URL(origin) });
     t.after(() => { Reflect.deleteProperty(globalThis, 'window'); Reflect.deleteProperty(globalThis, 'location'); });
     const baseUrl = `${origin}/api/v1/infinite-canvas/groups`;
     const store = createMemoryCollection();
@@ -38,6 +41,7 @@ test('site calls, model lists and pending videos retain their authorized group',
         return Response.json({ data: listedModels });
     });
     const channels = (await adapter.load())!;
+    useConfigStore.setState({ channelLoadStatus: 'ready' });
     assert.equal(channels.length, 1);
     const [site] = channels;
     assert.deepEqual(site.groups[0].models.map(model => model.scriptId), ['openai-chat-text', 'seedance-video', 'minimax-h3-video', 'my-script']);
@@ -61,6 +65,22 @@ test('site calls, model lists and pending videos retain their authorized group',
     const afterRemoval = { ...config, channels: (await adapter.load())! };
     assert.throws(() => resolveModelRequestConfig(afterRemoval, 'aivoza-7::shared'), /分组已不存在/);
     initializeChannels(adapter);
+    const originalLoad = adapter.load;
+    let release!: () => void;
+    adapter.load = async () => { await new Promise<void>(resolve => { release = resolve; }); return channels; };
+    const pending = loadChannelConfig();
+    assert.equal(useConfigStore.getState().channelLoadStatus, 'loading');
+    const { createBrowserModels } = await import('../src/services/api/models/browser');
+    const modelAdapter = createBrowserModels();
+    await assert.rejects(modelAdapter.generateImages({ call: { model: 'shared', baseUrl, apiKey: 'aivoza-session' }, images: [], prompt: '', options: {} } as never), /模型列表尚未就绪/);
+    release();
+    await pending;
+    assert.equal(useConfigStore.getState().channelLoadStatus, 'ready');
+    adapter.load = async () => { throw new Error('offline'); };
+    await assert.rejects(loadChannelConfig(), /offline/);
+    assert.equal(useConfigStore.getState().channelLoadStatus, 'error');
+    await assert.rejects(modelAdapter.generateImages({ call: { model: 'shared', baseUrl, apiKey: 'aivoza-session' }, images: [], prompt: '', options: {} } as never), /模型列表尚未就绪/);
+    adapter.load = originalLoad;
     useConfigStore.setState({ config: { ...config, textModel: 'aivoza-7::shared' } });
     listedModels = [{ id: 'replacement' }];
     await loadChannelConfig();
