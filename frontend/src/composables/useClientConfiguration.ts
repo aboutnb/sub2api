@@ -702,6 +702,7 @@ function generateRoutedCodexFiles(
     typesafe: 'TypeSafe / Jev',
     command_code: 'Command Code',
     cline: 'Cline',
+    ollama_cloud: 'Ollama Cloud',
     composite: 'Composite'
   }
   const label = labels[platform]

@@ -1,12 +1,13 @@
 <template>
   <div class="text-sm tabular-nums">
-    <div class="flex items-center gap-1.5">
+    <div class="flex flex-wrap items-center gap-1.5">
       <span class="text-ink-muted dark:text-ink-muted">{{ t('admin.users.today') }}:</span>
       <span class="font-medium text-ink-strong dark:text-white">${{ today.toFixed(4) }}</span>
       <HelpTooltip
         v-if="hasBreakdown"
         :content="t('admin.users.platformBreakdown')"
         width-class="w-80"
+        trigger="click"
         class="!ml-0"
       >
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2 text-xs text-ink-muted">
@@ -32,7 +33,7 @@
         </dl>
       </HelpTooltip>
     </div>
-    <div class="mt-0.5 flex items-center gap-1.5">
+    <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
       <span class="text-ink-muted dark:text-ink-muted">{{ t('admin.users.total') }}:</span>
       <span class="font-medium text-ink-strong dark:text-white">${{ total.toFixed(4) }}</span>
     </div>

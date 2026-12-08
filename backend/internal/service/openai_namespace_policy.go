@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"github.com/gin-gonic/gin"
 	"net/http"
 )
@@ -17,11 +18,14 @@ func normalizeOpenAIResponsesNamespaces(c *gin.Context, account *Account, body [
 			return nil, err
 		}
 	}
-	if shouldStripOpenAIResponsesInputNamespaces(account, transport, passthroughEnabled) {
+	if shouldStripOpenAIResponsesInputNamespaces(account, transport, passthroughEnabled) && bytes.Contains(body, openAIResponsesNamespaceFieldBytes) {
 		keepToolCallNamespaces := shouldKeepOpenAIResponsesToolCallNamespaces(
 			account, transport, passthroughEnabled, compactPath, body,
 		)
-		body, err = stripOpenAIResponsesInputNamespaces(body, keepToolCallNamespaces)
+		body, err = stripOpenAIResponsesInputNamespacesWithOptions(body, openAIResponsesInputNamespaceStripOptions{
+			keepToolCallNamespaces:        keepToolCallNamespaces,
+			keepExternalMessageNamespaces: shouldKeepOpenAIResponsesExternalMessageNamespaces(account, transport, passthroughEnabled, compactPath),
+		})
 		if err != nil {
 			setOpsUpstreamError(c, http.StatusBadRequest, err.Error(), "")
 			c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{

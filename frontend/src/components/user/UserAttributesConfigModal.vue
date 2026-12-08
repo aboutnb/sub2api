@@ -43,7 +43,7 @@
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span class="break-words font-medium text-ink-strong dark:text-white">{{ attr.name }}</span>
-              <span class="break-all font-mono text-xs text-ink-muted">
+              <span class="break-all font-mono text-xs text-ink-muted [overflow-wrap:anywhere]">
                 {{ attr.key }}
               </span>
               <span v-if="attr.required" class="badge badge-danger text-xs">

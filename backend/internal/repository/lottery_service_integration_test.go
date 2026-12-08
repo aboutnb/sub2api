@@ -101,7 +101,7 @@ func TestAdminBalanceLotteryTransactionRetry(t *testing.T) {
 		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM users WHERE id=$1", user.ID)
 	})
 	admin := service.ProvideAdminService(nil, users, nil, nil, nil, nil, NewRedeemCodeRepository(client),
-		nil, nil, nil, nil, nil, nil, client, nil, nil, nil, nil, nil, nil, nil, nil, nil, lottery, nil, nil)
+		nil, nil, nil, nil, nil, nil, client, nil, nil, nil, nil, nil, nil, nil, nil, nil, lottery, nil, nil, nil)
 	opCtx := service.WithAdminBalanceOperation(ctx, "admin-1", "recharge-1")
 	var wg sync.WaitGroup
 	errs := make(chan error, 6)

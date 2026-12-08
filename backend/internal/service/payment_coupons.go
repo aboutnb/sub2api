@@ -356,14 +356,9 @@ func (s *PaymentService) toPaidWithCoupon(ctx context.Context, order *dbent.Paym
 	}
 	defer func() { _ = tx.Rollback() }()
 	now := time.Now()
-	grace := now.Add(-paymentGraceMinutes * time.Minute)
 	updated, err := tx.PaymentOrder.Update().Where(
 		paymentorder.IDEQ(order.ID),
-		paymentorder.Or(
-			paymentorder.StatusEQ(OrderStatusPending),
-			paymentorder.StatusEQ(OrderStatusCancelled),
-			paymentorder.And(paymentorder.StatusEQ(OrderStatusExpired), paymentorder.UpdatedAtGTE(grace)),
-		),
+		paymentorder.StatusIn(OrderStatusPending, OrderStatusCancelled, OrderStatusExpired),
 	).SetStatus(OrderStatusPaid).SetPayAmount(paid).SetPaymentTradeNo(tradeNo).SetPaidAt(now).ClearFailedAt().ClearFailedReason().Save(ctx)
 	if err != nil {
 		return err

@@ -24,6 +24,7 @@ import {
   PROVIDER_DEEPSEEK,
   PROVIDER_MINIMAX,
   PROVIDER_OPENCODE_GO,
+  PROVIDER_OLLAMA_CLOUD,
   PROVIDERS,
   STATUS_OPERATIONAL,
   STATUS_DEGRADED,
@@ -108,7 +109,7 @@ export function useChannelMonitorFormat() {
       case PROVIDER_GROK:
         return 'bg-zinc-100 text-zinc-700 dark:bg-zinc-500/15 dark:text-zinc-300'
       // 配色与 utils/platformColors.ts 的平台色对齐：antigravity=purple /
-      // kimi=pink / zhipu=indigo / deepseek=teal。
+      // kimi=pink / zhipu=indigo / deepseek=teal / ollama_cloud=stone。
       case PROVIDER_ANTIGRAVITY:
         return 'bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300'
       case PROVIDER_KIMI:
@@ -121,6 +122,8 @@ export function useChannelMonitorFormat() {
         return 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
       case PROVIDER_OPENCODE_GO:
         return 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+      case PROVIDER_OLLAMA_CLOUD:
+        return 'bg-stone-100 text-stone-700 dark:bg-stone-500/15 dark:text-stone-300'
       default:
         return NEUTRAL_BADGE
     }
@@ -189,6 +192,10 @@ export function useChannelMonitorFormat() {
         return active
           ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400'
           : 'border-line bg-white text-ink hover:border-amber-300 hover:text-amber-700 dark:border-line dark:bg-surface dark:text-ink-muted dark:hover:border-amber-500/50'
+      case PROVIDER_OLLAMA_CLOUD:
+        return active
+          ? 'border-stone-500 bg-stone-50 text-stone-700 dark:bg-stone-500/15 dark:text-stone-300 dark:border-stone-400'
+          : 'border-line bg-white text-ink hover:border-stone-300 hover:text-stone-700 dark:border-line dark:bg-surface dark:text-ink-muted dark:hover:border-stone-500/50'
       default:
         return active
           ? 'border-line-strong bg-surface-muted text-ink'
@@ -278,6 +285,8 @@ export function providerGradient(provider: string): string {
       return 'bg-rose-100 dark:bg-rose-500/15'
     case PROVIDER_OPENCODE_GO:
       return 'bg-amber-100 dark:bg-amber-500/15'
+    case PROVIDER_OLLAMA_CLOUD:
+      return 'bg-stone-200 dark:bg-stone-500/15'
     default:
       return 'bg-surface-muted'
   }
