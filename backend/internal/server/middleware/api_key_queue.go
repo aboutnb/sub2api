@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"container/list"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -10,12 +11,18 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
-	"golang.org/x/sync/semaphore"
 )
 
 type keyAdmission struct {
-	slots *semaphore.Weighted
-	users int
+	active  int
+	users   int
+	waiters list.List
+}
+
+type keyAdmissionWaiter struct {
+	ready   chan struct{}
+	element *list.Element
+	granted bool
 }
 
 // APIKeyQueue bounds active and waiting requests per authenticated key on this instance.
@@ -45,7 +52,7 @@ func (q *APIKeyQueue) acquireCredential(ctx context.Context, credential string) 
 	q.mu.Lock()
 	entry := q.keys[key]
 	if entry == nil {
-		entry = &keyAdmission{slots: semaphore.NewWeighted(int64(q.limit))}
+		entry = &keyAdmission{}
 		q.keys[key] = entry
 	}
 	if entry.users >= q.limit+q.waiting {
@@ -53,26 +60,63 @@ func (q *APIKeyQueue) acquireCredential(ctx context.Context, credential string) 
 		return nil, false, false
 	}
 	entry.users++
+	waited = entry.active >= q.limit || entry.waiters.Len() > 0
+	var waiter *keyAdmissionWaiter
+	if waited {
+		waiter = &keyAdmissionWaiter{ready: make(chan struct{})}
+		waiter.element = entry.waiters.PushBack(waiter)
+	} else {
+		entry.active++
+	}
 	q.mu.Unlock()
-	drop := func() {
-		q.mu.Lock()
-		defer q.mu.Unlock()
+	// Registration and slot handoff share one lock so an admitted waiter cannot
+	// be overtaken before it starts waiting on its notification channel.
+	releaseLocked := func() {
+		entry.active--
 		entry.users--
+		if front := entry.waiters.Front(); front != nil {
+			next := front.Value.(*keyAdmissionWaiter)
+			entry.waiters.Remove(front)
+			next.granted = true
+			entry.active++
+			close(next.ready)
+		}
 		if entry.users == 0 {
 			delete(q.keys, key)
 		}
 	}
-	waited = !entry.slots.TryAcquire(1)
+	var once sync.Once
+	release = func() {
+		once.Do(func() {
+			q.mu.Lock()
+			defer q.mu.Unlock()
+			releaseLocked()
+		})
+	}
 	if waited {
 		wait, cancel := context.WithTimeout(ctx, q.timeout)
-		err := entry.slots.Acquire(wait, 1)
-		cancel()
-		if err != nil {
-			drop()
+		defer cancel()
+		select {
+		case <-waiter.ready:
+		case <-wait.Done():
+		}
+		q.mu.Lock()
+		if wait.Err() != nil {
+			if waiter.granted {
+				releaseLocked()
+			} else {
+				entry.waiters.Remove(waiter.element)
+				entry.users--
+				if entry.users == 0 {
+					delete(q.keys, key)
+				}
+			}
+			q.mu.Unlock()
 			return nil, true, false
 		}
+		q.mu.Unlock()
 	}
-	return func() { entry.slots.Release(1); drop() }, waited, true
+	return release, waited, true
 }
 
 const admissionQueueKey = "gateway_admission_queue"

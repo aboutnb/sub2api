@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -154,6 +155,68 @@ func TestAPIKeyQueueCancellationRemovesWaiter(t *testing.T) {
 	require.False(t, <-done)
 	holder()
 	require.Eventually(t, func() bool { return queueKeyCount(q) == 0 }, time.Second, time.Millisecond)
+}
+
+func TestAPIKeyQueueCancellationDuringHandoffDoesNotLeakSlot(t *testing.T) {
+	for i := 0; i < 100; i++ {
+		q := NewAPIKeyQueue(1, 1, time.Second)
+		holder, ok := q.acquire(context.Background(), "credential")
+		require.True(t, ok)
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan func(), 1)
+		go func() { release, _ := q.acquire(ctx, "credential"); done <- release }()
+		require.Eventually(t, func() bool { return queuedUsers(q) == 2 }, time.Second, time.Millisecond)
+		var racers sync.WaitGroup
+		racers.Add(2)
+		go func() { defer racers.Done(); holder() }()
+		go func() { defer racers.Done(); cancel() }()
+		racers.Wait()
+		if release := <-done; release != nil {
+			release()
+		}
+		require.Zero(t, queueKeyCount(q))
+	}
+}
+
+func TestAPIKeyQueueCanceledWaiterDoesNotBlockNext(t *testing.T) {
+	q := NewAPIKeyQueue(1, 2, time.Second)
+	holder, ok := q.acquire(context.Background(), "credential")
+	require.True(t, ok)
+	ctx, cancel := context.WithCancel(context.Background())
+	first := make(chan bool, 1)
+	go func() { _, accepted := q.acquire(ctx, "credential"); first <- accepted }()
+	require.Eventually(t, func() bool { return queuedUsers(q) == 2 }, time.Second, time.Millisecond)
+	next := make(chan func(), 1)
+	go func() { release, _ := q.acquire(context.Background(), "credential"); next <- release }()
+	require.Eventually(t, func() bool { return queuedUsers(q) == 3 }, time.Second, time.Millisecond)
+	cancel()
+	require.False(t, <-first)
+	holder()
+	release := <-next
+	require.NotNil(t, release)
+	release()
+	release()
+	require.Zero(t, queueKeyCount(q), "release is idempotent")
+}
+
+func TestAPIKeyQueuePreservesMultipleActiveSlots(t *testing.T) {
+	q := NewAPIKeyQueue(2, 1, time.Second)
+	first, ok := q.acquire(context.Background(), "credential")
+	require.True(t, ok)
+	second, ok := q.acquire(context.Background(), "credential")
+	require.True(t, ok)
+	next := make(chan func(), 1)
+	go func() { release, _ := q.acquire(context.Background(), "credential"); next <- release }()
+	require.Eventually(t, func() bool { return queuedUsers(q) == 3 }, time.Second, time.Millisecond)
+	_, ok = q.acquire(context.Background(), "credential")
+	require.False(t, ok)
+	first()
+	third := <-next
+	require.NotNil(t, third)
+	require.Equal(t, 2, queuedUsers(q))
+	second()
+	third()
+	require.Zero(t, queueKeyCount(q))
 }
 
 func TestAdmissionRefreshesQueuedAuthorizationAndBillingData(t *testing.T) {
