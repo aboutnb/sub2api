@@ -1,5 +1,14 @@
 # Aivoza 分支变更台账
 
+### 2026-12-08 v0.2.27 正式 Release 与后台版本入口上线
+
+- [Aivoza v0.2.27 正式 Release](https://github.com/aboutnb/sub2api/releases/tag/v0.2.27)已发布，非草稿、非预发布并标记为 Latest。origin 新建独立标签对象 `4af7d7e7ce77ab49119b6c810eb0f04fda9614ed`，指向本站验收源码 `bd8de909c9dd5160038cf9736fb529546cd05680`；上游同名标签及本地原有上游标签未修改。版本仍为 0.2.27，已审上游保持 `667902572f6d8a064dd29cbdd05609acc549f7d6`，未合入 v0.2.28。
+- 同源码完整 CI `48064542488`、Security Scan `48064542538`、Aivoza Image `48067216719` 均成功；生产固定镜像 `ghcr.io/aboutnb/aivoza-sub2api@sha256:00d73094dbc96b57cbd271d56a8bf57f72b4ad64dbde51953222f70fbf3b58de`。Release 附带镜像定位 JSON 和 GitHub 源码归档，不宣称提供未构建的独立二进制包。上游 Release 工作流保持 fork 禁用，本站使用已通过门禁的 Aivoza Image。
+- 本次备份目录 `/root/flowai/backups/aivoza-v0227-bd8de909c-20261208`：PostgreSQL dump 1,222,322,155 字节，pg_restore 目录验证通过；部署配置和密钥、应用/Mihomo 数据、Redis 文件与实时 RDB 已备份。六项 SHA256 校验通过，实时 RDB 1,365,682 字节且 redis-check-rdb 通过，数据库与 RDB 文件权限 0600。应用日志归档存在实时写入提示，归档读取验证通过；Redis AOF 原本关闭，本次不改变持久化设置。
+- Termius 执行现有蓝绿 prepare/promote，候选环境变量与原应用一致，状态 `/root/flowai/deploy/state/aivoza-v0227-bd8de909c.json` 为 promoted。沿用已确认的 Caddy 容器文件就地写入同步方式，配置校验、宿主/容器字节比对与热重载通过，未重启 Caddy；PostgreSQL、Redis、GM、Mihomo 的 StartedAt 与 prepare 快照一致。本次相对 `88dd19f18` 不新增或改写迁移。
+- 新版 `flowai-app` 使用 3030 端口；保留上一版 `flowai-app-rollback-58da96e808f9`（3029，digest `196dc10ef94d25cb5be68605f758e1a70682aea5677ef2d140d41d0e5d0d8e97`）健康。主站、us、CDN 与新旧应用本机端口各 30 次、共 150 次健康探测全部通过；启动日志未见 fatal/panic。生产浏览器确认管理员顶部显示 v0.2.27，版本详情可正常展开；详情的 v0.2.28 为上游更新提示，不是本站部署版本。
+- 更旧 `flowai-app-rollback-9d3c25adca2c` 确认无入站连接、镜像无其他容器引用后，删除该容器及 digest `579e647b47e6c3ae3c21a96592178a756ea890de3686e7aff257b266aab21830`。仅保留当前和上一版应用，不清理卷、备份或无关服务。未进行真实支付、用户扣款或付费模型调用；本次发布记录提交不替换已验收的镜像。
+
 ### 2026-12-08 发布候选：后台版本入口、图表与协议页面
 
 - 管理员版本入口移至顶部导航，避免玫瑰主题隐藏侧栏标题及移动端版本区域后无法查看版本；继续复用已有版本详情和公开设置回退，普通用户不增加管理入口。
