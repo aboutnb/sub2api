@@ -1,5 +1,14 @@
 # Aivoza 分支变更台账
 
+### 2026-12-09 顶部品牌与控件对齐已发布至 23
+
+- 生产源码 `f01079f2b0e0ea3a16f2364b4db4d5a6da5907b5` 已提交并推送 main，版本保持 v0.2.28，不移动正式 Release 标签。同 SHA 的 CI `48125840853`、Security Scan `48125840749`、Aivoza Image `48129090743` 全部成功；严格契约 0 fail / 0 warn。生产固定镜像 `ghcr.io/aboutnb/aivoza-sub2api@sha256:a14f54442741abfdca52e8347bf0e1ce47b163c831d13b5b55830b4e8aed90d2`。
+- 发布前备份 `/root/flowai/backups/aivoza-v0228-c5a54d569-20261209`：PostgreSQL dump 1,222,835,825 字节且 pg_restore 目录验证通过；Redis 实时 RDB 1,237,742 字节、5,947 个键且校验通过；部署配置、JWT/TOTP、应用/Mihomo、Redis 文件及容器配置均保留，六项 SHA256 校验通过。应用日志归档有实时写入提示，归档目录读取验证通过；Redis AOF 原本关闭，未修改持久化设置。
+- 经 Termius 使用现有蓝绿 prepare/promote，状态 `/root/flowai/deploy/state/aivoza-f01079f2b0e0.json` 为 promoted。候选环境变量及挂载与原应用一致，Caddy 候选校验、容器文件就地同步、宿主/容器内容比对和热重载通过。Caddy、PostgreSQL、Redis、GM、Mihomo 未重启，Guardian 内部上游健康。本次无新增或改写迁移。
+- 当前 `flowai-app` 在 3032 健康，保留上一版 `flowai-app-rollback-a41ff980c8ca`（3031，源码 `776bafca631c0b5ee894e3b0605e67b6d286ad15`，digest `ff1713ab8a841c4a23ed101c77adba379cda319891d8629905dd900d086a37d9`）健康。新旧本机端口和主站/us/CDN 三域名各 30 次、共 150 次连续健康探测全部成功，结果保存于备份目录 `probes.log`。
+- 收尾检查三个公网域名公开设置均返回 0.2.28，未登录用户及模型接口返回 401。主站 Python 客户端初测为 403，随后浏览器 UA curl 复查公开设置 200、认证接口 401；未改变防护配置，不将 Python 初测记为成功。近 10 分钟日志未见 panic、fatal、迁移失败或 checksum mismatch；未进行真实支付、扣费或付费模型调用。
+- 线上浏览器确认 Logo、Aivoza 站点名称及 v0.2.28 已整合到顶部，侧栏重复品牌区移除。更旧 `flowai-app-rollback-0c659a61eb74` 确认无入站连接、无路由或其他容器依赖、镜像无其他引用后，移除容器及 digest `00d73094dbc96b57cbd271d56a8bf57f72b4ad64dbde51953222f70fbf3b58de`；仅保留当前与上一版应用，未清理卷、备份或无关服务。本次纯发布记录提交不替换已验收生产镜像。
+
 ### 2026-12-09 顶部品牌与控件对齐发布候选
 
 - 首轮完整 CI 检出旧 Logo 安全结构测试仍绑定侧栏；将相同的共享 URL 清洗断言迁移至当前实际渲染 Logo 的 AppHeader，保留安全检查，不恢复重复品牌区。修正后以新 SHA 重新运行完整 CI。
