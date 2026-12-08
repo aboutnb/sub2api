@@ -5,15 +5,15 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 const dir = dirname(fileURLToPath(import.meta.url))
-const sidebarSource = readFileSync(resolve(dir, '../AppSidebar.vue'), 'utf8')
+const headerSource = readFileSync(resolve(dir, '../AppHeader.vue'), 'utf8')
 const homeViewSource = readFileSync(resolve(dir, '../../../views/HomeView.vue'), 'utf8')
 const keyUsageViewSource = readFileSync(resolve(dir, '../../../views/KeyUsageView.vue'), 'utf8')
 const brandingSource = readFileSync(resolve(dir, '../../../utils/branding.ts'), 'utf8')
 
 describe('site_logo sanitization', () => {
-  it('AppSidebar resolves siteLogo through the shared brand helper', () => {
-    expect(sidebarSource).toContain("import { resolveBrandLogo } from '@/utils/branding'")
-    expect(sidebarSource).toContain('resolveBrandLogo(appStore.siteLogo')
+  it('AppHeader resolves siteLogo through the shared brand helper', () => {
+    expect(headerSource).toContain("import { resolveBrandLogo } from '@/utils/branding'")
+    expect(headerSource).toContain('resolveBrandLogo(appStore.siteLogo')
   })
 
   it('HomeView resolves siteLogo through the shared brand helper', () => {
