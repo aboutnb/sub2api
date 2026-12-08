@@ -1,5 +1,15 @@
 # Aivoza 分支变更台账
 
+### 2026-12-08 23 正式发布：显示适配与画布启动
+
+- 当前修改已提交推送，正式部署源码为 `88dd19f18fffeb1e7239d65ed4dfb40112d23f66`（功能提交 `e35bcd14b`）；版本保持 v0.2.27，未合入未审上游 v0.2.28，未改版本标签或数据库迁移。
+- 同 SHA 的 CI `47992161687`、Security Scan `47992161561`、Aivoza Image `47994007425` 全部成功。23 固定部署 `ghcr.io/aboutnb/aivoza-sub2api@sha256:196dc10ef94d25cb5be68605f758e1a70682aea5677ef2d140d41d0e5d0d8e97`，镜像 revision 与源码一致。GitHub 严格契约按已审基线通过，本地仅因已抓取但未合入的新 upstream/main 报一项失败，未绕过检查或篡改引用。
+- 完整备份保存在 `/root/flowai/backups/aivoza-v0227-88dd19f18-20261208`：PostgreSQL dump 1,210,807,496 字节且 pg_restore 目录验证通过；部署配置、JWT/TOTP、应用/Mihomo 数据、Redis 文件和实时 RDB 已备份，六项 SHA256 校验通过。Redis RDB 1,413,892 字节、7,159 个键，redis-check-rdb 通过；容器内既有客户端认证变量与无密码本地 Redis 不匹配，备份命令仅 unset 该客户端变量后成功，未修改服务配置。应用日志归档期间有实时写入提示，归档目录读取成功；备份目录权限 0700。
+- 经 Termius 使用现有蓝绿 prepare 完成 3029 候选预热，候选与原应用环境变量一致。首次 promote 配置同步因 docker cp 无法替换目标文件而停止，确认 phase 仍为 ready、宿主及容器配置均未变、新旧应用健康；随后校验候选配置并就地写入容器内文件、比对内容、热重载，按同一蓝绿状态完成应用重命名、环境持久化和 promoted 状态记录。未重启 Caddy；此环境应使用原文件就地写入同步，不使用 docker cp 替换 `/etc/caddy/Caddyfile`，回滚同样必须同步实际容器内配置。
+- 当前 `flowai-app` 在 3029 提供服务；上一版 `cff292e8eb89` 保留为健康的 `flowai-app-rollback-9d3c25adca2c`（3028，digest `579e647b47e6c3ae3c21a96592178a756ea890de3686e7aff257b266aab21830`）。状态文件 `/root/flowai/deploy/state/aivoza-v0227-88dd19f18fff.json` 为 promoted，宿主和容器 Caddy 配置与 after 一致。Caddy、PostgreSQL、Redis、GM、Mihomo 的 StartedAt 与 prepare 快照一致；Guardian DNS 和内部请求确认指向新版。
+- 首轮主站及新旧本机端口共 180 次探测全部成功；切流后三个域名共 90 次探测全部成功，公开设置均为 0.2.27，本轮 CDN 未复现此前异常。未登录用户和支付管理接口返回 401，近期启动日志未发现 fatal/panic。公网登录页确认引用新版 JS，画布 HTML、入口 JS 与配置资源均返回 200，入口含并行启动代码；Mac 单次 Node 登录页读取超时，随后 curl 复查 200、耗时 6.78 秒，不据此声称所有网络请求零失败。
+- 更旧 `flowai-app-rollback-f9f35c5ea399` 确认无入站连接、无其他容器引用后，已删除该容器及 digest `e827ee36069d0c509630226667899922dd29694f03c7210fd0dfd6856f89216c` 镜像；仅保留当前和上一版回滚应用，未清理数据卷、备份或无关服务。未进行真实付费生成、支付、扣款或不同系统缩放的人工验收；纯发布记录提交不替换此次验证过的镜像。
+
 ### 2026-12-08 23 发布候选：显示适配与画布启动
 
 - 发布当前全部七个文件修改：主内容区域扩展至可用宽度，提高浅深主题的弱文本和分隔边界对比度，恢复卡片及对话框边界，保留嵌套卡片的简洁样式。
