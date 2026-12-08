@@ -1,5 +1,15 @@
 # Aivoza 分支变更台账
 
+### v0.2.28 正式 Release 与 23 蓝绿发布完成
+
+- 合并并提交至 main，正式源码 `776bafca631c0b5ee894e3b0605e67b6d286ad15`，已审上游固定 `fa5fcab5f0e3f347aaed94ae038a2f7896b4932b`。同 SHA 的 CI `48102053670`、Security Scan `48102053405`、Aivoza Image `48105250331` 全部成功；严格契约 0 fail / 0 warn。生产使用 `ghcr.io/aboutnb/aivoza-sub2api@sha256:ff1713ab8a841c4a23ed101c77adba379cda319891d8629905dd900d086a37d9`，revision 与源码一致。
+- [Aivoza v0.2.28 正式 Release](https://github.com/aboutnb/sub2api/releases/tag/v0.2.28)已发布，非草稿、非预发布；origin 注释标签对象 `64c6c0f7d7d8c634fbb0f458326fe0a7913dd30b` 指向上述本站源码，未修改上游标签。附件 `aivoza-v0.2.28-image.json` 记录不可变镜像、源码、基线与三项成功工作流；另有 GitHub 源码归档，不宣称提供独立二进制包。
+- 切流前完整备份 `/root/flowai/backups/aivoza-v0228-776bafca6-20261209`：PostgreSQL dump 1,224,517,432 字节，pg_restore 目录验证通过；Redis 实时 RDB 1,305,890 字节，redis-check-rdb 通过；部署配置、JWT/TOTP、应用/Mihomo、Redis 文件及容器配置已保存，六项 SHA256 校验通过。数据库与 RDB 权限 0600，应用归档无警告。Redis AOF 原本关闭，本次未改持久化设置；此前备份均保留。
+- 经 Termius 执行现有 prepare/promote，3031 候选环境变量、挂载与旧版一致。新增 `243_ollama_cloud_channel_monitor_provider.sql` 已执行，checksum 为 `6d5c11e66f256cda8bd9faa0ae57cf30f06f62beb9341490a54e81e93c81cf5c`，历史迁移未改写。状态 `/root/flowai/deploy/state/aivoza-v0228-776bafca631c.json` 为 promoted；Caddy 候选配置校验、容器文件就地同步、宿主/容器内容比对与热重载通过。Caddy、PostgreSQL、Redis、GM、Mihomo 均未重启，Guardian 内部上游返回 0.2.28。
+- 当前 `flowai-app` 在 3031 健康，保留上一版 v0.2.27 `flowai-app-rollback-0c659a61eb74`（3030，digest `00d73094dbc96b57cbd271d56a8bf57f72b4ad64dbde51953222f70fbf3b58de`）健康。新旧源站端口及 us 域名各 90 次探测全部成功；Python 客户端主站 90 次被 Cloudflare 403 / code 1010 拦截，CDN 有 6 次 456 和 2 次断连，不把这些记为成功。随后三个公网域名各 10 次 curl、共 30 次全部 200，最大耗时主站 1.954s、us 0.066s、CDN 2.507s；未改变 CDN 防护设置。
+- 线上浏览器确认侧栏 v0.2.28、顶部重复版本入口已移除、使用记录中分组分布与模型分布均为纵向对齐布局。主站后台与用户概览可正常加载；us/CDN 未登录用户与模型接口返回 401。启动后日志未见 panic、fatal、迁移失败或 checksum mismatch。未进行真实付费模型调用、支付结算或用户扣费测试。
+- 更旧 `flowai-app-rollback-58da96e808f9` 确认无入站连接、无 Caddy 路由引用且镜像无其他容器引用后，移除该容器及 digest `196dc10ef94d25cb5be68605f758e1a70682aea5677ef2d140d41d0e5d0d8e97`。仅保留当前与上一版应用，未清理卷、备份或无关服务。本次纯发布记录提交不替换已验收生产镜像。
+
 ### v0.2.28 发布执行器容量修复
 
 - 最终业务候选的前后端、数据库集成、静态检查、安全扫描、契约和 release helper 均成功；macOS 脚本任务因 GitHub 托管 ARM 执行器容量不足而未获分配，重跑后仍持续排队。
