@@ -1,5 +1,10 @@
 # Aivoza 分支变更台账
 
+### v0.2.28 发布执行器容量修复
+
+- 最终业务候选的前后端、数据库集成、静态检查、安全扫描、契约和 release helper 均成功；macOS 脚本任务因 GitHub 托管 ARM 执行器容量不足而未获分配，重跑后仍持续排队。
+- 将 shell 作业固定到官方 `macos-15-intel`，保留 macOS 环境与全部原测试步骤。这组生命周期测试使用模拟 container 命令，不要求 ARM 硬件；没有省略检查、改变生产脚本或绕过镜像门禁。新 SHA 重新运行完整 CI。
+
 ### 2026-12-08 v0.2.28 CI 队列顺序修复
 
 - 首轮 GitHub CI 的集成阶段触发 `TestAPIKeyQueueFIFOForSameCredential`：请求在计入 users 后、登记 semaphore 前可被后到请求超越。其余 CI 项与安全扫描成功，未部署该失败候选。
