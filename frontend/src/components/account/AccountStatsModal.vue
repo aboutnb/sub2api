@@ -506,7 +506,6 @@ import Icon from '@/components/icons/Icon.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
 import { adminAPI } from '@/api/admin'
 import type { Account, AccountUsageStatsResponse } from '@/types'
-
 ChartJS.register(
   CategoryScale,
   LinearScale,
@@ -517,22 +516,17 @@ ChartJS.register(
   Legend,
   Filler
 )
-
 const { t } = useI18n()
-const { chartTheme } = useChartTheme()
-
+const { chartTheme, themedOptions } = useChartTheme()
 const props = defineProps<{
   show: boolean
   account: Account | null
 }>()
-
 const emit = defineEmits<{
   (e: 'close'): void
 }>()
-
 const loading = ref(false)
 const stats = ref<AccountUsageStatsResponse | null>(null)
-
 // Chart colors
 const chartColors = computed(() => ({
   text: chartTheme.value.text,
@@ -544,11 +538,9 @@ const chartColors = computed(() => ({
   requests: chartTheme.value.series[2],
   requestsSoft: chartTheme.value.seriesSoft[2]
 }))
-
 // Line chart data
 const trendChartData = computed(() => {
   if (!stats.value?.history?.length) return null
-
   return {
     labels: stats.value.history.map((h) => h.label),
     datasets: [
@@ -583,109 +575,72 @@ const trendChartData = computed(() => {
     ]
   }
 })
-
 // Line chart options with dual Y-axis
-const lineChartOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  interaction: {
-    intersect: false,
-    mode: 'index' as const
-  },
-  plugins: {
-    legend: {
-      position: 'top' as const,
-      labels: {
-        color: chartColors.value.text,
-        usePointStyle: true,
-        pointStyle: 'circle',
-        padding: 15,
-        font: {
-          size: 11
-        }
-      }
+const lineChartOptions = themedOptions('line', () => ({
+    interaction: {
+        intersect: false,
+        mode: 'index' as const
     },
-    tooltip: {
-      backgroundColor: chartTheme.value.tooltipBackground,
-      titleColor: chartTheme.value.tooltipTitle,
-      bodyColor: chartTheme.value.tooltipBody,
-      borderColor: chartTheme.value.tooltipBorder,
-      borderWidth: 1,
-      callbacks: {
-        label: (context: any) => {
-          const label = context.dataset.label || ''
-          const value = context.raw
-          if (label.includes('USD')) {
-            return `${label}: $${formatCost(value)}`
-          }
-          return `${label}: ${formatNumber(value)}`
+    plugins: {
+        tooltip: {
+            callbacks: {
+                label: (context: any) => {
+                    const label = context.dataset.label || '';
+                    const value = context.raw;
+                    if (label.includes('USD')) {
+                        return `${label}: $${formatCost(value)}`;
+                    }
+                    return `${label}: ${formatNumber(value)}`;
+                }
+            }
         }
-      }
+    },
+    scales: {
+        x: {
+            ticks: {
+                color: chartColors.value.text,
+                minRotation: 0
+            }
+        },
+        y: {
+            type: 'linear' as const,
+            display: true,
+            position: 'left' as const,
+            ticks: {
+                color: chartColors.value.billed,
+                callback: (value: string | number) => '$' + formatCost(Number(value))
+            },
+            title: {
+                display: true,
+                text: t('usage.accountBilled') + ' (USD)',
+                color: chartColors.value.billed,
+                font: {
+                    size: 11
+                }
+            }
+        },
+        y1: {
+            type: 'linear' as const,
+            display: true,
+            position: 'right' as const,
+            grid: {
+                drawOnChartArea: false
+            },
+            ticks: {
+                color: chartColors.value.requests,
+                callback: (value: string | number) => formatNumber(Number(value))
+            },
+            title: {
+                display: true,
+                text: t('admin.accounts.stats.requests'),
+                color: chartColors.value.requests,
+                font: {
+                    size: 11
+                }
+            }
+        }
     }
-  },
-  scales: {
-    x: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        },
-        maxRotation: 45,
-        minRotation: 0
-      }
-    },
-    y: {
-      type: 'linear' as const,
-      display: true,
-      position: 'left' as const,
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.billed,
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => '$' + formatCost(Number(value))
-      },
-      title: {
-        display: true,
-        text: t('usage.accountBilled') + ' (USD)',
-        color: chartColors.value.billed,
-        font: {
-          size: 11
-        }
-      }
-    },
-    y1: {
-      type: 'linear' as const,
-      display: true,
-      position: 'right' as const,
-      grid: {
-        drawOnChartArea: false
-      },
-      ticks: {
-        color: chartColors.value.requests,
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => formatNumber(Number(value))
-      },
-      title: {
-        display: true,
-        text: t('admin.accounts.stats.requests'),
-        color: chartColors.value.requests,
-        font: {
-          size: 11
-        }
-      }
-    }
-  }
 }))
-
 // Load stats when modal opens
 watch(
   () => props.show,
@@ -697,10 +652,8 @@ watch(
     }
   }
 )
-
 const loadStats = async () => {
   if (!props.account) return
-
   loading.value = true
   try {
     stats.value = await adminAPI.accounts.getStats(props.account.id, 30)
@@ -711,11 +664,9 @@ const loadStats = async () => {
     loading.value = false
   }
 }
-
 const handleClose = () => {
   emit('close')
 }
-
 // Format helpers
 const formatCost = (value: number): string => {
   if (value >= 1000) {
@@ -727,7 +678,6 @@ const formatCost = (value: number): string => {
   }
   return value.toFixed(4)
 }
-
 const formatNumber = (value: number): string => {
   if (value >= 1_000_000) {
     return (value / 1_000_000).toFixed(2) + 'M'
@@ -736,7 +686,6 @@ const formatNumber = (value: number): string => {
   }
   return value.toLocaleString()
 }
-
 const formatTokens = (value: number): string => {
   if (value >= 1_000_000_000) {
     return `${(value / 1_000_000_000).toFixed(2)}B`
@@ -747,7 +696,6 @@ const formatTokens = (value: number): string => {
   }
   return value.toLocaleString()
 }
-
 const formatDuration = (ms: number): string => {
   if (ms >= 1000) {
     return `${(ms / 1000).toFixed(2)}s`

@@ -65,7 +65,56 @@ describe('HomeView fixed homepage', () => {
     const wrapper = mountHome()
 
     expect(wrapper.get('.av-brand').attributes('href')).toBe('/home')
-    expect(wrapper.findAll('a[href="/login"]')).toHaveLength(4)
+    expect(wrapper.findAll('a[href="/login"]')).toHaveLength(3)
     expect(wrapper.get('.av-skip-link').attributes('href')).toBe('#av-main')
+  })
+
+  it('exposes all eight default Aivoza policies in the footer', () => {
+    const wrapper = mountHome()
+    const links = wrapper.findAll('.av-footer-policies a')
+
+    expect(links).toHaveLength(8)
+    expect(links.map(link => link.attributes('href'))).toEqual([
+      '/legal/terms', '/legal/usage-policy', '/legal/supported-regions',
+      '/legal/service-specific-terms', '/legal/privacy', '/legal/refund',
+      '/legal/dpa', '/legal/compliance',
+    ])
+    expect(wrapper.html()).not.toContain('{{POLICY_LINKS}}')
+  })
+
+  it('replaces the model cards with two accessible client rows and local logos', () => {
+    const wrapper = mountHome()
+    const section = wrapper.get('#av-models')
+
+    expect(section.findAll('.av-client-row')).toHaveLength(2)
+    expect(section.findAll('.av-client-list:not([aria-hidden]) li:not([aria-hidden])')).toHaveLength(14)
+    expect(section.findAll('.av-client-track')).toHaveLength(2)
+    expect(section.findAll('.av-client-duplicate[aria-hidden="true"]')).toHaveLength(2)
+    expect(section.find('.av-client-controls').exists()).toBe(false)
+    expect(section.find('.av-client-pause').exists()).toBe(false)
+    expect(section.findAll('.av-model-card')).toHaveLength(0)
+    for (const row of section.findAll('.av-client-row')) {
+      expect(row.attributes('tabindex')).toBe('0')
+      expect(row.attributes('aria-label')).toContain('可横向滚动')
+    }
+    for (const logo of section.findAll('img')) {
+      expect(logo.attributes('src')).toMatch(/^\/client-logos\/.+\.svg$/)
+      expect(logo.attributes('width')).toBe('22')
+      expect(logo.attributes('alt')).toBe('')
+    }
+    expect(section.text()).toContain('通过 Aivoza 统一配置')
+    expect(wrapper.html()).not.toContain('{{CLIENT_ROWS}}')
+  })
+
+  it('uses configured policy titles and IDs without interpreting them as HTML', () => {
+    const wrapper = mountHome({
+      login_agreement_documents: [{ id: 'custom/policy', title: '<img src=x onerror=alert(1)>' }],
+    })
+    const links = wrapper.findAll('.av-footer-policies a')
+
+    expect(links).toHaveLength(1)
+    expect(links[0].attributes('href')).toBe('/legal/custom%2Fpolicy')
+    expect(links[0].text()).toBe('<img src=x onerror=alert(1)>')
+    expect(wrapper.find('.av-footer-policies img').exists()).toBe(false)
   })
 })

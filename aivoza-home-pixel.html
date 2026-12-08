@@ -122,7 +122,7 @@
   }
 
   .av-shell {
-    width: min(1180px, calc(100% - 40px));
+    width: calc(100% - clamp(40px, 8vw, 240px));
     margin: 0 auto;
   }
 
@@ -614,18 +614,6 @@
     background: var(--av-teal-soft);
   }
 
-  .av-value:nth-child(2) .av-value-icon {
-    background: var(--av-coral-soft);
-  }
-
-  .av-value:nth-child(3) .av-value-icon {
-    background: var(--av-yellow-soft);
-  }
-
-  .av-value:nth-child(4) .av-value-icon {
-    background: var(--av-blue-soft);
-  }
-
   .av-value-icon svg {
     width: 21px;
     height: 21px;
@@ -633,7 +621,8 @@
   }
 
   .av-value strong,
-  .av-value span {
+  .av-value > span:last-child,
+  .av-value > span:last-child > span {
     display: block;
   }
 
@@ -641,7 +630,7 @@
     font-size: 14px;
   }
 
-  .av-value span {
+  .av-value > span:last-child > span {
     margin-top: 2px;
     color: var(--av-ink-soft);
     font-size: 12px;
@@ -802,121 +791,73 @@
     line-height: 1.75;
   }
 
-  .av-models-layout {
-    display: grid;
-    grid-template-columns: minmax(280px, 0.72fr) minmax(0, 1.28fr);
-    align-items: center;
-    gap: clamp(50px, 8vw, 105px);
+  .av-ecosystem {
+    padding: clamp(36px, 5vw, 64px) 0;
+    background: var(--av-paper);
   }
-
-  .av-models-copy .av-section-title {
-    max-width: 470px;
+  .av-client-row {
+    overflow-x: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--av-line) transparent;
+    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
   }
-
-  .av-models-copy p {
-    max-width: 500px;
-    margin: 20px 0 0;
-    color: var(--av-ink-soft);
-    font-size: 17px;
+  .av-client-track { display: flex; width: max-content; animation: av-client-scroll 126s linear infinite; }
+  .av-client-row:nth-of-type(2) .av-client-track { animation-direction: reverse; animation-duration: 144s; }
+  .av-client-row:hover .av-client-track,
+  .av-client-row:focus-within .av-client-track { animation-play-state: paused; }
+  @keyframes av-client-scroll { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .aivoza-home .av-client-track { animation: none !important; }
+    .av-client-row { overflow-x: auto; }
+    .av-client-track .av-client-duplicate, .av-client-list li[aria-hidden="true"] { display: none; }
   }
-
-  .av-models-copy .av-button {
-    margin-top: 31px;
-  }
-
-  .av-model-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 18px;
-  }
-
-  .av-model-card {
+  .av-client-row + .av-client-row { margin-top: 18px; }
+  .av-client-row:focus-visible { outline: 2px solid var(--av-teal-dark); outline-offset: 4px; mask-image: none; }
+  .av-client-list {
     display: flex;
-    min-height: 118px;
     align-items: center;
-    gap: 16px;
-    padding: 21px;
-    border: 3px solid var(--av-ink);
-    border-radius: 18px;
-    background: var(--av-paper-strong);
-    box-shadow: 6px 6px 0 rgba(23, 32, 51, 0.11);
-  }
-
-  .av-model-card:nth-child(2) {
-    transform: translateY(20px);
-  }
-
-  .av-model-card:nth-child(3) {
-    transform: translateY(-4px);
-  }
-
-  .av-model-card:nth-child(4) {
-    transform: translateY(16px);
-  }
-
-  .av-model-card:nth-child(5) {
-    grid-column: 1 / -1;
-    width: calc(50% - 9px);
-    margin: 0 auto;
-    transform: translateY(4px);
-  }
-
-  .av-model-pixel {
-    display: grid;
-    width: 54px;
-    height: 54px;
+    justify-content: flex-start;
+    gap: 12px;
+    width: max-content;
     flex: 0 0 auto;
-    place-items: center;
-    border: 3px solid var(--av-ink);
-    background: var(--av-coral-soft);
-    color: var(--av-coral-dark);
-    font-family: "SFMono-Regular", Consolas, monospace;
-    font-size: 22px;
-    font-weight: 900;
-    box-shadow: inset 5px 5px 0 rgba(255,255,255,0.55);
+    margin: 0;
+    padding: 6px 12px 6px 0;
+    list-style: none;
   }
-
-  .av-model-card:nth-child(2) .av-model-pixel {
-    background: var(--av-teal-soft);
-    color: var(--av-teal-dark);
+  .av-client-list li {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 18px;
+    border: 1px solid var(--av-line);
+    border-radius: 999px;
+    background: var(--av-paper-strong);
+    color: var(--av-ink);
+    font-size: clamp(14px, 1.1vw, 16px);
+    font-weight: 500;
+    white-space: nowrap;
   }
-
-  .av-model-card:nth-child(3) .av-model-pixel {
-    background: var(--av-blue-soft);
-    color: var(--av-blue-ink);
-  }
-
-  .av-model-card:nth-child(4) .av-model-pixel {
-    background: var(--av-yellow-soft);
-    color: var(--av-yellow-ink);
-  }
-
-  .av-model-card:nth-child(5) .av-model-pixel {
-    background: var(--av-neutral-soft);
-    color: var(--av-neutral-ink);
-  }
-
-  .av-model-copy {
-    min-width: 0;
-  }
-
-  .av-model-copy strong,
-  .av-model-copy span {
+  .av-client-list img {
     display: block;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+    padding: 2px;
+    border-radius: 4px;
+    background: #fff;
   }
-
-  .av-model-copy strong {
-    font-size: 17px;
-    font-weight: 900;
-  }
-
-  .av-model-copy span {
-    margin-top: 4px;
-    color: var(--av-teal-dark);
-    font-family: "SFMono-Regular", Consolas, monospace;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
+  .av-ecosystem-note {
+    max-width: 900px;
+    margin: 24px auto 0;
+    color: var(--av-ink-soft);
+    text-align: center;
+    font-size: clamp(14px, 1.1vw, 16px);
+    line-height: 1.8;
+    text-wrap: balance;
   }
 
   .av-steps {
@@ -1106,26 +1047,37 @@
   }
 
   .av-footer-inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    padding-top: 30px;
-    border-top: 2px solid var(--av-line);
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .7fr) minmax(0, 1.4fr);
+    align-items: start;
+    gap: 32px 48px;
+    padding-top: 40px;
+    border-top: 1px solid var(--av-line);
     color: var(--av-ink-soft);
     font-size: 13px;
   }
 
   .av-footer-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 22px;
+    display: grid;
+    gap: 0 24px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
   }
 
+  .av-footer-policies { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .av-footer-title { margin: 0; color: var(--av-ink); font-size: 14px; font-weight: 700; }
+  .av-footer-brand { display: inline-block; color: var(--av-ink); font-size: 22px; letter-spacing: .08em; }
+  .av-footer-description { max-width: 30ch; margin: 12px 0 0; line-height: 1.8; }
+  .av-footer-bottom { grid-column: 1 / -1; padding-top: 20px; border-top: 1px solid var(--av-line); }
+  .av-footer-inner > * { min-width: 0; }
   .av-footer a {
+    display: inline-flex;
+    align-items: center;
     min-height: 40px;
     padding: 8px 0;
-    font-weight: 800;
+    font-weight: 500;
+    overflow-wrap: anywhere;
   }
 
   .av-footer a:hover {
@@ -1199,19 +1151,6 @@
       min-height: 0;
     }
 
-    .av-models-layout {
-      grid-template-columns: 1fr;
-    }
-
-    .av-models-copy {
-      text-align: center;
-    }
-
-    .av-models-copy .av-section-title,
-    .av-models-copy p {
-      margin-right: auto;
-      margin-left: auto;
-    }
 
     .av-code-panel {
       grid-template-columns: 1fr;
@@ -1220,7 +1159,7 @@
 
   @media (max-width: 760px) {
     .av-shell {
-      width: min(100% - 28px, 1180px);
+      width: calc(100% - 28px);
     }
 
     .av-header {
@@ -1360,23 +1299,6 @@
       padding: 26px 23px;
     }
 
-    .av-model-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .av-model-card,
-    .av-model-card:nth-child(2),
-    .av-model-card:nth-child(3),
-    .av-model-card:nth-child(4),
-    .av-model-card:nth-child(5) {
-      width: 100%;
-      margin: 0;
-      transform: none;
-    }
-
-    .av-model-card:nth-child(5) {
-      grid-column: auto;
-    }
 
     .av-steps {
       grid-template-columns: 1fr;
@@ -1411,15 +1333,15 @@
     }
 
     .av-footer-inner {
-      align-items: flex-start;
-      flex-direction: column;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
     }
   }
 
   /* Standalone homepage follows the application rose visual language. */
   .aivoza-home {
-    --av-ink: #4d3740;
-    --av-ink-soft: #7a606d;
+    --av-ink: #3b2731;
+    --av-ink-soft: #6c535f;
     --av-paper: #fff9fb;
     --av-paper-strong: #fffdfd;
     --av-teal: #b46180;
@@ -1436,7 +1358,7 @@
   }
   .dark .aivoza-home {
     --av-ink: #f8ebf1;
-    --av-ink-soft: #bea4b1;
+    --av-ink-soft: #d2bac7;
     --av-paper: #1e181d;
     --av-paper-strong: #261e24;
     --av-teal: #e5a3be;
@@ -1450,7 +1372,7 @@
     --av-cta-heading: #f8ebf1;
     --av-cta-copy: #e7d3dd;
   }
-  .aivoza-home :is(.av-brand-mark,.av-button,.av-terminal-frame,.av-terminal,.av-float-card,.av-value-strip,.av-value-icon,.av-feature-card,.av-feature-icon,.av-model-card,.av-model-pixel,.av-step,.av-code-panel,.av-code,.av-cta) {
+  .aivoza-home :is(.av-brand-mark,.av-button,.av-terminal-frame,.av-terminal,.av-float-card,.av-value-strip,.av-value-icon,.av-feature-card,.av-feature-icon,.av-step,.av-code-panel,.av-code,.av-cta) {
     border: 0;
     box-shadow: none;
   }
@@ -1458,6 +1380,80 @@
   .aivoza-home .av-step::before { border:0; box-shadow:none; }
   .av-hero::before,.av-hero::after,.av-section-soft::before,.av-section-soft::after,.av-cta::before,.av-cta::after,.av-kicker::before,.av-visual-backdrop { display:none; }
   .av-float-card { animation:none; }
+
+  /* Keep the rose theme consistent across link, hover and keyboard states. */
+  .aivoza-home .av-button-primary { background: var(--av-teal-dark); color: var(--av-paper-strong); }
+  .aivoza-home .av-button-primary:hover { background: var(--av-ink); }
+  .aivoza-home .av-button-secondary { color: var(--av-teal-dark); background: var(--av-paper-strong); }
+  .aivoza-home .av-button-secondary:hover { background: var(--av-teal-soft); }
+  .aivoza-home a:focus-visible, .aivoza-home summary:focus-visible { outline: 2px solid var(--av-teal-dark); outline-offset: 4px; }
+  .aivoza-home .av-value-strip {
+    gap: 12px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .aivoza-home .av-value {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 16px;
+    position: relative;
+    min-width: 0;
+    min-height: 84px;
+    padding: 14px clamp(10px, 1.5vw, 22px);
+    border: 0;
+  }
+  .aivoza-home .av-value > span:last-child { min-width: 0; }
+  .aivoza-home .av-value:not(:last-child)::after {
+    position: absolute;
+    top: 24%;
+    right: 0;
+    width: 1px;
+    height: 52%;
+    background: var(--av-line);
+    content: '';
+  }
+  .aivoza-home .av-value-icon {
+    display: grid;
+    place-items: center;
+    margin: 0;
+    width: 48px;
+    height: 48px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--av-teal-soft);
+    color: var(--av-teal-dark);
+  }
+  .aivoza-home .av-value-icon svg {
+    display: block;
+    width: 23px;
+    height: 23px;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .aivoza-home :is(.av-feature-card, .av-code-panel) {
+    border: 1px solid var(--av-line);
+    border-radius: 16px;
+    background: var(--av-paper-strong);
+  }
+  .aivoza-home .av-feature-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .aivoza-home .av-nav { flex-wrap: wrap; }
+  @media (max-width: 1020px) {
+    .aivoza-home .av-feature-grid { grid-template-columns: 1fr; }
+    .aivoza-home .av-value-strip { gap: 0; }
+    .aivoza-home .av-value:nth-child(2)::after { display: none; }
+    .aivoza-home .av-value:nth-child(-n+2) { border-bottom: 1px solid var(--av-line); }
+    .aivoza-home .av-value:nth-child(-n+2)::after { top: 20%; height: 60%; }
+  }
+  @media (max-width: 760px) {
+    .aivoza-home .av-value { border: 0; border-bottom: 1px solid var(--av-line); }
+    .aivoza-home .av-value::after { display: none; }
+    .aivoza-home .av-nav-actions { margin-left: auto; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .aivoza-home *,
@@ -1482,7 +1478,6 @@
     .av-float-card,
     .av-value-strip,
     .av-feature-card,
-    .av-model-card,
     .av-step,
     .av-code-panel,
     .av-cta {
@@ -1510,7 +1505,7 @@
 
       <div class="av-nav-links">
         <a class="av-nav-link" href="#av-features">核心能力</a>
-        <a class="av-nav-link" href="#av-models">支持模型</a>
+        <a class="av-nav-link" href="#av-models">兼容工具</a>
         <a class="av-nav-link" href="#av-quickstart">快速接入</a>
       </div>
 
@@ -1685,40 +1680,10 @@
       </div>
     </section>
 
-    <section class="av-section" id="av-models" aria-labelledby="av-model-title">
-      <div class="av-shell av-models-layout">
-        <div class="av-models-copy">
-          <div class="av-kicker">Model Hub</div>
-          <h2 class="av-section-title" id="av-model-title">已支持的 AI 模型</h2>
-          <p>在同一套调用方式中选择合适的模型，让产品更灵活，也让不同任务各得其所。</p>
-          <a class="av-button av-button-secondary" href="/login">
-            查看可用模型
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </a>
-        </div>
-
-        <div class="av-model-grid" aria-label="已支持的模型平台">
-          <div class="av-model-card">
-            <span class="av-model-pixel" aria-hidden="true">C</span>
-            <span class="av-model-copy"><strong>Claude</strong><span>SUPPORTED</span></span>
-          </div>
-          <div class="av-model-card">
-            <span class="av-model-pixel" aria-hidden="true">G</span>
-            <span class="av-model-copy"><strong>GPT</strong><span>SUPPORTED</span></span>
-          </div>
-          <div class="av-model-card">
-            <span class="av-model-pixel" aria-hidden="true">G</span>
-            <span class="av-model-copy"><strong>Gemini</strong><span>SUPPORTED</span></span>
-          </div>
-          <div class="av-model-card">
-            <span class="av-model-pixel" aria-hidden="true">A</span>
-            <span class="av-model-copy"><strong>Antigravity</strong><span>SUPPORTED</span></span>
-          </div>
-          <div class="av-model-card">
-            <span class="av-model-pixel" aria-hidden="true">+</span>
-            <span class="av-model-copy"><strong>更多模型</strong><span>COMING SOON</span></span>
-          </div>
-        </div>
+    <section class="av-ecosystem" id="av-models" aria-label="兼容工具与客户端">
+      <div class="av-shell">
+        {{CLIENT_ROWS}}
+        <p class="av-ecosystem-note">兼容支持 OpenAI、Anthropic 或 Gemini 协议的编程 Agent 与客户端，通过 Aivoza 统一配置 API 地址与密钥。</p>
       </div>
     </section>
 
@@ -1776,16 +1741,23 @@
   <footer class="av-footer">
     <div class="av-shell av-footer-inner">
       <div>
-        <strong>AIVOZA</strong><br>
-        <span>AI Runtime &amp; Workflow Gateway</span>
+        <strong class="av-footer-brand">AIVOZA</strong>
+        <p class="av-footer-description">统一的 AI 模型接入与工作流入口，让连接、调用和用量管理更清晰。</p>
       </div>
-      <div class="av-footer-links">
-        <a href="#av-features">核心能力</a>
-        <a href="#av-models">支持模型</a>
-        <a href="#av-quickstart">快速接入</a>
-        <a href="https://github.com/Wei-Shaw/sub2api" target="_blank" rel="noopener noreferrer">GitHub</a>
-      </div>
-      <div>&copy; 2026 Aivoza</div>
+      <nav aria-labelledby="av-footer-product-title">
+        <h2 class="av-footer-title" id="av-footer-product-title">产品与接入</h2>
+        <ul class="av-footer-links">
+          <li><a href="#av-features">核心能力</a></li>
+          <li><a href="#av-models">兼容工具</a></li>
+          <li><a href="#av-quickstart">快速接入</a></li>
+          <li><a href="https://github.com/aboutnb/sub2api" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        </ul>
+      </nav>
+      <nav aria-labelledby="av-footer-policy-title">
+        <h2 class="av-footer-title" id="av-footer-policy-title">政策中心</h2>
+        <ul class="av-footer-links av-footer-policies">{{POLICY_LINKS}}</ul>
+      </nav>
+      <div class="av-footer-bottom">&copy; 2026 Aivoza</div>
     </div>
   </footer>
 </div>

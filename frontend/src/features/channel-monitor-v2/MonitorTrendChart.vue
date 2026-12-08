@@ -16,13 +16,13 @@
       </div>
       <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 text-xs text-ink-muted dark:text-ink-muted sm:w-auto">
         <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-red-500"></span>{{ t('channelMonitorV2.chart.errorLegend') }}
+          <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: chartTheme.series[8] }"></span>{{ t('channelMonitorV2.chart.errorLegend') }}
         </span>
         <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-emerald-500"></span>{{ t('channelMonitorV2.chart.cacheLegend') }}
+          <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: chartTheme.series[7] }"></span>{{ t('channelMonitorV2.chart.cacheLegend') }}
         </span>
         <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-sky-500"></span>{{ t('channelMonitorV2.chart.ttftLegend') }}
+          <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: chartTheme.series[6] }"></span>{{ t('channelMonitorV2.chart.ttftLegend') }}
         </span>
         <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
         <button
@@ -85,21 +85,17 @@ import {
   sliceByZoom,
   type ZoomState,
 } from '@/features/channel-monitor-v2/monitorZoom'
-
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
 const { t, locale } = useI18n()
-const { chartTheme } = useChartTheme()
-
+const { chartTheme, themedOptions } = useChartTheme()
 const props = defineProps<{
   trend: Array<{ bucket_start: string; metrics: MonitorMetric; health: MonitorHealth }>
   coverage: MonitorCoverage | null
   loading?: boolean
 }>()
-
 const chartRef = ref<HTMLElement | null>(null)
 const zoom = ref<ZoomState>(resetZoom())
 const zoomed = computed(() => isZoomed(zoom.value))
-
 const bucketLabel = computed(() => {
   const seconds = props.coverage?.bucket_seconds || 60
   const minutes = seconds / 60
@@ -108,7 +104,6 @@ const bucketLabel = computed(() => {
   if (hours < 24) return t('channelMonitorV2.bucket.hours', { count: hours })
   return t('channelMonitorV2.bucket.days', { count: hours / 24 })
 })
-
 const chartData = computed(() => {
   const points = visibleTrend.value
   if (!points.length) return null
@@ -172,25 +167,20 @@ const chartData = computed(() => {
     ],
   }
 })
-
 /** Window the series by zoom state around the cursor — not always the last N points. */
 const visibleTrend = computed(() => sliceByZoom(props.trend || [], zoom.value))
-
 function onChartWheel(event: WheelEvent) {
   // Plain vertical wheel zooms X (narrower time range); shift/horizontal pans.
   event.preventDefault()
   const ratio = clientXRatio(event.clientX, chartRef.value)
   zoom.value = applyWheelZoom(zoom.value, event, ratio)
 }
-
 function resetChartZoom() {
   zoom.value = resetZoom()
 }
-
 watch(() => props.trend, () => {
   zoom.value = resetZoom()
 })
-
 function smoothTrend(values: Array<number | null>): Array<number | null> {
   if (values.length <= 2) return values
   return values.map((value, index) => {
@@ -201,68 +191,62 @@ function smoothTrend(values: Array<number | null>): Array<number | null> {
     return neighbors.reduce((sum, item) => sum + item, 0) / neighbors.length
   })
 }
-
-const chartOptions = computed(() => {
-  const text = chartTheme.value.mutedText
-  const grid = chartTheme.value.grid
-  return {
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: { mode: 'index' as const, intersect: false },
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        backgroundColor: chartTheme.value.tooltipBackground,
-        titleColor: chartTheme.value.tooltipTitle,
-        bodyColor: chartTheme.value.tooltipBody,
-        borderColor: chartTheme.value.tooltipBorder,
-        borderWidth: 1,
-        padding: 10,
-        displayColors: true,
-        callbacks: {
-          label(ctx: { dataset: { label?: string }; parsed: { y: number | null } }) {
-            const label = ctx.dataset.label || ''
-            const y = ctx.parsed.y
-            if (y == null) return `${label}: -`
-            if (label === t('channelMonitorV2.chart.errorDataset') || label === t('channelMonitorV2.chart.cacheDataset')) {
-              return `${label}: ${formatMonitorPercent(y / 100)}`
+const chartOptions = themedOptions('line', () => {
+    const text = chartTheme.value.mutedText;
+    return {
+        interaction: { mode: 'index' as const, intersect: false },
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                callbacks: {
+                    label(ctx: {
+                        dataset: {
+                            label?: string;
+                        };
+                        parsed: {
+                            y: number | null;
+                        };
+                    }) {
+                        const label = ctx.dataset.label || '';
+                        const y = ctx.parsed.y;
+                        if (y == null)
+                            return `${label}: -`;
+                        if (label === t('channelMonitorV2.chart.errorDataset') || label === t('channelMonitorV2.chart.cacheDataset')) {
+                            return `${label}: ${formatMonitorPercent(y / 100)}`;
+                        }
+                        return `${label}: ${formatMonitorMs(y)}`;
+                    }
+                }
             }
-            return `${label}: ${formatMonitorMs(y)}`
-          },
         },
-      },
-    },
-    scales: {
-      x: {
-        ticks: { color: text, maxRotation: 0, autoSkip: true, maxTicksLimit: 8, autoSkipPadding: 10, font: { size: 10 } },
-        grid: { display: false },
-      },
-      yPct: {
-        type: 'linear' as const,
-        position: 'left' as const,
-        min: 0,
-        suggestedMax: 100,
-        ticks: {
-          color: text,
-          font: { size: 10 },
-          callback: (v: string | number) => `${v}%`,
-        },
-        grid: { color: grid, borderDash: [4, 4] },
-        title: { display: true, text: t('channelMonitorV2.chart.percentAxis'), color: text, font: { size: 11 } },
-      },
-      yTtft: {
-        type: 'linear' as const,
-        position: 'right' as const,
-        min: 0,
-        ticks: {
-          color: chartTheme.value.series[6],
-          font: { size: 10 },
-          callback: (v: string | number) => formatMonitorMs(Number(v)),
-        },
-        grid: { display: false },
-        title: { display: true, text: t('channelMonitorV2.metrics.ttftP50'), color: chartTheme.value.series[6], font: { size: 11 } },
-      },
-    },
-  }
+        scales: {
+            x: {
+                ticks: { color: text, maxTicksLimit: 8 },
+                grid: { display: false }
+            },
+            yPct: {
+                type: 'linear' as const,
+                position: 'left' as const,
+                min: 0,
+                suggestedMax: 100,
+                ticks: {
+                    color: text,
+                    callback: (v: string | number) => `${v}%`
+                },
+                title: { display: true, text: t('channelMonitorV2.chart.percentAxis'), color: text, font: { size: 11 } }
+            },
+            yTtft: {
+                type: 'linear' as const,
+                position: 'right' as const,
+                min: 0,
+                ticks: {
+                    color: chartTheme.value.series[6],
+                    callback: (v: string | number) => formatMonitorMs(Number(v))
+                },
+                grid: { display: false },
+                title: { display: true, text: t('channelMonitorV2.metrics.ttftP50'), color: chartTheme.value.series[6], font: { size: 11 } }
+            }
+        }
+    };
 })
 </script>

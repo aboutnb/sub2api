@@ -49,6 +49,12 @@
       >
         <!-- Announcement Bell -->
         <div class="header-navigation-links">
+        <VersionBadge
+          v-if="authStore.isAdmin"
+          :version="appStore.siteVersion"
+          class="header-version shrink-0"
+          data-testid="header-version"
+        />
         <router-link v-if="user && !appStore.backendModeEnabled" to="/dashboard" class="rose-top-link"><Icon name="home" size="md" />{{ t('nav.dashboard') }}</router-link>
         <CheckinShortcut v-if="user && !authStore.isSimpleMode && checkinEnabled" />
         <router-link v-if="user && lotteryEnabled && !appStore.backendModeEnabled && !authStore.isSimpleMode" to="/lottery" class="rose-top-link"><Icon name="lotteryWheel" size="sm" />{{ t('nav.lotteryShort') }}</router-link>
@@ -360,6 +366,7 @@ import { useHoverDisclosure } from '@/composables/useHoverDisclosure'
 import { useAppStore, useAuthStore, useOnboardingStore, usePaymentStore } from '@/stores'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
+import VersionBadge from '@/components/common/VersionBadge.vue'
 import SubscriptionProgressMini from '@/components/common/SubscriptionProgressMini.vue'
 import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
 import CheckinShortcut from '@/components/checkin/CheckinShortcut.vue'

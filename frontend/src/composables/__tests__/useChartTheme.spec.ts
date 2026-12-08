@@ -60,9 +60,10 @@ describe('useChartTheme', () => {
   it('reads semantic chart tokens and recomputes immediately after a theme change', async () => {
     const Harness = defineComponent({
       setup() {
-        const { chartTheme } = useChartTheme()
+        const { chartTheme, themedOptions } = useChartTheme()
+        const options = themedOptions('line', () => ({}))
         const { setTheme } = useThemeMode()
-        return { chartTheme, setTheme }
+        return { chartTheme, options, setTheme }
       },
       template: `
         <button type="button" @click="setTheme(true)">dark</button>
@@ -71,6 +72,7 @@ describe('useChartTheme', () => {
           :data-grid="chartTheme.grid"
           :data-series="chartTheme.series[0]"
           :data-soft="chartTheme.seriesSoft[0]"
+          :data-tooltip="options.plugins.tooltip.backgroundColor"
         />
       `,
     })
@@ -82,6 +84,7 @@ describe('useChartTheme', () => {
     expect(output().attributes('data-grid')).toBe('#333333')
     expect(output().attributes('data-series')).toBe('#123456')
     expect(output().attributes('data-soft')).toBe('rgb(18 52 86 / 0.12)')
+    expect(output().attributes('data-tooltip')).toBe('#444444')
 
     await wrapper.get('button').trigger('click')
     await nextTick()
@@ -91,6 +94,7 @@ describe('useChartTheme', () => {
     expect(output().attributes('data-grid')).toBe('#cccccc')
     expect(output().attributes('data-series')).toBe('#abcdef')
     expect(output().attributes('data-soft')).toBe('rgb(171 205 239 / 0.16)')
+    expect(output().attributes('data-tooltip')).toBe('#bbbbbb')
   })
 
   it('routes every Chart.js component through the shared composable', () => {
@@ -101,7 +105,21 @@ describe('useChartTheme', () => {
     expect(chartComponents.length).toBeGreaterThan(0)
     for (const [path, source] of chartComponents) {
       expect(source, path).toContain('useChartTheme')
+      expect(source, path).toContain('themedOptions(')
+      expect(source, path).not.toMatch(/(?:backgroundColor|titleColor|bodyColor|borderColor): chartTheme\.value\.tooltip/)
       expect(source, path).not.toMatch(/classList\.contains\(['"]dark['"]\)/)
+    }
+  })
+
+  it('shares chart colors with non-canvas data visualizations', () => {
+    for (const suffix of [
+      'user/dashboard/UserDashboardCharts.vue',
+      'admin/payment/PaymentMethodChart.vue',
+      'views/KeyUsageView.vue',
+    ]) {
+      const entry = Object.entries(chartComponentSources).find(([path]) => path.endsWith(suffix))
+      expect(entry, suffix).toBeDefined()
+      expect(entry![1], suffix).toContain('useChartTheme')
     }
   })
 })

@@ -25,31 +25,6 @@ func normalizeLoginAgreementMode(raw string) string {
 	}
 }
 
-func defaultLoginAgreementDocuments() []LoginAgreementDocument {
-	return []LoginAgreementDocument{
-		{
-			ID:        "terms",
-			Title:     "服务条款",
-			ContentMD: "",
-		},
-		{
-			ID:        "usage-policy",
-			Title:     "使用政策",
-			ContentMD: "",
-		},
-		{
-			ID:        "supported-regions",
-			Title:     "支持的国家和地区",
-			ContentMD: "",
-		},
-		{
-			ID:        "service-specific-terms",
-			Title:     "服务特定条款",
-			ContentMD: "",
-		},
-	}
-}
-
 func normalizeLoginAgreementDocumentID(raw string) string {
 	raw = strings.ToLower(strings.TrimSpace(raw))
 	var b strings.Builder
@@ -112,7 +87,7 @@ func parseLoginAgreementDocuments(raw string) []LoginAgreementDocument {
 		return defaultLoginAgreementDocuments()
 	}
 	docs = normalizeLoginAgreementDocuments(docs)
-	if len(docs) == 0 {
+	if len(docs) == 0 || isLegacyLoginAgreementPlaceholder(docs) {
 		return defaultLoginAgreementDocuments()
 	}
 	return docs

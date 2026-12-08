@@ -106,10 +106,10 @@ const overallChipClass = computed(() => {
 const overallDotClass = computed(() => {
   switch (props.overallStatus) {
     case 'operational':
-      return 'bg-emerald-500'
+      return 'bg-[var(--av-monitor-healthy)]'
     case 'degraded':
     default:
-      return 'bg-amber-500'
+      return 'bg-[var(--av-monitor-warning)]'
   }
 })
 

@@ -244,12 +244,9 @@ import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
 import type { ModelStat, UserSpendingRankingItem, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
-
 ChartJS.register(ArcElement, Tooltip, Legend)
-
 const { t } = useI18n()
-const { chartTheme } = useChartTheme()
-
+const { chartTheme, themedOptions } = useChartTheme()
 type DistributionMetric = 'tokens' | 'actual_cost'
 type ModelSource = 'requested' | 'upstream' | 'mapping'
 type RankingDisplayItem = UserSpendingRankingItem & { isOther?: boolean }
@@ -292,12 +289,10 @@ const props = withDefaults(defineProps<{
   rankingLoading: false,
   rankingError: false
 })
-
 const expandedKey = ref<string | null>(null)
 const breakdownItems = ref<UserBreakdownItem[]>([])
 const breakdownLoading = ref(false)
 let breakdownRequest = 0
-
 const toggleBreakdown = async (type: string, id: string) => {
   const request = ++breakdownRequest
   const key = `${type}-${id}`
@@ -323,18 +318,15 @@ const toggleBreakdown = async (type: string, id: string) => {
     if (request === breakdownRequest) breakdownLoading.value = false
   }
 }
-
 const emit = defineEmits<{
   'update:metric': [value: DistributionMetric]
   'update:source': [value: ModelSource]
   'ranking-click': [item: UserSpendingRankingItem]
 }>()
-
 const enableRankingView = computed(() => props.enableRankingView)
 const showAccountCost = computed(() => props.showAccountCost)
 const distributionColspan = computed(() => showAccountCost.value ? 6 : 5)
 const activeView = ref<'model_distribution' | 'spending_ranking'>('model_distribution')
-
 const displayModelStats = computed(() => {
   const sourceStats = props.source === 'upstream'
     ? props.upstreamModelStats
@@ -342,14 +334,11 @@ const displayModelStats = computed(() => {
       ? props.mappingModelStats
       : props.modelStats
   if (!sourceStats?.length) return []
-
   const metricKey = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
   return [...sourceStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
 })
-
 const chartData = computed(() => {
   if (!displayModelStats.value.length) return null
-
   return {
     labels: displayModelStats.value.map((m) => m.model),
     datasets: [
@@ -363,22 +352,18 @@ const chartData = computed(() => {
     ]
   }
 })
-
 const rankingChartData = computed(() => {
   if (!props.rankingItems?.length) return null
-
   const labels = props.rankingItems.map((item, index) => `#${index + 1} ${getRankingUserLabel(item)}`)
   const data = props.rankingItems.map((item) => toFiniteNumber(item.actual_cost))
   const backgroundColor = props.rankingItems.map((_, index) =>
     chartTheme.value.series[index % chartTheme.value.series.length]
   )
-
   if (otherRankingItem.value) {
     labels.push(t('admin.dashboard.spendingRankingOther'))
     data.push(otherRankingItem.value.actual_cost)
     backgroundColor.push(chartTheme.value.mutedText)
   }
-
   return {
     labels,
     datasets: [
@@ -390,20 +375,15 @@ const rankingChartData = computed(() => {
     ]
   }
 })
-
 const otherRankingItem = computed<RankingDisplayItem | null>(() => {
   if (!props.rankingItems?.length) return null
-
   const rankedActualCost = props.rankingItems.reduce((sum, item) => sum + toFiniteNumber(item.actual_cost), 0)
   const rankedRequests = props.rankingItems.reduce((sum, item) => sum + toFiniteNumber(item.requests), 0)
   const rankedTokens = props.rankingItems.reduce((sum, item) => sum + toFiniteNumber(item.tokens), 0)
-
   const otherActualCost = Math.max((props.rankingTotalActualCost || 0) - rankedActualCost, 0)
   const otherRequests = Math.max((props.rankingTotalRequests || 0) - rankedRequests, 0)
   const otherTokens = Math.max((props.rankingTotalTokens || 0) - rankedTokens, 0)
-
   if (otherActualCost <= 0.000001 && otherRequests <= 0 && otherTokens <= 0) return null
-
   return {
     user_id: 0,
     email: '',
@@ -414,67 +394,49 @@ const otherRankingItem = computed<RankingDisplayItem | null>(() => {
     isOther: true
   }
 })
-
 const rankingDisplayItems = computed<RankingDisplayItem[]>(() => {
   if (!props.rankingItems?.length) return []
   return otherRankingItem.value
     ? [...props.rankingItems, otherRankingItem.value]
     : [...props.rankingItems]
 })
-
-const doughnutOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false
-    },
-    tooltip: {
-      backgroundColor: chartTheme.value.tooltipBackground,
-      titleColor: chartTheme.value.tooltipTitle,
-      bodyColor: chartTheme.value.tooltipBody,
-      borderColor: chartTheme.value.tooltipBorder,
-      borderWidth: 1,
-      callbacks: {
-        label: (context: any) => {
-          const value = context.raw as number
-          const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-          const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          const formattedValue = props.metric === 'actual_cost'
-            ? `$${formatCost(value)}`
-            : formatTokens(value)
-          return `${context.label}: ${formattedValue} (${percentage}%)`
+const doughnutOptions = themedOptions('doughnut', () => ({
+    plugins: {
+        legend: {
+            display: false
+        },
+        tooltip: {
+            callbacks: {
+                label: (context: any) => {
+                    const value = context.raw as number;
+                    const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0);
+                    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                    const formattedValue = props.metric === 'actual_cost'
+                        ? `$${formatCost(value)}`
+                        : formatTokens(value);
+                    return `${context.label}: ${formattedValue} (${percentage}%)`;
+                }
+            }
         }
-      }
     }
-  }
 }))
-
-const rankingDoughnutOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false
-    },
-    tooltip: {
-      backgroundColor: chartTheme.value.tooltipBackground,
-      titleColor: chartTheme.value.tooltipTitle,
-      bodyColor: chartTheme.value.tooltipBody,
-      borderColor: chartTheme.value.tooltipBorder,
-      borderWidth: 1,
-      callbacks: {
-        label: (context: any) => {
-          const value = context.raw as number
-          const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-          const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          return `${context.label}: $${formatCost(value)} (${percentage}%)`
+const rankingDoughnutOptions = themedOptions('doughnut', () => ({
+    plugins: {
+        legend: {
+            display: false
+        },
+        tooltip: {
+            callbacks: {
+                label: (context: any) => {
+                    const value = context.raw as number;
+                    const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0);
+                    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                    return `${context.label}: $${formatCost(value)} (${percentage}%)`;
+                }
+            }
         }
-      }
     }
-  }
 }))
-
 const formatTokens = (value: number): string => {
   if (value >= 1_000_000_000) {
     return `${(value / 1_000_000_000).toFixed(2)}B`
@@ -485,27 +447,22 @@ const formatTokens = (value: number): string => {
   }
   return value.toLocaleString()
 }
-
 const formatNumber = (value: number): string => {
   return toFiniteNumber(value).toLocaleString()
 }
-
 const getRankingUserLabel = (item: UserSpendingRankingItem): string => {
   if (item.username?.trim()) return item.username.trim()
   if (item.email?.trim()) return item.email.trim()
   return t('admin.redeem.userPrefix', { id: item.user_id })
 }
-
 const getRankingRowLabel = (item: RankingDisplayItem): string => {
   if (item.isOther) return t('admin.dashboard.spendingRankingOther')
   return getRankingUserLabel(item)
 }
-
 const toFiniteNumber = (value: unknown): number => {
   const numberValue = Number(value)
   return Number.isFinite(numberValue) ? numberValue : 0
 }
-
 const formatCost = (value: number | null | undefined): string => {
   const safeValue = toFiniteNumber(value)
   if (safeValue >= 1000) {

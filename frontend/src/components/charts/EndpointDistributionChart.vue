@@ -148,15 +148,11 @@ import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
 import type { EndpointStat, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
-
 ChartJS.register(ArcElement, Tooltip, Legend)
-
 const { t } = useI18n()
-const { chartTheme } = useChartTheme()
-
+const { chartTheme, themedOptions } = useChartTheme()
 type DistributionMetric = 'tokens' | 'actual_cost'
 type EndpointSource = 'inbound' | 'upstream' | 'path'
-
 const props = withDefaults(
   defineProps<{
     endpointStats: EndpointStat[]
@@ -187,17 +183,14 @@ const props = withDefaults(
     showAccountCost: true
   }
 )
-
 const emit = defineEmits<{
   'update:metric': [value: DistributionMetric]
   'update:source': [value: EndpointSource]
 }>()
-
 const expandedKey = ref<string | null>(null)
 const breakdownItems = ref<UserBreakdownItem[]>([])
 const breakdownLoading = ref(false)
 let breakdownRequest = 0
-
 const toggleBreakdown = async (endpoint: string) => {
   const request = ++breakdownRequest
   if (expandedKey.value === endpoint) {
@@ -222,7 +215,6 @@ const toggleBreakdown = async (endpoint: string) => {
     if (request === breakdownRequest) breakdownLoading.value = false
   }
 }
-
 const displayEndpointStats = computed(() => {
   const sourceStats = props.source === 'upstream'
     ? props.upstreamEndpointStats
@@ -230,14 +222,11 @@ const displayEndpointStats = computed(() => {
       ? props.endpointPathStats
       : props.endpointStats
   if (!sourceStats?.length) return []
-
   const metricKey = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
   return [...sourceStats].sort((a, b) => b[metricKey] - a[metricKey])
 })
-
 const chartData = computed(() => {
   if (!displayEndpointStats.value?.length) return null
-
   return {
     labels: displayEndpointStats.value.map((item) => item.endpoint),
     datasets: [
@@ -253,35 +242,26 @@ const chartData = computed(() => {
     ]
   }
 })
-
-const doughnutOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false
-    },
-    tooltip: {
-      backgroundColor: chartTheme.value.tooltipBackground,
-      titleColor: chartTheme.value.tooltipTitle,
-      bodyColor: chartTheme.value.tooltipBody,
-      borderColor: chartTheme.value.tooltipBorder,
-      borderWidth: 1,
-      callbacks: {
-        label: (context: any) => {
-          const value = context.raw as number
-          const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-          const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          const formattedValue = props.metric === 'actual_cost'
-            ? `$${formatCost(value)}`
-            : formatTokens(value)
-          return `${context.label}: ${formattedValue} (${percentage}%)`
+const doughnutOptions = themedOptions('doughnut', () => ({
+    plugins: {
+        legend: {
+            display: false
+        },
+        tooltip: {
+            callbacks: {
+                label: (context: any) => {
+                    const value = context.raw as number;
+                    const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0);
+                    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                    const formattedValue = props.metric === 'actual_cost'
+                        ? `$${formatCost(value)}`
+                        : formatTokens(value);
+                    return `${context.label}: ${formattedValue} (${percentage}%)`;
+                }
+            }
         }
-      }
     }
-  }
 }))
-
 const formatTokens = (value: number): string => {
   if (value >= 1_000_000_000) {
     return `${(value / 1_000_000_000).toFixed(2)}B`
@@ -292,11 +272,9 @@ const formatTokens = (value: number): string => {
   }
   return value.toLocaleString()
 }
-
 const formatNumber = (value: number): string => {
   return value.toLocaleString()
 }
-
 const formatCost = (value: number): string => {
   if (value >= 1000) {
     return (value / 1000).toFixed(2) + 'K'

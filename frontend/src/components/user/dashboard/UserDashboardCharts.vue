@@ -122,6 +122,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import Icon from '@/components/icons/Icon.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
+import { useChartTheme } from '@/composables/useChartTheme'
 import type { TrendDataPoint, ModelStat } from '@/types'
 import { formatCostFixed as formatCost, formatNumberLocaleString as formatNumber, formatTokensK as formatTokens } from '@/utils/format'
 
@@ -134,7 +135,7 @@ function changeGranularity(value: string) {
 }
 const { t } = useI18n()
 
-const modelColor = (index: number) => ['#b46180', '#9482a1', '#789c99', '#c6a06e', '#7a94b4'][index % 5]
+const { seriesColor: modelColor } = useChartTheme()
 const modelTotal = computed(() => props.models.reduce((sum, model) => sum + Math.max(0, model.total_tokens), 0))
 const modelShare = (tokens: number) => modelTotal.value > 0 ? Math.max(0, tokens) / modelTotal.value * 100 : 0
 
@@ -148,11 +149,10 @@ const modelShare = (tokens: number) => modelTotal.value > 0 ? Math.max(0, tokens
 .dashboard-granularity { display: flex; flex-shrink: 0; gap: 2px; border-radius: 8px; background: var(--av-color-bg-surface-muted); }
 .dashboard-granularity .btn { flex-shrink: 0; white-space: nowrap; }
 .dashboard-filter-controls button:focus-visible { outline: 2px solid var(--av-color-brand-primary); outline-offset: 2px; }
-.dashboard-chart-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 28px; }
-.dashboard-trend, .dashboard-models { background: transparent; padding: 0; box-shadow: none; border-radius: 0; }
-.dashboard-models { padding-left: 24px; border-left: 1px solid var(--av-color-border-default); }
+.dashboard-chart-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; }
+.dashboard-trend, .dashboard-models { min-width: 0; background: var(--av-color-bg-surface); padding: 24px; border: 1px solid var(--av-panel-line); box-shadow: none; border-radius: 16px; }
 .dashboard-trend :deep(h3), .dashboard-models h3 { font-size: 14px; font-weight: 600; margin-bottom: 20px; }
-.dashboard-trend :deep(.h-48) { height: 230px; }
+.dashboard-trend :deep(.h-64) { height: 260px; }
 .dashboard-model-content { display: flex; flex-direction: column; gap: 20px; }
 .model-ranking { display: grid; gap: 14px; max-height: 132px; overflow-y: auto; width: 100%; }
 .model-track { height: 5px; background: var(--av-color-bg-surface-muted); border-radius: 4px; margin-top: 8px; overflow: hidden; }
@@ -161,13 +161,15 @@ const modelShare = (tokens: number) => modelTotal.value > 0 ? Math.max(0, tokens
 .dashboard-model-content > div:last-child { border-radius: 0; }
 @media (max-width: 1023px) {
   .dashboard-chart-grid { grid-template-columns: minmax(0, 1fr); }
-  .dashboard-models { padding-left: 0; border-left: 0; }
+}
+@container (max-width: 1099px) {
+  .dashboard-chart-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 639px) {
+  .dashboard-trend, .dashboard-models { padding: 16px; }
   .dashboard-model-content table { min-width: 100%; }
   .dashboard-model-content th, .dashboard-model-content td { padding-inline: 5px; font-size: 11px; }
   .dashboard-filters { justify-content: flex-start; }
   .dashboard-filter-controls { gap: 4px; }
-  .dashboard-trend :deep(.h-48) { height: 210px; }
 }
 </style>

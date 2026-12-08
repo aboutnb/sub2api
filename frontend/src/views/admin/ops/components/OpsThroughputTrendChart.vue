@@ -12,9 +12,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatNumber } from '@/utils/format'
 import { useChartTheme } from '@/composables/useChartTheme'
-
 ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
-
 interface Props {
   points: OpsThroughputTrendPoint[]
   loading: boolean
@@ -23,16 +21,14 @@ interface Props {
   topGroups?: OpsThroughputGroupBreakdownItem[]
   fullscreen?: boolean
 }
-
 const props = defineProps<Props>()
 const { t } = useI18n()
-const { chartTheme } = useChartTheme()
+const { chartTheme, themedOptions } = useChartTheme()
 const emit = defineEmits<{
   (e: 'selectPlatform', platform: string): void
   (e: 'selectGroup', groupId: number): void
   (e: 'openDetails'): void
 }>()
-
 const throughputChartRef = ref<ChartComponentRef | null>(null)
 watch(
   () => props.timeRange,
@@ -45,7 +41,6 @@ watch(
     }, 100)
   }
 )
-
 const colors = computed(() => ({
   blue: chartTheme.value.series[0],
   blueAlpha: chartTheme.value.seriesSoft[0],
@@ -54,9 +49,7 @@ const colors = computed(() => ({
   grid: chartTheme.value.grid,
   text: chartTheme.value.mutedText
 }))
-
 const totalRequests = computed(() => sumNumbers(props.points.map((p) => p.request_count)))
-
 const chartData = computed(() => {
   if (!props.points.length || totalRequests.value <= 0) return null
   return {
@@ -86,85 +79,64 @@ const chartData = computed(() => {
     ]
   }
 })
-
 const state = computed<ChartState>(() => {
   if (chartData.value) return 'ready'
   if (props.loading) return 'loading'
   return 'empty'
 })
-
-const options = computed(() => {
-  const c = colors.value
-  return {
-    responsive: true,
-    maintainAspectRatio: false,
-    animation: false as const,
-    interaction: { intersect: false, mode: 'index' as const },
-    plugins: {
-      legend: {
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 12 } }
-      },
-      tooltip: {
-        backgroundColor: chartTheme.value.tooltipBackground,
-        titleColor: chartTheme.value.tooltipTitle,
-        bodyColor: chartTheme.value.tooltipBody,
-        borderColor: chartTheme.value.tooltipBorder,
-        borderWidth: 1,
-        padding: 10,
-        displayColors: true,
-        callbacks: {
-          label: (context: any) => {
-            let label = context.dataset.label || ''
-            if (label) label += ': '
-            if (context.raw !== null) label += context.parsed.y.toFixed(1)
-            return label
-          }
+const options = themedOptions('line', () => {
+    const c = colors.value;
+    return {
+        animation: false as const,
+        interaction: { intersect: false, mode: 'index' as const },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: (context: any) => {
+                        let label = context.dataset.label || '';
+                        if (label)
+                            label += ': ';
+                        if (context.raw !== null)
+                            label += context.parsed.y.toFixed(1);
+                        return label;
+                    }
+                }
+            },
+            // Optional: if chartjs-plugin-zoom is installed, these options will enable zoom/pan.
+            zoom: {
+                pan: { enabled: true, mode: 'x' as const, modifierKey: 'ctrl' as const },
+                zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' as const }
+            }
+        },
+        scales: {
+            x: {
+                type: 'category' as const,
+                grid: { display: false },
+                ticks: {
+                    color: c.text,
+                    maxTicksLimit: 8
+                }
+            },
+            y: {
+                type: 'linear' as const,
+                display: true,
+                position: 'left' as const,
+                ticks: { color: c.text }
+            },
+            y1: {
+                type: 'linear' as const,
+                display: true,
+                position: 'right' as const,
+                grid: { display: false },
+                ticks: { color: c.green }
+            }
         }
-      },
-      // Optional: if chartjs-plugin-zoom is installed, these options will enable zoom/pan.
-      zoom: {
-        pan: { enabled: true, mode: 'x' as const, modifierKey: 'ctrl' as const },
-        zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' as const }
-      }
-    },
-    scales: {
-      x: {
-        type: 'category' as const,
-        grid: { display: false },
-        ticks: {
-          color: c.text,
-          font: { size: 12 },
-          maxRotation: 0,
-          maxTicksLimit: 8,
-          autoSkip: true,
-          autoSkipPadding: 10
-        }
-      },
-      y: {
-        type: 'linear' as const,
-        display: true,
-        position: 'left' as const,
-        grid: { color: c.grid, borderDash: [4, 4] },
-        ticks: { color: c.text, font: { size: 12 } }
-      },
-      y1: {
-        type: 'linear' as const,
-        display: true,
-        position: 'right' as const,
-        grid: { display: false },
-        ticks: { color: c.green, font: { size: 12 } }
-      }
-    }
-  }
+    };
 })
-
 function resetZoom() {
   const chart: any = throughputChartRef.value?.chart
   if (chart && typeof chart.resetZoom === 'function') chart.resetZoom()
 }
-
 function downloadChart() {
   const chart: any = throughputChartRef.value?.chart
   if (!chart || typeof chart.toBase64Image !== 'function') return

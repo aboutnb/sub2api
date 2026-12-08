@@ -70,11 +70,11 @@ const STATUS_HEIGHT: Record<string, number> = {
 }
 
 const STATUS_COLOR: Record<string, string> = {
-  operational: 'bg-emerald-500',
-  degraded: 'bg-amber-500',
-  failed: 'bg-red-500',
-  error: 'bg-red-500',
-  empty: 'bg-line-strong dark:bg-line-strong',
+  operational: 'bg-[var(--av-monitor-healthy)]',
+  degraded: 'bg-[var(--av-monitor-warning)]',
+  failed: 'bg-[var(--av-monitor-critical)]',
+  error: 'bg-[var(--av-monitor-critical)]',
+  empty: 'bg-[var(--av-monitor-unknown)]',
 }
 
 const displayBars = computed<Bar[]>(() => {

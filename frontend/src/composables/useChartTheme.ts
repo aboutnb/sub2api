@@ -1,49 +1,53 @@
 import { computed } from 'vue'
+import { usePreferredReducedMotion } from '@vueuse/core'
+import type { ChartOptions } from 'chart.js'
 import { useThemeMode } from '@/composables/useThemeMode'
+import { applyChartStyle, type StyledChartType } from '@/utils/chartStyle'
 
 const SERIES_COUNT = 12
 
 const lightFallback = {
-  text: '#3c465a',
-  mutedText: '#566074',
-  grid: 'rgb(86 96 116 / 0.18)',
+  text: '#4e3742',
+  mutedText: '#6c535f',
+  grid: 'rgb(108 83 95 / 0.10)',
   tooltipBackground: '#ffffff',
-  tooltipTitle: '#172033',
-  tooltipBody: '#3c465a',
-  tooltipBorder: '#eadfd4',
+  tooltipTitle: '#3b2731',
+  tooltipBody: '#4e3742',
+  tooltipBorder: '#e9dbe2',
   series: [
-    '#4964b7', '#087c74', '#c94f2b', '#a33a57', '#a16207', '#6d28d9',
-    '#0369a1', '#047857', '#be123c', '#4d7c0f', '#0e7490', '#7e22ce',
+    '#a34f70', '#4f817b', '#b0774d', '#956779', '#a48742', '#847197',
+    '#6084a5', '#578467', '#bc5b65', '#7c894f', '#548b9b', '#a17c91',
   ],
   seriesSoft: [
-    'rgb(73 100 183 / 0.12)', 'rgb(8 124 116 / 0.12)', 'rgb(201 79 43 / 0.12)',
-    'rgb(163 58 87 / 0.12)', 'rgb(161 98 7 / 0.12)', 'rgb(109 40 217 / 0.12)',
-    'rgb(3 105 161 / 0.12)', 'rgb(4 120 87 / 0.12)', 'rgb(190 18 60 / 0.12)',
-    'rgb(77 124 15 / 0.12)', 'rgb(14 116 144 / 0.12)', 'rgb(126 34 206 / 0.12)',
+    'rgb(163 79 112 / 0.08)', 'rgb(79 129 123 / 0.08)', 'rgb(176 119 77 / 0.08)',
+    'rgb(149 103 121 / 0.08)', 'rgb(164 135 66 / 0.08)', 'rgb(132 113 151 / 0.08)',
+    'rgb(96 132 165 / 0.08)', 'rgb(87 132 103 / 0.08)', 'rgb(188 91 101 / 0.08)',
+    'rgb(124 137 79 / 0.08)', 'rgb(84 139 155 / 0.08)', 'rgb(161 124 145 / 0.08)',
   ],
 }
 
 const darkFallback = {
-  text: '#e7e3de',
-  mutedText: '#a6a8ad',
-  grid: 'rgb(166 168 173 / 0.22)',
-  tooltipBackground: '#263147',
-  tooltipTitle: '#f7f5f2',
-  tooltipBody: '#e7e3de',
-  tooltipBorder: '#344056',
+  text: '#e7d3dd',
+  mutedText: '#d2bac7',
+  grid: 'rgb(210 186 199 / 0.10)',
+  tooltipBackground: '#31252d',
+  tooltipTitle: '#f8ebf1',
+  tooltipBody: '#e7d3dd',
+  tooltipBorder: '#4a3843',
   series: [
-    '#7893ec', '#4acbbb', '#ff9c72', '#fba8c0', '#f7c95c', '#a78bfa',
-    '#38bdf8', '#34d399', '#fb7185', '#a3e635', '#22d3ee', '#c084fc',
+    '#d68fab', '#83b6ad', '#d5a17e', '#bb8d9f', '#cdb178', '#ae9bc2',
+    '#8daecb', '#92b79b', '#e1959b', '#b0bc86', '#80b6c2', '#c0a0b4',
   ],
   seriesSoft: [
-    'rgb(120 147 236 / 0.16)', 'rgb(74 203 187 / 0.16)', 'rgb(255 156 114 / 0.16)',
-    'rgb(251 168 192 / 0.16)', 'rgb(247 201 92 / 0.16)', 'rgb(167 139 250 / 0.16)',
-    'rgb(56 189 248 / 0.16)', 'rgb(52 211 153 / 0.16)', 'rgb(251 113 133 / 0.16)',
-    'rgb(163 230 53 / 0.16)', 'rgb(34 211 238 / 0.16)', 'rgb(192 132 252 / 0.16)',
+    'rgb(214 143 171 / 0.10)', 'rgb(131 182 173 / 0.10)', 'rgb(213 161 126 / 0.10)',
+    'rgb(187 141 159 / 0.10)', 'rgb(205 177 120 / 0.10)', 'rgb(174 155 194 / 0.10)',
+    'rgb(141 174 203 / 0.10)', 'rgb(146 183 155 / 0.10)', 'rgb(225 149 155 / 0.10)',
+    'rgb(176 188 134 / 0.10)', 'rgb(128 182 194 / 0.10)', 'rgb(192 160 180 / 0.10)',
   ],
 }
 
 export interface ChartThemePalette {
+  fontFamily: string
   text: string
   mutedText: string
   grid: string
@@ -66,6 +70,7 @@ function readToken(styles: CSSStyleDeclaration | null, token: string, fallback: 
  */
 export function useChartTheme() {
   const { isDark } = useThemeMode()
+  const reducedMotion = usePreferredReducedMotion()
 
   const chartTheme = computed<ChartThemePalette>(() => {
     const fallback = isDark.value ? darkFallback : lightFallback
@@ -74,6 +79,7 @@ export function useChartTheme() {
       : window.getComputedStyle(document.documentElement)
 
     return {
+      fontFamily: readToken(styles, '--av-font-sans', '"Avenir Next", "Trebuchet MS", sans-serif'),
       text: readToken(styles, '--av-chart-text', fallback.text),
       mutedText: readToken(styles, '--av-chart-muted-text', fallback.mutedText),
       grid: readToken(styles, '--av-chart-grid', fallback.grid),
@@ -100,10 +106,14 @@ export function useChartTheme() {
     return colors[((index % colors.length) + colors.length) % colors.length]
   }
 
+  const themedOptions = <T extends StyledChartType, O extends NonNullable<ChartOptions<T>>>(type: T, factory: () => O) =>
+    computed(() => applyChartStyle(type, factory(), chartTheme.value, reducedMotion.value === 'reduce'))
+
   return {
     isDark,
     chartTheme,
     seriesColor,
     seriesSoftColor,
+    themedOptions,
   }
 }

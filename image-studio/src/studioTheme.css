@@ -4,11 +4,11 @@
   --av-rgb-bg-surface: 255 253 254;
   --av-rgb-bg-surface-muted: 250 239 244;
   --av-rgb-bg-surface-elevated: 255 255 255;
-  --av-rgb-text-strong: 77 55 64;
-  --av-rgb-text-default: 93 68 80;
-  --av-rgb-text-muted: 122 96 109;
+  --av-rgb-text-strong: 59 39 49;
+  --av-rgb-text-default: 78 55 66;
+  --av-rgb-text-muted: 108 83 95;
   --av-rgb-text-inverse: 255 255 255;
-  --av-rgb-border-default: 237 222 229;
+  --av-rgb-border-default: 233 219 226;
   --av-rgb-border-strong: 211 186 198;
   --av-rgb-border-control: 151 119 134;
   --av-rgb-focus: 163 79 106;
@@ -42,8 +42,8 @@ html.dark {
   --av-rgb-bg-surface-elevated: 49 37 45;
   --av-rgb-text-strong: 248 235 241;
   --av-rgb-text-default: 231 211 221;
-  --av-rgb-text-muted: 190 164 177;
-  --av-rgb-border-default: 71 52 63;
+  --av-rgb-text-muted: 210 186 199;
+  --av-rgb-border-default: 74 56 67;
   --av-rgb-border-strong: 100 73 88;
   --av-rgb-border-control: 167 132 149;
   --av-rgb-focus: 229 163 190;

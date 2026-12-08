@@ -352,7 +352,6 @@ import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
-
 const { t } = useI18n()
 import { adminAPI } from '@/api/admin'
 import type {
@@ -371,7 +370,6 @@ import ModelDistributionChart from '@/components/charts/ModelDistributionChart.v
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { useChartTheme } from '@/composables/useChartTheme'
-
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -383,7 +381,6 @@ import {
   Filler
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
-
 // Register Chart.js components
 ChartJS.register(
   CategoryScale,
@@ -394,18 +391,16 @@ ChartJS.register(
   Legend,
   Filler
 )
-
 const appStore = useAppStore()
 const router = useRouter()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
-const { chartTheme } = useChartTheme()
+const { chartTheme, themedOptions } = useChartTheme()
 const stats = ref<DashboardStats | null>(null)
 const loading = ref(false)
 const chartsLoading = ref(false)
 const userTrendLoading = ref(false)
 const rankingLoading = ref(false)
 const rankingError = ref(false)
-
 // Chart data
 const trendData = ref<TrendDataPoint[]>([])
 const modelStats = ref<ModelStat[]>([])
@@ -419,12 +414,10 @@ let chartLoadSeq = 0
 let usersTrendLoadSeq = 0
 let rankingLoadSeq = 0
 const rankingLimit = 12
-
 // Helper function to format date in local timezone
 const formatLocalDate = (date: Date): string => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
-
 const getLast24HoursRangeDates = (): { start: string; end: string } => {
   const end = new Date()
   const start = new Date(end.getTime() - 24 * 60 * 60 * 1000)
@@ -433,113 +426,72 @@ const getLast24HoursRangeDates = (): { start: string; end: string } => {
     end: formatLocalDate(end)
   }
 }
-
 // Date range
 const granularity = ref<'day' | 'hour'>('hour')
 const defaultRange = getLast24HoursRangeDates()
 const startDate = ref(defaultRange.start)
 const endDate = ref(defaultRange.end)
-
 // Granularity options for Select component
 const granularityOptions = computed(() => [
   { value: 'day', label: t('admin.dashboard.day') },
   { value: 'hour', label: t('admin.dashboard.hour') }
 ])
-
 // Chart colors
 const chartColors = computed(() => ({
   text: chartTheme.value.text,
   grid: chartTheme.value.grid
 }))
-
 // Line chart options (for user trend chart)
-const lineOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  interaction: {
-    intersect: false,
-    mode: 'index' as const
-  },
-  plugins: {
-    legend: {
-      position: 'top' as const,
-      labels: {
-        color: chartColors.value.text,
-        usePointStyle: true,
-        pointStyle: 'circle',
-        padding: 15,
-        font: {
-          size: 11
-        }
-      }
+const lineOptions = themedOptions('line', () => ({
+    interaction: {
+        intersect: false,
+        mode: 'index' as const
     },
-    tooltip: {
-      backgroundColor: chartTheme.value.tooltipBackground,
-      titleColor: chartTheme.value.tooltipTitle,
-      bodyColor: chartTheme.value.tooltipBody,
-      borderColor: chartTheme.value.tooltipBorder,
-      borderWidth: 1,
-      itemSort: (a: any, b: any) => {
-        const aValue = typeof a?.raw === 'number' ? a.raw : Number(a?.parsed?.y ?? 0)
-        const bValue = typeof b?.raw === 'number' ? b.raw : Number(b?.parsed?.y ?? 0)
-        return bValue - aValue
-      },
-      callbacks: {
-        label: (context: any) => {
-          return `${context.dataset.label}: ${formatUserTrendValue(Number(context.raw))}`
+    plugins: {
+        tooltip: {
+            itemSort: (a: any, b: any) => {
+                const aValue = typeof a?.raw === 'number' ? a.raw : Number(a?.parsed?.y ?? 0);
+                const bValue = typeof b?.raw === 'number' ? b.raw : Number(b?.parsed?.y ?? 0);
+                return bValue - aValue;
+            },
+            callbacks: {
+                label: (context: any) => {
+                    return `${context.dataset.label}: ${formatUserTrendValue(Number(context.raw))}`;
+                }
+            }
         }
-      }
-    }
-  },
-  scales: {
-    x: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        }
-      }
     },
-    y: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
+    scales: {
+        x: {
+            ticks: {
+                color: chartColors.value.text
+            }
         },
-        callback: (value: string | number) => formatUserTrendValue(Number(value))
-      }
+        y: {
+            ticks: {
+                color: chartColors.value.text,
+                callback: (value: string | number) => formatUserTrendValue(Number(value))
+            }
+        }
     }
-  }
 }))
-
 // User trend chart data
 const userTrendChartData = computed(() => {
   if (!userTrend.value?.length) return null
-
   const getDisplayName = (point: UserUsageTrendPoint): string => {
     const username = point.username?.trim()
     if (username) {
       return username
     }
-
     const email = point.email?.trim()
     if (email) {
       return email
     }
-
     return t('admin.redeem.userPrefix', { id: point.user_id })
   }
-
   // Group by user_id to avoid merging different users with the same display name
   const userGroups = new Map<number, { name: string; data: Map<string, number> }>()
   const allDates = new Set<string>()
-
   userTrend.value.forEach((point) => {
     allDates.add(point.date)
     const key = point.user_id
@@ -548,11 +500,9 @@ const userTrendChartData = computed(() => {
     }
     userGroups.get(key)!.data.set(point.date, userTrendMetric.value === 'tokens' ? point.tokens : point.actual_cost)
   })
-
   const sortedDates = Array.from(allDates).sort()
   const colors = chartTheme.value.series
   const softColors = chartTheme.value.seriesSoft
-
   const datasets = Array.from(userGroups.values()).map((group, idx) => ({
     label: group.name,
     data: sortedDates.map((date) => group.data.get(date) || 0),
@@ -561,17 +511,14 @@ const userTrendChartData = computed(() => {
     fill: false,
     tension: 0.3
   }))
-
   return {
     labels: sortedDates,
     datasets
   }
 })
-
 // Format helpers
 const formatUserTrendValue = (value: number): string =>
   userTrendMetric.value === 'tokens' ? formatTokens(value) : `$${formatCost(value)}`
-
 const formatTokens = (value: number | undefined): string => {
   if (value === undefined || value === null) return '0'
   if (value >= 1_000_000_000) {
@@ -583,16 +530,13 @@ const formatTokens = (value: number | undefined): string => {
   }
   return value.toLocaleString()
 }
-
 const toFiniteNumber = (value: unknown): number => {
   const numberValue = Number(value)
   return Number.isFinite(numberValue) ? numberValue : 0
 }
-
 const formatNumber = (value: number | null | undefined): string => {
   return toFiniteNumber(value).toLocaleString()
 }
-
 const formatCost = (value: number | null | undefined): string => {
   const safeValue = toFiniteNumber(value)
   if (safeValue >= 1000) {
@@ -604,14 +548,12 @@ const formatCost = (value: number | null | undefined): string => {
   }
   return safeValue.toFixed(4)
 }
-
 const formatDuration = (ms: number): string => {
   if (ms >= 1000) {
     return `${(ms / 1000).toFixed(2)}s`
   }
   return `${Math.round(ms)}ms`
 }
-
 const goToUserUsage = (item: UserSpendingRankingItem) => {
   void router.push({
     path: '/admin/usage',
@@ -622,7 +564,6 @@ const goToUserUsage = (item: UserSpendingRankingItem) => {
     }
   })
 }
-
 // Date range change handler
 const onDateRangeChange = (range: {
   startDate: string
@@ -633,17 +574,14 @@ const onDateRangeChange = (range: {
   const start = new Date(range.startDate)
   const end = new Date(range.endDate)
   const daysDiff = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24))
-
   // If range is 1 day, use hourly granularity
   if (daysDiff <= 1) {
     granularity.value = 'hour'
   } else {
     granularity.value = 'day'
   }
-
   loadChartData()
 }
-
 // Load data
 const loadDashboardSnapshot = async (includeStats: boolean) => {
   const currentSeq = ++chartLoadSeq
@@ -679,14 +617,12 @@ const loadDashboardSnapshot = async (includeStats: boolean) => {
     }
   }
 }
-
 const setUserTrendMetric = (metric: 'tokens' | 'actual_cost') => {
   if (userTrendMetric.value === metric) return
   userTrendMetric.value = metric
   userTrend.value = []
   loadUsersTrend()
 }
-
 const loadUsersTrend = async () => {
   const currentSeq = ++usersTrendLoadSeq
   userTrendLoading.value = true
@@ -710,7 +646,6 @@ const loadUsersTrend = async () => {
     }
   }
 }
-
 const loadUserSpendingRanking = async () => {
   const currentSeq = ++rankingLoadSeq
   rankingLoading.value = true
@@ -740,7 +675,6 @@ const loadUserSpendingRanking = async () => {
     }
   }
 }
-
 const loadDashboardStats = async () => {
   await Promise.all([
     loadDashboardSnapshot(true),
@@ -748,7 +682,6 @@ const loadDashboardStats = async () => {
     loadUserSpendingRanking()
   ])
 }
-
 const loadChartData = async () => {
   await Promise.all([
     loadDashboardSnapshot(false),
@@ -756,7 +689,6 @@ const loadChartData = async () => {
     loadUserSpendingRanking()
   ])
 }
-
 onMounted(() => {
   void refreshBatchImageAccess()
   loadDashboardStats()

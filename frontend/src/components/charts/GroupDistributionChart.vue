@@ -127,14 +127,10 @@ import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
 import type { GroupStat, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
-
 ChartJS.register(ArcElement, Tooltip, Legend)
-
 const { t } = useI18n()
-const { chartTheme } = useChartTheme()
-
+const { chartTheme, themedOptions } = useChartTheme()
 type DistributionMetric = 'tokens' | 'actual_cost'
-
 const props = withDefaults(defineProps<{
   groupStats: GroupStat[]
   loading?: boolean
@@ -152,18 +148,15 @@ const props = withDefaults(defineProps<{
   enableBreakdown: true,
   showAccountCost: true,
 })
-
 const emit = defineEmits<{
   'update:metric': [value: DistributionMetric]
 }>()
-
 const expandedKey = ref<string | null>(null)
 const breakdownItems = ref<UserBreakdownItem[]>([])
 const breakdownLoading = ref(false)
 let breakdownRequest = 0
 const showAccountCost = computed(() => props.showAccountCost)
 const distributionColspan = computed(() => showAccountCost.value ? 6 : 5)
-
 const toggleBreakdown = async (type: string, id: number | string) => {
   const request = ++breakdownRequest
   const key = `${type}-${id}`
@@ -188,17 +181,13 @@ const toggleBreakdown = async (type: string, id: number | string) => {
     if (request === breakdownRequest) breakdownLoading.value = false
   }
 }
-
 const displayGroupStats = computed(() => {
   if (!props.groupStats?.length) return []
-
   const metricKey = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
   return [...props.groupStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
 })
-
 const chartData = computed(() => {
   if (!props.groupStats?.length) return null
-
   return {
     labels: displayGroupStats.value.map((g) => g.group_name || String(g.group_id)),
     datasets: [
@@ -212,35 +201,26 @@ const chartData = computed(() => {
     ]
   }
 })
-
-const doughnutOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false
-    },
-    tooltip: {
-      backgroundColor: chartTheme.value.tooltipBackground,
-      titleColor: chartTheme.value.tooltipTitle,
-      bodyColor: chartTheme.value.tooltipBody,
-      borderColor: chartTheme.value.tooltipBorder,
-      borderWidth: 1,
-      callbacks: {
-        label: (context: any) => {
-          const value = context.raw as number
-          const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-          const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          const formattedValue = props.metric === 'actual_cost'
-            ? `$${formatCost(value)}`
-            : formatTokens(value)
-          return `${context.label}: ${formattedValue} (${percentage}%)`
+const doughnutOptions = themedOptions('doughnut', () => ({
+    plugins: {
+        legend: {
+            display: false
+        },
+        tooltip: {
+            callbacks: {
+                label: (context: any) => {
+                    const value = context.raw as number;
+                    const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0);
+                    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                    const formattedValue = props.metric === 'actual_cost'
+                        ? `$${formatCost(value)}`
+                        : formatTokens(value);
+                    return `${context.label}: ${formattedValue} (${percentage}%)`;
+                }
+            }
         }
-      }
     }
-  }
 }))
-
 const formatTokens = (value: number): string => {
   if (value >= 1_000_000_000) {
     return `${(value / 1_000_000_000).toFixed(2)}B`
@@ -251,16 +231,13 @@ const formatTokens = (value: number): string => {
   }
   return value.toLocaleString()
 }
-
 const formatNumber = (value: number): string => {
   return toFiniteNumber(value).toLocaleString()
 }
-
 const toFiniteNumber = (value: unknown): number => {
   const numberValue = Number(value)
   return Number.isFinite(numberValue) ? numberValue : 0
 }
-
 const formatCost = (value: number | null | undefined): string => {
   const safeValue = toFiniteNumber(value)
   if (safeValue >= 1000) {

@@ -19,29 +19,23 @@ import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
-
 ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
-
 interface Props {
   points: OpsThroughputTrendPoint[]
   loading: boolean
   timeRange: string
   fullscreen?: boolean
 }
-
 const props = defineProps<Props>()
 const { t } = useI18n()
-const { chartTheme } = useChartTheme()
-
+const { chartTheme, themedOptions } = useChartTheme()
 const colors = computed(() => ({
   teal: chartTheme.value.series[1],
   tealAlpha: chartTheme.value.seriesSoft[1],
   grid: chartTheme.value.grid,
   text: chartTheme.value.mutedText
 }))
-
 const totalRequests = computed(() => sumNumbers(props.points.map((p) => p.request_count)))
-
 const chartData = computed(() => {
   if (!props.points.length || totalRequests.value <= 0) return null
   return {
@@ -65,68 +59,46 @@ const chartData = computed(() => {
     ]
   }
 })
-
 const state = computed<ChartState>(() => {
   if (chartData.value) return 'ready'
   if (props.loading) return 'loading'
   return 'empty'
 })
-
-const options = computed(() => {
-  const c = colors.value
-  return {
-    responsive: true,
-    maintainAspectRatio: false,
-    animation: false as const,
-    interaction: { intersect: false, mode: 'index' as const },
-    plugins: {
-      legend: {
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 12 } }
-      },
-      tooltip: {
-        backgroundColor: chartTheme.value.tooltipBackground,
-        titleColor: chartTheme.value.tooltipTitle,
-        bodyColor: chartTheme.value.tooltipBody,
-        borderColor: chartTheme.value.tooltipBorder,
-        borderWidth: 1,
-        padding: 10,
-        displayColors: true,
-        callbacks: {
-          label: (context: any) => {
-            const value = typeof context?.parsed?.y === 'number' ? context.parsed.y : 0
-            return `${t('admin.ops.switchRate')}: ${value.toFixed(3)}`
-          }
+const options = themedOptions('line', () => {
+    const c = colors.value;
+    return {
+        animation: false as const,
+        interaction: { intersect: false, mode: 'index' as const },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: (context: any) => {
+                        const value = typeof context?.parsed?.y === 'number' ? context.parsed.y : 0;
+                        return `${t('admin.ops.switchRate')}: ${value.toFixed(3)}`;
+                    }
+                }
+            }
+        },
+        scales: {
+            x: {
+                type: 'category' as const,
+                grid: { display: false },
+                ticks: {
+                    color: c.text,
+                    maxTicksLimit: 8
+                }
+            },
+            y: {
+                type: 'linear' as const,
+                display: true,
+                position: 'left' as const,
+                ticks: {
+                    color: c.text,
+                    callback: (value: any) => Number(value).toFixed(3)
+                }
+            }
         }
-      }
-    },
-    scales: {
-      x: {
-        type: 'category' as const,
-        grid: { display: false },
-        ticks: {
-          color: c.text,
-          font: { size: 12 },
-          maxRotation: 0,
-          maxTicksLimit: 8,
-          autoSkip: true,
-          autoSkipPadding: 10
-        }
-      },
-      y: {
-        type: 'linear' as const,
-        display: true,
-        position: 'left' as const,
-        grid: { color: c.grid, borderDash: [4, 4] },
-        ticks: {
-          color: c.text,
-          font: { size: 12 },
-          callback: (value: any) => Number(value).toFixed(3)
-        }
-      }
-    }
-  }
+    };
 })
 </script>
 

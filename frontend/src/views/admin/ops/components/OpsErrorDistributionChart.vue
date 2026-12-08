@@ -8,21 +8,17 @@ import type { ChartState } from '../types'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
-
 ChartJS.register(ArcElement, Tooltip, Legend)
-
 interface Props {
   data: OpsErrorDistributionResponse | null
   loading: boolean
 }
-
 const props = defineProps<Props>()
 const emit = defineEmits<{
   (e: 'openDetails'): void
 }>()
 const { t } = useI18n()
-const { chartTheme } = useChartTheme()
-
+const { chartTheme, themedOptions } = useChartTheme()
 const colors = computed(() => ({
   blue: chartTheme.value.series[0],
   red: chartTheme.value.series[8],
@@ -30,44 +26,35 @@ const colors = computed(() => ({
   gray: chartTheme.value.mutedText,
   text: chartTheme.value.mutedText
 }))
-
 const totalSlaErrors = computed(() =>
   (props.data?.items ?? []).reduce((total, item) => total + Number(item.sla || 0), 0)
 )
-
 const hasData = computed(() => totalSlaErrors.value > 0)
-
 const state = computed<ChartState>(() => {
   if (hasData.value) return 'ready'
   if (props.loading) return 'loading'
   return 'empty'
 })
-
 interface ErrorCategory {
   label: string
   count: number
   color: string
 }
-
 const categories = computed<ErrorCategory[]>(() => {
   if (!props.data) return []
-
   let upstream = 0 // 502, 503, 504
   let client = 0 // 4xx
   let system = 0 // 500
   let other = 0
-
   for (const item of props.data.items || []) {
     const code = Number(item.status_code || 0)
     const count = Number(item.sla || 0)
     if (!Number.isFinite(code) || !Number.isFinite(count)) continue
-
     if ([502, 503, 504].includes(code)) upstream += count
     else if (code >= 400 && code < 500) client += count
     else if (code === 500) system += count
     else other += count
   }
-
   const out: ErrorCategory[] = []
   if (upstream > 0) out.push({ label: t('admin.ops.upstream'), count: upstream, color: colors.value.orange })
   if (client > 0) out.push({ label: t('admin.ops.client'), count: client, color: colors.value.blue })
@@ -75,12 +62,10 @@ const categories = computed<ErrorCategory[]>(() => {
   if (other > 0) out.push({ label: t('admin.ops.other'), count: other, color: colors.value.gray })
   return out
 })
-
 const topReason = computed(() => {
   if (categories.value.length === 0) return null
   return categories.value.reduce((prev, cur) => (cur.count > prev.count ? cur : prev))
 })
-
 const chartData = computed(() => {
   if (!hasData.value || categories.value.length === 0) return null
   return {
@@ -94,20 +79,10 @@ const chartData = computed(() => {
     ]
   }
 })
-
-const options = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { display: false },
-    tooltip: {
-      backgroundColor: chartTheme.value.tooltipBackground,
-      titleColor: chartTheme.value.tooltipTitle,
-      bodyColor: chartTheme.value.tooltipBody,
-      borderColor: chartTheme.value.tooltipBorder,
-      borderWidth: 1
+const options = themedOptions('doughnut', () => ({
+    plugins: {
+        legend: { display: false }
     }
-  }
 }))
 </script>
 
@@ -140,7 +115,7 @@ const options = computed(() => ({
     <div class="relative min-h-60 flex-1">
       <div v-if="state === 'ready' && chartData" class="flex h-full min-h-60 flex-wrap items-center justify-center gap-x-6 gap-y-4 py-2">
         <div class="relative h-40 w-40 shrink-0">
-          <Doughnut :data="chartData" :options="{ ...options, cutout: '65%' }" />
+          <Doughnut :data="chartData" :options="options" />
           <span aria-hidden="true" class="pointer-events-none absolute inset-0 flex items-center justify-center text-2xl font-semibold tabular-nums text-ink-strong">{{ totalSlaErrors.toLocaleString() }}</span>
         </div>
         <div class="min-w-0 flex-1 basis-36">

@@ -24,6 +24,9 @@ const state = vi.hoisted(() => ({
     push: vi.fn(),
   },
   appStore: {
+    siteVersion: '0.2.27',
+    currentVersion: '',
+    fetchVersion: vi.fn().mockResolvedValue(null),
     mobileOpen: false,
     contactInfo: '',
     docUrl: '',
@@ -178,6 +181,24 @@ afterEach(() => {
 })
 
 describe('AppHeader wallet and recharge control', () => {
+  it('keeps the admin version accessible outside the hidden sidebar, even when update checking fails', async () => {
+    state.authStore.isAdmin = true
+    state.route.path = '/admin/dashboard'
+    const mounted = mountHeader()
+    await flushPromises()
+
+    const badge = mounted.get('.header-navigation-links [data-testid="header-version"]')
+    expect(badge.get('button').text()).toBe('v0.2.27')
+    await badge.get('button').trigger('click')
+    expect(badge.get('button').attributes('aria-expanded')).toBe('true')
+    expect(badge.text()).toContain('version.currentVersion')
+    expect(badge.text()).toContain('v0.2.27')
+  })
+
+  it('does not add the admin version control to the regular user header', () => {
+    expect(mountHeader().find('[data-testid="header-version"]').exists()).toBe(false)
+  })
+
   it('keeps recharge hidden while payment configuration is loading or failed', async () => {
     let finishRequest: (value: null) => void = () => undefined
     state.paymentStore.configLoaded = false

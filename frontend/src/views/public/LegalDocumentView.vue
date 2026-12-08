@@ -25,7 +25,16 @@
       </div>
     </header>
 
-    <main class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
+    <div class="legal-layout">
+      <nav v-if="documents.length" class="legal-navigation" :aria-label="t('legal.loginAgreement')">
+        <RouterLink
+          v-for="document in documents"
+          :key="document.id"
+          :to="`/legal/${encodeURIComponent(document.id)}`"
+          :aria-current="document.id === documentId ? 'page' : undefined"
+        >{{ document.title }}</RouterLink>
+      </nav>
+    <main class="min-w-0">
       <div v-if="loading" class="flex min-h-[320px] items-center justify-center">
         <div class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div>
       </div>
@@ -86,6 +95,7 @@
         </div>
       </article>
     </main>
+    </div>
   </div>
 </template>
 
@@ -182,6 +192,44 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.legal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+.legal-navigation {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  align-self: start;
+}
+.legal-navigation a {
+  padding: 10px 14px;
+  border-radius: 10px;
+  @apply text-ink-muted;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.legal-navigation a:hover,
+.legal-navigation a[aria-current='page'] {
+  @apply text-ink-strong;
+  background: var(--av-color-bg-surface-muted);
+}
+.legal-navigation a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+@media (min-width: 1024px) {
+  .legal-layout:has(.legal-navigation) { grid-template-columns: 240px minmax(0, 1fr); }
+  .legal-navigation { position: sticky; top: 88px; flex-direction: column; }
+  .legal-navigation a { white-space: normal; }
+}
+@media (max-width: 639px) {
+  .legal-layout { padding: 20px 16px 40px; gap: 20px; }
+}
 .legal-document-content {
   line-height: 1.75;
   overflow-wrap: anywhere;

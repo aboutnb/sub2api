@@ -1,5 +1,11 @@
 /* Product surfaces share the rose palette. Status and provider colors stay semantic. */
 :root {
+  --av-rgb-text-strong: 59 39 49;
+  --av-rgb-text-default: 78 55 66;
+  --av-rgb-text-muted: 108 83 95;
+  --av-rgb-border-default: 233 219 226;
+  --av-panel-line: rgb(var(--av-rgb-border-default));
+  --av-divider: rgb(var(--av-rgb-border-default) / .65);
   --av-card-shadow: none;
   --av-shadow-sm: none;
   --av-shadow-base: none;
@@ -18,7 +24,7 @@
   --av-rgb-text-strong: 248 235 241;
   --av-rgb-text-default: 231 211 221;
   --av-rgb-text-muted: 210 186 199;
-  --av-rgb-border-default: 98 76 89;
+  --av-rgb-border-default: 74 56 67;
   --av-rgb-border-strong: 100 73 88;
   --av-rgb-border-control: 167 132 149;
   --av-rgb-focus: 229 163 190;
@@ -40,13 +46,13 @@
   --av-input-shadow: none;
 }
 .card, .glass-card, .card-glass, .public-panel, .table-container {
-  border: 1px solid var(--av-color-border-default);
+  border: 1px solid var(--av-panel-line);
   box-shadow: none;
   border-radius: 12px;
   backdrop-filter: none;
 }
 .card .card, .card-body .table-container { background: transparent; border: 0; border-radius: 0; }
-.card-header { border-bottom: 1px solid var(--av-color-border-default); padding-bottom: 12px; }
+.card-header { border-bottom: 1px solid var(--av-divider); padding-bottom: 16px; }
 .card-footer { border-top: 1px solid var(--av-line); }
 .stat-icon { background: transparent; border: 0; box-shadow: none; }
 .stat-value { font-weight: 600; }
@@ -138,7 +144,7 @@ input[type='checkbox'][role='switch']:focus-visible {
 input[type='checkbox'][role='switch']:disabled { opacity: .5; cursor: not-allowed; }
 .modal-header, .dialog-header { border-bottom: 0; padding-bottom: 8px; }
 .modal-footer, .dialog-footer { border-top: 0; background: transparent; flex-wrap: wrap; }
-.dialog-container { border: 1px solid var(--av-color-border-default); border-radius: 16px; background: var(--av-color-bg-surface); }
+.dialog-container { border: 1px solid var(--av-panel-line); border-radius: 16px; background: var(--av-color-bg-surface); }
 .pagination-bar nav { background: transparent; padding: 0; }
 .pagination-bar nav .btn[aria-current='page'] { background: var(--av-color-brand-primary-soft); color: var(--av-color-brand-primary); }
 .pagination-bar .input, .pagination-bar .select-trigger { min-height: 36px; padding-block: 6px; }

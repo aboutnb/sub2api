@@ -63,14 +63,14 @@
 .app-main .filter-grid > * { flex: 0 1 200px; width: 200px; min-width: 0; max-width: 100%; }
 .app-main .filter-grid > :first-child { flex-basis: 240px; width: 240px; }
 .app-main .filter-grid > .filter-actions { flex: 1 0 100%; width: 100%; }
-.app-main :is(.filter-grid, .table-page-actions, .filter-actions) :is(.input, .select-trigger) { min-height: 36px; padding-block: 7px; border-radius: 8px; font-size: 14px; }
+.app-main :is(.table-page-actions, .filter-actions) :is(.input, .select-trigger) { min-height: 36px; padding-block: 6px; border-radius: 8px; font-size: 14px; }
 .app-main .filter-grid .input-label { font-size: 12px; margin-bottom: 4px; }
 
-/* Shared form baseline follows the group-management controls. */
+/* Controls have a stronger boundary than the surrounding decorative panels. */
 :is(.app-main .filter-grid, .query-controls) :is(.input, .select-trigger) {
-  border-width: 0 0 1px;
-  border-radius: 0;
-  background: transparent;
+  border: 1px solid var(--av-color-border-control);
+  border-radius: 8px;
+  background: var(--av-color-bg-surface);
   box-shadow: none;
   min-height: 36px;
   padding-block: 6px;
@@ -93,16 +93,18 @@
 .app-main .module-navigation a { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--av-color-text-muted); font-weight: 400; }
 .app-main .module-navigation a[aria-current='page'], .app-main .module-navigation a.router-link-exact-active { color: var(--av-color-brand-primary); border-bottom-color: var(--av-color-brand-primary); }
 .app-main .module-navigation [data-testid='new-feature-badge'] { border: 0; padding-inline: 3px; font-size: 10px; background: transparent; }
-.usage-summary-strip { gap: 0; background: var(--av-color-bg-surface); border-radius: 12px; padding: 4px; }
-.usage-summary-strip > .card { min-width: 0; background: transparent; border-radius: 0; padding: 12px 16px; align-items: flex-start; }
+.usage-summary-strip { gap: 0; background: var(--av-color-bg-surface); border: 1px solid var(--av-panel-line); border-radius: 12px; padding: 4px; }
+.usage-summary-strip > .card { min-width: 0; background: transparent; border: 0; border-radius: 0; padding: 12px 16px; align-items: flex-start; }
 .usage-summary-strip > .card > div:first-child { background: transparent; padding: 2px 0; color: var(--av-color-brand-primary); }
 .usage-summary-strip > .card > div:last-child { min-width: 0; overflow-wrap: anywhere; }
 .usage-summary-strip .text-xl { font-size: 22px; font-weight: 600; }
 .usage-chart-toolbar { padding-block: 4px; }
 .usage-analysis-panel {
   min-width: 0;
-  padding-block: 16px;
-  border-top: 1px solid var(--av-color-border-default);
+  padding: 20px;
+  border: 1px solid var(--av-panel-line);
+  border-radius: 14px;
+  background: var(--av-color-bg-surface);
 }
 .usage-detail-section { min-width: 0; }
 .usage-analysis-panel .tabs {
@@ -115,7 +117,7 @@
 }
 .usage-chart-toolbar .date-picker-trigger { border: 0; background: transparent; box-shadow: none; }
 .usage-chart-toolbar .select-trigger { min-height: 36px; font-size: 14px; }
-.usage-workspace > .card { padding: 16px 0; background: transparent; }
+.usage-workspace > .card { padding: 16px 0; border: 0; background: transparent; }
 .profile-workspace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .profile-workspace > :first-child { grid-column: 1 / -1; }
 .profile-workspace > * { min-width: 0; }
@@ -124,7 +126,7 @@
 .profile-security-stack { display: grid; gap: 24px; }
 .profile-workspace > .card,
 .profile-security-grid > .card,
-.profile-security-stack > .card { border: 0; border-top: 1px solid var(--av-color-border-default); border-radius: 0; background: transparent; box-shadow: none; padding: 20px 0 0; }
+.profile-security-stack > .card { border: 1px solid var(--av-panel-line); border-radius: 16px; background: var(--av-color-bg-surface); box-shadow: none; padding: 24px; }
 .profile-workspace > .card > .px-6,
 .profile-security-grid > .card > .px-6,
 .profile-security-stack > .card > .px-6 { padding-left: 0; padding-right: 0; }
@@ -137,15 +139,13 @@
 .operations-workspace > .grid > .card { padding: 14px 16px; }
 .operations-workspace > .grid .text-2xl { font-size: 22px; }
 .operations-workspace > section { border-radius: 10px; }
-.app-main .settings-workspace .settings-tabs-shell { border: 0; background: var(--av-color-bg-surface); box-shadow: none; border-radius: 0; padding: 6px 0; }
-.app-main .settings-workspace .settings-tabs { gap: 8px; }
+.app-main .settings-workspace .settings-tabs-shell { position: sticky; top: var(--rose-header-height, 64px); border: 0; background: var(--av-color-bg-surface); box-shadow: none; border-radius: 0; padding: 6px 0; }
 .app-main .settings-workspace .settings-tab-icon { background: transparent; box-shadow: none; color: inherit; }
 .settings-workspace .card > .border-b { border: 0; padding-bottom: 8px; }
 .settings-workspace .card .card { padding-inline: 0; }
-.app-main .settings-workspace .settings-tabs { min-width: max-content; flex-wrap: nowrap; }
+.app-main .settings-workspace .settings-tabs { gap: 8px; min-width: max-content; flex-wrap: nowrap; }
 .app-main .settings-workspace .settings-tab { width: auto; min-width: 0; flex: 0 0 auto; }
 .app-main .settings-workspace .settings-tab-label { max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; }
-.app-main .settings-workspace .settings-tabs-shell { position: sticky; top: var(--rose-header-height, 64px); }
 .app-main .settings-workspace .settings-tabs-scroll { scrollbar-width: thin; scrollbar-color: var(--av-color-border-default) transparent; }
 .app-main .settings-workspace .settings-tabs-scroll::-webkit-scrollbar { display: block; height: 3px; }
 .app-main .settings-workspace .settings-tabs-scroll::-webkit-scrollbar-thumb { background: var(--av-color-border-default); border-radius: 2px; }
@@ -163,8 +163,8 @@
 .admin-overview-workspace > .grid > .card .rounded-lg { background: transparent; padding: 0; }
 .admin-overview-workspace > .grid > .card svg { color: var(--av-color-brand-primary); stroke-width: 1.5; }
 .admin-overview-workspace > .grid > .card .text-xl { font-size: 22px; font-weight: 600; }
-.admin-overview-primary { background: var(--av-color-bg-surface); border-radius: 12px; padding-block: 6px; }
-.admin-overview-workspace > :is(.admin-overview-primary, .admin-overview-secondary) > .card { background: transparent; border-radius: 0; padding: 14px 20px; min-width: 0; }
+.admin-overview-primary { background: var(--av-color-bg-surface); border: 1px solid var(--av-panel-line); border-radius: 12px; padding-block: 6px; }
+.admin-overview-workspace > :is(.admin-overview-primary, .admin-overview-secondary) > .card { background: transparent; border: 0; border-radius: 0; padding: 14px 20px; min-width: 0; }
 .admin-overview-primary > .card + .card { border-left: 1px solid var(--rose-line); }
 .admin-overview-workspace > .admin-overview-secondary > .card .text-xl { font-size: 18px; }
 .admin-overview-workspace > .grid > .card > div > div:last-child { min-width: 0; overflow-wrap: anywhere; }
@@ -172,7 +172,7 @@
 .admin-overview-actions > .grid > button:hover { background: var(--av-color-bg-surface-muted); }
 .admin-overview-actions > .grid > button > span:first-child { width: 24px; height: 24px; border-radius: 0; background: transparent; color: var(--av-color-brand-primary); }
 .admin-overview-actions svg { stroke-width: 1.5; }
-.admin-overview-charts > .card { background: transparent; padding: 0; }
+.admin-overview-charts > .card { background: var(--av-color-bg-surface); padding: 20px; }
 .card:has(> .model-distribution-body) { container-type: inline-size; }
 .model-distribution-body table { min-width: 340px; }
 .model-distribution-body th, .model-distribution-body td { padding-inline: 4px; }
@@ -219,8 +219,7 @@
   .reference-native-selects select:not([multiple]),
   .reference-native-selects select:not([multiple])::picker(select) { appearance: base-select; }
   .reference-native-selects select:not([multiple]) { background-image: none; padding-right: 12px; font-size: 14px; }
-  .reference-native-selects select:not([multiple])::picker(select) { padding: 4px; border: 1px solid var(--av-color-border-default); border-radius: 8px; background: var(--av-color-bg-surface); color: var(--av-color-text-default); box-shadow: none; max-height: 300px; overflow-y: auto; }
-  .reference-native-selects select:not([multiple])::picker(select) { top: anchor(bottom); bottom: auto; margin-top: 4px; }
+  .reference-native-selects select:not([multiple])::picker(select) { top: anchor(bottom); bottom: auto; margin-top: 4px; padding: 4px; border: 1px solid var(--av-color-border-default); border-radius: 8px; background: var(--av-color-bg-surface); color: var(--av-color-text-default); box-shadow: none; max-height: 300px; overflow-y: auto; }
   .reference-native-selects select:not([multiple])::picker-icon { color: var(--av-color-text-muted); }
   .reference-native-selects select:not([multiple]) option { display: flex; gap: 8px; min-height: 36px; padding: 8px 12px; border-radius: 6px; font-size: 14px; }
   .reference-native-selects select:not([multiple]) option:checked { background: var(--av-color-brand-primary-soft); color: var(--av-color-brand-primary); }

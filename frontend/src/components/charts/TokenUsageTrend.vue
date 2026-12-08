@@ -3,15 +3,15 @@
     <h3 class="mb-4 text-sm font-semibold text-ink-strong dark:text-white">
       {{ t('admin.dashboard.tokenUsageTrend') }}
     </h3>
-    <div v-if="loading" class="flex h-48 items-center justify-center">
+    <div v-if="loading" class="flex h-64 items-center justify-center">
       <LoadingSpinner />
     </div>
-    <div v-else-if="trendData.length > 0 && chartData" class="h-48">
+    <div v-else-if="trendData.length > 0 && chartData" class="h-64">
       <Line :data="chartData" :options="lineOptions" />
     </div>
     <div
       v-else
-      class="flex h-48 items-center justify-center text-sm text-ink-muted dark:text-ink-muted"
+      class="flex h-64 items-center justify-center text-sm text-ink-muted dark:text-ink-muted"
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
@@ -36,7 +36,6 @@ import { Line } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
 import type { TrendDataPoint } from '@/types'
-
 ChartJS.register(
   CategoryScale,
   LinearScale,
@@ -47,34 +46,29 @@ ChartJS.register(
   Legend,
   Filler
 )
-
 const { t } = useI18n()
-const { chartTheme } = useChartTheme()
-
+const { chartTheme, themedOptions } = useChartTheme()
 const props = defineProps<{
   trendData: TrendDataPoint[]
   loading?: boolean
   refined?: boolean
 }>()
-
 const chartColors = computed(() => ({
   text: chartTheme.value.text,
   grid: chartTheme.value.grid,
-  input: props.refined ? '#b46180' : chartTheme.value.series[0],
+  input: chartTheme.value.series[0],
   inputSoft: chartTheme.value.seriesSoft[0],
-  output: props.refined ? '#789c99' : chartTheme.value.series[1],
+  output: chartTheme.value.series[1],
   outputSoft: chartTheme.value.seriesSoft[1],
-  cacheCreation: props.refined ? '#c6a06e' : chartTheme.value.series[4],
+  cacheCreation: chartTheme.value.series[4],
   cacheCreationSoft: chartTheme.value.seriesSoft[4],
-  cacheRead: props.refined ? '#7a94b4' : chartTheme.value.series[10],
+  cacheRead: chartTheme.value.series[10],
   cacheReadSoft: chartTheme.value.seriesSoft[10],
-  cacheHitRate: props.refined ? '#9482a1' : chartTheme.value.series[5],
+  cacheHitRate: chartTheme.value.series[5],
   cacheHitRateSoft: chartTheme.value.seriesSoft[5]
 }))
-
 const chartData = computed(() => {
   if (!props.trendData?.length) return null
-
   return {
     labels: props.trendData.map((d) => d.date),
     datasets: [
@@ -83,7 +77,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.input_tokens),
         borderColor: chartColors.value.input,
         backgroundColor: chartColors.value.inputSoft,
-        fill: !props.refined,
+        fill: false,
         tension: 0.3
       },
       {
@@ -91,7 +85,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.output_tokens),
         borderColor: chartColors.value.output,
         backgroundColor: chartColors.value.outputSoft,
-        fill: !props.refined,
+        fill: false,
         tension: 0.3
       },
       {
@@ -99,7 +93,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.cache_creation_tokens),
         borderColor: chartColors.value.cacheCreation,
         backgroundColor: chartColors.value.cacheCreationSoft,
-        fill: !props.refined,
+        fill: false,
         tension: 0.3
       },
       {
@@ -107,7 +101,7 @@ const chartData = computed(() => {
         data: props.trendData.map((d) => d.cache_read_tokens),
         borderColor: chartColors.value.cacheRead,
         backgroundColor: chartColors.value.cacheReadSoft,
-        fill: !props.refined,
+        fill: false,
         tension: 0.3
       },
       {
@@ -126,102 +120,62 @@ const chartData = computed(() => {
     ]
   }
 })
-
-const lineOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  elements: {
-    line: { borderWidth: props.refined ? 2 : 3 },
-    point: { radius: props.refined ? 2 : 3, hoverRadius: 5 }
-  },
-  interaction: {
-    intersect: false,
-    mode: 'index' as const
-  },
-  plugins: {
-    legend: {
-      position: props.refined ? 'bottom' as const : 'top' as const,
-      labels: {
-        color: chartColors.value.text,
-        usePointStyle: true,
-        pointStyle: 'circle',
-        boxWidth: props.refined ? 6 : 12,
-        boxHeight: props.refined ? 6 : 12,
-        padding: 15,
-        font: {
-          size: 11
-        }
-      }
+const lineOptions = themedOptions('line', () => ({
+    interaction: {
+        intersect: false,
+        mode: 'index' as const
     },
-    tooltip: {
-      backgroundColor: chartTheme.value.tooltipBackground,
-      titleColor: chartTheme.value.tooltipTitle,
-      bodyColor: chartTheme.value.tooltipBody,
-      borderColor: chartTheme.value.tooltipBorder,
-      borderWidth: 1,
-      callbacks: {
-        label: (context: any) => {
-          if (context.dataset.yAxisID === 'yPercent') {
-            return `${context.dataset.label}: ${context.raw.toFixed(1)}%`
-          }
-          return `${context.dataset.label}: ${formatTokens(context.raw)}`
-        },
-        footer: (tooltipItems: any) => {
-          const dataIndex = tooltipItems[0]?.dataIndex
-          if (dataIndex !== undefined && props.trendData[dataIndex]) {
-            const data = props.trendData[dataIndex]
-            return `Actual: $${formatCost(data.actual_cost)} | Standard: $${formatCost(data.cost)}`
-          }
-          return ''
+    plugins: {
+        tooltip: {
+            callbacks: {
+                label: (context: any) => {
+                    if (context.dataset.yAxisID === 'yPercent') {
+                        return `${context.dataset.label}: ${context.raw.toFixed(1)}%`;
+                    }
+                    return `${context.dataset.label}: ${formatTokens(context.raw)}`;
+                },
+                footer: (tooltipItems: any) => {
+                    const dataIndex = tooltipItems[0]?.dataIndex;
+                    if (dataIndex !== undefined && props.trendData[dataIndex]) {
+                        const data = props.trendData[dataIndex];
+                        return `Actual: $${formatCost(data.actual_cost)} | Standard: $${formatCost(data.cost)}`;
+                    }
+                    return '';
+                }
+            }
         }
-      }
+    },
+    scales: {
+        x: {
+            grid: {
+                display: !props.refined
+            },
+            ticks: {
+                color: chartColors.value.text
+            }
+        },
+        y: {
+            beginAtZero: props.refined ? true : undefined,
+            ticks: {
+                maxTicksLimit: props.refined ? 5 : 11,
+                color: chartColors.value.text,
+                callback: (value: string | number) => formatTokens(Number(value))
+            }
+        },
+        yPercent: {
+            position: 'right' as const,
+            min: 0,
+            max: 100,
+            grid: {
+                drawOnChartArea: false
+            },
+            ticks: {
+                color: chartColors.value.cacheHitRate,
+                callback: (value: string | number) => `${value}%`
+            }
+        }
     }
-  },
-  scales: {
-    x: {
-      grid: {
-        display: !props.refined,
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        }
-      }
-    },
-    y: {
-      beginAtZero: props.refined ? true : undefined,
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        maxTicksLimit: props.refined ? 5 : 11,
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => formatTokens(Number(value))
-      }
-    },
-    yPercent: {
-      position: 'right' as const,
-      min: 0,
-      max: 100,
-      grid: {
-        drawOnChartArea: false
-      },
-      ticks: {
-        color: chartColors.value.cacheHitRate,
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => `${value}%`
-      }
-    }
-  }
 }))
-
 const formatTokens = (value: number): string => {
   if (value >= 1_000_000_000) {
     return `${(value / 1_000_000_000).toFixed(2)}B`
@@ -232,7 +186,6 @@ const formatTokens = (value: number): string => {
   }
   return value.toLocaleString()
 }
-
 const formatCost = (value: number): string => {
   if (value >= 1000) {
     return (value / 1000).toFixed(2) + 'K'

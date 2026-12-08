@@ -13,7 +13,7 @@
       <div v-for="method in methods" :key="method.type" class="space-y-1">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <span :class="['inline-block h-3 w-3 rounded-full', colorMap[method.type] || 'bg-gray-400']"></span>
+            <span class="inline-block h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: methodColor(method.type) }" aria-hidden="true"></span>
             <span class="text-sm text-ink dark:text-ink-muted">
               {{ t('payment.methods.' + method.type, method.type) }}
             </span>
@@ -31,8 +31,8 @@
           <span class="w-10 text-xs text-ink-muted dark:text-ink-muted">{{ currency }}</span>
           <div class="h-2 flex-1 overflow-hidden rounded-full bg-surface-muted dark:bg-surface-muted">
             <div
-              :class="['h-full rounded-full transition-all', barColorMap[method.type] || 'bg-gray-400']"
-              :style="{ width: barWidth(currency, amount) + '%' }"
+              class="h-full rounded-full transition-[width] motion-reduce:transition-none"
+              :style="{ width: barWidth(currency, amount) + '%', backgroundColor: methodColor(method.type) }"
             ></div>
           </div>
         </div>
@@ -45,6 +45,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { CurrencyAmounts, PaymentMethodStats } from '@/types/payment'
+import { useChartTheme } from '@/composables/useChartTheme'
 
 const { t } = useI18n()
 
@@ -52,21 +53,11 @@ const props = defineProps<{
   methods: PaymentMethodStats[]
 }>()
 
-const colorMap: Record<string, string> = {
-  alipay: 'bg-blue-500',
-  wxpay: 'bg-green-500',
-  alipay_direct: 'bg-blue-400',
-  wxpay_direct: 'bg-green-400',
-  stripe: 'bg-purple-500',
-}
-
-const barColorMap: Record<string, string> = {
-  alipay: 'bg-blue-500',
-  wxpay: 'bg-green-500',
-  alipay_direct: 'bg-blue-400',
-  wxpay_direct: 'bg-green-400',
-  stripe: 'bg-purple-500',
-}
+const { chartTheme, seriesColor } = useChartTheme()
+const methodPaletteIndex: Record<string, number> = { alipay: 6, wxpay: 7, alipay_direct: 10, wxpay_direct: 1, stripe: 0 }
+const methodColor = (method: string) => method in methodPaletteIndex
+  ? seriesColor(methodPaletteIndex[method])
+  : chartTheme.value.mutedText
 
 const maxAmounts = computed<CurrencyAmounts>(() => {
   return props.methods.reduce<CurrencyAmounts>((maximums, method) => {

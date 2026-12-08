@@ -45,22 +45,17 @@ import { Line } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
 import type { DailyPaymentStats } from '@/types/payment'
-
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler)
-
 const { t, locale } = useI18n()
-const { chartTheme } = useChartTheme()
-
+const { chartTheme, themedOptions } = useChartTheme()
 const props = defineProps<{
   data: DailyPaymentStats[]
   loading?: boolean
 }>()
-
 const currencies = computed(() => [...new Set(props.data.flatMap(day => Object.keys(day.amount)))].sort())
 function formatAmount(currency: string, amount: number) {
   return new Intl.NumberFormat(locale.value, { style: 'currency', currency }).format(amount)
 }
-
 const chartData = computed(() => {
   if (!props.data || props.data.length === 0) return null
   return {
@@ -96,47 +91,31 @@ const chartData = computed(() => {
     ]
   }
 })
-
-const chartOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  interaction: { mode: 'index' as const, intersect: false },
-  scales: {
-    x: {
-      grid: { display: false },
-      ticks: { color: chartTheme.value.text, maxRotation: 0, maxTicksLimit: 7 },
+const chartOptions = themedOptions('line', () => ({
+    interaction: { mode: 'index' as const, intersect: false },
+    scales: {
+        x: {
+            grid: { display: false },
+            ticks: { color: chartTheme.value.text, maxTicksLimit: 7 }
+        },
+        y: {
+            type: 'linear' as const,
+            display: true,
+            position: 'left' as const,
+            beginAtZero: true,
+            title: { display: true, text: t('payment.admin.revenue'), color: chartTheme.value.text },
+            ticks: { color: chartTheme.value.text }
+        },
+        y1: {
+            type: 'linear' as const,
+            display: true,
+            position: 'right' as const,
+            beginAtZero: true,
+            title: { display: true, text: t('payment.admin.orderCount'), color: chartTheme.value.text },
+            grid: { drawOnChartArea: false },
+            ticks: { color: chartTheme.value.series[7], precision: 0 }
+        }
     },
-    y: {
-      type: 'linear' as const,
-      display: true,
-      position: 'left' as const,
-      beginAtZero: true,
-      title: { display: true, text: t('payment.admin.revenue'), color: chartTheme.value.text },
-      grid: { color: chartTheme.value.grid },
-      ticks: { color: chartTheme.value.text },
-    },
-    y1: {
-      type: 'linear' as const,
-      display: true,
-      position: 'right' as const,
-      beginAtZero: true,
-      title: { display: true, text: t('payment.admin.orderCount'), color: chartTheme.value.text },
-      grid: { drawOnChartArea: false },
-      ticks: { color: chartTheme.value.series[7], precision: 0 },
-    }
-  },
-  plugins: {
-    legend: {
-      position: 'top' as const,
-      labels: { color: chartTheme.value.text },
-    },
-    tooltip: {
-      backgroundColor: chartTheme.value.tooltipBackground,
-      titleColor: chartTheme.value.tooltipTitle,
-      bodyColor: chartTheme.value.tooltipBody,
-      borderColor: chartTheme.value.tooltipBorder,
-      borderWidth: 1,
-    },
-  }
+    plugins: {}
 }))
 </script>

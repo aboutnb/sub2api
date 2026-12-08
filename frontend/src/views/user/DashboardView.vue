@@ -39,34 +39,35 @@ onMounted(() => { refreshAll() })
 </script>
 
 <style scoped>
-.dashboard-workspace { display: grid; gap: 24px; max-width: 1680px; margin-inline: auto; }
+.dashboard-workspace { display: grid; gap: 24px; min-width: 0; width: 100%; container-type: inline-size; }
 .dashboard-workspace :deep(.dashboard-metrics) { display: grid; gap: 20px; }
 .dashboard-workspace :deep(.dashboard-metrics > *) { margin-block: 0; }
-.dashboard-workspace :deep(.dashboard-primary) { gap: 0; background: var(--av-color-bg-surface); border-radius: 12px; padding: 4px; }
-.dashboard-workspace :deep(.dashboard-primary > .card) { background: transparent; border-radius: 0; padding: 12px 16px; box-shadow: none; }
-.dashboard-workspace :deep(.dashboard-primary > .card + .card) { border-left: 1px solid rgb(var(--av-rgb-border-default) / .55); }
+.dashboard-workspace :deep(.dashboard-primary) { gap: 0; background: var(--av-color-bg-surface); border: 1px solid var(--av-panel-line); border-radius: 16px; padding: 0; overflow: hidden; }
+.dashboard-workspace :deep(.dashboard-primary > .card) { background: transparent; border: 0; border-radius: 0; padding: 24px; box-shadow: none; }
+.dashboard-workspace :deep(.dashboard-primary > .card + .card) { border-left: 1px solid var(--av-divider); }
 .dashboard-workspace :deep(.dashboard-primary .text-xl) { font-size: 23px; line-height: 1.3; letter-spacing: -.025em; }
 .dashboard-workspace :deep(.dashboard-primary .h-11),
 .dashboard-workspace :deep(.dashboard-secondary .h-11) { width: 24px; height: 24px; }
 .dashboard-workspace :deep(.dashboard-primary svg),
 .dashboard-workspace :deep(.dashboard-secondary svg) { color: var(--av-color-brand-primary); stroke-width: 1.5; }
-.dashboard-workspace :deep(.dashboard-secondary) { gap: 20px; padding-inline: 20px; }
-.dashboard-workspace :deep(.dashboard-secondary > .card) { background: transparent; padding: 0; border-radius: 0; box-shadow: none; }
+.dashboard-workspace :deep(.dashboard-secondary) { gap: 0; padding: 0; background: var(--av-color-bg-surface); border: 1px solid var(--av-panel-line); border-radius: 16px; overflow: hidden; }
+.dashboard-workspace :deep(.dashboard-secondary > .card) { background: transparent; border: 0; padding: 20px 24px; border-radius: 0; box-shadow: none; }
+.dashboard-workspace :deep(.dashboard-secondary > .card + .card) { border-left: 1px solid var(--av-divider); }
 .dashboard-workspace :deep(.dashboard-secondary .text-xl) { font-size: 18px; }
-.dashboard-workspace :deep(.dashboard-platforms) { background: transparent; padding: 8px 0 0; border-radius: 0; }
+.dashboard-workspace :deep(.dashboard-platforms) { background: transparent; border: 0; padding: 8px 0 0; border-radius: 0; }
 .dashboard-workspace :deep(.dashboard-platforms > .grid) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 24px; align-items: start; }
-.dashboard-workspace :deep(.dashboard-quick-access section) { background: transparent; border-radius: 0; }
+.dashboard-workspace :deep(.dashboard-quick-access section) { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .dashboard-workspace :deep(.dashboard-quick-access section > div:first-child) { border: 0; padding: 0 0 8px; }
 .dashboard-workspace :deep(.dashboard-quick-access h2) { font-size: 12px; font-weight: 500; color: var(--av-color-text-muted); }
-.dashboard-workspace :deep(.dashboard-quick-access section > div:last-child) { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; padding: 0; }
-.dashboard-workspace :deep(.dashboard-quick-access button) { min-height: 60px; margin: 0; padding: 8px 12px; background: var(--av-color-bg-surface); border-radius: 8px; }
+.dashboard-workspace :deep(.dashboard-quick-access section > div:last-child) { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; padding: 4px 0 0; }
+.dashboard-workspace :deep(.dashboard-quick-access button) { min-height: 72px; margin: 0; padding: 16px; background: var(--av-color-bg-surface); border: 1px solid var(--av-panel-line); border-radius: 12px; }
 .dashboard-workspace :deep(.dashboard-quick-access button:hover) { background: var(--av-color-bg-surface-muted); }
 .dashboard-workspace :deep(.dashboard-quick-access button .h-11) { width: 24px; height: 24px; }
 .dashboard-workspace :deep(.dashboard-quick-access svg) { color: var(--av-color-brand-primary); stroke-width: 1.5; }
-.dashboard-workspace :deep(.dashboard-platforms article) { border-radius: 0; background: transparent; border-top: 2px solid var(--av-color-brand-primary-soft); padding: 16px 0 0; }
+.dashboard-workspace :deep(.dashboard-platforms article) { border-radius: 0; background: transparent; border-top: 1px solid var(--av-color-border-default); padding: 16px 0 0; }
 .dashboard-workspace :deep(.dashboard-platforms article > dl) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .dashboard-workspace :deep(.dashboard-platforms article > dl > div) { display: grid; gap: 6px; margin: 0; }
-.dashboard-workspace :deep(.dashboard-bottom section) { background: transparent; border-radius: 0; }
+.dashboard-workspace :deep(.dashboard-bottom section) { background: transparent; border: 0; border-radius: 0; }
 .dashboard-workspace :deep(.dashboard-bottom section > div:first-child) { padding: 0 0 16px; border: 0; }
 .dashboard-workspace :deep(.dashboard-bottom section > div:nth-child(2)) { padding: 0; }
 .dashboard-workspace :deep(.dashboard-bottom h2) { font-size: 16px; font-weight: 600; }
@@ -76,9 +77,6 @@ onMounted(() => { refreshAll() })
 .dashboard-workspace :deep(.dashboard-bottom button .h-11) { width: 30px; height: 30px; }
 .dashboard-workspace :deep(.dashboard-bottom svg) { color: var(--av-color-brand-primary); stroke-width: 1.5; }
 .dashboard-workspace :deep(.dashboard-bottom .badge) { background: transparent; border: 0; color: inherit; font-weight: 400; }
-@media (max-width: 1279px) {
-  .dashboard-workspace :deep(.dashboard-primary > .card:nth-child(3)) { border-left: 0; }
-}
 @media (max-width: 639px) {
   .dashboard-workspace :deep(.dashboard-quick-access section > div:last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .dashboard-workspace :deep(.dashboard-quick-access button) { gap: 8px; padding: 10px 8px; }
@@ -92,7 +90,29 @@ onMounted(() => { refreshAll() })
   .dashboard-workspace :deep(.dashboard-primary > .card > div) { gap: 8px; }
   .dashboard-workspace :deep(.dashboard-primary .h-11) { display: none; }
   .dashboard-workspace :deep(.dashboard-primary .text-xl) { font-size: 21px; }
-  .dashboard-workspace :deep(.dashboard-secondary) { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 4px; gap: 24px 12px; }
+  .dashboard-workspace :deep(.dashboard-secondary) { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 4px; gap: 0; }
+  .dashboard-workspace :deep(.dashboard-secondary > .card) { padding: 12px 8px; }
   .dashboard-workspace :deep(.dashboard-secondary .h-11) { display: none; }
+}
+/* Reflow with the available workspace, including a collapsed or expanded sidebar. */
+@container (min-width: 1100px) {
+  .dashboard-workspace :deep(.dashboard-primary),
+  .dashboard-workspace :deep(.dashboard-secondary) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 1099px) {
+  .dashboard-workspace :deep(.dashboard-primary),
+  .dashboard-workspace :deep(.dashboard-secondary) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-workspace :deep(.dashboard-primary > .card:nth-child(odd)),
+  .dashboard-workspace :deep(.dashboard-secondary > .card:nth-child(odd)) { border-left: 0; }
+  .dashboard-workspace :deep(.dashboard-primary > .card:nth-child(n+3)),
+  .dashboard-workspace :deep(.dashboard-secondary > .card:nth-child(n+3)) { border-top: 1px solid var(--av-divider); }
+}
+@container (max-width: 560px) {
+  .dashboard-workspace :deep(.dashboard-primary),
+  .dashboard-workspace :deep(.dashboard-secondary) { gap: 12px; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+  .dashboard-workspace :deep(.dashboard-primary > .card),
+  .dashboard-workspace :deep(.dashboard-secondary > .card) { padding: 16px; border: 1px solid var(--av-panel-line); border-radius: 12px; background: var(--av-color-bg-surface); }
+  .dashboard-workspace :deep(.dashboard-primary > .card:nth-child(n)),
+  .dashboard-workspace :deep(.dashboard-secondary > .card:nth-child(n)) { border: 1px solid var(--av-panel-line); }
 }
 </style>

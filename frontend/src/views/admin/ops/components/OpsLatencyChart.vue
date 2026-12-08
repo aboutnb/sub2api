@@ -9,32 +9,25 @@ import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
-
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend)
-
 interface Props {
   latencyData: OpsLatencyHistogramResponse | null
   loading: boolean
 }
-
 const props = defineProps<Props>()
 const { t } = useI18n()
-const { chartTheme } = useChartTheme()
-
+const { chartTheme, themedOptions } = useChartTheme()
 const colors = computed(() => ({
   blue: chartTheme.value.series[0],
   grid: chartTheme.value.grid,
   text: chartTheme.value.mutedText
 }))
-
 const hasData = computed(() => (props.latencyData?.total_requests ?? 0) > 0)
-
 const state = computed<ChartState>(() => {
   if (hasData.value) return 'ready'
   if (props.loading) return 'loading'
   return 'empty'
 })
-
 const chartData = computed(() => {
   if (!props.latencyData || !hasData.value) return null
   const c = colors.value
@@ -51,35 +44,24 @@ const chartData = computed(() => {
     ]
   }
 })
-
-const options = computed(() => {
-  const c = colors.value
-  return {
-    responsive: true,
-    maintainAspectRatio: false,
-    animation: false as const,
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        backgroundColor: chartTheme.value.tooltipBackground,
-        titleColor: chartTheme.value.tooltipTitle,
-        bodyColor: chartTheme.value.tooltipBody,
-        borderColor: chartTheme.value.tooltipBorder,
-        borderWidth: 1
-      }
-    },
-    scales: {
-      x: {
-        grid: { display: false },
-        ticks: { color: c.text, font: { size: 12 }, maxRotation: 0, autoSkip: true }
-      },
-      y: {
-        beginAtZero: true,
-        grid: { color: c.grid, borderDash: [4, 4] },
-        ticks: { color: c.text, font: { size: 12 }, precision: 0 }
-      }
-    }
-  }
+const options = themedOptions('bar', () => {
+    const c = colors.value;
+    return {
+        animation: false as const,
+        plugins: {
+            legend: { display: false }
+        },
+        scales: {
+            x: {
+                grid: { display: false },
+                ticks: { color: c.text }
+            },
+            y: {
+                beginAtZero: true,
+                ticks: { color: c.text, precision: 0 }
+            }
+        }
+    };
 })
 </script>
 

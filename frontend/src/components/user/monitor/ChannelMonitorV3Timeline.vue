@@ -124,10 +124,10 @@ function barMotionStyle(index: number) {
 }
 
 const STATUS_STYLE = {
-  healthy: { colorClass: 'bg-emerald-500', heightPct: 100 },
-  warning: { colorClass: 'bg-amber-500', heightPct: 65 },
-  critical: { colorClass: 'bg-red-500', heightPct: 35 },
-  unknown: { colorClass: 'bg-line-strong dark:bg-line-strong', heightPct: 15 },
+  healthy: { colorClass: 'bg-[var(--av-monitor-healthy)]', heightPct: 100 },
+  warning: { colorClass: 'bg-[var(--av-monitor-warning)]', heightPct: 65 },
+  critical: { colorClass: 'bg-[var(--av-monitor-critical)]', heightPct: 35 },
+  unknown: { colorClass: 'bg-[var(--av-monitor-unknown)]', heightPct: 15 },
 } as const
 
 interface TimelineBar {
