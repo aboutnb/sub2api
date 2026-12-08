@@ -75,7 +75,10 @@ func (q *APIKeyQueue) acquireCredential(ctx context.Context, credential string) 
 		entry.active--
 		entry.users--
 		if front := entry.waiters.Front(); front != nil {
-			next := front.Value.(*keyAdmissionWaiter)
+			next, ok := front.Value.(*keyAdmissionWaiter)
+			if !ok {
+				panic("invalid API key admission waiter")
+			}
 			entry.waiters.Remove(front)
 			next.granted = true
 			entry.active++
