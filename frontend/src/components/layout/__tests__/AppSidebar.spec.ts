@@ -79,6 +79,8 @@ describe('AppSidebar header styles', () => {
     expect(sidebarBrandBlockMatch?.[0]).toContain('display: flex;')
     expect(sidebarBrandBlockMatch?.[0]).toContain('align-items: center;')
     expect(componentSource).toContain('.sidebar-version {')
+    expect(roseShellStyleSource).toContain('.rose-shell .sidebar-header { display:flex; }')
+    expect(roseShellStyleSource).toContain('.rose-shell .sidebar-version { display:inline-flex; }')
   })
 
   it('keeps the brand mark at 44px in both expanded and 72px collapsed shells', () => {

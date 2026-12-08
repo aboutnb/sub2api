@@ -52,7 +52,8 @@
 .rose-shell .header-primary-actions>.rose-top-link:first-child { grid-column:1; }
 .rose-shell .rose-top-link.router-link-active,.rose-shell [data-testid="header-ticket-support"][aria-current="page"] { border-bottom-color:var(--rose-accent); background:transparent; }
 .rose-shell .sidebar { top:var(--rose-header-height); height:calc(100dvh - var(--rose-header-height)); }
-.rose-shell .sidebar-header { display:none; }
+.rose-shell .sidebar-header { display:flex; }
+.rose-shell .sidebar-version { display:inline-flex; }
 .rose-shell .sidebar-nav { padding:20px 16px; }
 .rose-shell .sidebar-link { margin-bottom:6px; }
 .rose-shell .app-workspace { min-height:calc(100dvh - var(--rose-header-height)); }
@@ -72,7 +73,7 @@
  .rose-shell .sidebar[aria-hidden='true']{transform:translateX(-100%)!important}
  .rose-shell .sidebar-nav{display:block;overflow-y:auto}
  .rose-shell .sidebar-header{display:flex}
- .rose-shell .sidebar-version{display:none}
+ .rose-shell .sidebar-version{display:inline-flex}
  .rose-shell .sidebar-footer{display:block}
  .rose-shell .sidebar-label-collapsed{display:inline!important;opacity:1!important;width:auto!important}
  .rose-shell .sidebar-link-collapsed{justify-content:flex-start}
