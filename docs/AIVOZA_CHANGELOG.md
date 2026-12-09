@@ -1,5 +1,10 @@
 # Aivoza 分支变更台账
 
+### 2026-12-10 上游赞助商更新合并
+
+- 审阅并合入上游 `87d122ded648e96a74bcdb1c5ab92fabd29cc1b5`。该提交仅移除 Modelflare 赞助商图片及 README 中对应展示；按用户确认保留 Aivoza 自定义的中、英、日 README，冲突取本站版本。未触及服务代码、数据库迁移或受保护业务路径。
+- 更新 `.github/aivoza-upstream-ref` 至该 SHA。正式 CI、契约、镜像及 23 部署验证另行记录。
+
 ### 2026-12-10 发布候选：低流保护、账号性能与用量展示
 
 - OpenAI Chat Completions、Responses、Anthropic Messages 与 Responses WebSocket 接入按请求正文识别低流量的分组保护；仅在冷却期间拒绝命中低流阈值的请求，常规流量及未知/未限定输出请求放行。补充协议、重检、WebSocket turn、取消/截断及计时证据测试。
