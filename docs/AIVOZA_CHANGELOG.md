@@ -5,7 +5,8 @@
 - 生产源码 `103022843d6ffdd675fa0203429e520ac6bdde11` 已提交并推送 main，版本保持 v0.2.28，不移动正式 Release 标签。同 SHA 的 CI `48177203326`、Security Scan `48177203133`、Aivoza Image `48180086150` 全部成功；严格契约 0 fail / 0 warn。生产固定镜像 `ghcr.io/aboutnb/aivoza-sub2api@sha256:2fb6ff93d7ad39e62329490653e68d5890d4322c54069d50074f4ec39efe3e52`。本地前端 692 项、画布 238 项测试、类型检查及画布生产构建通过。
 - 发布前备份 `/root/flowai/backups/aivoza-v0228-canvas-20261209`：PostgreSQL dump 1,224,449,377 字节且 pg_restore 目录验证通过；Redis 实时 RDB 1,195,474 字节、5,478 个键且校验通过；部署配置、JWT/TOTP、应用/Mihomo、Redis 文件及容器配置均保留，六项 SHA256 校验通过。应用日志归档有实时写入提示，归档目录读取验证通过；未改变 Redis 原有持久化设置。
 - 经 Termius 使用现有蓝绿 prepare/promote，状态 `/root/flowai/deploy/state/aivoza-103022843d6f.json` 为 promoted。候选环境变量及挂载与原应用一致；沿用 Caddy 候选校验及容器文件就地同步方式完成热切流。新应用 `flowai-app` 位于 3033，上一版 `flowai-app-rollback-bb088d6db9bf` 位于 3032。新旧本机端口与主站/us/CDN 三域名各 30 次、共 150 次健康探测全部成功，结果保存在备份目录 `probes.log`。
-- 线上浏览器确认画布页面可打开、顶部版本菜单正确覆盖侧栏；公网公开设置再次返回 0.2.28。未进行真实付费生成、支付或扣款测试，加载失败及未就绪门禁由自动化测试覆盖。最后一轮依赖检查输出因桌面窗口不可读而尚未完整读取，更早回滚容器的连接排空检查和清理待恢复 Termius 后完成；此条不将收尾工作记为完成。
+- 线上浏览器确认画布页面可打开、顶部版本菜单正确覆盖侧栏；主站、us、CDN 公网公开设置与 Guardian 内部均返回 0.2.28，三个域名未登录认证接口均为 401。150 次连续健康探测全部通过；Caddy、PostgreSQL、Redis、GM、Mihomo 均保持运行且 StartedAt 与切流前一致；近 10 分钟应用日志未发现 panic、fatal、checksum mismatch 或迁移失败。未进行真实付费生成、支付或扣款测试，加载失败及未就绪门禁由自动化测试覆盖。
+- 更早 `flowai-app-rollback-a41ff980c8ca` 确认无入站连接、无 Caddy 路由或其他容器依赖，且其 digest `ff1713ab8a841c4a23ed101c77adba379cda319891d8629905dd900d086a37d9` 仅由该容器引用；已停止并移除容器及该未引用镜像。仅保留当前 `flowai-app`（3033）及上一版 `flowai-app-rollback-bb088d6db9bf`（3032），未清理卷、备份或无关服务。
 
 ### 2026-12-09 画布异步加载与菜单层级发布候选
 
