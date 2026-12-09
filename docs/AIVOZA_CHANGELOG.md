@@ -1,5 +1,13 @@
 # Aivoza 分支变更台账
 
+### 2026-12-10 低流保护与账号性能更新已发布至 23
+
+- 正式源码 `6b8f85cdeaf887391f6594e65df0ec2c000d1590` 已推送 main，版本保持 v0.2.28；保留自定义 README，已审上游为 87d122ded648e96a74bcdb1c5ab92fabd29cc1b5。严格契约 0 fail / 0 warn，同 SHA CI `48376342714`、Security Scan `48376342674`、Aivoza Image `48379365847` 全部成功。生产固定镜像 `ghcr.io/aboutnb/aivoza-sub2api@sha256:2111857a6a9560e0814e17dcbdbba95bbc9abbc040e3bc92621fa703055939a1`。
+- 发布前完整备份 `/root/flowai/backups/aivoza-v0228-6b8f85cde-20261210`：PostgreSQL dump 1,236,665,766 字节、pg_restore 目录验证通过；Redis 实时 RDB 1,250,827 字节、5,900 个键且校验通过；部署配置和密钥、应用/Mihomo、Redis 文件及容器配置保留，六项 SHA256 校验通过。服务器 Python 不支持 hashlib.file_digest，最终改用系统 sha256sum 生成并校验清单；未改变服务持久化设置。
+- 经 Termius 使用既有蓝绿 prepare/promote，新候选与旧应用环境变量及挂载一致；Caddy 候选校验、容器文件就地同步与内容比对、热重载通过。状态 `/root/flowai/deploy/state/aivoza-6b8f85cdeaf8.json` 为 promoted，当前应用位于 3034，上一版 `flowai-app-rollback-39bcdf42a8f7` 位于 3033。Caddy、PostgreSQL、Redis、GM、Mihomo 未重启，Guardian 内部健康正常，无新增或改写迁移。
+- 新旧本机端口与主站/us/CDN 三域名各 30 次、共 150 次连续健康探测全部 200；结果保存在备份目录 probes.log。三个公网域名公开设置均返回 0.2.28，未登录 `/api/v1/auth/me` 与 `/v1/models` 均返回 401。候选启动日志无 panic、fatal、checksum mismatch 或迁移失败；未进行真实支付、扣费或付费模型请求。
+- 更旧 `flowai-app-rollback-bb088d6db9bf` 确认无入站连接、无路由或其他容器依赖、镜像无其他引用后，移除该容器及 digest a14f54442741abfdca52e8347bf0e1ce47b163c831d13b5b55830b4e8aed90d2；当前与上一版健康。按本轮“先发布”要求，数据备份尚未删除。此纯发布记录提交不替换已验收镜像。本地 go test 全量通过，但 make test-backend 的随后 lint 因本地缺少 golangci-lint 未完成；GitHub 同 SHA 的 golangci-lint 已成功。
+
 ### 2026-12-10 上游赞助商更新合并
 
 - 审阅并合入上游 `87d122ded648e96a74bcdb1c5ab92fabd29cc1b5`。该提交仅移除 Modelflare 赞助商图片及 README 中对应展示；按用户确认保留 Aivoza 自定义的中、英、日 README，冲突取本站版本。未触及服务代码、数据库迁移或受保护业务路径。
