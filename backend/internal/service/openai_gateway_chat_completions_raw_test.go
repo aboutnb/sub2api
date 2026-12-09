@@ -16,10 +16,55 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requesttiming"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 )
+
+func TestChatPerformanceTimingCompletionEvidence(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, tc := range []struct {
+		name                   string
+		complete, disconnected bool
+		outcome, terminal      string
+	}{
+		{"complete", true, false, "success", "completed"},
+		{"truncated", false, false, "failed", ""},
+		{"disconnected", false, true, "client_disconnected", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := []byte(`{"model":"deepseek-v4-pro","messages":[{"role":"user","content":"hello"}],"stream":true}`)
+			collector := requesttiming.New(time.Now(), int64(len(body)))
+			ctx := requesttiming.With(context.Background(), collector)
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body)).WithContext(ctx)
+			if tc.disconnected {
+				c.Writer = &openAIRawStreamDisconnectedWriter{ResponseWriter: c.Writer}
+			}
+			payload := "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"}}]}\n\n"
+			if tc.complete {
+				payload += "data: [DONE]\n\n"
+			}
+			svc := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(payload)),
+			}}}
+			account := rawChatCompletionsTestAccount()
+			account.Extra = map[string]any{openai_compat.ExtraKeyResponsesSupported: false}
+			_, err := svc.ForwardAsChatCompletions(ctx, c, account, body, "", "")
+			if tc.outcome == "failed" {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			var snapshot requesttiming.Snapshot
+			collector.WhenFinished(func(s requesttiming.Snapshot) { snapshot = s })
+			collector.Finish(c.Writer.Status(), false)
+			require.Equal(t, tc.outcome, snapshot.Outcome)
+			require.Equal(t, tc.terminal, snapshot.Terminal)
+		})
+	}
+}
 
 func TestBuildOpenAIChatCompletionsURL(t *testing.T) {
 	t.Parallel()

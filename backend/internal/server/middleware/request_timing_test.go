@@ -13,11 +13,17 @@ import (
 )
 
 func TestRequestTimingCompletedResponseEvidence(t *testing.T) {
+	for _, path := range []string{"/v1/responses", "/v1/responses/compact", "/v1/chat/completions"} {
+		t.Run(path, func(t *testing.T) { testRequestTimingCompletedResponseEvidence(t, path) })
+	}
+}
+
+func testRequestTimingCompletedResponseEvidence(t *testing.T, path string) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(RequestTiming())
 	var snapshot requesttiming.Snapshot
-	r.POST("/v1/responses", func(c *gin.Context) {
+	r.POST(path, func(c *gin.Context) {
 		_, err := io.ReadAll(c.Request.Body)
 		require.NoError(t, err)
 		ctx := c.Request.Context()
@@ -28,7 +34,7 @@ func TestRequestTimingCompletedResponseEvidence(t *testing.T) {
 		c.Writer.Flush()
 	})
 	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"test"}`)))
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"model":"test"}`)))
 	require.Equal(t, http.StatusOK, w.Code)
 	require.Equal(t, "success", snapshot.Outcome)
 	require.Equal(t, "completed", snapshot.Terminal)

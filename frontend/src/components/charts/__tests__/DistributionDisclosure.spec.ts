@@ -32,6 +32,9 @@ describe.each([
   it('exposes an expandable button and fetches only once per activation', async () => {
     fetchBreakdown.mockResolvedValue({ users: [] })
     const wrapper = render()
+    expect(wrapper.get('.distribution-body').classes()).toContain('flex-col')
+    expect(wrapper.get('.distribution-body > div').classes()).toContain('shrink-0')
+    expect(wrapper.get('.distribution-body [role="region"]').classes()).toContain('overflow-auto')
     const button = wrapper.get('tbody button')
     expect(button.attributes('type')).toBe('button')
     expect(button.attributes('aria-expanded')).toBe('false')

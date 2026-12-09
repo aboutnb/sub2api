@@ -1160,11 +1160,11 @@ export default {
       },
       antiDistillation: {
         title: 'Low-cache and low-token probe protection',
-        description: 'Counts successful OpenAI text requests with confirmed usage across synchronous, streaming, and WebSocket turns. Reaching the low-flow threshold temporarily blocks new requests only for that user in this group; it never disables or changes API key status, and the pause expires automatically. A single probe does not trigger it. A dedicated probe key ID bypasses the pause and is excluded from risk samples.',
+        description: 'Counts successful OpenAI text requests with confirmed usage across synchronous, streaming, and WebSocket turns. Both input and output must be below the threshold to count as low-flow. During a cooldown, only this user in this group with both estimated complete text input and an explicit output cap below the threshold is temporarily blocked. Uncapped output, server-side history, multimodal and uncertain input remain allowed. The cooldown expires automatically and never changes API key status. A single probe does not trigger it. A dedicated probe key ID bypasses the cooldown and is excluded from risk samples.',
         enabled: 'Enable protection',
         pauseMinutes: 'Anomaly cooldown (minutes, default 120)',
         lowTokenEnabled: 'Detect repeated low-flow requests',
-        lowTokenThreshold: 'Count as low-flow when input or output is below this token count',
+        lowTokenThreshold: 'Count as low-flow only when both input and output are below this token count',
         probeAPIKeyID: 'Dedicated probe API key ID (0 disables exemption)',
         lowTokenSampleCount: 'Recent request sample count',
         lowTokenMinSamples: 'Low-flow requests required before blocking',

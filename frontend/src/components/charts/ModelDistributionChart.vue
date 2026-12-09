@@ -83,7 +83,7 @@
     </div>
     <div
       v-else-if="activeView === 'model_distribution' && displayModelStats.length > 0 && chartData"
-      class="model-distribution-body flex flex-col items-center gap-4"
+      class="distribution-body model-distribution-body flex flex-col items-center gap-4"
     >
       <div class="h-48 w-48 shrink-0">
         <Doughnut :data="chartData" :options="doughnutOptions" />
@@ -174,7 +174,7 @@
     >
       {{ t('admin.dashboard.failedToLoad') }}
     </div>
-    <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="model-distribution-body flex flex-col items-center gap-4">
+    <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="distribution-body model-distribution-body flex flex-col items-center gap-4">
       <div class="h-48 w-48 shrink-0">
         <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" />
       </div>

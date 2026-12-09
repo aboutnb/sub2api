@@ -278,7 +278,7 @@ func TestGroupLowTokenPolicyRecordsOnlyConfiguredFinalUsageSamples(t *testing.T)
 	require.Len(t, cache.lowObservations, 10)
 	for i, sample := range cache.lowObservations {
 		require.Equal(t, fmt.Sprint(i), sample.requestID)
-		require.True(t, sample.low, "either input or output below threshold counts as low")
+		require.True(t, sample.low, "both input and output must be below threshold")
 		require.Equal(t, 10, sample.sampleCount)
 		require.Equal(t, 8, sample.minSamples)
 		require.Equal(t, 5*time.Minute, sample.window)
@@ -289,12 +289,13 @@ func TestGroupLowTokenPolicyRecordsOnlyConfiguredFinalUsageSamples(t *testing.T)
 	require.Error(t, err, "the sampling window is bounded")
 }
 
-func TestGroupLowTokenThresholdChecksInputAndOutputIndependently(t *testing.T) {
+func TestGroupLowTokenThresholdRequiresBothInputAndOutput(t *testing.T) {
 	tests := []struct {
 		input, output int
 		low           bool
 	}{
-		{12, 28, true}, {76, 5, true}, {100, 100, false}, {99, 140, true}, {140, 99, true},
+		{12, 28, true}, {76, 5, true}, {99, 99, true}, {100, 100, false}, {99, 140, false}, {140, 99, false},
+		{100, 1, false}, {1, 100, false}, {-1, 1, false}, {1, -1, false},
 	}
 	for _, tc := range tests {
 		require.Equal(t, tc.low, lowTokenUsage(tc.input, tc.output, 100))

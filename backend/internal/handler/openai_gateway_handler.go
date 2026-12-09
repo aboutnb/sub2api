@@ -466,9 +466,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		h.errorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")
 		return
 	}
-	if !h.checkGroupAntiDistillation(c, apiKey) {
-		return
-	}
 
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
@@ -543,6 +540,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		return
 	}
 	reqModel := ingressFields.Model
+	if !h.checkGroupAntiDistillation(c, apiKey, body, service.ContentModerationProtocolOpenAIResponses) {
+		return
+	}
 	ensureCompositeTargetPlatform(c, apiKey, reqModel)
 	if !openAICompatibleTextTargetAllowed(c, apiKey, reqModel) {
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "Model is not supported by this OpenAI-compatible endpoint for composite groups")
@@ -702,12 +702,12 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	if userReleaseFunc != nil {
 		defer userReleaseFunc()
 	}
-	if h.groupAntiDistillation != nil {
-		if remaining, checkErr := h.groupAntiDistillation.Check(c.Request.Context(), apiKey.UserID, apiKey.Group.ID, apiKey.ID); checkErr != nil {
+	if h.groupAntiDistillation != nil && apiKey.Group != nil {
+		if remaining, checkErr := h.groupAntiDistillation.CheckRequest(c.Request.Context(), apiKey.UserID, apiKey.Group.ID, apiKey.ID, body, service.ContentModerationProtocolOpenAIResponses, false); checkErr != nil {
 			reqLog.Warn("openai.group_zero_cache_recheck_unavailable", zap.Error(checkErr))
 		} else if remaining > 0 {
 			h.setGroupAntiDistillationRetryAfter(c, remaining)
-			h.handleStreamingAwareError(c, http.StatusTooManyRequests, "rate_limit_error", "零缓存保护已暂停此分组的新请求，请稍后重试", streamStarted)
+			h.handleStreamingAwareError(c, http.StatusTooManyRequests, "rate_limit_error", "用量保护冷却中，仅暂停低流请求，请稍后重试", streamStarted)
 			return
 		}
 	}
@@ -1419,9 +1419,6 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 		h.anthropicErrorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")
 		return
 	}
-	if !h.checkGroupAntiDistillation(c, apiKey) {
-		return
-	}
 
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
@@ -1478,6 +1475,9 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 		h.anthropicErrorResponse(c, http.StatusBadRequest, "invalid_request_error", "Model is not supported by this OpenAI-compatible endpoint for composite groups")
 		return
 	}
+	if !h.checkGroupAntiDistillation(c, apiKey, body, service.ContentModerationProtocolAnthropicMessages) {
+		return
+	}
 	bindOpenAIReasoningEffortPolicyForMessagesRequest(c, apiKey, body)
 	preferredMappedModel := resolveOpenAIMessagesDispatchMappedModel(c, apiKey, reqModel)
 	reqStream := gjson.GetBytes(body, "stream").Bool()
@@ -1524,12 +1524,12 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 	if userReleaseFunc != nil {
 		defer userReleaseFunc()
 	}
-	if h.groupAntiDistillation != nil {
-		if remaining, checkErr := h.groupAntiDistillation.Check(c.Request.Context(), apiKey.UserID, apiKey.Group.ID, apiKey.ID); checkErr != nil {
+	if h.groupAntiDistillation != nil && apiKey.Group != nil {
+		if remaining, checkErr := h.groupAntiDistillation.CheckRequest(c.Request.Context(), apiKey.UserID, apiKey.Group.ID, apiKey.ID, body, service.ContentModerationProtocolAnthropicMessages, false); checkErr != nil {
 			reqLog.Warn("openai_messages.group_zero_cache_recheck_unavailable", zap.Error(checkErr))
 		} else if remaining > 0 {
 			h.setGroupAntiDistillationRetryAfter(c, remaining)
-			h.anthropicStreamingAwareError(c, http.StatusTooManyRequests, "rate_limit_error", "零缓存保护已暂停此分组的新请求，请稍后重试", streamStarted)
+			h.anthropicStreamingAwareError(c, http.StatusTooManyRequests, "rate_limit_error", "用量保护冷却中，仅暂停低流请求，请稍后重试", streamStarted)
 			return
 		}
 	}
@@ -2995,9 +2995,6 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		h.errorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")
 		return
 	}
-	if !h.checkGroupAntiDistillation(c, apiKey) {
-		return
-	}
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
 		h.errorResponse(c, http.StatusInternalServerError, "api_error", "User context not found")
@@ -3102,6 +3099,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	if reqModel == "" {
 		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "model is required in first response.create payload")
 		return
+	}
+	if h.groupAntiDistillation != nil && apiKey.Group != nil {
+		if remaining, err := h.groupAntiDistillation.CheckRequest(ctx, apiKey.UserID, apiKey.Group.ID, apiKey.ID, firstMessage, service.ContentModerationProtocolOpenAIResponses, false); err == nil && remaining > 0 {
+			closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "usage protection cooldown: low-flow requests are paused")
+			return
+		}
 	}
 	// 分组级模型白名单：首帧校验客户端模型，不通过则关闭连接并标记运维原因。
 	// 必须在合成路由解析和上游模型映射之前执行。
@@ -3648,6 +3651,11 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				c.Set(securityAuditWSTurnContextKey, turn)
 				service.BeginOpsStreamTurn(c, turn)
 				setCyberTurnBody(turn, payload)
+				if h.groupAntiDistillation != nil && apiKey.Group != nil {
+					if remaining, err := h.groupAntiDistillation.CheckRequest(ctx, apiKey.UserID, apiKey.Group.ID, apiKey.ID, payload, service.ContentModerationProtocolOpenAIResponses, turn > 1); err == nil && remaining > 0 {
+						return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "usage protection cooldown: low-flow requests are paused", nil)
+					}
+				}
 				// 连接级 cyber session gate 也在 BeforeRequest 先执行，使 native 与
 				// passthrough ingress 都能在 BeforeTurn 及上游写入前无副作用地拒绝。
 				// BeforeTurn 中保留同一检查作为防御式兜底。
@@ -3726,11 +3734,6 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				// 当前账号，越线即要求客户端重连重选（连接绑定单一上游账号，
 				// 无法中途换号）。本 turn 的准入与计费共用同一 pricingAt。
 				turnBillingCtx := turnBillingAPIKeys.begin(wsAttemptCtx, h.apiKeyService, turn, apiKey)
-				if h.groupAntiDistillation != nil {
-					if remaining, checkErr := h.groupAntiDistillation.Check(turnBillingCtx, apiKey.UserID, apiKey.Group.ID, apiKey.ID); checkErr == nil && remaining > 0 {
-						return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "zero-cache protection paused new requests", nil)
-					}
-				}
 				turnCtx, turnAt := h.gatewayService.WithOpenAITurnPricingContext(turnBillingCtx, apiKey.GroupID)
 				if _, vetoed, reason := h.gatewayService.ProfitControlVetoLatest(turnCtx, account); vetoed {
 					reqLog.Info("openai.websocket_turn_profit_vetoed",

@@ -11,11 +11,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func (h *OpenAIGatewayHandler) checkGroupAntiDistillation(c *gin.Context, key *service.APIKey) bool {
+func (h *OpenAIGatewayHandler) checkGroupAntiDistillation(c *gin.Context, key *service.APIKey, body []byte, protocol string) bool {
 	if h == nil || h.groupAntiDistillation == nil || key == nil || key.Group == nil {
 		return true
 	}
-	remaining, err := h.groupAntiDistillation.Check(c.Request.Context(), key.UserID, key.Group.ID, key.ID)
+	remaining, err := h.groupAntiDistillation.CheckRequest(c.Request.Context(), key.UserID, key.Group.ID, key.ID, body, protocol, false)
 	if err != nil {
 		slog.Warn("group zero-cache protection check unavailable", "group_id", key.Group.ID)
 		return true
@@ -24,7 +24,11 @@ func (h *OpenAIGatewayHandler) checkGroupAntiDistillation(c *gin.Context, key *s
 		return true
 	}
 	h.setGroupAntiDistillationRetryAfter(c, remaining)
-	h.errorResponse(c, http.StatusTooManyRequests, "rate_limit_error", "零缓存保护已暂停此分组的新请求，请稍后重试")
+	if protocol == service.ContentModerationProtocolAnthropicMessages {
+		h.anthropicErrorResponse(c, http.StatusTooManyRequests, "rate_limit_error", "用量保护冷却中，仅暂停低流请求，请稍后重试")
+	} else {
+		h.errorResponse(c, http.StatusTooManyRequests, "rate_limit_error", "用量保护冷却中，仅暂停低流请求，请稍后重试")
+	}
 	return false
 }
 

@@ -31,7 +31,7 @@
     <div v-if="loading" class="flex h-48 items-center justify-center">
       <LoadingSpinner />
     </div>
-    <div v-else-if="displayGroupStats.length > 0 && chartData" class="group-distribution-body flex flex-col items-center gap-4">
+    <div v-else-if="displayGroupStats.length > 0 && chartData" class="distribution-body group-distribution-body flex flex-col items-center gap-4">
       <div class="h-48 w-48 shrink-0">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>

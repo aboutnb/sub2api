@@ -336,7 +336,7 @@ export default {
     quickAmounts: '快捷金额',
     customAmount: '自定义金额',
     amountNoUpperLimit: '不限',
-    enterAmount: '输入金额',
+    enterAmount: '请输入金额',
     paymentMethod: '支付方式',
     coupon: {
       select: '充值优惠券', none: '不使用优惠券', applied: '已优惠 {discount}，额外赠送 ${bonus}', discount: '优惠券减免', bonus: '优惠券赠额', invalid: '此优惠券当前不可用，请更换或取消选择。',

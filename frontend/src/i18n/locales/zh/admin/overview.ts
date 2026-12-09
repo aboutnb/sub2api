@@ -1157,11 +1157,11 @@ export default {
       },
       antiDistillation: {
         title: '低缓存与低 token 探测保护',
-        description: '统计成功且可确认用量的 OpenAI 文本请求，覆盖同步、流式和 WebSocket 回合。低流请求在配置窗口内达到数量门槛后，仅暂时拦截该用户此分组的新请求，到期自动解除；不禁用或修改 API Key 状态。单次探活不触发。可指定专用探活 Key ID，使探活不受暂停且不计入风控。',
+        description: '统计成功且可确认用量的 OpenAI 文本请求，覆盖同步、流式和 WebSocket 回合。输入和输出均低于阈值才计为低流。触发保护后，仅暂时拦截该用户此分组中完整文本输入估算和显式输出上限均低于阈值的请求；未限制输出、服务端历史、多模态及无法确认的输入继续放行。到期自动解除，不禁用或修改 API Key 状态。单次探活不触发。可指定专用探活 Key ID，使探活不受暂停且不计入风控。',
         enabled: '启用保护',
         pauseMinutes: '异常冷却时长（分钟，默认 120）',
         lowTokenEnabled: '启用低流探测检测',
-        lowTokenThreshold: '单请求输入或输出低于此 token 数即计为低流',
+        lowTokenThreshold: '单请求输入和输出均低于此 token 数才计为低流',
         probeAPIKeyID: '探活专用 API Key ID（0 表示关闭）',
         lowTokenSampleCount: '统计最近请求数',
         lowTokenMinSamples: '触发拦截所需低流请求数',

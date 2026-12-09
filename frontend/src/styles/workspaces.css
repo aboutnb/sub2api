@@ -173,10 +173,10 @@
 .admin-overview-actions > .grid > button > span:first-child { width: 24px; height: 24px; border-radius: 0; background: transparent; color: var(--av-color-brand-primary); }
 .admin-overview-actions svg { stroke-width: 1.5; }
 .admin-overview-charts > .card { background: var(--av-color-bg-surface); padding: 20px; }
-.card:has(> .model-distribution-body) { container-type: inline-size; }
-.model-distribution-body table { min-width: 340px; }
-.model-distribution-body th, .model-distribution-body td { padding-inline: 4px; }
-@container (min-width: 580px) { .model-distribution-body { flex-direction: row; gap: 24px; } }
+.usage-analysis-panel:has(> .distribution-body) { container-type: inline-size; }
+.distribution-body table { min-width: 340px; }
+.distribution-body th, .distribution-body td { padding-inline: 4px; }
+@container (min-width: 580px) { .distribution-body { flex-direction: row; gap: 24px; } }
 @media (min-width: 1024px) { .admin-overview-charts { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
 @media (max-width: 1023px) { .admin-overview-primary > .card:nth-child(3) { border-left: 0; } }
 @media (max-width: 639px) {

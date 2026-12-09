@@ -139,8 +139,9 @@ function secondLine(amt: number): string {
 }
 
 const placeholderText = computed(() => {
+  if (props.min <= 0 && props.max <= 0) return t('payment.enterAmount')
   const minimum = props.min > 0 ? props.min : 0
-  return `${minimum} - ${props.max > 0 ? props.max : t('payment.amountNoUpperLimit')}`
+  return `${minimum}～${props.max > 0 ? props.max : t('payment.amountNoUpperLimit')}`
 })
 
 const AMOUNT_PATTERN = /^\d*(\.\d{0,2})?$/
@@ -180,7 +181,9 @@ function handleInput(e: Event) {
 }
 
 watch(() => props.modelValue, (v) => {
-  if (v !== null && String(v) !== customText.value) {
+  if (v === null) {
+    customText.value = ''
+  } else if (String(v) !== customText.value) {
     customText.value = String(v)
   }
 }, { immediate: true })

@@ -32,11 +32,13 @@ func (b PerformanceBounds) Validate(percent bool) error {
 	return nil
 }
 func (b PerformanceBounds) Breached(v *float64) bool {
-	return v != nil && ((b.Min != nil && *v < *b.Min) || (b.Max != nil && *v > *b.Max))
+	return v != nil && !math.IsNaN(*v) && !math.IsInf(*v, 0) && *v >= 0 &&
+		((b.Min != nil && *v < *b.Min) || (b.Max != nil && *v > *b.Max))
 }
 
 type PerformanceConfig struct {
 	Enabled       bool              `json:"enabled"`
+	MinSamples    int               `json:"min_samples"`
 	TPS           PerformanceBounds `json:"tps"`
 	Degradation   PerformanceBounds `json:"degradation"`
 	TTFT          PerformanceBounds `json:"ttft"`
@@ -44,6 +46,9 @@ type PerformanceConfig struct {
 }
 
 func (c PerformanceConfig) Validate() error {
+	if c.MinSamples < 0 || c.MinSamples > 1000000 {
+		return fmt.Errorf("minimum samples must be between 0 and 1000000")
+	}
 	for i, b := range []PerformanceBounds{c.TPS, c.Degradation, c.TTFT} {
 		if err := b.Validate(i == 1); err != nil {
 			return err
@@ -78,22 +83,27 @@ type AccountPerformance struct {
 
 func (m AccountPerformance) Breaches() []string {
 	var reasons []string
-	if m.Config.TPS.Breached(m.AvgTPS) {
+	// Zero preserves the one-sample behavior of previously saved configurations.
+	minimum := max(1, m.Config.MinSamples)
+	if m.TPSSamples >= minimum && m.Config.TPS.Breached(m.AvgTPS) {
 		reasons = append(reasons, "tps")
 	}
-	if m.Config.Degradation.Breached(m.DegradationPercent) {
+	if m.QualitySamples >= minimum && m.DegradationPercent != nil && *m.DegradationPercent <= 100 && m.Config.Degradation.Breached(m.DegradationPercent) {
 		reasons = append(reasons, "degradation")
 	}
-	if m.Config.TTFT.Breached(m.AvgTTFTMs) {
+	if m.TTFTSamples >= minimum && m.Config.TTFT.Breached(m.AvgTTFTMs) {
 		reasons = append(reasons, "ttft")
 	}
 	// This is process-local HTTP response evidence, not a final-request error
 	// rate. A partial process window can contain usable samples; no response
 	// samples is unknown, while zero failures among real samples is valid 0%.
-	if p := m.UpstreamError.Percent; m.UpstreamError.Total > 0 && p != nil &&
-		!math.IsNaN(*p) && !math.IsInf(*p, 0) && *p >= 0 && *p <= 100 &&
-		m.Config.UpstreamError.Breached(p) {
-		reasons = append(reasons, "upstream_error")
+	if e := m.UpstreamError; e.Source == "process_local_http_responses" && e.Total >= int64(minimum) &&
+		e.Failures >= 0 && e.Failures <= e.Total && e.Percent != nil &&
+		!math.IsNaN(*e.Percent) && !math.IsInf(*e.Percent, 0) && *e.Percent >= 0 && *e.Percent <= 100 {
+		percent := 100 * float64(e.Failures) / float64(e.Total)
+		if m.Config.UpstreamError.Breached(&percent) {
+			reasons = append(reasons, "upstream_error")
+		}
 	}
 	return reasons
 }

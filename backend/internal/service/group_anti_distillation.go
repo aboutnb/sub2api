@@ -315,14 +315,14 @@ func (s *GroupAntiDistillationService) Observe(ctx context.Context, key *APIKey,
 		}
 	}
 	if triggered {
-		slog.Info("group usage protection paused new requests", "user_id", key.UserID, "group_id", key.Group.ID, "pause_minutes", cfg.PauseMinutes)
+		slog.Info("group usage protection restricted low-flow requests", "user_id", key.UserID, "group_id", key.Group.ID, "pause_minutes", cfg.PauseMinutes)
 		s.recordPause(ctx, key, requestID, reason, *cfg, until)
 		s.notify(key.UserID, until, reason, *cfg)
 	}
 }
 
 func lowTokenUsage(inputTokens, outputTokens, threshold int) bool {
-	return threshold > 0 && (inputTokens < threshold || outputTokens < threshold)
+	return threshold > 0 && inputTokens >= 0 && outputTokens >= 0 && inputTokens < threshold && outputTokens < threshold
 }
 
 func requestStart(ctx context.Context) time.Time {
@@ -357,8 +357,8 @@ func (s *GroupAntiDistillationService) notify(userID int64, until time.Time, rea
 			slog.Warn("group zero-cache protection email recipient unavailable", "user_id", userID)
 			return
 		}
-		body := fmt.Sprintf("<p>%s</p><p>新请求暂停至 %s（UTC）。已有响应继续完成。</p>", pauseExplanation(reason, cfg), until.UTC().Format("2006-01-02 15:04:05"))
-		if s.email.SendEmail(ctx, user.Email, "请求暂时暂停：分组用量保护", body) == nil {
+		body := fmt.Sprintf("<p>%s</p><p>仅暂停此分组中完整文本输入估算与显式输出上限均低于 %d token 的低流请求；未限制输出、历史上下文或输入无法确认时放行。冷却至 %s（UTC）自动解除；已有响应继续完成，不禁用 API Key。</p>", pauseExplanation(reason, cfg), cfg.LowTokenThreshold, until.UTC().Format("2006-01-02 15:04:05"))
+		if s.email.SendEmail(ctx, user.Email, "低流请求暂时受限：分组用量保护", body) == nil {
 			return
 		}
 		// An uncertain SMTP acknowledgement must not cause a duplicate email.

@@ -339,7 +339,7 @@
             <AccountCapacityCell :account="row" />
           </template>
           <template #cell-performance="{ row }">
-            <AccountPerformanceCell compact :metrics="performanceMetrics[row.id]" :unavailable="performanceUnavailable" :can-configure="authStore.isAdmin" :notice-user-id="authStore.isAdmin ? authStore.user?.id : null" @configure="performanceAccount = row" />
+            <AccountPerformanceCell compact :metrics="performanceMetrics[row.id]" :loading="performanceLoading && !performanceMetrics[row.id]" :unavailable="performanceUnavailable" :can-configure="authStore.isAdmin" :notice-user-id="authStore.isAdmin ? authStore.user?.id : null" @configure="performanceAccount = row" />
           </template>
           <template #cell-status="{ row }">
             <div class="flex items-center gap-1.5">
@@ -618,7 +618,7 @@ import { sanitizeUrl } from '@/utils/url'
 import { getFloatingPanelPosition } from '@/utils/floatingPanel'
 import { formatMultiplier } from '@/utils/formatters'
 import type { Account, AccountListItem, AccountPlatform, AccountSchedulerGroupScore, AccountType, AccountUsageInfo, Proxy as AccountProxy, AdminGroup, WindowStats, ClaudeModel, UpstreamBillingProbeSnapshot } from '@/types'
-import type { AccountPerformance } from '@/types/accountPerformance'
+import { performanceWindowMinutes, type AccountPerformance } from '@/types/accountPerformance'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -684,16 +684,21 @@ const bulkEditTarget = ref<AccountBulkEditTarget | null>(null)
 const showTempUnsched = ref(false)
 const performanceMetrics = ref<Record<number, AccountPerformance>>({})
 const performanceUnavailable = ref(false)
+const performanceLoading = ref(false)
 const performanceAccount = ref<AccountListItem | null>(null)
 let performanceAbort: AbortController | null = null
 let performanceRequest = 0
 const refreshPerformance = async () => {
   const ids = accounts.value.map(row => row.id)
-  if (!isColumnVisible('performance') || ids.length === 0) return
   performanceAbort?.abort()
-  const controller = new AbortController()
   const request = ++performanceRequest
+  if (!isColumnVisible('performance') || ids.length === 0) {
+    performanceLoading.value = false
+    return
+  }
+  const controller = new AbortController()
   performanceAbort = controller
+  performanceLoading.value = true
   try {
     const result = await adminAPI.accounts.getPerformance(ids, controller.signal)
     if (request !== performanceRequest || controller.signal.aborted) return
@@ -704,6 +709,8 @@ const refreshPerformance = async () => {
       performanceMetrics.value = {}
       performanceUnavailable.value = true
     }
+  } finally {
+    if (request === performanceRequest) performanceLoading.value = false
   }
 }
 const showDeleteDialog = ref(false)
@@ -1976,7 +1983,7 @@ const allColumns = computed(() => {
     { key: 'id', label: t('admin.accounts.columns.id'), sortable: true },
     { key: 'platform_type', label: t('admin.accounts.columns.platformType'), sortable: false },
     { key: 'capacity', label: t('admin.accounts.columns.capacity'), sortable: false },
-    { key: 'performance', label: t('accountPerformance.column', { minutes: 60 }), sortable: false },
+    { key: 'performance', label: t('accountPerformance.column', { minutes: performanceWindowMinutes(Object.values(performanceMetrics.value)[0]) }), sortable: false },
     { key: 'status', label: t('admin.accounts.columns.status'), sortable: true },
     { key: 'schedulable', label: t('admin.accounts.columns.schedulable'), sortable: true },
     { key: 'today_stats', label: t('admin.accounts.columns.todayStats'), sortable: false }

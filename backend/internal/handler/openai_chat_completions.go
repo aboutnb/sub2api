@@ -75,6 +75,9 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		return
 	}
 	reqModel := modelResult.String()
+	if !h.checkGroupAntiDistillation(c, apiKey, body, service.ContentModerationProtocolOpenAIChat) {
+		return
+	}
 	ensureCompositeTargetPlatform(c, apiKey, reqModel)
 	if !openAICompatibleTextTargetAllowed(c, apiKey, reqModel) {
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "Model is not supported by this OpenAI-compatible endpoint for composite groups")
@@ -139,6 +142,15 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	}
 	if userReleaseFunc != nil {
 		defer userReleaseFunc()
+	}
+	if h.groupAntiDistillation != nil && apiKey.Group != nil {
+		if remaining, checkErr := h.groupAntiDistillation.CheckRequest(c.Request.Context(), apiKey.UserID, apiKey.Group.ID, apiKey.ID, body, service.ContentModerationProtocolOpenAIChat, false); checkErr != nil {
+			reqLog.Warn("openai_chat_completions.group_usage_protection_recheck_unavailable", zap.Error(checkErr))
+		} else if remaining > 0 {
+			h.setGroupAntiDistillationRetryAfter(c, remaining)
+			h.handleStreamingAwareError(c, http.StatusTooManyRequests, "rate_limit_error", "用量保护冷却中，仅暂停低流请求，请稍后重试", streamStarted)
+			return
+		}
 	}
 
 	if err := h.billingCacheService.CheckBillingEligibility(c.Request.Context(), apiKey.User, apiKey, apiKey.Group, subscription, service.QuotaPlatform(c.Request.Context(), apiKey)); err != nil {

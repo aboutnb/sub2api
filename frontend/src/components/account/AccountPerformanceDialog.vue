@@ -8,6 +8,11 @@
         <p class="text-xs text-gray-500">{{ t('accountPerformance.samples',{tps:metrics.tps_samples,ttft:metrics.ttft_samples,quality:metrics.quality_samples}) }}</p>
         <p v-if="metrics.paused" class="text-sm text-amber-600">{{ t('accountPerformance.reason',{reason:metrics.reason}) }}</p>
         <label class="flex items-center gap-2 text-sm"><input v-model="config.enabled" type="checkbox" data-testid="monitor-enabled">{{ t('accountPerformance.enabled') }}</label>
+        <label class="flex flex-wrap items-center gap-3 rounded-lg bg-primary-50/50 p-3 text-sm dark:bg-primary-900/10">
+          {{ t('accountPerformance.minSamples') }}
+          <input v-model.number="config.min_samples" class="input w-24" type="number" min="1" max="1000000" step="1" data-testid="min-samples" :aria-label="t('accountPerformance.minSamples')">
+          <span class="text-xs text-gray-500">{{ t('accountPerformance.minSamplesHint') }}</span>
+        </label>
         <table class="w-full text-left text-sm">
           <thead><tr><th></th><th>{{ t('accountPerformance.min') }}</th><th>{{ t('accountPerformance.max') }}</th></tr></thead>
           <tbody><tr v-for="metric in metricKeys" :key="metric" :data-threshold="metric">
@@ -60,7 +65,7 @@ async function reload(){
  try{
   const data=await adminAPI.accounts.getPerformance([props.accountId]);const m=data[props.accountId]
   if(!m)throw new Error('missing account metrics')
-  metrics.value=m;config.value={...emptyPerformanceConfig(),...m.config}
+  metrics.value=m;config.value={...emptyPerformanceConfig(),...m.config,min_samples:Math.max(1,m.config.min_samples??1)}
   for(const key of metricKeys)for(const bound of bounds)fields[key][bound]=m.config[key]?.[bound]??''
   auditError.value=false
   try{events.value=await adminAPI.accounts.getPerformanceEvents(props.accountId)}catch{auditError.value=true}
@@ -68,6 +73,8 @@ async function reload(){
 }
 async function save(){
  const next=emptyPerformanceConfig();next.enabled=config.value.enabled
+ next.min_samples=Number(config.value.min_samples)
+ if(!Number.isSafeInteger(next.min_samples)||next.min_samples<1||next.min_samples>1000000){error.value=t('accountPerformance.invalidSamples');return}
  for(const key of metricKeys){
   for(const bound of bounds){const raw=fields[key][bound];next[key][bound]=raw===''?null:Number(raw)}
   const {min,max}=next[key]

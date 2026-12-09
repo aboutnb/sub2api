@@ -10,6 +10,7 @@ export function performanceWindowMinutes(metrics?: Partial<AccountPerformance>):
 
 export interface PerformanceConfig {
  enabled: boolean
+ min_samples?: number
  tps: PerformanceBounds
  degradation: PerformanceBounds
  ttft: PerformanceBounds
@@ -54,5 +55,5 @@ export interface PerformanceEvent {
  evidence: unknown
 }
 export const emptyPerformanceConfig = (): PerformanceConfig => ({
- enabled: false, tps: {min:null,max:null}, degradation: {min:null,max:null}, ttft: {min:null,max:null}, upstream_error: {min:null,max:null}
+ enabled: false, min_samples: 1, tps: {min:null,max:null}, degradation: {min:null,max:null}, ttft: {min:null,max:null}, upstream_error: {min:null,max:null}
 })

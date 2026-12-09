@@ -33,10 +33,10 @@ function mountInput(value: number | null = null) {
 
 describe('recharge amount input', () => {
   it.each([
-    [10, 500, '10 - 500'],
-    [10, 0, '10 - payment.amountNoUpperLimit'],
-    [0, 500, '0 - 500'],
-    [0, 0, '0 - payment.amountNoUpperLimit'],
+    [10, 500, '10～500'],
+    [10, 0, '10～payment.amountNoUpperLimit'],
+    [0, 500, '0～500'],
+    [0, 0, 'payment.enterAmount'],
   ])('displays the configured range %s to %s', (min, max, expected) => {
     const wrapper = mount(AmountInput, { props: { modelValue: null, min: Number(min), max: Number(max) } })
     expect(wrapper.get('input').attributes('placeholder')).toBe(expected)
@@ -47,9 +47,11 @@ describe('recharge amount input', () => {
     const wrapper = mount(AmountInput, { props: { modelValue: 50, min: 10, max: 100 } })
     expect(wrapper.get('[data-testid="quick-amount-50"]').classes()).toContain('border-primary-500')
     await wrapper.setProps({ min: 100, max: 500, modelValue: 100 })
-    expect(wrapper.get('input').attributes('placeholder')).toBe('100 - 500')
+    expect(wrapper.get('input').attributes('placeholder')).toBe('100～500')
     expect(wrapper.find('[data-testid="quick-amount-50"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="quick-amount-100"]').attributes('aria-pressed')).toBe('true')
+    await wrapper.setProps({ modelValue: null })
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe('')
   })
 
   it('associates the input and amount group labels and preserves quick selection', async () => {

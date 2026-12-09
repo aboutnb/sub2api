@@ -5,6 +5,16 @@ import AccountPerformanceCell from '../AccountPerformanceCell.vue'
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 
 describe('account performance actions', () => {
+  it('distinguishes missing samples, collected zero, and loading', async () => {
+    const wrapper = mount(AccountPerformanceCell, { props: { metrics: { avg_tps: 0, tps_samples: 0 } } })
+    expect(wrapper.get('[data-metric="tps"]').text()).toContain('accountPerformance.uncollected')
+    await wrapper.setProps({ metrics: { avg_tps: 0, tps_samples: 1 } })
+    expect(wrapper.get('[data-metric="tps"]').text()).toContain('0.0 t/s')
+    await wrapper.setProps({ loading: true })
+    expect(wrapper.get('[data-metric="tps"]').text()).toContain('accountPerformance.loading')
+    wrapper.unmount()
+  })
+
   it.each([false, true])('preserves configuration permissions with compact=%s', async (compact) => {
     const wrapper = mount(AccountPerformanceCell, { props: { compact } })
     expect(wrapper.findAll('[data-metric]')).toHaveLength(5)
