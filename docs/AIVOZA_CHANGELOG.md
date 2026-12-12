@@ -1760,7 +1760,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 审阅结论加入标记区。`git merge-base HEAD upstream/main` 变化后，以命令输出为准补齐。
 
 <!-- AIVOZA_LEDGER_MERGE_BEGIN -->
-| `51e9c5583` | 合并已审上游 v0.2.29 `b0d97176144fddc6e860a011bb43e10397650165` | 83 个文件逐块审阅；保留优先级、并发、README 与支付定制，合并 GPT-6.3/Astra、Service Tier 及自动重置更新；无迁移 | 后端全量测试、前端 4417 项、typecheck/lint/build、严格契约与同 SHA CI/安全扫描待核验 |
+| `51e9c5583` | 合并已审上游 v0.2.29，基线见页首审阅记录 | 83 个文件逐块审阅；保留优先级、并发、README 与支付定制，合并 GPT-6.3/Astra、Service Tier 及自动重置更新；无迁移 | 后端全量测试、前端 4417 项、typecheck/lint/build、严格契约与同 SHA CI/安全扫描待核验 |
 | `34eac1f49` | 合并已审上游 SHA 87d122ded648e96a74bcdb1c5ab92fabd29cc1b5；仅接收 Modelflare 赞助商资源删除，按用户确认保留 Aivoza 自定义 README | README 三语冲突采用本站版本；服务代码与迁移无上游变更；严格契约通过 |
 | `1c8869c827d0f83e216d1f8ad16cdb96f1d64380` | 同步已审上游 v0.2.28（基线见页首及 aivoza-upstream-ref） | 逐块保留本站调度、计费、注册保护、支付、主题与蓝绿发布，接入 Ollama Cloud 和复合平台候选池；已有迁移不变 | 全前端 4385 项、构建、后端 integration、关键 race、Linux lint；同源 CI 完成前不部署 |
 | `7dca3758d` | 同步上游 v0.2.27 及其后的 main | 保留本站调度、脱敏、主题与发布流程，补齐上游精简模式分组隔离 | 独立源码副本全量测试、构建及分支契约 |
