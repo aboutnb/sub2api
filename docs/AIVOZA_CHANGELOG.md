@@ -1,5 +1,13 @@
 # Aivoza 分支变更台账
 
+### 2026-12-12 合并上游 v0.2.29 发布候选
+
+- 审阅并整合已发布上游 `b0d97176144fddc6e860a011bb43e10397650165`，版本沿用 `0.2.29`。正确比较基线为本站已审 `87d122ded648e96a74bcdb1c5ab92fabd29cc1b5`；本次 83 个文件变更，无文件删除、无数据库迁移，README.md、README_CN.md、README_JA.md 保留本站自定义版本。
+- 接入 GPT-6.3/Astra 请求能力、推理档位与 persistent ceiling 控制、服务层计费档位兼容、账号创建/编辑/批量编辑相应选项，以及按 5h/7d 窗口管理 OpenAI 自动重置额度；依赖 Go 1.27.5 与上游安全修复。
+- 冲突处理保留本站 `backend/Dockerfile` 的 PostgreSQL 客户端构建阶段，保留 `go.mod` 中 Gin/validator replace、本地依赖及本地特有模块；合并 `x/net` v0.64.0 和上游依赖锁定。保留 `ApplyReasoningEffortPolicy` 的可选有效模型覆盖参数，并复用上游统一策略实现 GPT-6.3 persistent 限制。
+- 受保护行为复核：账号 SQL 仍使用 `a.priority ASC`（数值越小越优先）；`-1` 并发立即拒绝语义未改；本次上游未涉及注册、i18n 目录删改、支付结算、签到、邮件去重或迁移 checksum。上游仅新增专用 Service Tier 计费账户配置，不替换本站通用计费/充值/GM 链路。
+- 本条仅记录合并候选审阅结论，不表示测试、CI、镜像或 23 服务器发布已通过。
+
 ### 2026-12-10 低流保护与账号性能更新已发布至 23
 
 - 正式源码 `6b8f85cdeaf887391f6594e65df0ec2c000d1590` 已推送 main，版本保持 v0.2.28；保留自定义 README，已审上游为 87d122ded648e96a74bcdb1c5ab92fabd29cc1b5。严格契约 0 fail / 0 warn，同 SHA CI `48376342714`、Security Scan `48376342674`、Aivoza Image `48379365847` 全部成功。生产固定镜像 `ghcr.io/aboutnb/aivoza-sub2api@sha256:2111857a6a9560e0814e17dcbdbba95bbc9abbc040e3bc92621fa703055939a1`。
