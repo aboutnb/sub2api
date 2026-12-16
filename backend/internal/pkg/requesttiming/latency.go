@@ -15,6 +15,10 @@ type AttemptLatency struct {
 	SemanticWait Measurement `json:"post_upload_first_content_wait"`
 	VisibleWait  Measurement `json:"post_upload_first_visible_wait"`
 	ResponseWait Measurement `json:"post_upload_response_wait"`
+	TextWait     Measurement `json:"post_upload_first_text_wait"`
+	DNS          Measurement `json:"dns"`
+	TCP          Measurement `json:"tcp_connect"`
+	TLS          Measurement `json:"tls"`
 	RequestBytes int64       `json:"request_bytes"`
 	Failed       bool        `json:"failed"`
 }
@@ -82,11 +86,15 @@ func DeriveLatency(s Snapshot) LatencySummary {
 		}
 		item := AttemptLatency{Number: a.Number, Transition: "initial", RequestBytes: a.RequestBytes, Failed: a.Error != "" || a.Status >= 400 || a.Terminal == "failed" || a.Terminal == "incomplete"}
 		item.Upload = attemptInterval(*a, "headers_written", written)
+		item.DNS = attemptInterval(*a, "dns_start", "dns_end")
+		item.TCP = attemptInterval(*a, "tcp_start", "tcp_end")
+		item.TLS = attemptInterval(*a, "tls_start", "tls_end")
 		if _, failed := a.Events["request_write_failed"]; failed {
 			item.Upload = Measurement{Status: "write_failed"}
 		}
 		item.SemanticWait = attemptInterval(*a, written, "first_semantic")
 		item.VisibleWait = attemptInterval(*a, written, "first_visible")
+		item.TextWait = attemptInterval(*a, written, "first_visible_text")
 		// Network EOF can precede parsing buffered SSE data. Parser timestamps
 		// remain bounded by the completed request, not the transport read EOF.
 		if a.EndMS != nil && finite(*a.EndMS) && finite(s.TotalMS) && s.TotalMS > *a.EndMS {
@@ -95,11 +103,13 @@ func DeriveLatency(s Snapshot) LatencySummary {
 			parsed.EndMS = &end
 			item.SemanticWait = attemptInterval(parsed, written, "first_semantic")
 			item.VisibleWait = attemptInterval(parsed, written, "first_visible")
+			item.TextWait = attemptInterval(parsed, written, "first_visible_text")
 		}
 		item.ResponseWait = attemptInterval(*a, written, "response_headers")
 		if item.Upload.Status != "measured" {
 			item.SemanticWait = Measurement{Status: item.Upload.Status}
 			item.VisibleWait = Measurement{Status: item.Upload.Status}
+			item.TextWait = Measurement{Status: item.Upload.Status}
 			item.ResponseWait = Measurement{Status: item.Upload.Status}
 		}
 		if previous != nil {

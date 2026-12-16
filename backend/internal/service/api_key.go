@@ -28,6 +28,7 @@ func IsWindowExpired(windowStart *time.Time, duration time.Duration) bool {
 }
 
 type APIKey struct {
+	SecretSeal string `json:"-"`
 	// Nil preserves existing keys' inherited context policy.
 	AllowLongContext  *bool
 	GroupIDs          []int64 // Configured groups; GroupID is the selected group for a request.

@@ -30,6 +30,10 @@ const (
 	FieldI18n = "i18n"
 	// FieldRateMultiplier holds the string denoting the rate_multiplier field in the database.
 	FieldRateMultiplier = "rate_multiplier"
+	// FieldRefusalBillingMode holds the string denoting the refusal_billing_mode field in the database.
+	FieldRefusalBillingMode = "refusal_billing_mode"
+	// FieldRefusalPrice holds the string denoting the refusal_price field in the database.
+	FieldRefusalPrice = "refusal_price"
 	// FieldPeakRateEnabled holds the string denoting the peak_rate_enabled field in the database.
 	FieldPeakRateEnabled = "peak_rate_enabled"
 	// FieldPeakStart holds the string denoting the peak_start field in the database.
@@ -236,6 +240,8 @@ var Columns = []string{
 	FieldDescription,
 	FieldI18n,
 	FieldRateMultiplier,
+	FieldRefusalBillingMode,
+	FieldRefusalPrice,
 	FieldPeakRateEnabled,
 	FieldPeakStart,
 	FieldPeakEnd,
@@ -339,6 +345,12 @@ var (
 	DefaultI18n domain.GroupI18n
 	// DefaultRateMultiplier holds the default value on creation for the "rate_multiplier" field.
 	DefaultRateMultiplier float64
+	// DefaultRefusalBillingMode holds the default value on creation for the "refusal_billing_mode" field.
+	DefaultRefusalBillingMode string
+	// RefusalBillingModeValidator is a validator for the "refusal_billing_mode" field. It is called by the builders before save.
+	RefusalBillingModeValidator func(string) error
+	// DefaultRefusalPrice holds the default value on creation for the "refusal_price" field.
+	DefaultRefusalPrice float64
 	// DefaultPeakRateEnabled holds the default value on creation for the "peak_rate_enabled" field.
 	DefaultPeakRateEnabled bool
 	// DefaultPeakStart holds the default value on creation for the "peak_start" field.
@@ -487,6 +499,16 @@ func ByDescription(opts ...sql.OrderTermOption) OrderOption {
 // ByRateMultiplier orders the results by the rate_multiplier field.
 func ByRateMultiplier(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRateMultiplier, opts...).ToFunc()
+}
+
+// ByRefusalBillingMode orders the results by the refusal_billing_mode field.
+func ByRefusalBillingMode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRefusalBillingMode, opts...).ToFunc()
+}
+
+// ByRefusalPrice orders the results by the refusal_price field.
+func ByRefusalPrice(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRefusalPrice, opts...).ToFunc()
 }
 
 // ByPeakRateEnabled orders the results by the peak_rate_enabled field.

@@ -3,6 +3,8 @@
 package upstreamstats
 
 import (
+	"context"
+	"net/http"
 	"sync"
 	"time"
 )
@@ -24,11 +26,13 @@ type Evidence struct {
 }
 
 type sample struct {
-	account int64
-	status  int
-	at      time.Time
+	sequence uint64
+	account  int64
+	status   int
+	at       time.Time
 }
 type Store struct {
+	sequence      uint64
 	mu            sync.Mutex
 	samples       []sample
 	head, size    int
@@ -42,8 +46,42 @@ func NewStore(capacity int, started time.Time) *Store {
 // Record accepts HTTP response headers. Local admission, cancellation and
 // transport errors without a response are not HTTP response samples.
 func (s *Store) Record(account int64, status int, at time.Time) {
-	if account <= 0 || status < 200 || status > 599 {
+	s.record(account, status, at)
+}
+
+type sampleKey struct{}
+type receipt struct {
+	store    *Store
+	index    int
+	sequence uint64
+}
+
+// Bind the exact header observation to this response, even for concurrent calls on one account.
+func (s *Store) RecordResponse(account int64, resp *http.Response, at time.Time) {
+	r := s.record(account, resp.StatusCode, at)
+	if r.store != nil && resp.Request != nil && (resp.StatusCode == 400 || resp.StatusCode == 403) {
+		resp.Request = resp.Request.WithContext(context.WithValue(resp.Request.Context(), sampleKey{}, r))
+	}
+}
+
+func ExcludeRefusal(resp *http.Response) {
+	if resp == nil || resp.Request == nil {
 		return
+	}
+	r, ok := resp.Request.Context().Value(sampleKey{}).(receipt)
+	if !ok {
+		return
+	}
+	r.store.mu.Lock()
+	defer r.store.mu.Unlock()
+	if v := &r.store.samples[r.index]; v.sequence == r.sequence {
+		v.account = 0
+	}
+}
+
+func (s *Store) record(account int64, status int, at time.Time) receipt {
+	if account <= 0 || status < 200 || status > 599 {
+		return receipt{}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -55,8 +93,11 @@ func (s *Store) Record(account int64, status int, at time.Time) {
 	} else {
 		s.size++
 	}
-	s.samples[s.head] = sample{account, status, at}
+	s.sequence++
+	r := receipt{s, s.head, s.sequence}
+	s.samples[s.head] = sample{s.sequence, account, status, at}
 	s.head = (s.head + 1) % len(s.samples)
+	return r
 }
 
 // Snapshot scans the bounded ring once for the entire account page. Bounds

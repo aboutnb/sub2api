@@ -23,6 +23,8 @@ const (
 	FieldDeletedAt = "deleted_at"
 	// FieldUserID holds the string denoting the user_id field in the database.
 	FieldUserID = "user_id"
+	// FieldSecretSeal holds the string denoting the secret_seal field in the database.
+	FieldSecretSeal = "secret_seal"
 	// FieldPurpose holds the string denoting the purpose field in the database.
 	FieldPurpose = "purpose"
 	// FieldKey holds the string denoting the key field in the database.
@@ -101,6 +103,7 @@ var Columns = []string{
 	FieldUpdatedAt,
 	FieldDeletedAt,
 	FieldUserID,
+	FieldSecretSeal,
 	FieldPurpose,
 	FieldKey,
 	FieldName,
@@ -147,6 +150,8 @@ var (
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
+	// SecretSealValidator is a validator for the "secret_seal" field. It is called by the builders before save.
+	SecretSealValidator func(string) error
 	// DefaultPurpose holds the default value on creation for the "purpose" field.
 	DefaultPurpose string
 	// PurposeValidator is a validator for the "purpose" field. It is called by the builders before save.
@@ -203,6 +208,11 @@ func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByUserID orders the results by the user_id field.
 func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUserID, opts...).ToFunc()
+}
+
+// BySecretSeal orders the results by the secret_seal field.
+func BySecretSeal(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSecretSeal, opts...).ToFunc()
 }
 
 // ByPurpose orders the results by the purpose field.

@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requesttiming"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
+	"github.com/Wei-Shaw/sub2api/internal/util/transportdiag"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
 )
@@ -34,7 +36,7 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 	attempt int,
 	lastFailureReason string,
 	agentTaskRecoveryTried *bool,
-) (*OpenAIForwardResult, error) {
+) (forwardResult *OpenAIForwardResult, forwardErr error) {
 	if s == nil || account == nil {
 		return nil, wrapOpenAIWSFallback("invalid_state", errors.New("service or account is nil"))
 	}
@@ -199,6 +201,28 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 		account.ProxyID != nil && account.Proxy != nil,
 	)
 
+	proxyID := int64(0)
+	if account.ProxyID != nil {
+		proxyID = *account.ProxyID
+	}
+	ctx, responseTrace := requesttiming.StartResponseAttempt(ctx, account.ID, proxyID, transportdiag.Route{Upstream: "websocket", Mode: "native"})
+	cleanExit := false
+	upstreamTerminalEvent := ""
+	defer func() {
+		turn := attempt
+		if turn < 1 {
+			turn = 1
+		}
+		requesttiming.RecordWSTurnFromTrace(ctx, turn, "native_websocket")
+		terminal := "incomplete"
+		if forwardErr != nil {
+			terminal = "failed"
+		} else if cleanExit {
+			terminal = "completed"
+		}
+		responseTrace.FinishResponseAttempt(forwardErr, terminal)
+	}()
+
 	acquireCtx, acquireCancel := context.WithTimeout(ctx, s.openAIWSAcquireTimeout())
 	defer acquireCancel()
 
@@ -259,7 +283,6 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 	// cleanExit 标记正常终端事件退出，此时上游不会再发送帧，连接可安全归还复用。
 	// 所有异常路径（读写错误、error 事件等）已在各自分支中提前调用 MarkBroken，
 	// 因此 defer 中只需处理正常退出时不 MarkBroken 即可。
-	cleanExit := false
 	defer func() {
 		if !cleanExit {
 			lease.MarkBroken()
@@ -401,7 +424,6 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 	flushedBufferedEventCount := 0
 	firstEventType := ""
 	lastEventType := ""
-	upstreamTerminalEvent := ""
 	clientDisconnected := false
 	clientDisconnectDrainStartedAt := time.Time{}
 	readTimeout := s.openAIWSReadTimeout()
@@ -634,6 +656,8 @@ readLoop:
 		if eventType == "" {
 			continue
 		}
+		requesttiming.Stage(ctx, "first_ws_event")
+		requesttiming.Content(ctx, message, eventType)
 		responseModelObserver.ObserveOpenAI(message, eventType)
 		eventCount++
 		if firstEventType == "" {
@@ -897,10 +921,10 @@ readLoop:
 		clientDisconnected,
 	)
 
-	result := resultWithUsage()
-	result.ImageCount = imageCounter.Count()
-	result.ImageOutputSizes = imageCounter.Sizes()
-	return result, nil
+	forwardResult = resultWithUsage()
+	forwardResult.ImageCount = imageCounter.Count()
+	forwardResult.ImageOutputSizes = imageCounter.Sizes()
+	return forwardResult, nil
 }
 
 // ProxyResponsesWebSocketFromClient 处理客户端入站 WebSocket（OpenAI Responses WS Mode）并转发到上游。

@@ -72,6 +72,26 @@ func (_u *APIKeyUpdate) SetNillableUserID(v *int64) *APIKeyUpdate {
 	return _u
 }
 
+// SetSecretSeal sets the "secret_seal" field.
+func (_u *APIKeyUpdate) SetSecretSeal(v string) *APIKeyUpdate {
+	_u.mutation.SetSecretSeal(v)
+	return _u
+}
+
+// SetNillableSecretSeal sets the "secret_seal" field if the given value is not nil.
+func (_u *APIKeyUpdate) SetNillableSecretSeal(v *string) *APIKeyUpdate {
+	if v != nil {
+		_u.SetSecretSeal(*v)
+	}
+	return _u
+}
+
+// ClearSecretSeal clears the value of the "secret_seal" field.
+func (_u *APIKeyUpdate) ClearSecretSeal() *APIKeyUpdate {
+	_u.mutation.ClearSecretSeal()
+	return _u
+}
+
 // SetPurpose sets the "purpose" field.
 func (_u *APIKeyUpdate) SetPurpose(v string) *APIKeyUpdate {
 	_u.mutation.SetPurpose(v)
@@ -559,6 +579,11 @@ func (_u *APIKeyUpdate) defaults() error {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *APIKeyUpdate) check() error {
+	if v, ok := _u.mutation.SecretSeal(); ok {
+		if err := apikey.SecretSealValidator(v); err != nil {
+			return &ValidationError{Name: "secret_seal", err: fmt.Errorf(`ent: validator failed for field "APIKey.secret_seal": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Purpose(); ok {
 		if err := apikey.PurposeValidator(v); err != nil {
 			return &ValidationError{Name: "purpose", err: fmt.Errorf(`ent: validator failed for field "APIKey.purpose": %w`, err)}
@@ -605,6 +630,12 @@ func (_u *APIKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(apikey.FieldDeletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.SecretSeal(); ok {
+		_spec.SetField(apikey.FieldSecretSeal, field.TypeString, value)
+	}
+	if _u.mutation.SecretSealCleared() {
+		_spec.ClearField(apikey.FieldSecretSeal, field.TypeString)
 	}
 	if value, ok := _u.mutation.Purpose(); ok {
 		_spec.SetField(apikey.FieldPurpose, field.TypeString, value)
@@ -878,6 +909,26 @@ func (_u *APIKeyUpdateOne) SetNillableUserID(v *int64) *APIKeyUpdateOne {
 	if v != nil {
 		_u.SetUserID(*v)
 	}
+	return _u
+}
+
+// SetSecretSeal sets the "secret_seal" field.
+func (_u *APIKeyUpdateOne) SetSecretSeal(v string) *APIKeyUpdateOne {
+	_u.mutation.SetSecretSeal(v)
+	return _u
+}
+
+// SetNillableSecretSeal sets the "secret_seal" field if the given value is not nil.
+func (_u *APIKeyUpdateOne) SetNillableSecretSeal(v *string) *APIKeyUpdateOne {
+	if v != nil {
+		_u.SetSecretSeal(*v)
+	}
+	return _u
+}
+
+// ClearSecretSeal clears the value of the "secret_seal" field.
+func (_u *APIKeyUpdateOne) ClearSecretSeal() *APIKeyUpdateOne {
+	_u.mutation.ClearSecretSeal()
 	return _u
 }
 
@@ -1381,6 +1432,11 @@ func (_u *APIKeyUpdateOne) defaults() error {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *APIKeyUpdateOne) check() error {
+	if v, ok := _u.mutation.SecretSeal(); ok {
+		if err := apikey.SecretSealValidator(v); err != nil {
+			return &ValidationError{Name: "secret_seal", err: fmt.Errorf(`ent: validator failed for field "APIKey.secret_seal": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Purpose(); ok {
 		if err := apikey.PurposeValidator(v); err != nil {
 			return &ValidationError{Name: "purpose", err: fmt.Errorf(`ent: validator failed for field "APIKey.purpose": %w`, err)}
@@ -1444,6 +1500,12 @@ func (_u *APIKeyUpdateOne) sqlSave(ctx context.Context) (_node *APIKey, err erro
 	}
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(apikey.FieldDeletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.SecretSeal(); ok {
+		_spec.SetField(apikey.FieldSecretSeal, field.TypeString, value)
+	}
+	if _u.mutation.SecretSealCleared() {
+		_spec.ClearField(apikey.FieldSecretSeal, field.TypeString)
 	}
 	if value, ok := _u.mutation.Purpose(); ok {
 		_spec.SetField(apikey.FieldPurpose, field.TypeString, value)

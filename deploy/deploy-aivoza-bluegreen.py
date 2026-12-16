@@ -14,6 +14,34 @@ import subprocess
 import tempfile
 import time
 import urllib.request
+from typing import NamedTuple
+
+
+class Layout(NamedTuple):
+    prefix: str
+    directory: Path
+    caddy: Path
+
+    @property
+    def app(self):
+        return self.prefix + '-app'
+
+    @property
+    def network(self):
+        return self.prefix + '-network'
+
+
+LEGACY = Layout('flowai', Path('/root/flowai/deploy'), Path('/root/flowai/deploy/Caddyfile.flowai'))
+AIVOZA = Layout('aivoza', Path('/root/aivoza-deploy'), Path('/root/aivoza-deploy/caddy/etc/Caddyfile'))
+LAYOUTS = {layout.prefix: layout for layout in (LEGACY, AIVOZA)}
+
+
+def read_state(args):
+    state = json.loads(args.state.read_text())
+    if (state.get('profile', 'flowai') != args.layout.prefix or
+            state['caddy_path'] != str(args.layout.caddy)):
+        raise RuntimeError('Deployment profile or Caddy path does not match saved state')
+    return state
 
 
 def run(*args, capture=True):
@@ -50,8 +78,22 @@ def replace_upstreams(config, old, new):
                   lambda match: match[1] + new + ':8080', config)
 
 
-def dependency_state():
-    names = ['flowai-caddy', 'flowai-postgres', 'flowai-redis', 'flowai-gm', 'flowai-mihomo']
+def stage_routes(config, target):
+    """Stage only the two app routes on the original edge, via a local tunnel."""
+    if not re.fullmatch(r'127\.0\.0\.1:[0-9]{4,5}', target) or not 1024 <= int(target.split(':')[1]) <= 65535:
+        raise RuntimeError('Expected a loopback tunnel address')
+    old = app_upstreams(config)
+    if len(old) != 2 or not re.fullmatch(r'aivoza-[0-9a-f]{12}', old[0]):
+        raise RuntimeError('Unexpected source app routes')
+    if old[0] != old[1]:
+        raise RuntimeError('Mixed app upstreams')
+    return re.sub(r'(?m)^([ \t]*reverse_proxy[ \t]+)' + re.escape(old[0]) + r':8080(?=[ \t]*$)',
+                  lambda match: match[1] + target, config)
+
+
+def dependency_state(layout):
+    services = ['caddy', 'postgres', 'redis', 'mihomo', 'gm']
+    names = [f'{layout.prefix}-{service}' for service in services]
     return {name: inspect(name)['State']['StartedAt'] for name in names}
 
 
@@ -71,24 +113,33 @@ def prepare(args):
         raise RuntimeError('Require ghcr.io/aboutnb/aivoza-sub2api@sha256:<digest>')
     if args.state.exists():
         raise RuntimeError('State file already exists; inspect it rather than overwriting rollback data')
-    old = inspect('flowai-app')
+    layout = args.layout
+    if layout.prefix == 'flowai' and not (layout.directory / '.env').exists():
+        raise RuntimeError('Legacy deployment requires its production .env')
+    old = inspect(layout.app)
     if old['State'].get('Health', {}).get('Status') != 'healthy':
-        raise RuntimeError('Current flowai-app must be healthy')
-    if list(old['NetworkSettings']['Networks']) != ['flowai-network']:
+        raise RuntimeError(f'Current {layout.app} must be healthy')
+    networks = old['NetworkSettings']['Networks']
+    if list(networks) != [layout.network]:
         raise RuntimeError('Unexpected app networks; manual review required')
-    caddy = Path('/root/flowai/deploy/Caddyfile.flowai')
+    caddy = layout.caddy
     before = caddy.read_text()
     upstreams = app_upstreams(before)
     if len(upstreams) != 2 or len(set(upstreams)) != 1:
         raise RuntimeError('Unexpected Caddy app upstreams')
+    if layout.prefix == 'aivoza' and (not re.fullmatch(r'aivoza-[a-f0-9]{12}', upstreams[0]) or
+                                      upstreams[0] not in (networks[layout.network].get('Aliases') or [])):
+        raise RuntimeError('Expected a versioned Caddy alias on the active app')
     run('docker', 'pull', args.image, capture=False)
     image = inspect(args.image)
     revision = image['Config'].get('Labels', {}).get('org.opencontainers.image.revision', '')
     if not re.fullmatch(r'[a-f0-9]{40}', revision):
         raise RuntimeError('Image must contain a full source revision label')
     suffix = revision[:12]
-    name = f'flowai-app-next-{suffix}'
+    name = f'{layout.app}-next-{suffix}'
     alias = f'aivoza-{suffix}'
+    if alias == upstreams[0]:
+        raise RuntimeError('Candidate alias is already serving traffic')
     after = replace_upstreams(before, upstreams[0], alias)
     env = dict(item.split('=', 1) for item in old['Config']['Env'] if '=' in item)
     env['AIVOZA_ROLLING_DEPLOY'] = 'true'
@@ -97,11 +148,13 @@ def prepare(args):
     state = {'old_id': old['Id'], 'old_image': old['Config']['Image'], 'new_image': args.image,
              'revision': revision, 'candidate': name, 'alias': alias, 'port': args.port,
              'caddy_path': str(caddy), 'before': before, 'after': after,
-             'dependencies': dependency_state(), 'phase': 'preparing',
-             'env_before': Path('/root/flowai/deploy/.env').read_text()}
+             'profile': layout.prefix, 'dependencies': dependency_state(layout), 'phase': 'preparing',
+             'env_existed': (layout.directory / '.env').exists(),
+             'env_before': ((layout.directory / '.env').read_text()
+                            if (layout.directory / '.env').exists() else '')}
     private_write(args.state, json.dumps(state, indent=2))
     command = ['docker', 'create', '--name', name, '--restart', 'unless-stopped',
-               '--network', 'flowai-network', '--network-alias', alias,
+               '--network', layout.network, '--network-alias', alias,
                '--publish', f'127.0.0.1:{args.port}:8080']
     for mount in old['Mounts']:
         if mount['Type'] != 'bind':
@@ -138,46 +191,48 @@ def prepare(args):
     print(json.dumps({'phase': 'ready', 'candidate': name, 'port': args.port, 'revision': revision}))
 
 
-def load_config(config, path):
+def load_config(config, path, layout=LEGACY):
+    container = layout.prefix + '-caddy'
     # Validate a separate file before changing the bind-mounted inode in place.
     with tempfile.NamedTemporaryFile(mode='w', suffix='.Caddyfile') as stream:
         stream.write(config)
         stream.flush()
-        run('docker', 'cp', stream.name, 'flowai-caddy:/tmp/aivoza-candidate.Caddyfile')
-    run('docker', 'exec', 'flowai-caddy', 'caddy', 'validate', '--config',
+        run('docker', 'cp', stream.name, container + ':/tmp/aivoza-candidate.Caddyfile')
+    run('docker', 'exec', container, 'caddy', 'validate', '--config',
         '/tmp/aivoza-candidate.Caddyfile', '--adapter', 'caddyfile')
     private_write(path, config)
-    run('docker', 'exec', 'flowai-caddy', 'caddy', 'reload', '--config',
+    run('docker', 'exec', container, 'caddy', 'reload', '--config',
         '/etc/caddy/Caddyfile', '--adapter', 'caddyfile')
 
 
 def promote(args):
-    state = json.loads(args.state.read_text())
+    layout = args.layout
+    state = read_state(args)
     if state['phase'] != 'ready':
         raise RuntimeError('Candidate must be ready; never rerun an incomplete promotion blindly')
-    if inspect('flowai-app')['Id'] != state['old_id']:
+    if inspect(layout.app)['Id'] != state['old_id']:
         raise RuntimeError('Active app changed since preparation')
     if inspect(state['candidate'])['Id'] != state['new_id']:
         raise RuntimeError('Candidate changed since preparation')
-    if dependency_state() != state['dependencies']:
+    if dependency_state(layout) != state['dependencies']:
         raise RuntimeError('Dependencies changed since preparation')
     path = Path(state['caddy_path'])
     if path.read_text() != state['before']:
         raise RuntimeError('Caddyfile changed since preparation')
     wait_healthy(state['port'], 10)
     try:
-        load_config(state['after'], path)
+        load_config(state['after'], path, layout)
     except Exception:
-        load_config(state['before'], path)
+        load_config(state['before'], path, layout)
         raise
     state['phase'] = 'routed'
     private_write(args.state, json.dumps(state, indent=2))
-    rollback_name = 'flowai-app-rollback-' + state['old_id'][:12]
+    rollback_name = layout.app + '-rollback-' + state['old_id'][:12]
     run('docker', 'rename', state['old_id'], rollback_name)
-    run('docker', 'rename', state['new_id'], 'flowai-app')
+    run('docker', 'rename', state['new_id'], layout.app)
     # Persist the new immutable image/port for later administrative operations.
-    env_path = Path('/root/flowai/deploy/.env')
-    env = env_path.read_text()
+    env_path = layout.directory / '.env'
+    env = state['env_before']
     for key, value in [('SUB2API_IMAGE', state['new_image']), ('SERVER_PORT', str(state['port'])),
                        ('AIVOZA_ROLLING_DEPLOY', 'true')]:
         line = f'{key}={value}'
@@ -193,7 +248,8 @@ def promote(args):
 
 
 def rollback(args):
-    state = json.loads(args.state.read_text())
+    layout = args.layout
+    state = read_state(args)
     if state['phase'] not in ('routed', 'promoted'):
         raise RuntimeError('No promoted route to roll back')
     old = inspect(state['old_id'])
@@ -202,11 +258,14 @@ def rollback(args):
     path = Path(state['caddy_path'])
     if path.read_text() != state['after']:
         raise RuntimeError('Caddyfile changed after promotion; manual review required')
-    load_config(state['before'], path)
-    if inspect('flowai-app')['Id'] == state['new_id']:
+    load_config(state['before'], path, layout)
+    if inspect(layout.app)['Id'] == state['new_id']:
         run('docker', 'rename', state['new_id'], state['candidate'])
-        run('docker', 'rename', state['old_id'], 'flowai-app')
-    private_write(Path('/root/flowai/deploy/.env'), state['env_before'])
+        run('docker', 'rename', state['old_id'], layout.app)
+    if state.get('env_existed', True):
+        private_write(layout.directory / '.env', state['env_before'])
+    else:
+        (layout.directory / '.env').unlink(missing_ok=True)
     state['phase'] = 'rolled_back'
     private_write(args.state, json.dumps(state, indent=2))
     print('Rolled back route; both app containers remain running')
@@ -214,11 +273,22 @@ def rollback(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['prepare', 'promote', 'rollback'])
+    parser.add_argument('action', choices=['prepare', 'promote', 'rollback', 'stage-routes'])
     parser.add_argument('--image')
+    parser.add_argument('--profile', choices=LAYOUTS, default='flowai')
     parser.add_argument('--port', type=int, default=3001)
-    parser.add_argument('--state', type=Path, required=True)
+    parser.add_argument('--state', type=Path)
+    parser.add_argument('--source', type=Path)
+    parser.add_argument('--tunnel', help='Verified loopback listener inside the source Caddy network namespace')
     args = parser.parse_args()
+    if args.action == 'stage-routes':
+        if not args.source or not args.tunnel or args.profile != 'flowai':
+            parser.error('stage-routes needs --source and --tunnel on the original edge')
+        print(stage_routes(args.source.read_text(), args.tunnel), end='')
+        return
+    if not args.state:
+        parser.error('--state is required for deployment actions')
+    args.layout = LAYOUTS[args.profile]
     globals()[args.action](args)
 
 

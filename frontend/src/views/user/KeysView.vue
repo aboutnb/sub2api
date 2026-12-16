@@ -410,6 +410,11 @@
 
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
+              <button v-if="row.has_secret_seal && row.purpose !== 'image_studio'" type="button"
+                class="btn btn-ghost btn-icon" :title="t('keys.reveal')" :aria-label="t('keys.reveal')"
+                @click="revealTarget = row">
+                <Icon name="eye" size="sm" />
+              </button>
               <button
                 v-if="row.purpose !== 'image_studio'"
                 type="button"
@@ -574,6 +579,20 @@
             <p v-else class="input-hint">{{ t('keys.customKeyHint') }}</p>
           </div>
         </div>
+
+        <fieldset v-if="!showEditModal" class="space-y-2 rounded-xl border border-line p-4" :disabled="submitting">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 text-sm font-medium"><Icon name="lock" size="sm" />{{ t('keys.keepSeal') }}</span>
+            <Toggle v-model="keepSeal" :aria-label="t('keys.keepSeal')" />
+          </div>
+          <p class="input-hint">{{ t(keepSeal ? 'keys.sealHint' : 'keys.onceHint') }}</p>
+          <template v-if="keepSeal">
+            <input v-model="sealPassword" class="input w-full" required minlength="12" type="password" autocomplete="new-password"
+              :placeholder="t('keys.sealPassword')" :aria-label="t('keys.sealPassword')" />
+            <input v-model="sealConfirm" class="input w-full" required type="password" autocomplete="new-password"
+              :placeholder="t('keys.sealConfirm')" :aria-label="t('keys.sealConfirm')" />
+          </template>
+        </fieldset>
 
         <div v-if="showEditModal && selectedKey?.purpose !== 'image_studio'">
           <label class="input-label">{{ t('keys.statusLabel') }}</label>
@@ -997,8 +1016,19 @@
       <input id="rotation-proof" v-model="rotationProof" type="password" autocomplete="off" class="input w-full" :disabled="rotating" />
       <p class="text-xs text-ink-muted">{{ t('keys.rotationProofHint') }}</p>
     </ConfirmDialog>
-    <BaseDialog v-if="oneTimeKey" :show="true" :title="t('keys.oneTimeTitle')" @close="clearOneTimeKey">
-      <p class="mb-4 text-sm text-ink-muted">{{ t('keys.oneTimeWarning') }}</p>
+    <BaseDialog v-if="revealTarget" :show="true" :title="t('keys.reveal')" @close="closeReveal">
+      <form class="space-y-3" @submit.prevent="revealKey">
+        <p class="break-all font-medium">{{ revealTarget.name }}</p>
+        <p class="input-hint">{{ t('keys.rotationProofHint') }}</p>
+        <input v-model="revealProof" required class="input w-full" type="password" autocomplete="off"
+          :placeholder="t('keys.rotationProof')" :aria-label="t('keys.rotationProof')" />
+        <input v-model="unlockPassword" required class="input w-full" type="password" autocomplete="off"
+          :placeholder="t('keys.sealPassword')" :aria-label="t('keys.sealPassword')" />
+        <button type="submit" class="btn btn-primary w-full" :disabled="revealing">{{ t('keys.reveal') }}</button>
+      </form>
+    </BaseDialog>
+    <BaseDialog v-if="oneTimeKey" :show="true" :title="t(oneTimeKey.has_secret_seal ? 'keys.reveal' : 'keys.oneTimeTitle')" @close="clearOneTimeKey">
+      <p class="mb-4 text-sm text-ink-muted">{{ t(oneTimeKey.has_secret_seal ? 'keys.sealed' : 'keys.oneTimeWarning') }}</p>
       <code class="block break-all rounded-lg bg-surface-muted p-4" data-testid="one-time-key">{{ oneTimeKey.key }}</code>
       <div class="mt-4 flex flex-wrap gap-2">
         <button class="btn btn-primary" @click="copyToClipboard(oneTimeKey.key, oneTimeKey.id)">{{ t(copiedKeyId === oneTimeKey.id ? 'keys.copied' : 'keys.copyToClipboard') }}</button>
@@ -1142,6 +1172,7 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import { openApiKey, sealApiKey } from '@/utils/apiKeySeal'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
@@ -1335,12 +1366,51 @@ const ccsClientOptions = computed(() => selectingCodexTransport.value
 const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const oneTimeKey = ref<ApiKey | null>(null)
+const keepSeal = ref(false)
+const sealPassword = ref('')
+const sealConfirm = ref('')
+const revealTarget = ref<ApiKey | null>(null)
+const revealProof = ref('')
+const unlockPassword = ref('')
+const revealing = ref(false)
+let revealGeneration = 0
+let pageGeneration = 0
+watch(keepSeal, () => { sealPassword.value = sealConfirm.value = '' }, { flush: 'sync' })
+
+function closeReveal() {
+  revealGeneration++
+  revealTarget.value = null
+  revealProof.value = unlockPassword.value = ''
+}
+
+async function revealKey() {
+  const target = revealTarget.value
+  if (!target || revealing.value) return
+  const generation = revealGeneration
+  revealing.value = true
+  try {
+    const backup = await keysAPI.getSeal(target.id, revealProof.value)
+    if (generation !== revealGeneration) return
+    const key = await openApiKey(unlockPassword.value, backup)
+    if (generation !== revealGeneration) return
+    closeReveal()
+    oneTimeKey.value = { ...target, key }
+  } catch {
+    if (generation === revealGeneration) appStore.showError(t('keys.unlockFailed'))
+  } finally {
+    if (generation === revealGeneration) revealProof.value = unlockPassword.value = ''
+    revealing.value = false
+  }
+}
 const rotationTarget = ref<ApiKey | null>(null)
 const rotating = ref(false)
 const rotationProof = ref('')
 watch(rotationTarget, () => { rotationProof.value = '' })
 
 const clearOneTimeKey = () => {
+  pageGeneration++
+  keepSeal.value = false
+  closeReveal()
   rotationProof.value = ''
   if (oneTimeKey.value) oneTimeKey.value.key = ''
   oneTimeKey.value = null
@@ -1789,6 +1859,12 @@ const confirmDelete = (key: ApiKey) => {
 }
 
 const handleSubmit = async () => {
+  if (submitting.value) return
+  const generation = pageGeneration
+  if (!showEditModal.value && keepSeal.value && (sealPassword.value.trim().length < 12 || sealPassword.value !== sealConfirm.value)) {
+    appStore.showError(t('keys.sealInvalid'))
+    return
+  }
   const routingError = smartRouteFormError(routingForm.value)
   if (routingError) {
     const errorKey = routingError === 'group' ? 'keys.groupRequired' : `smartRouting.errors.${routingError}`
@@ -1874,7 +1950,17 @@ const handleSubmit = async () => {
         expires_in_days: expiresInDays,
         ...rateLimitData
       }
+      if (keepSeal.value) {
+        try {
+          Object.assign(payload, await sealApiKey(sealPassword.value, customKey))
+        } catch {
+          appStore.showError(t('keys.sealFailed'))
+          return
+        }
+      }
+      if (generation !== pageGeneration) return
       const fresh = await keysAPI.create(payload)
+      if (generation !== pageGeneration) return
       if (fresh.key && !fresh.key.includes('*')) oneTimeKey.value = fresh
       else appStore.showError(t('keys.oneTimeUnavailable'))
       appStore.showSuccess(t('keys.keyCreatedSuccess'))
@@ -1915,6 +2001,8 @@ const handleDelete = async () => {
 }
 
 const closeModals = () => {
+  keepSeal.value = false
+  pageGeneration++
   showCreateModal.value = false
   showEditModal.value = false
   selectedKey.value = null

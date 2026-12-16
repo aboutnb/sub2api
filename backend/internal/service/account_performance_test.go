@@ -20,6 +20,21 @@ func TestPerformanceRequiresIndependentSamples(t *testing.T) {
 	require.Equal(t, []string{"ttft"}, m.Breaches())
 }
 
+func TestGenerationTPSDoesNotAffectExistingPauseThresholds(t *testing.T) {
+	maxTPS := 50.0
+	avgTPS, generationTPS := 20.0, 500.0
+	m := AccountPerformance{
+		AvgTPS:               &avgTPS,
+		TPSSamples:           3,
+		AvgGenerationTPS:     &generationTPS,
+		GenerationTPSSamples: 3,
+		Config: PerformanceConfig{
+			TPS: PerformanceBounds{Max: &maxTPS},
+		},
+	}
+	require.Empty(t, m.Breaches())
+}
+
 func TestPerformanceRejectsInvalidMeasurements(t *testing.T) {
 	max := 5.0
 	for _, value := range []float64{math.NaN(), math.Inf(1), -1} {

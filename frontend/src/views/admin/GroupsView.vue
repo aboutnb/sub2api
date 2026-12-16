@@ -1155,6 +1155,11 @@
           </div>
         </div>
 
+        <RefusalBillingFields
+          v-if="!authStore.isSimpleMode && ['deepseek', 'grok', 'composite'].includes(createForm.platform)"
+          v-model:mode="createForm.refusal_billing_mode"
+          v-model:price="createForm.refusal_price"
+        />
         <MiniMaxH3VideoPricing
           v-if="createForm.platform === 'minimax'"
           v-model="createForm.video_model_prices"
@@ -2696,6 +2701,11 @@
         </div>
 
         <!-- 高峰时段倍率配置（仅订阅类型分组） -->
+        <RefusalBillingFields
+          v-if="!authStore.isSimpleMode && ['deepseek', 'grok', 'composite'].includes(editForm.platform)"
+          v-model:mode="editForm.refusal_billing_mode"
+          v-model:price="editForm.refusal_price"
+        />
         <MiniMaxH3VideoPricing
           v-if="editForm.platform === 'minimax'"
           v-model="editForm.video_model_prices"
@@ -4253,6 +4263,7 @@ import {
   videoModelPriceFamilyRows,
 } from "./groupsVideoModelPricing";
 import MiniMaxH3VideoPricing from "./MiniMaxH3VideoPricing.vue";
+import RefusalBillingFields from "@/components/admin/groups/RefusalBillingFields.vue";
 
 const supportsLivePlatform = (platform: string): boolean =>
   platform === "openai" || platform === "composite";
@@ -4862,6 +4873,8 @@ const createForm = reactive({
   audio_tts_price_per_million_chars: null as number | null,
   audio_stt_price_per_hour: null as number | null,
   // 高峰时段倍率配置
+  refusal_billing_mode: "free" as "free" | "usage" | "fixed",
+  refusal_price: 0,
   peak_rate_enabled: false,
   peak_start: "",
   peak_end: "",
@@ -5230,6 +5243,8 @@ const editForm = reactive({
   audio_tts_price_per_million_chars: null as number | null,
   audio_stt_price_per_hour: null as number | null,
   // 高峰时段倍率配置
+  refusal_billing_mode: "free" as "free" | "usage" | "fixed",
+  refusal_price: 0,
   peak_rate_enabled: false,
   peak_start: "",
   peak_end: "",
@@ -5703,6 +5718,8 @@ const closeCreateModal = () => {
   createForm.audio_realtime_price_per_min = null;
   createForm.audio_tts_price_per_million_chars = null;
   createForm.audio_stt_price_per_hour = null;
+  createForm.refusal_billing_mode = "free";
+  createForm.refusal_price = 0;
   createForm.peak_rate_enabled = false;
   createForm.peak_start = "";
   createForm.peak_end = "";
@@ -5818,6 +5835,8 @@ const handleCreateGroup = async () => {
     // 构建请求数据，包含模型路由配置
     const requestData = {
       ...createGroupForm,
+      refusal_billing_mode: ["deepseek", "grok", "composite"].includes(createForm.platform) ? createForm.refusal_billing_mode : "free" as const,
+      refusal_price: createForm.refusal_billing_mode === "fixed" ? Number(createForm.refusal_price) : 0,
       force_openai_fast: normalizeGroupOpenAIFast(
         createForm.platform,
         createForm.force_openai_fast,
@@ -6003,6 +6022,8 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.audio_realtime_price_per_min = group.audio_realtime_price_per_min ?? null;
   editForm.audio_tts_price_per_million_chars = group.audio_tts_price_per_million_chars ?? null;
   editForm.audio_stt_price_per_hour = group.audio_stt_price_per_hour ?? null;
+  editForm.refusal_billing_mode = group.refusal_billing_mode || "free";
+  editForm.refusal_price = group.refusal_price ?? 0;
   editForm.peak_rate_enabled = group.peak_rate_enabled ?? false;
   editForm.peak_start = group.peak_start ?? "";
   editForm.peak_end = group.peak_end ?? "";
@@ -6169,6 +6190,8 @@ const handleUpdateGroup = async () => {
     // 转换 fallback_group_id: null -> 0 (后端使用 0 表示清除)
     const payload = {
       ...editForm,
+      refusal_billing_mode: ["deepseek", "grok", "composite"].includes(editForm.platform) ? editForm.refusal_billing_mode : "free" as const,
+      refusal_price: editForm.refusal_billing_mode === "fixed" ? Number(editForm.refusal_price) : 0,
       force_openai_fast: normalizeGroupOpenAIFast(
         editForm.platform,
         editForm.force_openai_fast,

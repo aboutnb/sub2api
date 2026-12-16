@@ -331,6 +331,10 @@ func (s *OpenAIGatewayService) scanCCStream(
 			continue
 		}
 		payload = strings.TrimSpace(payload)
+		if refusal := detectStreamRefusal(account, []byte(payload), "", requestID, upstreamModel); refusal != nil {
+			st.Err = refusal
+			return st
+		}
 		if payload == "" {
 			continue
 		}

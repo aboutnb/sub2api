@@ -22,6 +22,12 @@ type Trace struct {
 }
 
 func StartAttempt(req *http.Request, accountID, proxyID int64) (*http.Request, *Trace) {
+	return StartAttemptWithProxy(req, accountID, proxyID, false)
+}
+
+// StartAttemptWithProxy records whether transport is explicitly proxied without
+// exposing proxy identifiers or URLs in diagnostics.
+func StartAttemptWithProxy(req *http.Request, accountID, proxyID int64, proxyConfigured bool) (*http.Request, *Trace) {
 	// A handshake may make an HTTP request inside a native WS response. Keep
 	// that diagnostic child from replacing the logical response's ownership.
 	parent := 0
@@ -32,7 +38,11 @@ func StartAttempt(req *http.Request, accountID, proxyID int64) (*http.Request, *
 			}
 		})
 	}
-	return startAttempt(req, accountID, proxyID, "egress", parent)
+	updated, trace := startAttempt(req, accountID, proxyID, "egress", parent)
+	if trace != nil && proxyConfigured {
+		trace.update(func(a *Attempt) { a.ProxyConfigured = true })
+	}
+	return updated, trace
 }
 
 // StartTransport separates physical Client.Do calls, including the safe TLS
@@ -43,8 +53,13 @@ func StartTransport(req *http.Request) (*http.Request, *Trace) {
 		return req, nil
 	}
 	var accountID, proxyID int64
-	parent.update(func(a *Attempt) { accountID = a.AccountID; proxyID = a.ProxyID })
-	return startAttempt(req, accountID, proxyID, "http", parent.index+1)
+	proxyConfigured := false
+	parent.update(func(a *Attempt) { accountID = a.AccountID; proxyID = a.ProxyID; proxyConfigured = a.ProxyConfigured })
+	updated, trace := startAttempt(req, accountID, proxyID, "http", parent.index+1)
+	if trace != nil && proxyConfigured {
+		trace.update(func(a *Attempt) { a.ProxyConfigured = true })
+	}
+	return updated, trace
 }
 func startAttempt(req *http.Request, accountID, proxyID int64, kind string, parent int) (*http.Request, *Trace) {
 	c := From(req.Context())

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -226,6 +227,7 @@ type APIKeyAuthCacheInvalidator interface {
 
 // CreateAPIKeyRequest 创建API Key请求
 type CreateAPIKeyRequest struct {
+	SecretSeal  string   `json:"-"`
 	Name        string   `json:"name"`
 	GroupID     *int64   `json:"group_id"`
 	CustomKey   *string  `json:"custom_key"`   // 可选的自定义key
@@ -271,6 +273,17 @@ func validateAPIKeyLimit(v float64) error {
 }
 
 func validateCreateAPIKeyRequest(req CreateAPIKeyRequest) error {
+	if req.SecretSeal != "" {
+		payload, ok := strings.CutPrefix(req.SecretSeal, "v1.")
+		if !ok || len(payload) > 232 || req.CustomKey == nil || len(*req.CustomKey) > 128 {
+			return infraerrors.BadRequest("INVALID_KEY_SEAL", "Invalid key backup")
+		}
+		raw, err := base64.StdEncoding.Strict().DecodeString(payload)
+		// 16-byte salt, 12-byte nonce, ciphertext and 16-byte GCM tag.
+		if err != nil || len(*req.CustomKey) < 16 || len(raw) != 44+len(*req.CustomKey) || base64.StdEncoding.EncodeToString(raw) != payload {
+			return infraerrors.BadRequest("INVALID_KEY_SEAL", "Invalid key backup")
+		}
+	}
 	for _, v := range []float64{req.Quota, req.RateLimit5h, req.RateLimit1d, req.RateLimit7d} {
 		if err := validateAPIKeyLimit(v); err != nil {
 			return err
@@ -601,6 +614,7 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 	apiKey := &APIKey{
 		UserID:      userID,
 		Key:         key,
+		SecretSeal:  req.SecretSeal,
 		Name:        html.EscapeString(req.Name),
 		GroupID:     req.GroupID,
 		Status:      StatusActive,
@@ -1038,6 +1052,7 @@ func (s *APIKeyService) Rotate(ctx context.Context, id, userID int64) (*APIKey, 
 		return nil, ErrAPIKeyNotFound
 	}
 	previous := key.Key
+	key.SecretSeal = ""
 	key.Key, err = s.GenerateKey()
 	if err != nil {
 		return nil, err

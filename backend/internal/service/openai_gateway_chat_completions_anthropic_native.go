@@ -21,6 +21,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requesttiming"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
@@ -132,6 +133,9 @@ func (s *OpenAIGatewayService) forwardChatCompletionsViaNativeAnthropic(
 
 	if resp.StatusCode >= 400 {
 		respBody, upstreamMsg := s.readOpenAIUpstreamError(resp)
+		if refusal := providerRefusal(c, account, resp, respBody, body, originalModel, billingModel, upstreamModel); refusal != nil {
+			return refusal, errProviderRefusal
+		}
 		if foErr := s.failoverOpenAIUpstreamHTTPError(ctx, c, account, resp, respBody, upstreamMsg, upstreamModel); foErr != nil {
 			return nil, foErr
 		}
@@ -161,6 +165,7 @@ func (s *OpenAIGatewayService) handleCCBufferedFromNativeAnthropic(
 	startTime time.Time,
 ) (*OpenAIForwardResult, error) {
 	requestID := resp.Header.Get("x-request-id")
+	timingCtx := upstreamContentTimingContext(c, resp)
 
 	scanner := bufio.NewScanner(resp.Body)
 	maxLineSize := defaultMaxLineSize
@@ -233,6 +238,7 @@ func (s *OpenAIGatewayService) handleCCBufferedFromNativeAnthropic(
 		}
 
 		streamStatus.observe(&event, payload)
+		requesttiming.Content(timingCtx, []byte(payload))
 		if streamStatus.upstreamErrType != "" {
 			break
 		}
@@ -325,6 +331,7 @@ func (s *OpenAIGatewayService) handleCCStreamingFromNativeAnthropic(
 	startTime time.Time,
 ) (*OpenAIForwardResult, error) {
 	requestID := resp.Header.Get("x-request-id")
+	timingCtx := upstreamContentTimingContext(c, resp)
 
 	if s.responseHeaderFilter != nil {
 		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
@@ -489,6 +496,7 @@ func (s *OpenAIGatewayService) handleCCStreamingFromNativeAnthropic(
 		}
 
 		streamStatus.observe(&event, payload)
+		requesttiming.Content(timingCtx, []byte(payload))
 		if streamStatus.upstreamErrType != "" {
 			break
 		}

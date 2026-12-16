@@ -208,6 +208,8 @@ type CreateGroupRequest struct {
 	BatchImageHoldMultiplier        *float64                      `json:"batch_image_hold_multiplier"`
 	VideoRateIndependent            bool                          `json:"video_rate_independent"`
 	VideoRateMultiplier             *float64                      `json:"video_rate_multiplier"`
+	RefusalBillingMode              string                        `json:"refusal_billing_mode"`
+	RefusalPrice                    float64                       `json:"refusal_price"`
 	PeakRateEnabled                 bool                          `json:"peak_rate_enabled"`
 	PeakStart                       string                        `json:"peak_start"`
 	PeakEnd                         string                        `json:"peak_end"`
@@ -286,6 +288,8 @@ type UpdateGroupRequest struct {
 	BatchImageHoldMultiplier        *float64                      `json:"batch_image_hold_multiplier"`
 	VideoRateIndependent            *bool                         `json:"video_rate_independent"`
 	VideoRateMultiplier             *float64                      `json:"video_rate_multiplier"`
+	RefusalBillingMode              *string                       `json:"refusal_billing_mode"`
+	RefusalPrice                    *float64                      `json:"refusal_price"`
 	PeakRateEnabled                 *bool                         `json:"peak_rate_enabled"`
 	PeakStart                       *string                       `json:"peak_start"`
 	PeakEnd                         *string                       `json:"peak_end"`
@@ -693,6 +697,8 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		BatchImageHoldMultiplier:        req.BatchImageHoldMultiplier,
 		VideoRateIndependent:            req.VideoRateIndependent,
 		VideoRateMultiplier:             req.VideoRateMultiplier,
+		RefusalBillingMode:              req.RefusalBillingMode,
+		RefusalPrice:                    req.RefusalPrice,
 		PeakRateEnabled:                 req.PeakRateEnabled,
 		PeakStart:                       req.PeakStart,
 		PeakEnd:                         req.PeakEnd,
@@ -842,6 +848,8 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		BatchImageHoldMultiplier:        req.BatchImageHoldMultiplier,
 		VideoRateIndependent:            req.VideoRateIndependent,
 		VideoRateMultiplier:             req.VideoRateMultiplier,
+		RefusalBillingMode:              req.RefusalBillingMode,
+		RefusalPrice:                    req.RefusalPrice,
 		PeakRateEnabled:                 req.PeakRateEnabled,
 		PeakStart:                       req.PeakStart,
 		PeakEnd:                         req.PeakEnd,

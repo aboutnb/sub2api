@@ -20,40 +20,31 @@ func NewAccountPerformanceRepository(db *sql.DB) service.AccountPerformanceRepos
 	return &accountPerformanceRepository{db: db}
 }
 
-// Strict, completed instrumented requests only. Missing traces/ambiguous traces,
-// unsuccessful streams, media and unknown timings remain NULL, never zero.
-// The trace start is the actual event time, not the asynchronous usage insert.
-// Normalize Z and nanoseconds before jsonpath .datetime(): PostgreSQL 14-16
-// needs an explicit UTC offset; all supported versions accept microseconds.
+// Performance metrics use successful persisted usage records. Request timing
+// details are optional diagnostics and must not gate ordinary API usage.
 const performanceMetricsSQL = `
 WITH source AS (
- SELECT u.*, t.detail,
-  (jsonb_path_query_first_tz(jsonb_build_object('at',
-   regexp_replace(regexp_replace(t.detail->>'started_at','Z$','+00:00'),
-    '(\.[0-9]{6})[0-9]+([+-])','\1\2')),
-   '$.at.datetime()', '{}',true)#>>'{}')::timestamptz AS event_at
+ SELECT u.*,
+  u.created_at - (COALESCE(u.duration_ms,0) * INTERVAL '1 millisecond') AS event_at
  FROM usage_logs u
- JOIN LATERAL (
-  SELECT (array_agg(detail))[1] AS detail FROM (
-   SELECT detail FROM request_timing_details WHERE usage_log_id=u.id LIMIT 2
-  ) bounded_traces HAVING COUNT(*)=1
- ) t ON true
- -- Successful usage is timestamped at completion, never before trace start.
- -- Reuses idx_usage_logs_account_created_at before joining timing evidence.
- WHERE u.account_id=ANY($1) AND u.created_at >= $2
+ -- Usage rows are written at completion; duration_ms approximates request start.
+ -- Keep the indexed completion-time lower bound before calculating that time.
+ WHERE u.account_id=ANY($1) AND u.created_at >= $2 AND u.created_at <= $3
 ), successful AS (
  SELECT * FROM source
  WHERE event_at >= $2 AND event_at <= $3
- AND detail->>'version'='1' AND detail->>'outcome'='success'
- AND detail->>'status'='200' AND detail->>'body_complete'='true'
- AND detail->>'canceled'='false' AND detail->>'truncated'='false'
- AND detail->>'client_disconnect'='false' AND detail->>'downstream_error'='false'
- AND (NOT stream OR detail->>'terminal'='completed')
+ AND actual_cost > 0 AND COALESCE(request_type,0) NOT IN (4,5)
+ AND input_tokens >= 0 AND output_tokens >= 0
  AND COALESCE(image_count,0)=0 AND COALESCE(image_output_tokens,0)=0 AND COALESCE(billing_mode,'token') NOT IN ('image','video')
 ), usage AS (
  SELECT account_id,
  AVG(output_tokens*1000.0/NULLIF(duration_ms,0)) FILTER(WHERE output_tokens>=2 AND duration_ms>0) AS tps,
  COUNT(*) FILTER(WHERE output_tokens>=2 AND duration_ms>0) AS tps_n,
+ AVG(output_tokens*1000.0/NULLIF(duration_ms-first_token_ms,0))
+  FILTER(WHERE stream AND output_tokens>=20 AND first_token_ms>=0
+   AND first_token_ms<duration_ms AND duration_ms-first_token_ms>=1000) AS generation_tps,
+ COUNT(*) FILTER(WHERE stream AND output_tokens>=20 AND first_token_ms>=0
+   AND first_token_ms<duration_ms AND duration_ms-first_token_ms>=1000) AS generation_tps_n,
  AVG(first_token_ms) FILTER(WHERE stream AND first_token_ms>=0 AND first_token_ms<=duration_ms AND output_tokens>=2) AS ttft,
  COUNT(*) FILTER(WHERE stream AND first_token_ms>=0 AND first_token_ms<=duration_ms AND output_tokens>=2) AS ttft_n,
  AVG(100.0*cache_read_tokens/NULLIF(input_tokens::numeric+cache_read_tokens+cache_creation_tokens,0))
@@ -70,7 +61,7 @@ WITH source AS (
     AND (COALESCE(r.pelican_config->>'question_kind','')<>'random_reasoning'
       OR r.pelican_config->'quality_batch'->>'decision'='passed'),false)) AS passed
  FROM scheduled_test_plans p JOIN scheduled_test_results r ON r.plan_id=p.id
- WHERE p.account_id=ANY($1) AND p.enabled AND jsonb_typeof(p.pelican_config->'quality')='object'
+ WHERE p.account_id=ANY($1) AND jsonb_typeof(p.pelican_config->'quality')='object'
  -- Probe records are created after execution. The indexed completion-time
  -- lower bound preserves the entire round (event-time HAVING below is final).
  AND r.created_at >= $2
@@ -90,7 +81,7 @@ WITH source AS (
  SELECT account_id,100.0*COUNT(*) FILTER(WHERE failed)/NULLIF(COUNT(*) FILTER(WHERE passed OR failed),0) AS degraded,
  COUNT(*) FILTER(WHERE passed OR failed) AS quality_n FROM rounds GROUP BY account_id
 )
-SELECT ids.id,u.tps,COALESCE(u.tps_n,0),u.ttft,COALESCE(u.ttft_n,0),q.degraded,COALESCE(q.quality_n,0),
+SELECT ids.id,u.tps,COALESCE(u.tps_n,0),u.generation_tps,COALESCE(u.generation_tps_n,0),u.ttft,COALESCE(u.ttft_n,0),q.degraded,COALESCE(q.quality_n,0),
  COALESCE(m.config,'{}'),COALESCE(m.revision,0),COALESCE(m.paused,false),COALESCE(m.pause_generation,0),m.paused_at,COALESCE(m.reason,''),u.cache_percent,COALESCE(u.cache_n,0)
 FROM unnest($1::bigint[]) ids(id)
 JOIN accounts a ON a.id=ids.id AND a.deleted_at IS NULL
@@ -136,7 +127,7 @@ func readAccountPerformance(ctx context.Context, db sqlExecutor, ids []int64, no
 	for rows.Next() {
 		var m service.AccountPerformance
 		var config []byte
-		if err := rows.Scan(&m.AccountID, &m.AvgTPS, &m.TPSSamples, &m.AvgTTFTMs, &m.TTFTSamples, &m.DegradationPercent, &m.QualitySamples, &config, &m.Revision, &m.Paused, &m.PauseGeneration, &m.PausedAt, &m.Reason, &m.AvgCachePercent, &m.CacheSamples); err != nil {
+		if err := rows.Scan(&m.AccountID, &m.AvgTPS, &m.TPSSamples, &m.AvgGenerationTPS, &m.GenerationTPSSamples, &m.AvgTTFTMs, &m.TTFTSamples, &m.DegradationPercent, &m.QualitySamples, &config, &m.Revision, &m.Paused, &m.PauseGeneration, &m.PausedAt, &m.Reason, &m.AvgCachePercent, &m.CacheSamples); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(config, &m.Config); err != nil {

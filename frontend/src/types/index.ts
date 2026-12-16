@@ -681,6 +681,8 @@ export interface Group {
   audio_tts_price_per_million_chars: number | null
   audio_stt_price_per_hour: number | null
   // 高峰时段倍率配置
+  refusal_billing_mode?: 'free' | 'usage' | 'fixed'
+  refusal_price?: number
   peak_rate_enabled: boolean
   peak_start: string
   peak_end: string
@@ -812,6 +814,7 @@ export interface CompositeRouteDecision {
 }
 
 export interface ApiKey {
+  has_secret_seal?: boolean
   id: number
   user_id: number
   key: string
@@ -847,6 +850,7 @@ export interface ApiKey {
 }
 
 export interface CreateApiKeyRequest {
+  secret_seal?: string
   name: string
   group_id?: number | null
   group_ids?: number[]
@@ -915,6 +919,8 @@ export interface CreateGroupRequest {
   audio_realtime_price_per_min?: number | null
   audio_tts_price_per_million_chars?: number | null
   audio_stt_price_per_hour?: number | null
+  refusal_billing_mode?: 'free' | 'usage' | 'fixed'
+  refusal_price?: number
   peak_rate_enabled?: boolean
   peak_start?: string
   peak_end?: string
@@ -984,6 +990,8 @@ export interface UpdateGroupRequest {
   audio_realtime_price_per_min?: number | null
   audio_tts_price_per_million_chars?: number | null
   audio_stt_price_per_hour?: number | null
+  refusal_billing_mode?: 'free' | 'usage' | 'fixed'
+  refusal_price?: number
   peak_rate_enabled?: boolean
   peak_start?: string
   peak_end?: string

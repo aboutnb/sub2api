@@ -47,6 +47,21 @@ func (s *GroupRepoSuite) SetupTest() {
 	s.repo = newGroupRepositoryWithSQL(tx.Client(), tx)
 }
 
+func (s *GroupRepoSuite) TestRefusalBillingRoundTrip() {
+	g := &service.Group{Name: "refusal-roundtrip", Platform: service.PlatformGrok, RateMultiplier: 1, Status: service.StatusActive, SubscriptionType: service.SubscriptionTypeStandard, RefusalBillingMode: "fixed", RefusalPrice: 0.12345678}
+	s.Require().NoError(s.repo.Create(s.ctx, g))
+	read, err := s.repo.GetByID(s.ctx, g.ID)
+	s.Require().NoError(err)
+	s.Equal("fixed", read.RefusalBillingMode)
+	s.Equal(0.12345678, read.RefusalPrice)
+	read.RefusalBillingMode, read.RefusalPrice = "free", 0
+	s.Require().NoError(s.repo.Update(s.ctx, read))
+	read, err = s.repo.GetByID(s.ctx, g.ID)
+	s.Require().NoError(err)
+	s.Equal("free", read.RefusalBillingMode)
+	s.Zero(read.RefusalPrice)
+}
+
 func TestGroupRepoSuite(t *testing.T) {
 	suite.Run(t, new(GroupRepoSuite))
 }

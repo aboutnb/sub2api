@@ -29,6 +29,7 @@ type Attempt struct {
 	Number           int                 `json:"number"`
 	AccountID        int64               `json:"account_id"`
 	ProxyID          int64               `json:"proxy_id"`
+	ProxyConfigured  bool                `json:"proxy_configured,omitempty"`
 	StartMS          float64             `json:"start_ms"`
 	EndMS            *float64            `json:"end_ms"`
 	Status           int                 `json:"status"`

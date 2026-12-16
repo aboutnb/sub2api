@@ -244,6 +244,7 @@ type OpenAIUsage struct {
 
 // OpenAIForwardResult represents the result of forwarding
 type OpenAIForwardResult struct {
+	ProviderRefusal        bool
 	FixedToolBilling       bool
 	OCRPages               int
 	MiniMaxH3BaseCost      *float64

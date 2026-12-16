@@ -124,6 +124,41 @@ func (_u *GroupUpdate) AddRateMultiplier(v float64) *GroupUpdate {
 	return _u
 }
 
+// SetRefusalBillingMode sets the "refusal_billing_mode" field.
+func (_u *GroupUpdate) SetRefusalBillingMode(v string) *GroupUpdate {
+	_u.mutation.SetRefusalBillingMode(v)
+	return _u
+}
+
+// SetNillableRefusalBillingMode sets the "refusal_billing_mode" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableRefusalBillingMode(v *string) *GroupUpdate {
+	if v != nil {
+		_u.SetRefusalBillingMode(*v)
+	}
+	return _u
+}
+
+// SetRefusalPrice sets the "refusal_price" field.
+func (_u *GroupUpdate) SetRefusalPrice(v float64) *GroupUpdate {
+	_u.mutation.ResetRefusalPrice()
+	_u.mutation.SetRefusalPrice(v)
+	return _u
+}
+
+// SetNillableRefusalPrice sets the "refusal_price" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableRefusalPrice(v *float64) *GroupUpdate {
+	if v != nil {
+		_u.SetRefusalPrice(*v)
+	}
+	return _u
+}
+
+// AddRefusalPrice adds value to the "refusal_price" field.
+func (_u *GroupUpdate) AddRefusalPrice(v float64) *GroupUpdate {
+	_u.mutation.AddRefusalPrice(v)
+	return _u
+}
+
 // SetPeakRateEnabled sets the "peak_rate_enabled" field.
 func (_u *GroupUpdate) SetPeakRateEnabled(v bool) *GroupUpdate {
 	_u.mutation.SetPeakRateEnabled(v)
@@ -1522,6 +1557,11 @@ func (_u *GroupUpdate) check() error {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Group.name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.RefusalBillingMode(); ok {
+		if err := group.RefusalBillingModeValidator(v); err != nil {
+			return &ValidationError{Name: "refusal_billing_mode", err: fmt.Errorf(`ent: validator failed for field "Group.refusal_billing_mode": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.PeakStart(); ok {
 		if err := group.PeakStartValidator(v); err != nil {
 			return &ValidationError{Name: "peak_start", err: fmt.Errorf(`ent: validator failed for field "Group.peak_start": %w`, err)}
@@ -1623,6 +1663,15 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedRateMultiplier(); ok {
 		_spec.AddField(group.FieldRateMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.RefusalBillingMode(); ok {
+		_spec.SetField(group.FieldRefusalBillingMode, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.RefusalPrice(); ok {
+		_spec.SetField(group.FieldRefusalPrice, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedRefusalPrice(); ok {
+		_spec.AddField(group.FieldRefusalPrice, field.TypeFloat64, value)
 	}
 	if value, ok := _u.mutation.PeakRateEnabled(); ok {
 		_spec.SetField(group.FieldPeakRateEnabled, field.TypeBool, value)
@@ -2358,6 +2407,41 @@ func (_u *GroupUpdateOne) SetNillableRateMultiplier(v *float64) *GroupUpdateOne 
 // AddRateMultiplier adds value to the "rate_multiplier" field.
 func (_u *GroupUpdateOne) AddRateMultiplier(v float64) *GroupUpdateOne {
 	_u.mutation.AddRateMultiplier(v)
+	return _u
+}
+
+// SetRefusalBillingMode sets the "refusal_billing_mode" field.
+func (_u *GroupUpdateOne) SetRefusalBillingMode(v string) *GroupUpdateOne {
+	_u.mutation.SetRefusalBillingMode(v)
+	return _u
+}
+
+// SetNillableRefusalBillingMode sets the "refusal_billing_mode" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableRefusalBillingMode(v *string) *GroupUpdateOne {
+	if v != nil {
+		_u.SetRefusalBillingMode(*v)
+	}
+	return _u
+}
+
+// SetRefusalPrice sets the "refusal_price" field.
+func (_u *GroupUpdateOne) SetRefusalPrice(v float64) *GroupUpdateOne {
+	_u.mutation.ResetRefusalPrice()
+	_u.mutation.SetRefusalPrice(v)
+	return _u
+}
+
+// SetNillableRefusalPrice sets the "refusal_price" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableRefusalPrice(v *float64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetRefusalPrice(*v)
+	}
+	return _u
+}
+
+// AddRefusalPrice adds value to the "refusal_price" field.
+func (_u *GroupUpdateOne) AddRefusalPrice(v float64) *GroupUpdateOne {
+	_u.mutation.AddRefusalPrice(v)
 	return _u
 }
 
@@ -3772,6 +3856,11 @@ func (_u *GroupUpdateOne) check() error {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Group.name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.RefusalBillingMode(); ok {
+		if err := group.RefusalBillingModeValidator(v); err != nil {
+			return &ValidationError{Name: "refusal_billing_mode", err: fmt.Errorf(`ent: validator failed for field "Group.refusal_billing_mode": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.PeakStart(); ok {
 		if err := group.PeakStartValidator(v); err != nil {
 			return &ValidationError{Name: "peak_start", err: fmt.Errorf(`ent: validator failed for field "Group.peak_start": %w`, err)}
@@ -3890,6 +3979,15 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.AddedRateMultiplier(); ok {
 		_spec.AddField(group.FieldRateMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.RefusalBillingMode(); ok {
+		_spec.SetField(group.FieldRefusalBillingMode, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.RefusalPrice(); ok {
+		_spec.SetField(group.FieldRefusalPrice, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedRefusalPrice(); ok {
+		_spec.AddField(group.FieldRefusalPrice, field.TypeFloat64, value)
 	}
 	if value, ok := _u.mutation.PeakRateEnabled(); ok {
 		_spec.SetField(group.FieldPeakRateEnabled, field.TypeBool, value)

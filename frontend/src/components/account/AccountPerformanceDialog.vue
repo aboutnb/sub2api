@@ -5,7 +5,7 @@
       <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
       <template v-if="metrics">
         <AccountPerformanceCell :metrics="metrics" :can-configure="false" :notice-user-id="noticeUserId" :upstream-error-threshold="upstreamErrorThreshold" />
-        <p class="text-xs text-gray-500">{{ t('accountPerformance.samples',{tps:metrics.tps_samples,ttft:metrics.ttft_samples,quality:metrics.quality_samples}) }}</p>
+        <p class="text-xs text-gray-500">{{ t('accountPerformance.samples',{tps:metrics.tps_samples,ttft:metrics.ttft_samples,cache:metrics.cache_samples,quality:metrics.quality_samples}) }}</p>
         <p v-if="metrics.paused" class="text-sm text-amber-600">{{ t('accountPerformance.reason',{reason:metrics.reason}) }}</p>
         <label class="flex items-center gap-2 text-sm"><input v-model="config.enabled" type="checkbox" data-testid="monitor-enabled">{{ t('accountPerformance.enabled') }}</label>
         <label class="flex flex-wrap items-center gap-3 rounded-lg bg-primary-50/50 p-3 text-sm dark:bg-primary-900/10">

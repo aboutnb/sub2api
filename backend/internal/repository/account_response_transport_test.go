@@ -11,6 +11,30 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestHTTPUpstreamExcludesOnlyConfirmedRefusal(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer server.Close()
+	client := NewHTTPUpstream(nil)
+	id := time.Now().UnixNano()
+	since := time.Now()
+	var responses []*http.Response
+	for i := 0; i < 2; i++ {
+		req, err := http.NewRequestWithContext(t.Context(), "POST", server.URL+"/v1/responses", strings.NewReader("{}"))
+		require.NoError(t, err)
+		resp, err := client.Do(req, "", id, 1)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		responses = append(responses, resp)
+	}
+	upstreamstats.ExcludeRefusal(responses[0])
+	upstreamstats.ExcludeRefusal(responses[0])
+	stats := upstreamstats.Default.Snapshot([]int64{id}, since, time.Now())[id]
+	require.Equal(t, int64(1), stats.Total)
+	require.Equal(t, int64(1), stats.Failures)
+}
+
 func TestHTTPUpstreamRecordsAccountInferenceResponses(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-QA-Failure") != "" {

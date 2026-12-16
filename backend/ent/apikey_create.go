@@ -73,6 +73,20 @@ func (_c *APIKeyCreate) SetUserID(v int64) *APIKeyCreate {
 	return _c
 }
 
+// SetSecretSeal sets the "secret_seal" field.
+func (_c *APIKeyCreate) SetSecretSeal(v string) *APIKeyCreate {
+	_c.mutation.SetSecretSeal(v)
+	return _c
+}
+
+// SetNillableSecretSeal sets the "secret_seal" field if the given value is not nil.
+func (_c *APIKeyCreate) SetNillableSecretSeal(v *string) *APIKeyCreate {
+	if v != nil {
+		_c.SetSecretSeal(*v)
+	}
+	return _c
+}
+
 // SetPurpose sets the "purpose" field.
 func (_c *APIKeyCreate) SetPurpose(v string) *APIKeyCreate {
 	_c.mutation.SetPurpose(v)
@@ -451,6 +465,11 @@ func (_c *APIKeyCreate) check() error {
 	if _, ok := _c.mutation.UserID(); !ok {
 		return &ValidationError{Name: "user_id", err: errors.New(`ent: missing required field "APIKey.user_id"`)}
 	}
+	if v, ok := _c.mutation.SecretSeal(); ok {
+		if err := apikey.SecretSealValidator(v); err != nil {
+			return &ValidationError{Name: "secret_seal", err: fmt.Errorf(`ent: validator failed for field "APIKey.secret_seal": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.Purpose(); !ok {
 		return &ValidationError{Name: "purpose", err: errors.New(`ent: missing required field "APIKey.purpose"`)}
 	}
@@ -548,6 +567,10 @@ func (_c *APIKeyCreate) createSpec() (*APIKey, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(apikey.FieldDeletedAt, field.TypeTime, value)
 		_node.DeletedAt = &value
+	}
+	if value, ok := _c.mutation.SecretSeal(); ok {
+		_spec.SetField(apikey.FieldSecretSeal, field.TypeString, value)
+		_node.SecretSeal = value
 	}
 	if value, ok := _c.mutation.Purpose(); ok {
 		_spec.SetField(apikey.FieldPurpose, field.TypeString, value)
@@ -766,6 +789,24 @@ func (u *APIKeyUpsert) SetUserID(v int64) *APIKeyUpsert {
 // UpdateUserID sets the "user_id" field to the value that was provided on create.
 func (u *APIKeyUpsert) UpdateUserID() *APIKeyUpsert {
 	u.SetExcluded(apikey.FieldUserID)
+	return u
+}
+
+// SetSecretSeal sets the "secret_seal" field.
+func (u *APIKeyUpsert) SetSecretSeal(v string) *APIKeyUpsert {
+	u.Set(apikey.FieldSecretSeal, v)
+	return u
+}
+
+// UpdateSecretSeal sets the "secret_seal" field to the value that was provided on create.
+func (u *APIKeyUpsert) UpdateSecretSeal() *APIKeyUpsert {
+	u.SetExcluded(apikey.FieldSecretSeal)
+	return u
+}
+
+// ClearSecretSeal clears the value of the "secret_seal" field.
+func (u *APIKeyUpsert) ClearSecretSeal() *APIKeyUpsert {
+	u.SetNull(apikey.FieldSecretSeal)
 	return u
 }
 
@@ -1196,6 +1237,27 @@ func (u *APIKeyUpsertOne) SetUserID(v int64) *APIKeyUpsertOne {
 func (u *APIKeyUpsertOne) UpdateUserID() *APIKeyUpsertOne {
 	return u.Update(func(s *APIKeyUpsert) {
 		s.UpdateUserID()
+	})
+}
+
+// SetSecretSeal sets the "secret_seal" field.
+func (u *APIKeyUpsertOne) SetSecretSeal(v string) *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetSecretSeal(v)
+	})
+}
+
+// UpdateSecretSeal sets the "secret_seal" field to the value that was provided on create.
+func (u *APIKeyUpsertOne) UpdateSecretSeal() *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateSecretSeal()
+	})
+}
+
+// ClearSecretSeal clears the value of the "secret_seal" field.
+func (u *APIKeyUpsertOne) ClearSecretSeal() *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.ClearSecretSeal()
 	})
 }
 
@@ -1848,6 +1910,27 @@ func (u *APIKeyUpsertBulk) SetUserID(v int64) *APIKeyUpsertBulk {
 func (u *APIKeyUpsertBulk) UpdateUserID() *APIKeyUpsertBulk {
 	return u.Update(func(s *APIKeyUpsert) {
 		s.UpdateUserID()
+	})
+}
+
+// SetSecretSeal sets the "secret_seal" field.
+func (u *APIKeyUpsertBulk) SetSecretSeal(v string) *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetSecretSeal(v)
+	})
+}
+
+// UpdateSecretSeal sets the "secret_seal" field to the value that was provided on create.
+func (u *APIKeyUpsertBulk) UpdateSecretSeal() *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateSecretSeal()
+	})
+}
+
+// ClearSecretSeal clears the value of the "secret_seal" field.
+func (u *APIKeyUpsertBulk) ClearSecretSeal() *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.ClearSecretSeal()
 	})
 }
 

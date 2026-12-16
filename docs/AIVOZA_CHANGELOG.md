@@ -1,5 +1,13 @@
 # Aivoza 分支变更台账
 
+### 2026-12-17 本地功能发布候选（51）
+
+- 本次仅发布本地修改，沿用 v0.2.29 和已审上游 `b0d97176144fddc6e860a011bb43e10397650165`。已抓取 origin/main 与 upstream/main，后者新增 58 个提交且存在业务冲突，未合入本次候选；保留本站 README。
+- 完善 HTTP、SSE、WebSocket 请求计时及账号性能展示，分别记录推理、文本、工具、音频和图片首个输出；代理链路明确标识观测范围。
+- DeepSeek/Grok 明确安全拒答接入分组免费、按可信用量或固定金额计费策略，默认免费；普通鉴权、限流和上游故障不归入安全拒答。新增 API Key 浏览器端密码加密备份，服务端保存摘要与密文，取回密文必须二次验证，轮换或删除密钥会清除旧密文。
+- 追加 432/433 迁移，不修改历史 SQL。51 蓝绿布局使用既有 `aivoza-*` 容器、网络与 Caddy 路径，继承运行环境及挂载，保留 app.env；首次部署元数据 .env 可缺省，回滚恢复原有存在状态。23 不在本次发布范围。
+- 本地后端全量测试、前端 546 文件/4429 项测试、类型检查、ESLint、生产构建及蓝绿脚本 8 项测试通过。GitHub 同源 CI、安全、镜像和生产备份及切流仍待执行，不将候选记录视为发布完成。
+
 ### 2026-12-12 合并上游 v0.2.29 发布候选
 
 - 审阅并整合已发布上游 `b0d97176144fddc6e860a011bb43e10397650165`，版本沿用 `0.2.29`。正确比较基线为本站已审 `87d122ded648e96a74bcdb1c5ab92fabd29cc1b5`；本次 83 个文件变更，无文件删除、无数据库迁移，README.md、README_CN.md、README_JA.md 保留本站自定义版本。
@@ -1424,6 +1432,8 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 | `backend/migrations/429_channel_publish_custom_price.sql` | 无官方价模型的手动价格公开开关 | 新增；保留现有价格与计费规则；SHA256 `989469cb7124519afdec68219d06b4133c0b64c122c5b9d90b9d48e1285915c1` |
 | `backend/migrations/430_retire_provider_profit_runtime.sql` | 退役供应商利润运行时专属结构 | 发布前备份；保留共享供应商连接及绑定；SHA256 `d33474405768b104cdcff9100bd3fdc529d8eb8057a79d41fb1e25ddc8870e3e` |
 | `backend/migrations/431_payment_provider_supported_types_text.sql` | 支付方式列表扩容 TEXT | SHA256 `805e4f9992ed7a0f4d560b1c679173a1d5b9d02d9efdf7277777a9c55a38ae12`；保留旧配置，旧应用可读；真实 PostgreSQL 重复执行与超 200 字符读写通过 |
+| `backend/migrations/432_group_refusal_billing.sql` | 分组安全拒答计费配置 | SHA256 `6b94117979c0353fa6458f782d6370426ab2cda260ea4cf7708bf4982a34ff8e`；只追加默认免费字段，旧应用兼容，不逆向删除 |
+| `backend/migrations/433_api_key_secret_seal.sql` | API Key 加密备份及失效触发器 | SHA256 `e09492c5be8996e94e3fb469317895cae6c3fe704fe2c7a4d1fd3d24117ad0f1`；只追加可空密文和凭据变更清理触发器，保留历史密钥与 checksum |
 <!-- AIVOZA_MIGRATION_LEDGER_END -->
 
 `backend/migrations/001_init.sql` 的内容曾为保留生产 checksum 做兼容性修复（提交

@@ -549,6 +549,11 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		if data, ok := extractOpenAISSEDataLine(line); ok {
 			dataBytes := []byte(data)
 			eventType := effectiveOpenAISSEEventType(dataBytes, pendingSSEEventType)
+			if refusal := detectStreamRefusal(account, dataBytes, eventType, upstreamRequestID, mappedModel); refusal != nil {
+				streamEarlyErr = refusal
+				return
+			}
+			requesttiming.Content(requesttiming.ResponseContext(ctx, resp), dataBytes, eventType)
 			regionalMeterObserveUsage(ctx, dataBytes, eventType)
 			if err := observeOpenAIAgentRecoveryOutput(c, dataBytes, true); err != nil {
 				streamEarlyErr = err

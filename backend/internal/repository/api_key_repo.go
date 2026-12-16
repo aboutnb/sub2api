@@ -43,9 +43,13 @@ func (r *apiKeyRepository) activeQuery() *dbent.APIKeyQuery {
 }
 
 func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) error {
+	stored := key.Key
+	if key.SecretSeal != "" {
+		stored = service.APIKeyStorageValue(key.Key)
+	}
 	builder := clientFromContext(ctx, r.client).APIKey.Create().
 		SetUserID(key.UserID).
-		SetKey(key.Key).
+		SetKey(stored).
 		SetName(key.Name).
 		SetStatus(key.Status).
 		SetNillableGroupID(key.GroupID).
@@ -57,6 +61,9 @@ func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) erro
 		SetRateLimit1d(key.RateLimit1d).
 		SetRateLimit7d(key.RateLimit7d)
 
+	if key.SecretSeal != "" {
+		builder.SetSecretSeal(key.SecretSeal)
+	}
 	if len(key.IPWhitelist) > 0 {
 		builder.SetIPWhitelist(key.IPWhitelist)
 	}
@@ -231,6 +238,8 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 				group.FieldMaxReasoningEffort,
 				group.FieldMaxReasoningEffortOverLimit,
 				group.FieldReasoningEffortMappings,
+				group.FieldRefusalBillingMode,
+				group.FieldRefusalPrice,
 				group.FieldPeakRateEnabled,
 				group.FieldPeakStart,
 				group.FieldPeakEnd,
@@ -272,7 +281,11 @@ func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fiel
 		Where(apikey.IDEQ(key.ID), apikey.DeletedAtIsNil()).
 		SetUpdatedAt(now)
 	if fields.Credential {
-		builder.Where(apikey.KeyEQ(fields.PreviousKey)).SetKey(key.Key)
+		stored := key.Key
+		if _, hashed := service.StoredAPIKeyDigest(fields.PreviousKey); hashed {
+			stored = service.APIKeyStorageValue(key.Key)
+		}
+		builder.Where(apikey.KeyEQ(fields.PreviousKey)).SetKey(stored).ClearSecretSeal()
 	}
 	if fields.Name {
 		builder.SetName(key.Name)
@@ -907,6 +920,7 @@ func apiKeyEntityToService(m *dbent.APIKey) *service.APIKey {
 		ID:            m.ID,
 		UserID:        m.UserID,
 		Key:           m.Key,
+		SecretSeal:    m.SecretSeal,
 		Name:          m.Name,
 		Status:        m.Status,
 		IPWhitelist:   m.IPWhitelist,
@@ -1059,6 +1073,8 @@ func groupEntityToService(g *dbent.Group) *service.Group {
 		MaxReasoningEffort:              g.MaxReasoningEffort,
 		MaxReasoningEffortOverLimit:     g.MaxReasoningEffortOverLimit,
 		ReasoningEffortMappings:         g.ReasoningEffortMappings,
+		RefusalBillingMode:              g.RefusalBillingMode,
+		RefusalPrice:                    g.RefusalPrice,
 		PeakRateEnabled:                 g.PeakRateEnabled,
 		PeakStart:                       g.PeakStart,
 		PeakEnd:                         g.PeakEnd,

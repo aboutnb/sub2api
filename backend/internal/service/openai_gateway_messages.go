@@ -15,6 +15,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requesttiming"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
@@ -36,6 +37,7 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 	ctx = WithObservationRequestEffort(ctx, body)
 	ctx, attemptScope := withPriorityAttemptScope(ctx, gjson.GetBytes(body, "model").String(), "/v1/messages")
 	defer func() { attemptScope.finish(priorityResult) }()
+	defer finishStreamRefusal(c, body, "messages", &priorityResult, &forwardErr)
 	// 工具 Schema 清洗必须先于所有分流：下游每条路径（原生 Anthropic 直通、
 	// Chat Completions 转换、Responses 转换）都会把 tools 原样带给上游，而
 	// xAI / Moonshot 等严格校验方会因 input_schema 里的 required:null 或
@@ -498,6 +500,9 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 	// 8. Handle error response with failover
 	if resp.StatusCode >= 400 {
 		respBody, upstreamMsg := s.readOpenAIUpstreamError(resp)
+		if refusal := providerRefusal(c, account, resp, respBody, body, originalModel, billingModel, upstreamModel); refusal != nil {
+			return refusal, errProviderRefusal
+		}
 		if !agentIdentityTaskRecoveryWasTried(ctx) && s.isAgentIdentityAccount(ctx, account) && isAgentIdentityTaskInvalidHTTPResponse(resp.StatusCode, respBody) {
 			expectedTaskID := account.GetCredential("task_id")
 			if err := s.recoverAgentIdentityTask(ctx, account, expectedTaskID); err != nil {
@@ -643,6 +648,11 @@ func (s *OpenAIGatewayService) handleAnthropicBufferedStreamingResponse(
 
 	finalResponse, usage, acc, prior, err := s.readOpenAICompatBufferedTerminal(resp, c, account, "openai messages buffered", requestID)
 	if err != nil {
+		var refusal *streamRefusal
+		if errors.As(err, &refusal) {
+			refusal.upstreamModel = upstreamModel
+			return nil, refusal
+		}
 		var readErr *openAICompatBufferedReadError
 		if errors.As(err, &readErr) && readErr != nil {
 			return nil, readErr.cause
@@ -952,6 +962,9 @@ func (s *OpenAIGatewayService) readOpenAICompatBufferedTerminal(
 			if !ok {
 				if frame, ok := parser.Finish(); ok {
 					payload := openAICompatPayloadWithEventType(frame.Data, frame.EventType)
+					if refusal := detectStreamRefusal(account, []byte(payload), "", requestID, ""); refusal != nil {
+						return nil, usage, acc, prior, refusal
+					}
 					payload = string(restoreCodexToolNamesFromContext(c, []byte(payload)))
 					outputSlots.Observe([]byte(payload))
 					var event apicompat.ResponsesStreamEvent
@@ -995,6 +1008,9 @@ func (s *OpenAIGatewayService) readOpenAICompatBufferedTerminal(
 				continue
 			}
 			payload := openAICompatPayloadWithEventType(frame.Data, frame.EventType)
+			if refusal := detectStreamRefusal(account, []byte(payload), "", requestID, ""); refusal != nil {
+				return nil, usage, acc, prior, refusal
+			}
 			payload = string(restoreCodexToolNamesFromContext(c, []byte(payload)))
 			outputSlots.Observe([]byte(payload))
 
@@ -1143,6 +1159,10 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 
 	// processDataLine handles a single "data: ..." SSE line from upstream.
 	processDataLine := func(payload string) bool {
+		if refusal := detectStreamRefusal(account, []byte(payload), "", requestID, upstreamModel); refusal != nil {
+			streamNonFailoverErr = refusal
+			return true
+		}
 		payload = string(restoreCodexToolNamesFromContext(c, []byte(payload)))
 		if firstChunk {
 			firstChunk = false
@@ -1163,6 +1183,7 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 			return false
 		}
 		observer.ObserveOpenAI([]byte(payload), event.Type)
+		requesttiming.Content(upstreamContentTimingContext(c, resp), []byte(payload), event.Type)
 		s.parseSSEUsageBytesWithType([]byte(payload), event.Type, &usage)
 
 		eventType := strings.TrimSpace(event.Type)

@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"strings"
+
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/gin-gonic/gin"
@@ -10,7 +12,11 @@ import (
 // site-wide step-up setting: replacing a user's secret always needs proof.
 func (h *APIKeyHandler) RequireRotationVerification(users *UserHandler, totp *TotpHandler) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		middleware.SetAuditAction(c, "user.api_keys.rotate")
+		action := "user.api_keys.rotate"
+		if strings.HasSuffix(c.FullPath(), "/secret-seal") {
+			action = "user.api_keys.secret_seal"
+		}
+		middleware.SetAuditAction(c, action)
 		subject, ok := middleware.GetAuthSubjectFromContext(c)
 		_, machineCredential := middleware.MachineCredentialReason(c)
 		if !ok || machineCredential {

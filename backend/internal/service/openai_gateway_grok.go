@@ -161,6 +161,9 @@ func (s *OpenAIGatewayService) forwardGrokResponses(
 
 	if resp.StatusCode >= 400 {
 		respBody := s.readUpstreamErrorBody(resp)
+		if refusal := providerRefusal(c, account, resp, respBody, body, originalModel, upstreamModel, upstreamModel); refusal != nil {
+			return refusal, errProviderRefusal
+		}
 		resp.Body = io.NopCloser(bytes.NewReader(respBody))
 		upstreamMsg := sanitizeUpstreamErrorMessage(extractUpstreamErrorMessage(respBody))
 		if upstreamMsg == "" {

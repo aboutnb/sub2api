@@ -924,6 +924,9 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			if result == nil {
 				return errors.New("websocket http bridge turn result is nil")
 			}
+			if result.ProviderRefusal {
+				cacheTurn = false
+			}
 			historyLost = !cacheTurn || collector.overflow
 			if historyLost {
 				bridgeReplayInput, bridgeAccountFailoverInput = nil, nil
@@ -970,7 +973,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			if result.UpstreamTerminalEvent == "response.completed" || result.UpstreamTerminalEvent == "response.done" {
 				bridgeLastResponseID = responseID
 			}
-			if responseID != "" && stateStore != nil {
+			if !result.ProviderRefusal && responseID != "" && stateStore != nil {
 				ttl := s.openAIWSResponseStickyTTL()
 				logOpenAIWSBindResponseAccountWarn(groupID, account.ID, responseID, stateStore.BindResponseAccount(ctx, groupID, responseID, account.ID, ttl))
 			}

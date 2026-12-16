@@ -100,6 +100,7 @@ func (s *OpenAIGatewayService) ForwardAsChatCompletions(
 	ctx = WithObservationRequestEffort(ctx, body)
 	ctx, attemptScope := withPriorityAttemptScope(ctx, gjson.GetBytes(body, "model").String(), "/v1/chat/completions")
 	defer func() { attemptScope.finish(priorityResult) }()
+	defer finishStreamRefusal(c, body, "chat", &priorityResult, &forwardErr)
 	defer func() {
 		outcome := "success"
 		if forwardErr != nil || priorityResult == nil {
@@ -448,6 +449,9 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 	// 8. Handle error response with failover
 	if resp.StatusCode >= 400 {
 		respBody, upstreamMsg, completeErrorBody := s.readOpenAIUpstreamErrorWithCompleteness(resp)
+		if refusal := providerRefusal(c, account, resp, respBody, body, originalModel, billingModel, upstreamModel); refusal != nil {
+			return refusal, errProviderRefusal
+		}
 		if !agentIdentityTaskRecoveryWasTried(ctx) && s.isAgentIdentityAccount(ctx, account) && isAgentIdentityTaskInvalidHTTPResponse(resp.StatusCode, respBody) {
 			expectedTaskID := account.GetCredential("task_id")
 			if err := s.recoverAgentIdentityTask(ctx, account, expectedTaskID); err != nil {
@@ -753,6 +757,11 @@ func (s *OpenAIGatewayService) handleChatBufferedStreamingResponse(
 
 	finalResponse, usage, acc, priorModels, err := s.readOpenAICompatBufferedTerminal(resp, c, account, "openai chat_completions buffered", requestID)
 	if err != nil {
+		var refusal *streamRefusal
+		if errors.As(err, &refusal) {
+			refusal.upstreamModel = upstreamModel
+			return nil, refusal
+		}
 		return nil, s.newOpenAICompatBufferedReadFailoverError(c, account, resp, requestID, err)
 	}
 
@@ -977,6 +986,10 @@ func (s *OpenAIGatewayService) handleChatStreamingResponse(
 	}
 
 	processDataLine := func(payload string) bool {
+		if refusal := detectStreamRefusal(account, []byte(payload), "", requestID, upstreamModel); refusal != nil {
+			streamNonFailoverErr = refusal
+			return true
+		}
 		payload = string(restoreCodexToolNamesFromContext(c, []byte(payload)))
 		if firstChunk {
 			firstChunk = false
@@ -997,6 +1010,7 @@ func (s *OpenAIGatewayService) handleChatStreamingResponse(
 			return false
 		}
 		observer.ObserveOpenAI([]byte(payload), event.Type)
+		requesttiming.Content(upstreamContentTimingContext(c, resp), []byte(payload), event.Type)
 		refusalDetector.ObservePayload([]byte(payload))
 		s.parseSSEUsageBytesWithType([]byte(payload), event.Type, &usage)
 

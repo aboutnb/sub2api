@@ -85,16 +85,46 @@ export const LATENCY_BAR_TO_CLASSES: Record<LatencySeverity, string> = {
   critical: 'to-red-500',
 }
 
-// 与运维 Token 请求统计一致：使用完整耗时，输出可能包含推理 Token。
-export const formatUsageOutputRate = (row: Pick<UsageLog,
-  'output_tokens' | 'duration_ms' | 'image_count' | 'image_output_tokens' | 'billing_mode' | 'request_type'
->): string => {
-  const { output_tokens: outputTokens, duration_ms: durationMs } = row
+type UsageOutputRateRow = Pick<UsageLog,
+  'output_tokens' | 'duration_ms' | 'first_token_ms' | 'image_count' | 'image_output_tokens' | 'billing_mode' | 'request_type'
+>
+
+// 单次请求输出速率只计算首字后的生成阶段，输出可能包含推理 Token。
+export const usageOutputRateValue = (row: UsageOutputRateRow): number | null => {
+  const { output_tokens: outputTokens, duration_ms: durationMs, first_token_ms: firstTokenMs } = row
   if (row.image_count > 0 || row.image_output_tokens > 0 || row.billing_mode === 'image'
     || (row.request_type && !['sync', 'stream', 'ws_v2', 'cyber'].includes(row.request_type))
-    || !Number.isFinite(outputTokens) || outputTokens <= 0
+    || !Number.isFinite(outputTokens) || outputTokens < 20
     || durationMs == null || !Number.isFinite(durationMs) || durationMs <= 0) {
-    return '—'
+    return null
   }
-  return `${(outputTokens * 1000 / durationMs).toFixed(1)} tok/s`
+  if (firstTokenMs == null || !Number.isFinite(firstTokenMs) || firstTokenMs < 0 || firstTokenMs >= durationMs) {
+    return null
+  }
+  const generationMs = durationMs - firstTokenMs
+  if (generationMs < 500) return null
+
+  const rate = outputTokens * 1000 / generationMs
+  if (!Number.isFinite(rate) || rate > outputTokens) return null
+  return rate
+}
+
+export const formatUsageOutputRate = (row: UsageOutputRateRow): string => {
+  const rate = usageOutputRateValue(row)
+  return rate == null ? '—' : `${rate.toFixed(1)} t/s`
+}
+
+export const formatUsageCacheHitRate = (row: Pick<UsageLog,
+  'input_tokens' | 'cache_read_tokens' | 'cache_creation_tokens'
+>): string | null => {
+  const { input_tokens: inputTokens, cache_read_tokens: cacheReadTokens, cache_creation_tokens: cacheCreationTokens } = row
+  if (!Number.isFinite(inputTokens) || inputTokens < 0
+    || !Number.isFinite(cacheReadTokens) || cacheReadTokens <= 0
+    || !Number.isFinite(cacheCreationTokens) || cacheCreationTokens < 0) {
+    return null
+  }
+
+  const totalInput = inputTokens + cacheReadTokens + cacheCreationTokens
+  if (totalInput <= 0) return null
+  return `${(cacheReadTokens * 100 / totalInput).toFixed(2)}%`
 }

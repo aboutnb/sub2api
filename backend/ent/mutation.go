@@ -138,6 +138,7 @@ type APIKeyMutation struct {
 	created_at         *time.Time
 	updated_at         *time.Time
 	deleted_at         *time.Time
+	secret_seal        *string
 	purpose            *string
 	key                *string
 	name               *string
@@ -433,6 +434,55 @@ func (m *APIKeyMutation) OldUserID(ctx context.Context) (v int64, err error) {
 // ResetUserID resets all changes to the "user_id" field.
 func (m *APIKeyMutation) ResetUserID() {
 	m.user = nil
+}
+
+// SetSecretSeal sets the "secret_seal" field.
+func (m *APIKeyMutation) SetSecretSeal(s string) {
+	m.secret_seal = &s
+}
+
+// SecretSeal returns the value of the "secret_seal" field in the mutation.
+func (m *APIKeyMutation) SecretSeal() (r string, exists bool) {
+	v := m.secret_seal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSecretSeal returns the old "secret_seal" field's value of the APIKey entity.
+// If the APIKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APIKeyMutation) OldSecretSeal(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSecretSeal is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSecretSeal requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSecretSeal: %w", err)
+	}
+	return oldValue.SecretSeal, nil
+}
+
+// ClearSecretSeal clears the value of the "secret_seal" field.
+func (m *APIKeyMutation) ClearSecretSeal() {
+	m.secret_seal = nil
+	m.clearedFields[apikey.FieldSecretSeal] = struct{}{}
+}
+
+// SecretSealCleared returns if the "secret_seal" field was cleared in this mutation.
+func (m *APIKeyMutation) SecretSealCleared() bool {
+	_, ok := m.clearedFields[apikey.FieldSecretSeal]
+	return ok
+}
+
+// ResetSecretSeal resets all changes to the "secret_seal" field.
+func (m *APIKeyMutation) ResetSecretSeal() {
+	m.secret_seal = nil
+	delete(m.clearedFields, apikey.FieldSecretSeal)
 }
 
 // SetPurpose sets the "purpose" field.
@@ -1593,7 +1643,7 @@ func (m *APIKeyMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *APIKeyMutation) Fields() []string {
-	fields := make([]string, 0, 24)
+	fields := make([]string, 0, 25)
 	if m.created_at != nil {
 		fields = append(fields, apikey.FieldCreatedAt)
 	}
@@ -1605,6 +1655,9 @@ func (m *APIKeyMutation) Fields() []string {
 	}
 	if m.user != nil {
 		fields = append(fields, apikey.FieldUserID)
+	}
+	if m.secret_seal != nil {
+		fields = append(fields, apikey.FieldSecretSeal)
 	}
 	if m.purpose != nil {
 		fields = append(fields, apikey.FieldPurpose)
@@ -1682,6 +1735,8 @@ func (m *APIKeyMutation) Field(name string) (ent.Value, bool) {
 		return m.DeletedAt()
 	case apikey.FieldUserID:
 		return m.UserID()
+	case apikey.FieldSecretSeal:
+		return m.SecretSeal()
 	case apikey.FieldPurpose:
 		return m.Purpose()
 	case apikey.FieldKey:
@@ -1739,6 +1794,8 @@ func (m *APIKeyMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldDeletedAt(ctx)
 	case apikey.FieldUserID:
 		return m.OldUserID(ctx)
+	case apikey.FieldSecretSeal:
+		return m.OldSecretSeal(ctx)
 	case apikey.FieldPurpose:
 		return m.OldPurpose(ctx)
 	case apikey.FieldKey:
@@ -1815,6 +1872,13 @@ func (m *APIKeyMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUserID(v)
+		return nil
+	case apikey.FieldSecretSeal:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSecretSeal(v)
 		return nil
 	case apikey.FieldPurpose:
 		v, ok := value.(string)
@@ -2088,6 +2152,9 @@ func (m *APIKeyMutation) ClearedFields() []string {
 	if m.FieldCleared(apikey.FieldDeletedAt) {
 		fields = append(fields, apikey.FieldDeletedAt)
 	}
+	if m.FieldCleared(apikey.FieldSecretSeal) {
+		fields = append(fields, apikey.FieldSecretSeal)
+	}
 	if m.FieldCleared(apikey.FieldGroupID) {
 		fields = append(fields, apikey.FieldGroupID)
 	}
@@ -2128,6 +2195,9 @@ func (m *APIKeyMutation) ClearField(name string) error {
 	switch name {
 	case apikey.FieldDeletedAt:
 		m.ClearDeletedAt()
+		return nil
+	case apikey.FieldSecretSeal:
+		m.ClearSecretSeal()
 		return nil
 	case apikey.FieldGroupID:
 		m.ClearGroupID()
@@ -2172,6 +2242,9 @@ func (m *APIKeyMutation) ResetField(name string) error {
 		return nil
 	case apikey.FieldUserID:
 		m.ResetUserID()
+		return nil
+	case apikey.FieldSecretSeal:
+		m.ResetSecretSeal()
 		return nil
 	case apikey.FieldPurpose:
 		m.ResetPurpose()
@@ -22241,6 +22314,9 @@ type GroupMutation struct {
 	i18n                                    *domain.GroupI18n
 	rate_multiplier                         *float64
 	addrate_multiplier                      *float64
+	refusal_billing_mode                    *string
+	refusal_price                           *float64
+	addrefusal_price                        *float64
 	peak_rate_enabled                       *bool
 	peak_start                              *string
 	peak_end                                *string
@@ -22750,6 +22826,98 @@ func (m *GroupMutation) AddedRateMultiplier() (r float64, exists bool) {
 func (m *GroupMutation) ResetRateMultiplier() {
 	m.rate_multiplier = nil
 	m.addrate_multiplier = nil
+}
+
+// SetRefusalBillingMode sets the "refusal_billing_mode" field.
+func (m *GroupMutation) SetRefusalBillingMode(s string) {
+	m.refusal_billing_mode = &s
+}
+
+// RefusalBillingMode returns the value of the "refusal_billing_mode" field in the mutation.
+func (m *GroupMutation) RefusalBillingMode() (r string, exists bool) {
+	v := m.refusal_billing_mode
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefusalBillingMode returns the old "refusal_billing_mode" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldRefusalBillingMode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefusalBillingMode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefusalBillingMode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefusalBillingMode: %w", err)
+	}
+	return oldValue.RefusalBillingMode, nil
+}
+
+// ResetRefusalBillingMode resets all changes to the "refusal_billing_mode" field.
+func (m *GroupMutation) ResetRefusalBillingMode() {
+	m.refusal_billing_mode = nil
+}
+
+// SetRefusalPrice sets the "refusal_price" field.
+func (m *GroupMutation) SetRefusalPrice(f float64) {
+	m.refusal_price = &f
+	m.addrefusal_price = nil
+}
+
+// RefusalPrice returns the value of the "refusal_price" field in the mutation.
+func (m *GroupMutation) RefusalPrice() (r float64, exists bool) {
+	v := m.refusal_price
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefusalPrice returns the old "refusal_price" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldRefusalPrice(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefusalPrice is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefusalPrice requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefusalPrice: %w", err)
+	}
+	return oldValue.RefusalPrice, nil
+}
+
+// AddRefusalPrice adds f to the "refusal_price" field.
+func (m *GroupMutation) AddRefusalPrice(f float64) {
+	if m.addrefusal_price != nil {
+		*m.addrefusal_price += f
+	} else {
+		m.addrefusal_price = &f
+	}
+}
+
+// AddedRefusalPrice returns the value that was added to the "refusal_price" field in this mutation.
+func (m *GroupMutation) AddedRefusalPrice() (r float64, exists bool) {
+	v := m.addrefusal_price
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRefusalPrice resets all changes to the "refusal_price" field.
+func (m *GroupMutation) ResetRefusalPrice() {
+	m.refusal_price = nil
+	m.addrefusal_price = nil
 }
 
 // SetPeakRateEnabled sets the "peak_rate_enabled" field.
@@ -26184,7 +26352,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 69)
+	fields := make([]string, 0, 71)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -26205,6 +26373,12 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.rate_multiplier != nil {
 		fields = append(fields, group.FieldRateMultiplier)
+	}
+	if m.refusal_billing_mode != nil {
+		fields = append(fields, group.FieldRefusalBillingMode)
+	}
+	if m.refusal_price != nil {
+		fields = append(fields, group.FieldRefusalPrice)
 	}
 	if m.peak_rate_enabled != nil {
 		fields = append(fields, group.FieldPeakRateEnabled)
@@ -26414,6 +26588,10 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.I18n()
 	case group.FieldRateMultiplier:
 		return m.RateMultiplier()
+	case group.FieldRefusalBillingMode:
+		return m.RefusalBillingMode()
+	case group.FieldRefusalPrice:
+		return m.RefusalPrice()
 	case group.FieldPeakRateEnabled:
 		return m.PeakRateEnabled()
 	case group.FieldPeakStart:
@@ -26561,6 +26739,10 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldI18n(ctx)
 	case group.FieldRateMultiplier:
 		return m.OldRateMultiplier(ctx)
+	case group.FieldRefusalBillingMode:
+		return m.OldRefusalBillingMode(ctx)
+	case group.FieldRefusalPrice:
+		return m.OldRefusalPrice(ctx)
 	case group.FieldPeakRateEnabled:
 		return m.OldPeakRateEnabled(ctx)
 	case group.FieldPeakStart:
@@ -26742,6 +26924,20 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRateMultiplier(v)
+		return nil
+	case group.FieldRefusalBillingMode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefusalBillingMode(v)
+		return nil
+	case group.FieldRefusalPrice:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefusalPrice(v)
 		return nil
 	case group.FieldPeakRateEnabled:
 		v, ok := value.(bool)
@@ -27188,6 +27384,9 @@ func (m *GroupMutation) AddedFields() []string {
 	if m.addrate_multiplier != nil {
 		fields = append(fields, group.FieldRateMultiplier)
 	}
+	if m.addrefusal_price != nil {
+		fields = append(fields, group.FieldRefusalPrice)
+	}
 	if m.addpeak_rate_multiplier != nil {
 		fields = append(fields, group.FieldPeakRateMultiplier)
 	}
@@ -27276,6 +27475,8 @@ func (m *GroupMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case group.FieldRateMultiplier:
 		return m.AddedRateMultiplier()
+	case group.FieldRefusalPrice:
+		return m.AddedRefusalPrice()
 	case group.FieldPeakRateMultiplier:
 		return m.AddedPeakRateMultiplier()
 	case group.FieldDailyLimitUsd:
@@ -27343,6 +27544,13 @@ func (m *GroupMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddRateMultiplier(v)
+		return nil
+	case group.FieldRefusalPrice:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRefusalPrice(v)
 		return nil
 	case group.FieldPeakRateMultiplier:
 		v, ok := value.(float64)
@@ -27708,6 +27916,12 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldRateMultiplier:
 		m.ResetRateMultiplier()
+		return nil
+	case group.FieldRefusalBillingMode:
+		m.ResetRefusalBillingMode()
+		return nil
+	case group.FieldRefusalPrice:
+		m.ResetRefusalPrice()
 		return nil
 	case group.FieldPeakRateEnabled:
 		m.ResetPeakRateEnabled()

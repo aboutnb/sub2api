@@ -15,6 +15,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/upstreamstats"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
 )
@@ -607,6 +608,18 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 	}
 
 	turnStart := time.Now()
+	finishRefusal := func(usage OpenAIUsage, id string) (*OpenAIForwardResult, error) {
+		event := refusalEvent(id, originalModel)
+		writeErr := writeClientMessage(event)
+		if writeErr == nil {
+			markOpenAIWSClientVisibleFailure(c, "response.failed", event)
+		}
+		// A connection-level request ID would collapse independent refused turns.
+		return &OpenAIForwardResult{ProviderRefusal: true, OpenAIWSMode: true, Stream: true,
+			Model: originalModel, UpstreamModel: actualModel, BillingModel: actualModel, Usage: usage,
+			RequestID: firstNonEmpty(id, "ws-refusal:"+generateRequestID()), Duration: time.Since(turnStart),
+			UpstreamTerminalEvent: "response.failed", ClientDisconnect: writeErr != nil}, nil
+	}
 	rejectedFieldRetryState := newOpenAIResponsesRejectedFieldRetryState(body)
 	var resp *http.Response
 	for {
@@ -642,6 +655,10 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 
 		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, openAIWSHTTPBridgeErrorBodyLimitBytes))
 		_ = resp.Body.Close()
+		if u, ok := providerRefusalUsage(account.Platform, resp.StatusCode, respBody); ok {
+			upstreamstats.ExcludeRefusal(resp)
+			return finishRefusal(u, "")
+		}
 		markOpenAICyberPolicyEvent(c, respBody, resp.StatusCode, nil)
 		if resp.StatusCode == http.StatusBadRequest &&
 			extractUpstreamErrorCode(respBody) == openAIWSFallbackReasonInvalidEncryptedContent {
@@ -860,6 +877,9 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 			parseOpenAIWSResponseUsageFromCompletedEvent(upstreamMessage, &usage)
 		}
 		if eventType == "error" || eventType == "response.failed" {
+			if refusal := detectStreamRefusal(account, upstreamMessage, eventType, "", mappedModel); refusal != nil {
+				return finishRefusal(refusal.usage, firstNonEmpty(responseID, refusal.responseID))
+			}
 			markOpenAICyberPolicyEvent(c, upstreamMessage, http.StatusOK, &usage)
 		}
 		imageCounter.AddSSEData(upstreamMessage)

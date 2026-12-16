@@ -462,6 +462,13 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		}
 	}
 
+	if result.ProviderRefusal {
+		cost = refusalCost(apiKey.Group, result.Usage, cost)
+		if cost.BillingMode == string(BillingModePerRequest) {
+			multiplier = 1
+			subscription = nil
+		}
+	}
 	// Determine billing type
 	isSubscriptionBilling := subscription != nil && apiKey.Group != nil && apiKey.Group.IsSubscriptionType()
 	billingType := BillingTypeBalance
@@ -577,7 +584,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	usageLog.AccountRateMultiplier = &accountRateMultiplier
 	usageLog.BillingType = billingType
 	usageLog.Stream = result.Stream
-	if input.CyberBlocked {
+	if input.CyberBlocked || result.ProviderRefusal {
 		usageLog.RequestType = RequestTypeCyberBlocked
 	}
 	usageLog.OpenAIWSMode = result.OpenAIWSMode

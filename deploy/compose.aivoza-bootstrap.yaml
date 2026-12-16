@@ -1,0 +1,39 @@
+# Initial app only. After the first promotion, manage the app via blue-green.
+name: aivoza-bootstrap
+services:
+  bootstrap:
+    profiles: [bootstrap]
+    container_name: aivoza-app
+    image: ghcr.io/aboutnb/aivoza-sub2api@sha256:57e6d73553e5d059510654059eb68facbfe21c7c5727971007f50e6995596a32
+    pull_policy: never
+    restart: unless-stopped
+    networks:
+      default:
+        aliases: [aivoza-078d7d26ad75]
+    ports: ['127.0.0.1:3000:8080']
+    extra_hosts: ['host.docker.internal:host-gateway']
+    security_opt: ['no-new-privileges:true']
+    env_file:
+      - path: /root/aivoza-deploy/app.env
+        format: raw
+    environment:
+      SERVER_PORT: '8080'
+      DATABASE_HOST: aivoza-postgres
+      REDIS_HOST: aivoza-redis
+      AUTO_SETUP: 'false'
+    volumes:
+      - type: bind
+        source: /root/aivoza-data/app
+        target: /app/data
+        bind: {create_host_path: false}
+      - type: bind
+        source: /root/aivoza-data/app/mihomo
+        target: /app/data/mihomo
+        bind: {create_host_path: false}
+    logging:
+      driver: json-file
+      options: {max-size: 50m, max-file: '5'}
+networks:
+  default:
+    name: aivoza-network
+    external: true

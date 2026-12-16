@@ -112,6 +112,34 @@ func (_c *GroupCreate) SetNillableRateMultiplier(v *float64) *GroupCreate {
 	return _c
 }
 
+// SetRefusalBillingMode sets the "refusal_billing_mode" field.
+func (_c *GroupCreate) SetRefusalBillingMode(v string) *GroupCreate {
+	_c.mutation.SetRefusalBillingMode(v)
+	return _c
+}
+
+// SetNillableRefusalBillingMode sets the "refusal_billing_mode" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableRefusalBillingMode(v *string) *GroupCreate {
+	if v != nil {
+		_c.SetRefusalBillingMode(*v)
+	}
+	return _c
+}
+
+// SetRefusalPrice sets the "refusal_price" field.
+func (_c *GroupCreate) SetRefusalPrice(v float64) *GroupCreate {
+	_c.mutation.SetRefusalPrice(v)
+	return _c
+}
+
+// SetNillableRefusalPrice sets the "refusal_price" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableRefusalPrice(v *float64) *GroupCreate {
+	if v != nil {
+		_c.SetRefusalPrice(*v)
+	}
+	return _c
+}
+
 // SetPeakRateEnabled sets the "peak_rate_enabled" field.
 func (_c *GroupCreate) SetPeakRateEnabled(v bool) *GroupCreate {
 	_c.mutation.SetPeakRateEnabled(v)
@@ -1089,6 +1117,14 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultRateMultiplier
 		_c.mutation.SetRateMultiplier(v)
 	}
+	if _, ok := _c.mutation.RefusalBillingMode(); !ok {
+		v := group.DefaultRefusalBillingMode
+		_c.mutation.SetRefusalBillingMode(v)
+	}
+	if _, ok := _c.mutation.RefusalPrice(); !ok {
+		v := group.DefaultRefusalPrice
+		_c.mutation.SetRefusalPrice(v)
+	}
 	if _, ok := _c.mutation.PeakRateEnabled(); !ok {
 		v := group.DefaultPeakRateEnabled
 		_c.mutation.SetPeakRateEnabled(v)
@@ -1281,6 +1317,17 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.RateMultiplier(); !ok {
 		return &ValidationError{Name: "rate_multiplier", err: errors.New(`ent: missing required field "Group.rate_multiplier"`)}
+	}
+	if _, ok := _c.mutation.RefusalBillingMode(); !ok {
+		return &ValidationError{Name: "refusal_billing_mode", err: errors.New(`ent: missing required field "Group.refusal_billing_mode"`)}
+	}
+	if v, ok := _c.mutation.RefusalBillingMode(); ok {
+		if err := group.RefusalBillingModeValidator(v); err != nil {
+			return &ValidationError{Name: "refusal_billing_mode", err: fmt.Errorf(`ent: validator failed for field "Group.refusal_billing_mode": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.RefusalPrice(); !ok {
+		return &ValidationError{Name: "refusal_price", err: errors.New(`ent: missing required field "Group.refusal_price"`)}
 	}
 	if _, ok := _c.mutation.PeakRateEnabled(); !ok {
 		return &ValidationError{Name: "peak_rate_enabled", err: errors.New(`ent: missing required field "Group.peak_rate_enabled"`)}
@@ -1527,6 +1574,14 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.RateMultiplier(); ok {
 		_spec.SetField(group.FieldRateMultiplier, field.TypeFloat64, value)
 		_node.RateMultiplier = value
+	}
+	if value, ok := _c.mutation.RefusalBillingMode(); ok {
+		_spec.SetField(group.FieldRefusalBillingMode, field.TypeString, value)
+		_node.RefusalBillingMode = value
+	}
+	if value, ok := _c.mutation.RefusalPrice(); ok {
+		_spec.SetField(group.FieldRefusalPrice, field.TypeFloat64, value)
+		_node.RefusalPrice = value
 	}
 	if value, ok := _c.mutation.PeakRateEnabled(); ok {
 		_spec.SetField(group.FieldPeakRateEnabled, field.TypeBool, value)
@@ -2019,6 +2074,36 @@ func (u *GroupUpsert) UpdateRateMultiplier() *GroupUpsert {
 // AddRateMultiplier adds v to the "rate_multiplier" field.
 func (u *GroupUpsert) AddRateMultiplier(v float64) *GroupUpsert {
 	u.Add(group.FieldRateMultiplier, v)
+	return u
+}
+
+// SetRefusalBillingMode sets the "refusal_billing_mode" field.
+func (u *GroupUpsert) SetRefusalBillingMode(v string) *GroupUpsert {
+	u.Set(group.FieldRefusalBillingMode, v)
+	return u
+}
+
+// UpdateRefusalBillingMode sets the "refusal_billing_mode" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateRefusalBillingMode() *GroupUpsert {
+	u.SetExcluded(group.FieldRefusalBillingMode)
+	return u
+}
+
+// SetRefusalPrice sets the "refusal_price" field.
+func (u *GroupUpsert) SetRefusalPrice(v float64) *GroupUpsert {
+	u.Set(group.FieldRefusalPrice, v)
+	return u
+}
+
+// UpdateRefusalPrice sets the "refusal_price" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateRefusalPrice() *GroupUpsert {
+	u.SetExcluded(group.FieldRefusalPrice)
+	return u
+}
+
+// AddRefusalPrice adds v to the "refusal_price" field.
+func (u *GroupUpsert) AddRefusalPrice(v float64) *GroupUpsert {
+	u.Add(group.FieldRefusalPrice, v)
 	return u
 }
 
@@ -3174,6 +3259,41 @@ func (u *GroupUpsertOne) AddRateMultiplier(v float64) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateRateMultiplier() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateRateMultiplier()
+	})
+}
+
+// SetRefusalBillingMode sets the "refusal_billing_mode" field.
+func (u *GroupUpsertOne) SetRefusalBillingMode(v string) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetRefusalBillingMode(v)
+	})
+}
+
+// UpdateRefusalBillingMode sets the "refusal_billing_mode" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateRefusalBillingMode() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateRefusalBillingMode()
+	})
+}
+
+// SetRefusalPrice sets the "refusal_price" field.
+func (u *GroupUpsertOne) SetRefusalPrice(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetRefusalPrice(v)
+	})
+}
+
+// AddRefusalPrice adds v to the "refusal_price" field.
+func (u *GroupUpsertOne) AddRefusalPrice(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddRefusalPrice(v)
+	})
+}
+
+// UpdateRefusalPrice sets the "refusal_price" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateRefusalPrice() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateRefusalPrice()
 	})
 }
 
@@ -4662,6 +4782,41 @@ func (u *GroupUpsertBulk) AddRateMultiplier(v float64) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdateRateMultiplier() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateRateMultiplier()
+	})
+}
+
+// SetRefusalBillingMode sets the "refusal_billing_mode" field.
+func (u *GroupUpsertBulk) SetRefusalBillingMode(v string) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetRefusalBillingMode(v)
+	})
+}
+
+// UpdateRefusalBillingMode sets the "refusal_billing_mode" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateRefusalBillingMode() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateRefusalBillingMode()
+	})
+}
+
+// SetRefusalPrice sets the "refusal_price" field.
+func (u *GroupUpsertBulk) SetRefusalPrice(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetRefusalPrice(v)
+	})
+}
+
+// AddRefusalPrice adds v to the "refusal_price" field.
+func (u *GroupUpsertBulk) AddRefusalPrice(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddRefusalPrice(v)
+	})
+}
+
+// UpdateRefusalPrice sets the "refusal_price" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateRefusalPrice() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateRefusalPrice()
 	})
 }
 

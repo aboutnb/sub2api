@@ -615,6 +615,9 @@ func (s *OpenAIGatewayService) forwardGrokChatCompletionsViaResponses(
 
 	if resp.StatusCode >= http.StatusBadRequest {
 		respBody, upstreamMsg := s.readOpenAIUpstreamError(resp)
+		if refusal := providerRefusal(c, account, resp, respBody, body, originalModel, billingModel, upstreamModel); refusal != nil {
+			return refusal, errProviderRefusal
+		}
 		if upstreamMsg == "" {
 			upstreamMsg = fmt.Sprintf("xAI upstream returned status %d", resp.StatusCode)
 		}

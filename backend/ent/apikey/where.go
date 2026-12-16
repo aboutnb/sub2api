@@ -75,6 +75,11 @@ func UserID(v int64) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldUserID, v))
 }
 
+// SecretSeal applies equality check predicate on the "secret_seal" field. It's identical to SecretSealEQ.
+func SecretSeal(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldSecretSeal, v))
+}
+
 // Purpose applies equality check predicate on the "purpose" field. It's identical to PurposeEQ.
 func Purpose(v string) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldPurpose, v))
@@ -313,6 +318,81 @@ func UserIDIn(vs ...int64) predicate.APIKey {
 // UserIDNotIn applies the NotIn predicate on the "user_id" field.
 func UserIDNotIn(vs ...int64) predicate.APIKey {
 	return predicate.APIKey(sql.FieldNotIn(FieldUserID, vs...))
+}
+
+// SecretSealEQ applies the EQ predicate on the "secret_seal" field.
+func SecretSealEQ(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldSecretSeal, v))
+}
+
+// SecretSealNEQ applies the NEQ predicate on the "secret_seal" field.
+func SecretSealNEQ(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNEQ(FieldSecretSeal, v))
+}
+
+// SecretSealIn applies the In predicate on the "secret_seal" field.
+func SecretSealIn(vs ...string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldIn(FieldSecretSeal, vs...))
+}
+
+// SecretSealNotIn applies the NotIn predicate on the "secret_seal" field.
+func SecretSealNotIn(vs ...string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNotIn(FieldSecretSeal, vs...))
+}
+
+// SecretSealGT applies the GT predicate on the "secret_seal" field.
+func SecretSealGT(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldGT(FieldSecretSeal, v))
+}
+
+// SecretSealGTE applies the GTE predicate on the "secret_seal" field.
+func SecretSealGTE(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldGTE(FieldSecretSeal, v))
+}
+
+// SecretSealLT applies the LT predicate on the "secret_seal" field.
+func SecretSealLT(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldLT(FieldSecretSeal, v))
+}
+
+// SecretSealLTE applies the LTE predicate on the "secret_seal" field.
+func SecretSealLTE(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldLTE(FieldSecretSeal, v))
+}
+
+// SecretSealContains applies the Contains predicate on the "secret_seal" field.
+func SecretSealContains(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldContains(FieldSecretSeal, v))
+}
+
+// SecretSealHasPrefix applies the HasPrefix predicate on the "secret_seal" field.
+func SecretSealHasPrefix(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldHasPrefix(FieldSecretSeal, v))
+}
+
+// SecretSealHasSuffix applies the HasSuffix predicate on the "secret_seal" field.
+func SecretSealHasSuffix(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldHasSuffix(FieldSecretSeal, v))
+}
+
+// SecretSealIsNil applies the IsNil predicate on the "secret_seal" field.
+func SecretSealIsNil() predicate.APIKey {
+	return predicate.APIKey(sql.FieldIsNull(FieldSecretSeal))
+}
+
+// SecretSealNotNil applies the NotNil predicate on the "secret_seal" field.
+func SecretSealNotNil() predicate.APIKey {
+	return predicate.APIKey(sql.FieldNotNull(FieldSecretSeal))
+}
+
+// SecretSealEqualFold applies the EqualFold predicate on the "secret_seal" field.
+func SecretSealEqualFold(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEqualFold(FieldSecretSeal, v))
+}
+
+// SecretSealContainsFold applies the ContainsFold predicate on the "secret_seal" field.
+func SecretSealContainsFold(v string) predicate.APIKey {
+	return predicate.APIKey(sql.FieldContainsFold(FieldSecretSeal, v))
 }
 
 // PurposeEQ applies the EQ predicate on the "purpose" field.

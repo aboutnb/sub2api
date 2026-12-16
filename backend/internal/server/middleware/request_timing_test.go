@@ -13,7 +13,7 @@ import (
 )
 
 func TestRequestTimingCompletedResponseEvidence(t *testing.T) {
-	for _, path := range []string{"/v1/responses", "/v1/responses/compact", "/v1/chat/completions"} {
+	for _, path := range []string{"/v1/responses", "/v1/responses/compact", "/v1/chat/completions", "/v1/messages", "/v1beta/models/gemini-3:generateContent", "/groups/7/v1beta/models/gemini-3:streamGenerateContent"} {
 		t.Run(path, func(t *testing.T) { testRequestTimingCompletedResponseEvidence(t, path) })
 	}
 }

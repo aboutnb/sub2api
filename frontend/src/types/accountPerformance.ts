@@ -31,9 +31,11 @@ export interface AccountPerformance {
  avg_cache_percent?: number | null
  cache_samples?: number
  avg_tps: number | null
+ avg_generation_tps?: number | null
  degradation_percent: number | null
  avg_ttft_ms: number | null
  tps_samples: number
+ generation_tps_samples?: number
  ttft_samples: number
  quality_samples: number
  config: PerformanceConfig

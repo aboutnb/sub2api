@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { durationSeverity, firstTokenSeverity, formatUsageOutputRate } from '../latencyHealth'
+import { durationSeverity, firstTokenSeverity, formatUsageCacheHitRate, formatUsageOutputRate } from '../latencyHealth'
 
 describe('latencyHealth', () => {
   it('classifies first-token latency at 10s/30s/60s boundaries', () => {
@@ -28,19 +28,20 @@ describe('formatUsageOutputRate', () => {
   const row = {
     output_tokens: 1000,
     duration_ms: 20_000,
+    first_token_ms: 10_000,
     image_count: 0,
     image_output_tokens: 0,
     billing_mode: 'token',
   }
 
   it.each(['sync', 'stream', 'ws_v2', 'cyber', undefined] as const)(
-    'uses total duration for %s requests', (request_type) => {
-      expect(formatUsageOutputRate({ ...row, request_type })).toBe('50.0 tok/s')
+    'uses generation time after first token for %s requests', (request_type) => {
+      expect(formatUsageOutputRate({ ...row, request_type })).toBe('100.0 t/s')
     }
   )
 
   it('rounds to one decimal place', () => {
-    expect(formatUsageOutputRate({ ...row, output_tokens: 101, duration_ms: 3000 })).toBe('33.7 tok/s')
+    expect(formatUsageOutputRate({ ...row, output_tokens: 101, duration_ms: 3000, first_token_ms: 1000 })).toBe('50.5 t/s')
   })
 
   it.each([null, 0, -1, NaN, Infinity])('does not invent a rate for duration %s', (duration_ms) => {
@@ -52,6 +53,16 @@ describe('formatUsageOutputRate', () => {
   })
 
   it.each([
+    { first_token_ms: null },
+    { first_token_ms: -1 },
+    { first_token_ms: 20_000 },
+    { duration_ms: 10_400 },
+    { output_tokens: 19 },
+  ])('omits rates with unreliable generation timing or too few tokens: %j', (fields) => {
+    expect(formatUsageOutputRate({ ...row, ...fields })).toBe('—')
+  })
+
+  it.each([
     { image_count: 1 },
     { image_output_tokens: 100 },
     { billing_mode: 'image' },
@@ -59,5 +70,16 @@ describe('formatUsageOutputRate', () => {
     { request_type: 'unknown' as const },
   ])('omits non-text or unknown request rates: %j', (fields) => {
     expect(formatUsageOutputRate({ ...row, ...fields })).toBe('—')
+  })
+})
+
+describe('formatUsageCacheHitRate', () => {
+  it('calculates cache reads as a share of input and cache tokens', () => {
+    expect(formatUsageCacheHitRate({ input_tokens: 120, cache_read_tokens: 60, cache_creation_tokens: 20 })).toBe('30.00%')
+  })
+
+  it('does not report a rate when cache reads are absent or values are invalid', () => {
+    expect(formatUsageCacheHitRate({ input_tokens: 100, cache_read_tokens: 0, cache_creation_tokens: 0 })).toBeNull()
+    expect(formatUsageCacheHitRate({ input_tokens: -1, cache_read_tokens: 10, cache_creation_tokens: 0 })).toBeNull()
   })
 })

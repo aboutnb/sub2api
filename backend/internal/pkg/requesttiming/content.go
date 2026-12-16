@@ -8,53 +8,208 @@ import (
 
 // Content records typed protocol observations without retaining generated text.
 // The legacy first_semantic/first_visible meanings remain unchanged.
-func Content(ctx context.Context, data []byte, eventTypes ...string) {
+func Content(ctx context.Context, data []byte, eventTypes ...string) string {
 	if From(ctx) == nil {
-		return
+		return ""
 	}
 	var event struct {
-		Type  string `json:"type"`
-		Delta string `json:"delta"`
-		Text  string `json:"text"`
-		Item  struct {
+		Type    string          `json:"type"`
+		Delta   json.RawMessage `json:"delta"`
+		Text    string          `json:"text"`
+		Choices []struct {
+			Delta struct {
+				Content          json.RawMessage   `json:"content"`
+				Reasoning        string            `json:"reasoning"`
+				ReasoningContent string            `json:"reasoning_content"`
+				ToolCalls        []json.RawMessage `json:"tool_calls"`
+				FunctionCall     json.RawMessage   `json:"function_call"`
+				Audio            json.RawMessage   `json:"audio"`
+			} `json:"delta"`
+		} `json:"choices"`
+		Candidates []struct {
+			Content struct {
+				Parts []struct {
+					Text         string          `json:"text"`
+					Thought      bool            `json:"thought"`
+					FunctionCall json.RawMessage `json:"functionCall"`
+					InlineData   struct {
+						MimeType string `json:"mimeType"`
+						Data     string `json:"data"`
+					} `json:"inlineData"`
+				} `json:"parts"`
+			} `json:"content"`
+		} `json:"candidates"`
+		Item struct {
 			Type    string `json:"type"`
 			Content []struct {
 				Type string `json:"type"`
 				Text string `json:"text"`
 			} `json:"content"`
 		} `json:"item"`
+		ContentBlock struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"content_block"`
 	}
 	if json.Unmarshal(data, &event) != nil {
-		return
+		return ""
 	}
 	if event.Type == "" && len(eventTypes) > 0 {
 		event.Type = strings.TrimSpace(eventTypes[0])
 	}
-	reasoning := false
+
+	reasoning, visibleText, toolCall, audio, image := false, false, false, false, false
 	switch event.Type {
 	case "response.output_item.added", "response.output_item.done":
-		reasoning = event.Item.Type == "reasoning"
+		switch event.Item.Type {
+		case "reasoning":
+			reasoning = true
+		case "message":
+			for _, part := range event.Item.Content {
+				visibleText = visibleText || (part.Type == "output_text" && hasText(part.Text))
+				audio = audio || part.Type == "output_audio"
+				image = image || part.Type == "output_image"
+			}
+		case "function_call", "custom_tool_call", "web_search_call", "file_search_call", "computer_call", "code_interpreter_call", "mcp_call":
+			toolCall = true
+		}
 	case "response.reasoning_text.delta", "response.reasoning_summary_text.delta":
-		reasoning = event.Delta != ""
+		reasoning = rawMessageHasText(event.Delta)
 	case "response.reasoning_text.done", "response.reasoning_summary_text.done":
-		reasoning = event.Text != ""
+		reasoning = hasText(event.Text)
 	case "response.reasoning_summary_part.added", "response.reasoning_summary_part.done":
 		reasoning = true
+	case "response.output_text.delta":
+		visibleText = rawMessageHasText(event.Delta)
+	case "response.output_text.done":
+		visibleText = hasText(event.Text)
+	case "response.output_audio.delta", "response.audio.delta":
+		audio = rawMessageHasText(event.Delta)
+	case "response.image_generation_call.completed", "response.output_image.delta":
+		image = true
+	case "content_block_start":
+		visibleText = event.ContentBlock.Type == "text" && hasText(event.ContentBlock.Text)
+		switch event.ContentBlock.Type {
+		case "tool_use", "server_tool_use":
+			toolCall = true
+		case "image":
+			image = true
+		case "audio":
+			audio = true
+		}
+	case "content_block_delta":
+		var delta struct {
+			Type     string `json:"type"`
+			Text     string `json:"text"`
+			Thinking string `json:"thinking"`
+			Audio    string `json:"audio"`
+		}
+		if json.Unmarshal(event.Delta, &delta) == nil {
+			reasoning = delta.Type == "thinking_delta" && hasText(delta.Thinking)
+			visibleText = delta.Type == "text_delta" && hasText(delta.Text)
+			audio = strings.Contains(delta.Type, "audio") && hasText(delta.Audio)
+		}
 	}
-	visibleText := (event.Type == "response.output_text.delta" && event.Delta != "") || (event.Type == "response.output_text.done" && event.Text != "")
-	if (event.Type == "response.output_item.added" || event.Type == "response.output_item.done") && event.Item.Type == "message" {
-		for _, part := range event.Item.Content {
-			if part.Type == "output_text" && part.Text != "" {
-				visibleText = true
+
+	for _, choice := range event.Choices {
+		delta := choice.Delta
+		reasoning = reasoning || hasText(delta.Reasoning) || hasText(delta.ReasoningContent)
+		visibleText = visibleText || rawMessageHasText(delta.Content)
+		toolCall = toolCall || len(delta.ToolCalls) > 0 || hasJSONValue(delta.FunctionCall)
+		audio = audio || hasJSONValue(delta.Audio)
+		image = image || rawMessageHasImage(delta.Content)
+	}
+	for _, candidate := range event.Candidates {
+		for _, part := range candidate.Content.Parts {
+			if hasText(part.Text) {
+				if part.Thought {
+					reasoning = true
+				} else {
+					visibleText = true
+				}
+			}
+			toolCall = toolCall || hasJSONValue(part.FunctionCall)
+			if hasText(part.InlineData.Data) {
+				mimeType := strings.ToLower(part.InlineData.MimeType)
+				audio = audio || strings.HasPrefix(mimeType, "audio/")
+				image = image || strings.HasPrefix(mimeType, "image/")
 			}
 		}
 	}
+
 	if reasoning {
 		Stage(ctx, "first_reasoning")
 	}
 	if visibleText {
 		Stage(ctx, "first_visible_text")
 	}
+	if toolCall {
+		Stage(ctx, "first_tool_call")
+	}
+	if audio {
+		Stage(ctx, "first_audio_output")
+	}
+	if image {
+		Stage(ctx, "first_image_output")
+	}
+	switch {
+	case visibleText:
+		return "text"
+	case toolCall:
+		return "tool"
+	case audio:
+		return "audio"
+	case image:
+		return "image"
+	case reasoning:
+		return "reasoning"
+	default:
+		return ""
+	}
+}
+
+func hasText(value string) bool { return strings.TrimSpace(value) != "" }
+
+func hasJSONValue(raw json.RawMessage) bool {
+	return len(raw) > 0 && string(raw) != "null" && string(raw) != "{}" && string(raw) != `""`
+}
+
+func rawMessageHasText(raw json.RawMessage) bool {
+	if len(raw) == 0 || string(raw) == "null" {
+		return false
+	}
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return hasText(text)
+	}
+	var parts []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &parts) == nil {
+		for _, part := range parts {
+			if (part.Type == "text" || part.Type == "output_text") && hasText(part.Text) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func rawMessageHasImage(raw json.RawMessage) bool {
+	var parts []struct {
+		Type     string          `json:"type"`
+		ImageURL json.RawMessage `json:"image_url"`
+	}
+	if json.Unmarshal(raw, &parts) != nil {
+		return false
+	}
+	for _, part := range parts {
+		if part.Type == "image" || (part.Type == "image_url" && hasJSONValue(part.ImageURL)) {
+			return true
+		}
+	}
+	return false
 }
 
 type SocketEvidence struct {
@@ -69,6 +224,9 @@ type ContentObservation struct {
 	SemanticFirstMS              *float64       `json:"semantic_first_ms"`
 	ReasoningFirstMS             *float64       `json:"reasoning_first_ms"`
 	VisibleTextFirstMS           *float64       `json:"visible_text_first_ms"`
+	ToolCallFirstMS              *float64       `json:"tool_call_first_ms"`
+	AudioOutputFirstMS           *float64       `json:"audio_output_first_ms"`
+	ImageOutputFirstMS           *float64       `json:"image_output_first_ms"`
 	ResponseByteFirstMS          *float64       `json:"response_byte_first_ms"`
 	Status                       string         `json:"status"`
 	Source                       string         `json:"source"`
@@ -108,7 +266,7 @@ func DeriveContentObservation(s Snapshot) ContentObservation {
 		out.Source = "native_websocket_events"
 		out.Scope = "final_websocket_egress_attempt_offsets_from_application_entry"
 		out.UpstreamSocket.Status = "websocket_transport_not_observed"
-	} else if a.ProxyID > 0 {
+	} else if a.ProxyConfigured || a.ProxyID > 0 {
 		out.UpstreamSocket.Status = "proxy_obscured"
 		out.UpstreamSocket.Scope = "server_to_configured_proxy; upstream_origin_socket_not_observed"
 	}
@@ -128,12 +286,15 @@ func DeriveContentObservation(s Snapshot) ContentObservation {
 	}
 	out.ReasoningFirstMS = read("first_reasoning")
 	out.VisibleTextFirstMS = read("first_visible_text")
+	out.ToolCallFirstMS = read("first_tool_call")
+	out.AudioOutputFirstMS = read("first_audio_output")
+	out.ImageOutputFirstMS = read("first_image_output")
 	out.SSEEventFirstMS = read("first_sse_event_flush")
 	out.SemanticFirstMS = read("first_semantic")
 	if !plugin && !websocket {
 		out.ResponseByteFirstMS = read("first_byte")
 	}
-	if out.ReasoningFirstMS != nil || out.VisibleTextFirstMS != nil || out.ResponseByteFirstMS != nil || out.SSEEventFirstMS != nil || out.SemanticFirstMS != nil {
+	if out.ReasoningFirstMS != nil || out.VisibleTextFirstMS != nil || out.ToolCallFirstMS != nil || out.AudioOutputFirstMS != nil || out.ImageOutputFirstMS != nil || out.ResponseByteFirstMS != nil || out.SSEEventFirstMS != nil || out.SemanticFirstMS != nil {
 		out.Status = "observed"
 	}
 	return out
@@ -163,8 +324,6 @@ func finalContentAttempt(s Snapshot) (Attempt, bool) {
 				return s.Attempts[i], true
 			}
 			index := parent - 1
-			// Parents must precede children. Malformed historical JSON cannot
-			// create a cycle or borrow a different attempt's content evidence.
 			if index < 0 || index >= i || index >= len(s.Attempts) || s.Attempts[index].Parent >= parent {
 				break
 			}

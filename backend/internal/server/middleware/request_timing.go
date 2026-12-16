@@ -14,7 +14,9 @@ import (
 func RequestTiming() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := strings.TrimRight(c.Request.URL.Path, "/")
-		if c.Request.Method != http.MethodPost || (!strings.HasSuffix(path, "/responses") && !strings.HasSuffix(path, "/responses/compact") && !strings.HasSuffix(path, "/chat/completions")) {
+		websocketUpgrade := c.Request.Method == http.MethodGet && strings.EqualFold(c.GetHeader("Upgrade"), "websocket") && (strings.HasSuffix(path, "/responses") || strings.HasSuffix(path, "/chat/completions"))
+		geminiGeneration := strings.Contains(path, "/models/") && (strings.HasSuffix(path, ":generateContent") || strings.HasSuffix(path, ":streamGenerateContent"))
+		if (!websocketUpgrade && c.Request.Method != http.MethodPost) || (!websocketUpgrade && !strings.HasSuffix(path, "/responses") && !strings.HasSuffix(path, "/responses/compact") && !strings.HasSuffix(path, "/chat/completions") && !strings.HasSuffix(path, "/messages") && !geminiGeneration) {
 			c.Next()
 			return
 		}

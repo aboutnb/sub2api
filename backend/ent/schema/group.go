@@ -52,6 +52,8 @@ func (Group) Fields() []ent.Field {
 		field.Float("rate_multiplier").
 			SchemaType(map[string]string{dialect.Postgres: "decimal(10,4)"}).
 			Default(1.0),
+		field.String("refusal_billing_mode").MaxLen(16).Default("free"),
+		field.Float("refusal_price").SchemaType(map[string]string{dialect.Postgres: "decimal(18,8)"}).Default(0),
 		// 高峰时段倍率（added by migration 158）
 		field.Bool("peak_rate_enabled").
 			Default(false).

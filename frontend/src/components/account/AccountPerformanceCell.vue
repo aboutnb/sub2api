@@ -4,6 +4,7 @@
       <span class="inline-flex items-center text-gray-500 dark:text-gray-400">
         {{ line.label }}
         <HelpTooltip v-if="line.key === 'tps' || line.key === 'ttft' || line.key === 'degradation'" :aria-label="line.label" :content="line.tooltip" trigger="click" width-class="w-80" />
+        <HelpTooltip v-if="line.key === 'generation-tps'" :aria-label="line.label" :content="line.tooltip" trigger="click" width-class="w-80" />
         <template v-if="line.key === 'cache'">
           <NewFeatureBadge v-if="noticeUserId != null" :notice-id="NEW_FEATURE_NOTICES.accountAverageCache" :user-id="noticeUserId" compact />
           <HelpTooltip data-testid="cache-help" :aria-label="t('accountPerformance.avgCache')" :content="cacheTooltip" trigger="click" width-class="w-80" />
@@ -79,6 +80,7 @@ const cachePercent = computed(() => {
 const cacheTooltip = computed(() => t('accountPerformance.cacheNote', { minutes: windowMinutes.value, samples: props.metrics?.cache_samples ?? 0 }))
 const lines=computed(()=>[
  {key:'tps',label:t('accountPerformance.tps'),value:format(sampled(props.metrics?.avg_tps,props.metrics?.tps_samples),' t/s'),color:metricColor(sampled(props.metrics?.avg_tps,props.metrics?.tps_samples),tpsSeverity),tooltip:sampleTooltip(props.metrics?.tps_samples)},
+ {key:'generation-tps',label:t('accountPerformance.generationTps'),value:format(sampled(props.metrics?.avg_generation_tps,props.metrics?.generation_tps_samples),' t/s'),color:metricColor(sampled(props.metrics?.avg_generation_tps,props.metrics?.generation_tps_samples),tpsSeverity),tooltip:t('accountPerformance.generationTpsNote',{samples:props.metrics?.generation_tps_samples??0,minutes:windowMinutes.value})},
  {key:'degradation',label:t('accountPerformance.degradation', { minutes: windowMinutes.value }),value:format(sampled(props.metrics?.degradation_percent,props.metrics?.quality_samples,true),'%'),color:degradationColor(sampled(props.metrics?.degradation_percent,props.metrics?.quality_samples,true)),tooltip:sampleTooltip(props.metrics?.quality_samples,true)},
  {key:'ttft',label:t('accountPerformance.ttft'),value:format(sampled(props.metrics?.avg_ttft_ms,props.metrics?.ttft_samples),'s',1000),color:metricColor(sampled(props.metrics?.avg_ttft_ms,props.metrics?.ttft_samples),firstTokenSeverity),tooltip:sampleTooltip(props.metrics?.ttft_samples)},
  {key:'cache',label:t('accountPerformance.avgCache'),value:format(cachePercent.value,'%'),color:metricColor(cachePercent.value,cacheRateSeverity)},

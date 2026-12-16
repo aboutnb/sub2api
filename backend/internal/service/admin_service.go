@@ -263,6 +263,8 @@ type CreateGroupInput struct {
 	VideoRateIndependent         bool
 	VideoRateMultiplier          *float64
 	// 高峰时段倍率配置（PeakRateMultiplier 为 nil 时按 1.0 处理）
+	RefusalBillingMode string
+	RefusalPrice       float64
 	PeakRateEnabled    bool
 	PeakStart          string
 	PeakEnd            string
@@ -347,6 +349,8 @@ type UpdateGroupInput struct {
 	VideoRateIndependent         *bool
 	VideoRateMultiplier          *float64
 	// 高峰时段倍率配置（nil 表示不修改）
+	RefusalBillingMode *string
+	RefusalPrice       *float64
 	PeakRateEnabled    *bool
 	PeakStart          *string
 	PeakEnd            *string

@@ -120,6 +120,13 @@ export async function toggleStatus(id: number, status: 'active' | 'inactive'): P
 }
 
 export const keysAPI = {
+  getSeal: async (id: number, proof: string) => {
+    const { data } = await apiClient.post<{ seal: string; digest: string }>(`/keys/${id}/secret-seal`, {
+      password: proof,
+      totp_code: /^\d{6}$/.test(proof) ? proof : undefined
+    })
+    return data
+  },
   rotate: async (id: number, verification: { password?: string; totp_code?: string }): Promise<ApiKey> => {
     const { data } = await apiClient.post<ApiKey>(`/keys/${id}/rotate`, verification, {
       headers: { 'Idempotency-Key': crypto.randomUUID() }

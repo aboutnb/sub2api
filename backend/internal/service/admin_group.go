@@ -496,6 +496,10 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		peakRateMultiplier = *input.PeakRateMultiplier
 	}
 	// 先归一化（非订阅分组清空高峰配置、清洗停用状态下的脏字段）再校验，与 UpdateGroup 同一收口。
+	mode, price, configErr := normalizeRefusalBilling(input.RefusalBillingMode, input.RefusalPrice)
+	if configErr != nil {
+		return nil, configErr
+	}
 	peakRateEnabled, peakStart, peakEnd, peakRateMultiplier := NormalizePeakRateConfig(subscriptionType, input.PeakRateEnabled, input.PeakStart, input.PeakEnd, peakRateMultiplier)
 	if err := ValidatePeakRateConfig(subscriptionType, peakRateEnabled, peakStart, peakEnd, peakRateMultiplier); err != nil {
 		return nil, infraerrors.BadRequest("INVALID_PEAK_RATE_CONFIG", err.Error())
@@ -604,6 +608,8 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		BatchImageHoldMultiplier:        batchImageHoldMultiplier,
 		VideoRateIndependent:            input.VideoRateIndependent,
 		VideoRateMultiplier:             videoRateMultiplier,
+		RefusalBillingMode:              mode,
+		RefusalPrice:                    price,
 		PeakRateEnabled:                 peakRateEnabled,
 		PeakStart:                       peakStart,
 		PeakEnd:                         peakEnd,
@@ -900,6 +906,17 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 		}
 		group.VideoRateMultiplier = *input.VideoRateMultiplier
 	}
+	if input.RefusalBillingMode != nil {
+		group.RefusalBillingMode = *input.RefusalBillingMode
+	}
+	if input.RefusalPrice != nil {
+		group.RefusalPrice = *input.RefusalPrice
+	}
+	mode, price, configErr := normalizeRefusalBilling(group.RefusalBillingMode, group.RefusalPrice)
+	if configErr != nil {
+		return nil, configErr
+	}
+	group.RefusalBillingMode, group.RefusalPrice = mode, price
 	if input.PeakRateEnabled != nil {
 		group.PeakRateEnabled = *input.PeakRateEnabled
 	}

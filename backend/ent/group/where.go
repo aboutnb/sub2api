@@ -85,6 +85,16 @@ func RateMultiplier(v float64) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldRateMultiplier, v))
 }
 
+// RefusalBillingMode applies equality check predicate on the "refusal_billing_mode" field. It's identical to RefusalBillingModeEQ.
+func RefusalBillingMode(v string) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldRefusalBillingMode, v))
+}
+
+// RefusalPrice applies equality check predicate on the "refusal_price" field. It's identical to RefusalPriceEQ.
+func RefusalPrice(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldRefusalPrice, v))
+}
+
 // PeakRateEnabled applies equality check predicate on the "peak_rate_enabled" field. It's identical to PeakRateEnabledEQ.
 func PeakRateEnabled(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldPeakRateEnabled, v))
@@ -663,6 +673,111 @@ func RateMultiplierLT(v float64) predicate.Group {
 // RateMultiplierLTE applies the LTE predicate on the "rate_multiplier" field.
 func RateMultiplierLTE(v float64) predicate.Group {
 	return predicate.Group(sql.FieldLTE(FieldRateMultiplier, v))
+}
+
+// RefusalBillingModeEQ applies the EQ predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeEQ(v string) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldRefusalBillingMode, v))
+}
+
+// RefusalBillingModeNEQ applies the NEQ predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeNEQ(v string) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldRefusalBillingMode, v))
+}
+
+// RefusalBillingModeIn applies the In predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeIn(vs ...string) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldRefusalBillingMode, vs...))
+}
+
+// RefusalBillingModeNotIn applies the NotIn predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeNotIn(vs ...string) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldRefusalBillingMode, vs...))
+}
+
+// RefusalBillingModeGT applies the GT predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeGT(v string) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldRefusalBillingMode, v))
+}
+
+// RefusalBillingModeGTE applies the GTE predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeGTE(v string) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldRefusalBillingMode, v))
+}
+
+// RefusalBillingModeLT applies the LT predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeLT(v string) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldRefusalBillingMode, v))
+}
+
+// RefusalBillingModeLTE applies the LTE predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeLTE(v string) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldRefusalBillingMode, v))
+}
+
+// RefusalBillingModeContains applies the Contains predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeContains(v string) predicate.Group {
+	return predicate.Group(sql.FieldContains(FieldRefusalBillingMode, v))
+}
+
+// RefusalBillingModeHasPrefix applies the HasPrefix predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeHasPrefix(v string) predicate.Group {
+	return predicate.Group(sql.FieldHasPrefix(FieldRefusalBillingMode, v))
+}
+
+// RefusalBillingModeHasSuffix applies the HasSuffix predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeHasSuffix(v string) predicate.Group {
+	return predicate.Group(sql.FieldHasSuffix(FieldRefusalBillingMode, v))
+}
+
+// RefusalBillingModeEqualFold applies the EqualFold predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeEqualFold(v string) predicate.Group {
+	return predicate.Group(sql.FieldEqualFold(FieldRefusalBillingMode, v))
+}
+
+// RefusalBillingModeContainsFold applies the ContainsFold predicate on the "refusal_billing_mode" field.
+func RefusalBillingModeContainsFold(v string) predicate.Group {
+	return predicate.Group(sql.FieldContainsFold(FieldRefusalBillingMode, v))
+}
+
+// RefusalPriceEQ applies the EQ predicate on the "refusal_price" field.
+func RefusalPriceEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldRefusalPrice, v))
+}
+
+// RefusalPriceNEQ applies the NEQ predicate on the "refusal_price" field.
+func RefusalPriceNEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldRefusalPrice, v))
+}
+
+// RefusalPriceIn applies the In predicate on the "refusal_price" field.
+func RefusalPriceIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldRefusalPrice, vs...))
+}
+
+// RefusalPriceNotIn applies the NotIn predicate on the "refusal_price" field.
+func RefusalPriceNotIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldRefusalPrice, vs...))
+}
+
+// RefusalPriceGT applies the GT predicate on the "refusal_price" field.
+func RefusalPriceGT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldRefusalPrice, v))
+}
+
+// RefusalPriceGTE applies the GTE predicate on the "refusal_price" field.
+func RefusalPriceGTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldRefusalPrice, v))
+}
+
+// RefusalPriceLT applies the LT predicate on the "refusal_price" field.
+func RefusalPriceLT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldRefusalPrice, v))
+}
+
+// RefusalPriceLTE applies the LTE predicate on the "refusal_price" field.
+func RefusalPriceLTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldRefusalPrice, v))
 }
 
 // PeakRateEnabledEQ applies the EQ predicate on the "peak_rate_enabled" field.
