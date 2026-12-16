@@ -62,7 +62,7 @@ func providerRefusalUsage(platform string, status int, body []byte) (OpenAIUsage
 			return OpenAIUsage{}, false
 		}
 	case PlatformGrok:
-		if status != 403 || !(code == "SAFETY_CHECK_TYPE" || msg == "Failed check: SAFETY_CHECK_TYPE" || msg == "I'm sorry, I can't help with that request. Failed check: SAFETY_CHECK_TYPE") {
+		if status != 403 || (code != "SAFETY_CHECK_TYPE" && msg != "Failed check: SAFETY_CHECK_TYPE" && msg != "I'm sorry, I can't help with that request. Failed check: SAFETY_CHECK_TYPE") {
 			return OpenAIUsage{}, false
 		}
 	default:
