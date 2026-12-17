@@ -1,5 +1,12 @@
 # Aivoza 分支变更台账
 
+### 51 正式发布完成：v0.2.29 / c130c4200068
+
+- 生产源码 `c130c4200068e12eec27b011fb5bac044f26c4e1`，CI 50023172123、安全扫描 50023172161、镜像 50025761567 全部成功。amd64 镜像 `ghcr.io/aboutnb/aivoza-sub2api@sha256:69553c8db76da246a102c598ba9085f53bea867c94316b82c5061610d5b1241a` 的 revision 一致。与原线上 ce3773c5e 相比无迁移。
+- 发布备份 `/root/aivoza-backup-14ea447337b4` 沿用初次候选目录，数据库 TOC、应用和 Mihomo、部署配置、容器元数据、Redis RDB 和独立 AOF 副本通过检查，六项 SHA256 均通过。首次直接打包的 redis.tgz 遇到写入，恢复以清单中 redis-verified.tgz 为准。
+- 51 的 `/root/aivoza-deploy/state/aivoza-c130c4200068.json` 为 promoted。环境与挂载一致，Caddy 两处路由均切到新版 3002，保留 3001 的 aivoza-app-rollback-6386d42ea96e；依赖未重启。旧 0e64a7b2d98a 排空后移除，清理无引用镜像 57e6d73553e5。
+- 备份目录 probes-c130c4200068.log 记录新旧端口和主站各 40 次健康探测全部 200。主站登录页压缩请求 200，公开版本 0.2.29，未登录 auth/me 和 v1/models 均 401；未执行付费调用。仅补记发布证据，不替换已验收镜像。
+
 ### 51 发布候选：合并上游 `f8eebb07a09a23e2369623671d9fd8899193cb57`（合并 `510416ce8`）
 
 基线 b0d971761，94 个提交，35 新增、126 修改、无删除、无迁移。保留 v0.2.29、自定义 README、支付、签到、邮件、并发拒绝和账号优先级。候选验证不代表已部署。
