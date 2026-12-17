@@ -15,6 +15,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openaivideo"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
 )
@@ -53,6 +54,9 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	ctx, attemptScope := withPriorityAttemptScope(ctx, gjson.GetBytes(body, "model").String(), endpoint)
 	defer func() { attemptScope.finish(priorityResult) }()
 	defer finishStreamRefusal(c, body, "responses", &priorityResult, &forwardErr)
+	if openaivideo.File(ctx) != nil {
+		return s.forwardOpenAICodexVideoRead(ctx, c, account, body)
+	}
 	beginUpstreamResponseModelObservation(c)
 	ClearActualOpenAIUpstreamEndpoint(c)
 	if shouldForwardOpenAIResponsesViaRawChatCompletions(account) {
@@ -500,8 +504,10 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			upstreamModel = compactModel
 		}
 	}
-	instructionsEmpty := requestView.InstructionsEmpty
-	if instructionsEmpty && account.UsesOpenAICodexProtocol() && !compatMessagesBridge && !nativeCNResponses && !openAIAgentRecoveryPreservesHistory(ctx) {
+	// Remember the decision across patch flushes and the subsequent OAuth transform.
+	synthesize := requestView.InstructionsEmpty && account.UsesOpenAICodexProtocol() && !compatMessagesBridge && !nativeCNResponses && !openAIAgentRecoveryPreservesHistory(ctx)
+	cacheableDefault := synthesize && !isCompactRequest && usesCacheableCodexDeveloperPrefix(upstreamModel)
+	if synthesize && !cacheableDefault {
 		markPatchSet("instructions", defaultCodexSynthInstructions(upstreamModel))
 	}
 	if billingModel != requestedModel {
@@ -521,6 +527,15 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	if requestView.ReasoningEffort == "minimal" {
 		markPatchSet("reasoning.effort", "none")
 		logger.LegacyPrintf("service.openai_gateway", "[OpenAI] Normalized reasoning.effort: minimal -> none (account: %s)", account.Name)
+	}
+	if cacheableDefault {
+		decoded, decodeErr := ensureReqBody()
+		if decodeErr != nil {
+			return nil, decodeErr
+		}
+		if applyCacheableCodexDefault(decoded, upstreamModel) {
+			markDecodedModified()
+		}
 	}
 	if requestView.TextFormatType == "json_schema" || requestView.ResponseFormatType == "json_schema" {
 		decoded, decodeErr := ensureReqBody()
@@ -642,7 +657,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			codexResult = applyCodexOAuthTransformWithOptions(decoded, codexOAuthTransformOptions{
 				IsCodexCLI:                          isCodexCLI,
 				IsCompact:                           isCompactRequest,
-				SkipDefaultInstructions:             readableReplay,
+				SkipDefaultInstructions:             readableReplay || cacheableDefault,
 				PreserveReadableReplay:              readableReplay,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
 				ResponsesLite:                       responsesLite,

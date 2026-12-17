@@ -1,5 +1,15 @@
 # Aivoza 分支变更台账
 
+### 51 发布候选：合并上游 `f8eebb07a09a23e2369623671d9fd8899193cb57`
+
+基线 b0d971761，94 个提交，35 新增、126 修改、无删除、无迁移。保留 v0.2.29、自定义 README、支付、签到、邮件、并发拒绝和账号优先级。合并 SHA 待提交，未部署。
+
+- api_key_auth.go：保留智能路由历史图片读取，增加暂存文件删除免余额检查，仍需鉴权。验证 middleware、routes。
+- account.go、account_test_service.go：保留 Compact 能力、Pelican 与追踪，增加 video_read 和官方标准探测。验证 AccountTest、调度。
+- billing_inflight_reservation.go：保留基础倍率、冻结计价时间和工具计费，合入逐轮预留。gateway_usage_billing.go 保留国内计价和赠金核销，合入量化余额提醒，新增 IncludesBonusWriteoff 回归。绑定账号缓存按实际服务账号判定。验证 Inflight、BalanceTransition、CNChannel、ForceCacheBilling。
+- gemini_messages_compat_service.go 保留统一脱敏并支持亚秒重试；openai_gateway_forward.go 保留区域计量、计时、拒答、历史恢复，合入视频桥接与可缓存前缀。CC pipeline 和 raw 流读取回调保留拒答错误并兼容超时。验证 Gemini、OpenAI 和流式拒答。
+- frontend/index.html 保留主题图标并增加 manifest；UsageFilters.vue 保留布局与国际化，只在用量和排名展示压缩过滤。UsageCleanupPreview 区分警告和范围，KeysView 通过模拟轮换验证一次性弹窗的 composite 导入，列表不恢复明文。验证 Vitest、类型和 lint。
+
 ### 2026-12-17 本地功能发布候选（51）
 
 - 本次仅发布本地修改，沿用 v0.2.29 和已审上游 `b0d97176144fddc6e860a011bb43e10397650165`。已抓取 origin/main 与 upstream/main，后者新增 58 个提交且存在业务冲突，未合入本次候选；保留本站 README。
@@ -1102,9 +1112,9 @@ AIVOZA_UPSTREAM_REVIEW_ACK=5097b31457e6dc9f49e5f5c9c72b925ce79543b3 \
 
 ## 4. 功能与提交台账
 
-### 待提交候选：国内渠道映射模型按请求名计费
+### 国内渠道映射模型按请求名计费
 
-- 状态：本地未提交，尚未合并上游或部署；提交 SHA 待生成。仅限 DeepSeek 等国内平台专属分组：
+- 本站提交 `732c5a465`。仅限 DeepSeek 等国内平台专属分组：
   渠道模型映射负责上游路由，不覆盖用户侧请求模型定价；显式 requested/upstream/response
   来源及非国内分组规则保持原语义。
 - 代码路径：`backend/internal/service/gateway_usage_billing.go`、
@@ -1478,6 +1488,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 
 <!-- AIVOZA_LEDGER_NON_MERGE_BEGIN -->
 | 2026-12-17 | `563b0d2b7` | 可用分组接口契约快照补齐拒答计费模式及价格两个新增字段，不改接口实现 | unit 标签下 TestAPIContracts 通过；完整 CI 再验证 |
+| 2026-12-17 | `732c5a465` | 国内渠道按请求名计价，补强合并保护记录 | CNChannel 和计价回归，无迁移 |
 | 2026-12-17 | `6c07a007c` | Grok 安全拒答判定使用德摩根等价表达式，修复 GitHub staticcheck QF1001，判定条件不变 | Refusal 专项测试通过；等待同源 CI 重新验证 |
 | 2026-12-17 | `f5a1f71fb` | 请求输出观测与性能统计、安全拒答分组计费、API Key 加密备份、51 蓝绿部署适配 | 后端全量、前端 4429 项、lint/typecheck/build、部署脚本 8 项通过；新增 432/433 迁移，未改历史 SQL；同源 CI、安全、镜像和部署另记 |
 | 2026-12-10 | `cce5eafd9` | OpenAI 兼容 API 低流请求保护；完善请求完成度采集与账号性能最小样本判断；修正性能后台状态、图表交互及充值输入提示 | 后端全量 `go test ./...`、前端 692 项测试及 diff 检查通过；无迁移；同 SHA GitHub CI 与生产发布待验 |

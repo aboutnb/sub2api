@@ -413,6 +413,57 @@ describe('user KeysView column settings', () => {
   })
 
   it.each([
+    { choice: 'claudeCode', app: 'claude' },
+    { choice: 'codexHttp', app: 'codex' },
+    { choice: 'geminiCli', app: 'gemini' },
+  ])('imports a composite key to CC Switch as $app after choosing $choice', async ({ choice, app }) => {
+    listKeys.mockResolvedValueOnce({
+      items: [{ ...createApiKey(), group_id: 1, group: { id: 1, name: 'Composite group', platform: 'composite' } }],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
+    const wrapper = await mountView()
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+
+    try {
+      vi.mocked(keysAPI.rotate).mockResolvedValueOnce({ ...createApiKey(), group_id: 1, group: { id: 1, name: 'Composite group', platform: 'composite' } } as ApiKey)
+      await getButtonByText(wrapper, 'keys.rotateKey').trigger('click')
+      await wrapper.get('#rotation-proof').setValue('login-password')
+      wrapper.findAllComponents({ name: 'ConfirmDialog' }).find(item => item.props('title') === 'keys.rotateKey')!.vm.$emit('confirm')
+      await flushPromises()
+      await getButtonByText(wrapper, 'keys.importToCcSwitch').trigger('click')
+      expect(wrapper.findAll('[role="dialog"]')).toHaveLength(2)
+      expect(open).not.toHaveBeenCalled()
+      const dialogText = wrapper.findAll('[role="dialog"]')[1].text()
+      expect(dialogText).toContain('keys.ccsClientSelect.claudeCode')
+      expect(dialogText).toContain('keys.ccsClientSelect.codexHttp')
+      expect(dialogText).toContain('keys.ccsClientSelect.geminiCli')
+      expect(dialogText).not.toContain('keys.ccsClientSelect.codexWebSocket')
+
+      await getButtonByText(wrapper, `keys.ccsClientSelect.${choice}`).trigger('click')
+      expect(wrapper.findAll('[role="dialog"]')).toHaveLength(1)
+      expect(open).toHaveBeenCalledTimes(1)
+      const params = new URL(open.mock.calls[0][0] as string).searchParams
+      expect(params.get('app')).toBe(app)
+
+      if (app === 'claude' || app === 'gemini') {
+        expect(params.get('endpoint')).toBe(window.location.origin)
+        expect(params.has('config')).toBe(false)
+      } else {
+        const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
+        const [, provider] = config.split('[model_providers.sub2api]\n')
+        expect(provider).toContain('\nsupports_websockets = false\n')
+        expect(provider).toContain(`base_url = "${window.location.origin}"`)
+      }
+    } finally {
+      open.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it.each([
     { initialStatus: 'quota_exhausted', status: 'active', formStatus: 'active' },
     { initialStatus: 'inactive', status: 'inactive', formStatus: 'inactive' },
     { initialStatus: 'active', status: 'active', formStatus: 'inactive' },
