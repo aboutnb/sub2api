@@ -1,5 +1,12 @@
 # Aivoza 分支变更台账
 
+### 51 正式发布完成 v0.2.30 / 60a0160105fc
+
+- GitHub Latest Release 和生产镜像对应 `60a0160105fc58413915154547200eb6dd3ba17a`。CI 50039565535、安全扫描 50039565293、镜像 50042141374 全部成功。amd64 构建时间 2026-12-17T11:31:28Z，固定镜像 `ghcr.io/aboutnb/aivoza-sub2api@sha256:32b07610626607a44395f3f3827124e726c299778c3a6cd09d0d2dd244de300e`。
+- `/root/aivoza-backup-60a0160105fc` 的 PostgreSQL 目录、Redis RDB 和 AOF、应用及 Mihomo、部署配置和容器元数据已核验，六项 SHA256 通过。
+- `state/aivoza-60a0160105fc.json` 已 promoted。环境、挂载一致，依赖未重启，Caddy 两处路由指向新版 3003。3002 的 v0.2.29 回滚容器 `aivoza-app-rollback-e1a2240d1e76` 健康，3001 的旧容器排空后已移除并删除无引用镜像。
+- 新旧端口及公网健康探测各 60 次均为 200。外部版本为 0.2.30，登录页 200，未认证请求 /api/v1/auth/me 和 /v1/models 均为 401。
+
 ### v0.2.30 发布候选（51）
 
 - 从 f8eebb07a 合入上游正式标签对应的 bbdd6de93857a7c3c1a678488f9a963ba4406896，5 个提交、4 个文件，无删除及迁移。沿用上游 VERSION；README、支付、并发、i18n、邮件、签到及历史 SQL 不变。
