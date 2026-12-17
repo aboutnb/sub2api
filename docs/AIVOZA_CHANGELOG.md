@@ -1490,6 +1490,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 <!-- AIVOZA_LEDGER_NON_MERGE_BEGIN -->
 | 2026-12-17 | `563b0d2b7` | 可用分组接口契约快照补齐拒答计费模式及价格两个新增字段，不改接口实现 | unit 标签下 TestAPIContracts 通过；完整 CI 再验证 |
 | 2026-12-17 | `732c5a465` | 国内渠道按请求名计价，补强合并保护记录 | CNChannel 和计价回归，无迁移 |
+| 2026-12-17 | `3fd4085d0` | 画布 pnpm-workspace.yaml 和 pnpm-lock.yaml 限定 Vite 7.3.8，修复 50021942266 审计失败，不增加例外 | 冻结锁与画布审计通过，后端 unit 86 包通过；无迁移 |
 | 2026-12-17 | `edd1f84a7` | 补记合并决策和计费修复来源 | 仅台账，无迁移 |
 | 2026-12-17 | `d48e9fa3f` | account_test_service.go 保留 Pelican 指令，普通官方探测保持标准格式；account_diagnostic_payload_test.go 区分协议，gateway_video_read_test.go 补路由参数 | unit DiagnosticPayloadReachesUpstream、VideoRead 通过，无迁移 |
 | 2026-12-17 | `6c07a007c` | Grok 安全拒答判定使用德摩根等价表达式，修复 GitHub staticcheck QF1001，判定条件不变 | Refusal 专项测试通过；等待同源 CI 重新验证 |
