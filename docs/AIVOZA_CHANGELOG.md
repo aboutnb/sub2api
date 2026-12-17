@@ -1,5 +1,11 @@
 # Aivoza 分支变更台账
 
+### v0.2.30 发布候选（51）
+
+- 从 f8eebb07a 合入上游正式标签对应的 bbdd6de93857a7c3c1a678488f9a963ba4406896，5 个提交、4 个文件，无删除及迁移。沿用上游 VERSION；README、支付、并发、i18n、邮件、签到及历史 SQL 不变。
+- openai_account_scheduler.go、openai_gateway_scheduling.go 无文本冲突。按最终账号快照和传输能力绑定会话，保留本站优先级与利润门；补传请求模型以保留 Excel BPS / Prism 的 WS 限制，避免被拒候选覆盖 HTTP 绑定。
+- openai_legacy_scheduler_decision_test.go 新增 ModelSpecificWSRejectionPreservesHTTP，unit 标签 LegacySchedulerDecision、Sticky、Priority、OpenAIAccountScheduler 通过。CI、安全、镜像和上线另记。
+
 ### 51 正式发布完成：v0.2.29 / c130c4200068
 
 - 生产源码 `c130c4200068e12eec27b011fb5bac044f26c4e1`，CI 50023172123、安全扫描 50023172161、镜像 50025761567 全部成功。amd64 镜像 `ghcr.io/aboutnb/aivoza-sub2api@sha256:69553c8db76da246a102c598ba9085f53bea867c94316b82c5061610d5b1241a` 的 revision 一致。与原线上 ce3773c5e 相比无迁移。
