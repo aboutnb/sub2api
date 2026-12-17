@@ -1814,6 +1814,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 审阅结论加入标记区。`git merge-base HEAD upstream/main` 变化后，以命令输出为准补齐。
 
 <!-- AIVOZA_LEDGER_MERGE_BEGIN -->
+| `3ccdbbbcf` | 上游 v0.2.30 bbdd6de93 | 无文本冲突，保留账号优先级及模型级 WS 限制，见页首；无迁移 | 调度及会话回归通过 |
 | `510416ce8` | 合入 f8eebb07a，保持 v0.2.29 | 9 个冲突文件和流式回调处理见页首；无迁移 | 前端 4463 项、类型、lint 通过，后端和 CI 另验 |
 | `51e9c5583` | 合并已审上游 v0.2.29，基线见页首审阅记录 | 83 个文件逐块审阅；保留优先级、并发、README 与支付定制，合并 GPT-6.3/Astra、Service Tier 及自动重置更新；无迁移 | 后端全量测试、前端 4417 项、typecheck/lint/build、严格契约与同 SHA CI/安全扫描待核验 |
 | `34eac1f49` | 合并已审上游 SHA 87d122ded648e96a74bcdb1c5ab92fabd29cc1b5；仅接收 Modelflare 赞助商资源删除，按用户确认保留 Aivoza 自定义 README | README 三语冲突采用本站版本；服务代码与迁移无上游变更；严格契约通过 |
