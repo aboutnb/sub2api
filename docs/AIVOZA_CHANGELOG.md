@@ -1,6 +1,6 @@
 # Aivoza 分支变更台账
 
-### 51 发布候选：合并上游 `f8eebb07a09a23e2369623671d9fd8899193cb57`
+### 51 发布候选：合并上游 `f8eebb07a09a23e2369623671d9fd8899193cb57`（合并 `510416ce8`）
 
 基线 b0d971761，94 个提交，35 新增、126 修改、无删除、无迁移。保留 v0.2.29、自定义 README、支付、签到、邮件、并发拒绝和账号优先级。合并 SHA 待提交，未部署。
 
@@ -9,6 +9,7 @@
 - billing_inflight_reservation.go：保留基础倍率、冻结计价时间和工具计费，合入逐轮预留。gateway_usage_billing.go 保留国内计价和赠金核销，合入量化余额提醒，新增 IncludesBonusWriteoff 回归。绑定账号缓存按实际服务账号判定。验证 Inflight、BalanceTransition、CNChannel、ForceCacheBilling。
 - gemini_messages_compat_service.go 保留统一脱敏并支持亚秒重试；openai_gateway_forward.go 保留区域计量、计时、拒答、历史恢复，合入视频桥接与可缓存前缀。CC pipeline 和 raw 流读取回调保留拒答错误并兼容超时。验证 Gemini、OpenAI 和流式拒答。
 - frontend/index.html 保留主题图标并增加 manifest；UsageFilters.vue 保留布局与国际化，只在用量和排名展示压缩过滤。UsageCleanupPreview 区分警告和范围，KeysView 通过模拟轮换验证一次性弹窗的 composite 导入，列表不恢复明文。验证 Vitest、类型和 lint。
+- 合并提交：`510416ce8`；合入的国内渠道计价提交：`732c5a465`。
 
 ### 2026-12-17 本地功能发布候选（51）
 
