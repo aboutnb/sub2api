@@ -2,7 +2,7 @@
 
 ### 51 发布候选：合并上游 `f8eebb07a09a23e2369623671d9fd8899193cb57`（合并 `510416ce8`）
 
-基线 b0d971761，94 个提交，35 新增、126 修改、无删除、无迁移。保留 v0.2.29、自定义 README、支付、签到、邮件、并发拒绝和账号优先级。合并 SHA 待提交，未部署。
+基线 b0d971761，94 个提交，35 新增、126 修改、无删除、无迁移。保留 v0.2.29、自定义 README、支付、签到、邮件、并发拒绝和账号优先级。候选验证不代表已部署。
 
 - api_key_auth.go：保留智能路由历史图片读取，增加暂存文件删除免余额检查，仍需鉴权。验证 middleware、routes。
 - account.go、account_test_service.go：保留 Compact 能力、Pelican 与追踪，增加 video_read 和官方标准探测。验证 AccountTest、调度。
@@ -1490,6 +1490,8 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 <!-- AIVOZA_LEDGER_NON_MERGE_BEGIN -->
 | 2026-12-17 | `563b0d2b7` | 可用分组接口契约快照补齐拒答计费模式及价格两个新增字段，不改接口实现 | unit 标签下 TestAPIContracts 通过；完整 CI 再验证 |
 | 2026-12-17 | `732c5a465` | 国内渠道按请求名计价，补强合并保护记录 | CNChannel 和计价回归，无迁移 |
+| 2026-12-17 | `edd1f84a7` | 补记合并决策和计费修复来源 | 仅台账，无迁移 |
+| 2026-12-17 | `d48e9fa3f` | account_test_service.go 保留 Pelican 指令，普通官方探测保持标准格式；account_diagnostic_payload_test.go 区分协议，gateway_video_read_test.go 补路由参数 | unit DiagnosticPayloadReachesUpstream、VideoRead 通过，无迁移 |
 | 2026-12-17 | `6c07a007c` | Grok 安全拒答判定使用德摩根等价表达式，修复 GitHub staticcheck QF1001，判定条件不变 | Refusal 专项测试通过；等待同源 CI 重新验证 |
 | 2026-12-17 | `f5a1f71fb` | 请求输出观测与性能统计、安全拒答分组计费、API Key 加密备份、51 蓝绿部署适配 | 后端全量、前端 4429 项、lint/typecheck/build、部署脚本 8 项通过；新增 432/433 迁移，未改历史 SQL；同源 CI、安全、镜像和部署另记 |
 | 2026-12-10 | `cce5eafd9` | OpenAI 兼容 API 低流请求保护；完善请求完成度采集与账号性能最小样本判断；修正性能后台状态、图表交互及充值输入提示 | 后端全量 `go test ./...`、前端 692 项测试及 diff 检查通过；无迁移；同 SHA GitHub CI 与生产发布待验 |
@@ -1798,6 +1800,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 审阅结论加入标记区。`git merge-base HEAD upstream/main` 变化后，以命令输出为准补齐。
 
 <!-- AIVOZA_LEDGER_MERGE_BEGIN -->
+| `510416ce8` | 合入 f8eebb07a，保持 v0.2.29 | 9 个冲突文件和流式回调处理见页首；无迁移 | 前端 4463 项、类型、lint 通过，后端和 CI 另验 |
 | `51e9c5583` | 合并已审上游 v0.2.29，基线见页首审阅记录 | 83 个文件逐块审阅；保留优先级、并发、README 与支付定制，合并 GPT-6.3/Astra、Service Tier 及自动重置更新；无迁移 | 后端全量测试、前端 4417 项、typecheck/lint/build、严格契约与同 SHA CI/安全扫描待核验 |
 | `34eac1f49` | 合并已审上游 SHA 87d122ded648e96a74bcdb1c5ab92fabd29cc1b5；仅接收 Modelflare 赞助商资源删除，按用户确认保留 Aivoza 自定义 README | README 三语冲突采用本站版本；服务代码与迁移无上游变更；严格契约通过 |
 | `1c8869c827d0f83e216d1f8ad16cdb96f1d64380` | 同步已审上游 v0.2.28（基线见页首及 aivoza-upstream-ref） | 逐块保留本站调度、计费、注册保护、支付、主题与蓝绿发布，接入 Ollama Cloud 和复合平台候选池；已有迁移不变 | 全前端 4385 项、构建、后端 integration、关键 race、Linux lint；同源 CI 完成前不部署 |
