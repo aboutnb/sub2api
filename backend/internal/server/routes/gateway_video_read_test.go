@@ -773,6 +773,7 @@ func newVideoRouteHarness(t *testing.T, bridgeEnabled bool, groupPlatform string
 		router,
 		handlers,
 		servermiddleware.NewAPIKeyAuthMiddleware(apiKeyService, nil, cfg),
+		nil,
 		apiKeyService,
 		nil,
 		nil,

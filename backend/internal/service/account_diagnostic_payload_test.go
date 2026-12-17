@@ -58,9 +58,12 @@ func TestDiagnosticPayloadReachesUpstream(t *testing.T) {
 					want := "diagnostic challenge"
 					if mode == "ordinary" {
 						want = "hi"
+						if platform == PlatformAnthropic && !oauth {
+							path = "messages.0.content"
+						}
 					}
 					require.Equal(t, want, gjson.GetBytes(body, path).String())
-					require.Equal(t, mode != "modeltrace" || oauth, gjson.GetBytes(body, system).Exists())
+					require.Equal(t, mode == "pelican" || oauth, gjson.GetBytes(body, system).Exists())
 					if mode != "ordinary" {
 						effort := "reasoning.effort"
 						if platform == PlatformAnthropic {
@@ -70,6 +73,9 @@ func TestDiagnosticPayloadReachesUpstream(t *testing.T) {
 					}
 					if platform == PlatformAnthropic {
 						limit := int64(1024)
+						if mode == "ordinary" && !oauth {
+							limit = 128
+						}
 						if mode == "pelican" {
 							limit = 32000
 						}

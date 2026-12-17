@@ -990,8 +990,7 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 	payload := createOpenAITestPayload(upstreamTestModelID, isOAuth, prompt)
 	if options, diagnostic := pelicanTestOptionsFromContext(ctx); diagnostic {
 		payload = createPelicanOpenAIPayload(upstreamTestModelID, isOAuth, options.prompt, options.reasoningEffort)
-	}
-	if officialAPIKey {
+	} else if officialAPIKey {
 		delete(payload, "instructions")
 	}
 	applyModelTracePayload(ctx, payload)
