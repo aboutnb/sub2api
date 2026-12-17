@@ -983,6 +983,25 @@ func (s *GatewayService) recordUsageMultipliers(ctx context.Context, apiKey *API
 	return multiplier, imageMultiplier, pricingAt
 }
 
+// In dedicated CN groups, channel mappings route requests but do not set the
+// customer price. Explicit upstream and response modes remain independent.
+func channelUsagePriceModel(key *APIKey, source, requested, mapped, concrete string, hosted bool) string {
+	switch source {
+	case BillingModelSourceRequested:
+		if requested != "" {
+			return requested
+		}
+	case BillingModelSourceChannelMapped:
+		if key != nil && key.Group != nil && IsCNProvider(key.Group.Platform) && requested != "" {
+			return requested
+		}
+		if mapped != "" && (!hosted || mapped != requested) {
+			return mapped
+		}
+	}
+	return concrete
+}
+
 // recordUsageBillingModel 按计费模型来源、composite 规则与无价兜底确定计费模型。
 // account 用于识别托管模型上游（CN 供应商 / OpenCode Go / Ollama Cloud，见
 // accountServesHostedModels）：其请求名只是入站别名，计费须按实际转发的模型。
@@ -1002,14 +1021,7 @@ func (s *GatewayService) recordUsageBillingModel(ctx context.Context, apiKey *AP
 		// 在 UpstreamModel；真实已识别标准模型（如 claude-sonnet-4-5）保持按请求模型计费。
 		concreteBillingModel = strings.TrimSpace(result.UpstreamModel)
 	}
-	billingModel := concreteBillingModel
-	if fields.BillingModelSource == BillingModelSourceChannelMapped && fields.ChannelMappedModel != "" &&
-		(!hostedModels || fields.ChannelMappedModel != fields.OriginalModel) {
-		billingModel = fields.ChannelMappedModel
-	}
-	if fields.BillingModelSource == BillingModelSourceRequested && fields.OriginalModel != "" {
-		billingModel = fields.OriginalModel
-	}
+	billingModel := channelUsagePriceModel(apiKey, fields.BillingModelSource, fields.OriginalModel, fields.ChannelMappedModel, concreteBillingModel, hostedModels)
 	// composite 分组的公开别名（如 all/claude）会经 OriginalModel/ChannelMappedModel
 	// 进入上面的来源覆盖：任意别名查无价会静默落 $0，含家族词的别名则被价格表的
 	// 家族模糊匹配错计（如 Opus 流量按 Sonnet 兜底价）。除非管理员为别名显式配置了

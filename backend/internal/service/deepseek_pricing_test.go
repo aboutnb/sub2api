@@ -56,6 +56,50 @@ func TestDeepseekPeakMultiplierAt(t *testing.T) {
 	}
 }
 
+func TestCNChannelUsagePriceModel(t *testing.T) {
+	const requested, upstream = "deepseek-v4.1-flash", "group/deepseek-v4-flash"
+	key := &APIKey{Group: &Group{Platform: PlatformDeepseek}}
+	for _, mapped := range []string{"", requested, "alias", upstream} {
+		require.Equal(t, requested, channelUsagePriceModel(key, BillingModelSourceChannelMapped, requested, mapped, upstream, true))
+		require.Equal(t, requested, channelUsagePriceModel(key, BillingModelSourceChannelMapped, requested, mapped, upstream, false))
+	}
+	require.Equal(t, "alias", channelUsagePriceModel(key, BillingModelSourceChannelMapped, "", "alias", upstream, true))
+	require.Equal(t, upstream, channelUsagePriceModel(key, BillingModelSourceUpstream, requested, requested, upstream, true))
+	require.Equal(t, upstream, channelUsagePriceModel(key, BillingModelSourceResponse, requested, requested, upstream, true))
+	key.Group.Platform = PlatformKimi
+	require.Equal(t, "kimi-k2", channelUsagePriceModel(key, BillingModelSourceChannelMapped, "kimi-k2", "", "group/kimi-k2", true))
+	key.Group.Platform = PlatformComposite
+	require.Equal(t, upstream, channelUsagePriceModel(key, BillingModelSourceChannelMapped, requested, requested, upstream, true))
+	key.Group.Platform = PlatformOpenAI
+	require.Equal(t, "alias", channelUsagePriceModel(key, BillingModelSourceChannelMapped, requested, "alias", upstream, true))
+}
+
+func TestCNChannelMappedDeepSeekRequestCost(t *testing.T) {
+	bs := newTestBillingService()
+	resolver := NewModelPricingResolver(nil, bs)
+	key := &APIKey{Group: &Group{Platform: PlatformDeepseek}}
+	for _, tc := range []struct {
+		request, mapped string
+		base            float64
+	}{
+		{"deepseek-v4-pro", "deepseek-v4-flash", 4.5 + 13.5 + 0.15},
+		{"deepseek-v4-flash", "deepseek-v4-pro", 1 + 4 + 0.02},
+	} {
+		for _, hosted := range []bool{true, false} {
+			model := channelUsagePriceModel(key, BillingModelSourceChannelMapped, tc.request, tc.mapped, "group/"+tc.mapped, hosted)
+			for hour, factor := range map[int]float64{2: 2, 12: 1} {
+				cost, err := bs.CalculateCostUnified(CostInput{
+					Ctx: context.Background(), Model: model, Resolver: resolver,
+					Tokens:         UsageTokens{InputTokens: 1000, OutputTokens: 1000, CacheReadTokens: 1000},
+					RateMultiplier: 0.24, PricingAt: time.Date(2026, 8, 24, hour, 0, 0, 0, time.UTC),
+				})
+				require.NoError(t, err)
+				require.InDelta(t, tc.base*factor*0.24/1000, cost.ActualCost, 1e-10)
+			}
+		}
+	}
+}
+
 func TestIsDeepSeekModel(t *testing.T) {
 	deepseek := []string{
 		"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro", "deepseek-v4-flash-vision-exp",

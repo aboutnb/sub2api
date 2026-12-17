@@ -1102,6 +1102,19 @@ AIVOZA_UPSTREAM_REVIEW_ACK=5097b31457e6dc9f49e5f5c9c72b925ce79543b3 \
 
 ## 4. 功能与提交台账
 
+### 待提交候选：国内渠道映射模型按请求名计费
+
+- 状态：本地未提交，尚未合并上游或部署；提交 SHA 待生成。仅限 DeepSeek 等国内平台专属分组：
+  渠道模型映射负责上游路由，不覆盖用户侧请求模型定价；显式 requested/upstream/response
+  来源及非国内分组规则保持原语义。
+- 代码路径：`backend/internal/service/gateway_usage_billing.go`、
+  `backend/internal/service/openai_gateway_usage.go`；回归用例位于
+  `backend/internal/service/deepseek_pricing_test.go`。
+- 上游重叠保护：合并上游 `0b162c6aa` 的粘性账号缓存计费修复时必须保留；两项行为正交，
+  需验证返回到绑定账号时不强制缓存计费，国内渠道映射仍按请求模型定价。
+- 验证：定向 `go test ./internal/service -run 'Test.*(Pricing|Billing|Usage|Channel)'`
+  已通过；完整契约、回归测试和发布验证待上游冲突整合后重新执行。
+
 ### 4.1 账号调度优先级
 
 - 最终规则是**账号优先级 1 最高，数值越小越优先**。当前实现同时覆盖普通 Gateway、分层
