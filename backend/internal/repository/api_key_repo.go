@@ -276,7 +276,7 @@ func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fiel
 		if err != nil {
 			return err
 		}
-		defer tx.Rollback()
+		defer func() { _ = tx.Rollback() }()
 		n, err := tx.APIKey.Update().Where(apikey.IDEQ(key.ID), apikey.UserIDEQ(key.UserID), apikey.DeletedAtIsNil(), apikey.KeyEQ(fields.PreviousKey), apikey.Or(apikey.SecretSealIsNil(), apikey.SecretSealEQ(""))).SetKey(key.Key).Save(ctx)
 		if err != nil {
 			return err

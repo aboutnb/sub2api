@@ -1053,6 +1053,7 @@ func (s *APIKeyService) sealCipher(key *APIKey) (cipher.AEAD, error) {
 	if err != nil {
 		return nil, err
 	}
+	// #nosec G407 -- NewGCMWithRandomNonce generates a fresh nonce for every Seal.
 	return cipher.NewGCMWithRandomNonce(block)
 }
 
