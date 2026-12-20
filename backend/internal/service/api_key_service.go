@@ -1053,7 +1053,6 @@ func (s *APIKeyService) sealCipher(key *APIKey) (cipher.AEAD, error) {
 	if err != nil {
 		return nil, err
 	}
-	// #nosec G407 -- NewGCMWithRandomNonce generates a fresh nonce for every Seal.
 	return cipher.NewGCMWithRandomNonce(block)
 }
 
@@ -1074,6 +1073,7 @@ func (s *APIKeyService) SaveLoginSeal(ctx context.Context, id, userID int64, raw
 	}
 	previous := key.Key
 	key.Key = APIKeyStorageValue(raw)
+	// #nosec G407 -- NewGCMWithRandomNonce generates the nonce internally.
 	key.SecretSeal = "v3." + base64.RawStdEncoding.EncodeToString(aead.Seal(nil, nil, []byte(raw), nil))
 	if err := s.apiKeyRepo.Update(ctx, key, APIKeyUpdateFields{Seal: true, PreviousKey: previous}); err != nil {
 		return err
