@@ -36,29 +36,35 @@ func TestAPIKeyRepoSuite(t *testing.T) {
 // --- Create / GetByID / GetByKey ---
 
 func (s *APIKeyRepoSuite) TestSecretSeal() {
-	user := s.mustCreateUser("seal@test.com")
+	client := integrationEntClient
+	repo := NewAPIKeyRepository(client, integrationDB)
+	user := mustCreateUser(s.T(), client, &service.User{Email: "seal-" + time.Now().Format(time.RFC3339Nano) + "@test.com"})
+	s.T().Cleanup(func() {
+		_, _ = integrationDB.ExecContext(context.Background(), "DELETE FROM api_keys WHERE user_id = $1", user.ID)
+		_, _ = integrationDB.ExecContext(context.Background(), "DELETE FROM users WHERE id = $1", user.ID)
+	})
 	key := &service.APIKey{UserID: user.ID, Name: "sealed", Key: "sk-test-secret-with-backup", Status: service.StatusActive}
-	s.Require().NoError(s.repo.Create(s.ctx, key))
+	s.Require().NoError(repo.Create(s.ctx, key))
 	sealed := *key
 	sealed.SecretSeal = "v3.test"
 	sealed.Key = service.APIKeyStorageValue(key.Key)
-	s.Require().NoError(s.repo.Update(s.ctx, &sealed, service.APIKeyUpdateFields{Seal: true, PreviousKey: key.Key}))
-	got, err := s.repo.GetByID(s.ctx, key.ID)
+	s.Require().NoError(repo.Update(s.ctx, &sealed, service.APIKeyUpdateFields{Seal: true, PreviousKey: key.Key}))
+	got, err := repo.GetByID(s.ctx, key.ID)
 	s.Require().NoError(err)
 	s.Require().Equal(service.APIKeyStorageValue(key.Key), got.Key)
 	s.Require().Equal(sealed.SecretSeal, got.SecretSeal)
-	_, err = s.repo.GetByKey(s.ctx, key.Key)
+	_, err = repo.GetByKey(s.ctx, key.Key)
 	s.Require().NoError(err)
-	_, err = s.repo.GetByKey(s.ctx, got.Key)
+	_, err = repo.GetByKey(s.ctx, got.Key)
 	s.Require().Error(err)
 	prev := got.Key
 	got.Key = "sk-replacement-secret"
-	s.Require().NoError(s.repo.Update(s.ctx, got, service.APIKeyUpdateFields{Credential: true, PreviousKey: prev}))
-	next, err := s.repo.GetByID(s.ctx, key.ID)
+	s.Require().NoError(repo.Update(s.ctx, got, service.APIKeyUpdateFields{Credential: true, PreviousKey: prev}))
+	next, err := repo.GetByID(s.ctx, key.ID)
 	s.Require().NoError(err)
 	s.Require().Empty(next.SecretSeal)
 	s.Require().Equal(service.APIKeyStorageValue(got.Key), next.Key)
-	_, err = s.repo.GetByKey(s.ctx, key.Key)
+	_, err = repo.GetByKey(s.ctx, key.Key)
 	s.Require().Error(err)
 }
 
