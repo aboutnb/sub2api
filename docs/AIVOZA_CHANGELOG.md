@@ -2,6 +2,8 @@
 
 ### 未发布 | 余额快捷入口、创作分组与同步规则
 
+- 功能提交：`e8f70e3319e217f3e4d22dbc52e4cc588954d480`。
+
 - 变更管理：在 `AGENTS.md` 中要求每次修改随附变更记录。同步上游时按分支契约和发布清单复验行为，包括 Git 自动合并的文件。
 - 余额入口：`frontend/src/components/layout/AppHeader.vue`、`AppSidebar.vue`、`frontend/src/i18n/locales/{zh,en}/common.ts`、`frontend/src/views/user/PaymentView.vue`。余额明细增加两列快捷入口，单独的充值菜单改为“在线充值”。USDT 依据结算通道状态显示，跳转后预选，不自动下单。钱包、可访问性、侧栏及支付页测试共 82 项通过，前端类型检查通过。未做浏览器实机验收。
 - 创作分组：`shared/creativeModels.ts`、`backend/internal/server/routes/infinite_canvas.go`、`infinite-canvas/packages/workbench/src/`、`image-studio/src/`。按用户实际倍率和模型能力筛选 GPT 分组，默认选择入选分组中的最新 GPT 版本。画布 243 项、绘图 1,535 项测试通过；后端 handler/service/repository/routes 单元测试、前端类型检查及主前端和 Image Studio 构建通过。未运行完整后端 CI。
