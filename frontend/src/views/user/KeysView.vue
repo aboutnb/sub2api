@@ -580,19 +580,6 @@
           </div>
         </div>
 
-        <fieldset v-if="!showEditModal" class="space-y-2 rounded-xl border border-line p-4" :disabled="submitting">
-          <div class="flex items-center justify-between">
-            <span class="flex items-center gap-2 text-sm font-medium"><Icon name="lock" size="sm" />{{ t('keys.keepSeal') }}</span>
-            <Toggle v-model="keepSeal" :aria-label="t('keys.keepSeal')" />
-          </div>
-          <p class="input-hint">{{ t(keepSeal ? 'keys.sealHint' : 'keys.onceHint') }}</p>
-          <template v-if="keepSeal">
-            <input v-model="sealPassword" class="input w-full" required minlength="12" type="password" autocomplete="new-password"
-              :placeholder="t('keys.sealPassword')" :aria-label="t('keys.sealPassword')" />
-            <input v-model="sealConfirm" class="input w-full" required type="password" autocomplete="new-password"
-              :placeholder="t('keys.sealConfirm')" :aria-label="t('keys.sealConfirm')" />
-          </template>
-        </fieldset>
 
         <div v-if="showEditModal && selectedKey?.purpose !== 'image_studio'">
           <label class="input-label">{{ t('keys.statusLabel') }}</label>
@@ -1019,17 +1006,32 @@
     <BaseDialog v-if="revealTarget" :show="true" :title="t('keys.reveal')" @close="closeReveal">
       <form class="space-y-3" @submit.prevent="revealKey">
         <p class="break-all font-medium">{{ revealTarget.name }}</p>
-        <p class="input-hint">{{ t('keys.rotationProofHint') }}</p>
-        <input v-model="revealProof" required class="input w-full" type="password" autocomplete="off"
-          :placeholder="t('keys.rotationProof')" :aria-label="t('keys.rotationProof')" />
-        <input v-model="unlockPassword" required class="input w-full" type="password" autocomplete="off"
-          :placeholder="t('keys.sealPassword')" :aria-label="t('keys.sealPassword')" />
+        <input v-if="showSealCode !== null" v-model="revealProof" required class="input w-full"
+            :type="showSealCode ? 'text' : 'password'" :inputmode="showSealCode ? 'numeric' : 'text'"
+            :autocomplete="showSealCode ? 'one-time-code' : 'current-password'"
+            :placeholder="t(showSealCode ? 'keys.sealCode' : 'keys.loginPassword')"
+            :aria-label="t(showSealCode ? 'keys.sealCode' : 'keys.loginPassword')" />
         <button type="submit" class="btn btn-primary w-full" :disabled="revealing">{{ t('keys.reveal') }}</button>
       </form>
     </BaseDialog>
     <BaseDialog v-if="oneTimeKey" :show="true" :title="t(oneTimeKey.has_secret_seal ? 'keys.reveal' : 'keys.oneTimeTitle')" @close="clearOneTimeKey">
       <p class="mb-4 text-sm text-ink-muted">{{ t(oneTimeKey.has_secret_seal ? 'keys.sealed' : 'keys.oneTimeWarning') }}</p>
       <code class="block break-all rounded-lg bg-surface-muted p-4" data-testid="one-time-key">{{ oneTimeKey.key }}</code>
+      <form v-if="!oneTimeKey.has_secret_seal" class="mt-4 space-y-3 rounded-xl border border-line p-4" @submit.prevent="saveSeal">
+        <div class="flex items-center justify-between">
+          <span class="flex items-center gap-2 text-sm font-medium"><Icon name="lock" size="sm" />{{ t('keys.keepSeal') }}</span>
+          <Toggle v-model="keepSeal" :disabled="savingSeal" :aria-label="t('keys.keepSeal')" />
+        </div>
+        <template v-if="keepSeal">
+          <p class="input-hint">{{ t('keys.sealHint') }}</p>
+          <input v-if="showSealCode !== null" v-model="saveProof" required class="input w-full"
+            :type="showSealCode ? 'text' : 'password'" :inputmode="showSealCode ? 'numeric' : 'text'"
+            :autocomplete="showSealCode ? 'one-time-code' : 'current-password'"
+            :placeholder="t(showSealCode ? 'keys.sealCode' : 'keys.loginPassword')"
+            :aria-label="t(showSealCode ? 'keys.sealCode' : 'keys.loginPassword')" />
+          <button class="btn btn-primary w-full" type="submit" :disabled="savingSeal || !saveProof">{{ t('keys.enableSeal') }}</button>
+        </template>
+      </form>
       <div class="mt-4 flex flex-wrap gap-2">
         <button class="btn btn-primary" @click="copyToClipboard(oneTimeKey.key, oneTimeKey.id)">{{ t(copiedKeyId === oneTimeKey.id ? 'keys.copied' : 'keys.copyToClipboard') }}</button>
         <button class="btn btn-secondary" @click="openUseKeyModal(oneTimeKey)">{{ t('keys.useKey') }}</button>
@@ -1172,7 +1174,7 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import { openApiKey, sealApiKey } from '@/utils/apiKeySeal'
+import { getStatus as getTotpStatus } from '@/api/totp'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
@@ -1379,38 +1381,73 @@ const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const oneTimeKey = ref<ApiKey | null>(null)
 const keepSeal = ref(false)
-const sealPassword = ref('')
-const sealConfirm = ref('')
+const saveProof = ref('')
+const savingSeal = ref(false)
+const showSealCode = ref<boolean | null>(null)
 const revealTarget = ref<ApiKey | null>(null)
 const revealProof = ref('')
-const unlockPassword = ref('')
 const revealing = ref(false)
 let revealGeneration = 0
 let pageGeneration = 0
-watch(keepSeal, () => { sealPassword.value = sealConfirm.value = '' }, { flush: 'sync' })
+watch(keepSeal, () => { saveProof.value = '' }, { flush: 'sync' })
+watch([keepSeal, revealTarget], async ([enabled, target], _, onCleanup) => {
+  showSealCode.value = null
+  if (!enabled && !target) return
+  let active = true
+  onCleanup(() => { active = false })
+  const status = await getTotpStatus().catch(() => null)
+  if (!active) return
+  if (!status) {
+    appStore.showError(t('keys.sealStatusFailed'))
+    keepSeal.value = false
+    closeReveal()
+    return
+  }
+  showSealCode.value = status.enabled
+})
+
+async function saveSeal() {
+  const target = oneTimeKey.value
+  const proof = saveProof.value
+  if (!target || target.has_secret_seal || !keepSeal.value || !proof || showSealCode.value === null || savingSeal.value) return
+  savingSeal.value = true
+  try {
+    await keysAPI.saveSeal(target.id, target.key, showSealCode.value ? { totp_code: proof } : { password: proof })
+    if (target === oneTimeKey.value) {
+      target.has_secret_seal = true
+      keepSeal.value = false
+    }
+    void loadApiKeys()
+  } catch {
+    if (target === oneTimeKey.value) appStore.showError(t('keys.sealFailed'))
+  } finally {
+    if (target === oneTimeKey.value) saveProof.value = ''
+    savingSeal.value = false
+  }
+}
 
 function closeReveal() {
   revealGeneration++
   revealTarget.value = null
-  revealProof.value = unlockPassword.value = ''
+  revealProof.value = ''
 }
 
 async function revealKey() {
   const target = revealTarget.value
-  if (!target || revealing.value) return
+  if (!target || revealing.value || !revealProof.value || showSealCode.value === null) return
   const generation = revealGeneration
   revealing.value = true
   try {
-    const backup = await keysAPI.getSeal(target.id, revealProof.value)
-    if (generation !== revealGeneration) return
-    const key = await openApiKey(unlockPassword.value, backup)
+    const { key } = await keysAPI.getSeal(target.id, showSealCode.value
+      ? { totp_code: revealProof.value }
+      : { password: revealProof.value })
     if (generation !== revealGeneration) return
     closeReveal()
     oneTimeKey.value = { ...target, key }
   } catch {
     if (generation === revealGeneration) appStore.showError(t('keys.unlockFailed'))
   } finally {
-    if (generation === revealGeneration) revealProof.value = unlockPassword.value = ''
+    if (generation === revealGeneration) revealProof.value = ''
     revealing.value = false
   }
 }
@@ -1873,10 +1910,6 @@ const confirmDelete = (key: ApiKey) => {
 const handleSubmit = async () => {
   if (submitting.value) return
   const generation = pageGeneration
-  if (!showEditModal.value && keepSeal.value && (sealPassword.value.trim().length < 12 || sealPassword.value !== sealConfirm.value)) {
-    appStore.showError(t('keys.sealInvalid'))
-    return
-  }
   const routingError = smartRouteFormError(routingForm.value)
   if (routingError) {
     const errorKey = routingError === 'group' ? 'keys.groupRequired' : `smartRouting.errors.${routingError}`
@@ -1961,14 +1994,6 @@ const handleSubmit = async () => {
         quota,
         expires_in_days: expiresInDays,
         ...rateLimitData
-      }
-      if (keepSeal.value) {
-        try {
-          Object.assign(payload, await sealApiKey(sealPassword.value, customKey))
-        } catch {
-          appStore.showError(t('keys.sealFailed'))
-          return
-        }
       }
       if (generation !== pageGeneration) return
       const fresh = await keysAPI.create(payload)

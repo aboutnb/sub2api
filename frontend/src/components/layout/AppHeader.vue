@@ -141,7 +141,7 @@
           <div
             v-if="balanceDetailsOpen"
             id="header-balance-details"
-            class="absolute right-0 top-full z-50 mt-1 w-56 max-w-[calc(100vw-1rem)] rounded-lg border border-line bg-surface p-3 text-xs"
+            class="wallet-details absolute right-0 top-full z-50 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-line bg-surface p-4 text-sm leading-5 shadow-lg"
             role="region"
             aria-labelledby="header-balance-trigger"
             @keydown.esc.stop.prevent="closeBalanceDetails(true)"
@@ -158,6 +158,21 @@
               <div class="flex items-center justify-between">
                 <span class="text-ink-muted dark:text-ink-muted">{{ balanceTotalText }}</span>
                 <span class="min-w-0 max-w-[8.5rem] truncate font-semibold tabular-nums text-ink-strong dark:text-white" :title="formatHeaderMoney(totalBalance)">{{ formatHeaderMoney(totalBalance) }}</span>
+              </div>
+            </div>
+            <div v-if="!authStore.isSimpleMode && !appStore.backendModeEnabled" class="mt-3 border-t border-line pt-3">
+              <p class="mb-2 text-xs font-semibold text-ink-muted">{{ t('nav.walletShortcuts') }}</p>
+              <div class="grid grid-cols-2 gap-2">
+                <router-link
+                  v-for="item in walletLinks"
+                  :key="item.to"
+                  :to="item.to"
+                  class="flex min-h-11 items-center gap-2 rounded-lg border border-line px-2 py-2 text-xs font-medium text-ink-strong transition-colors hover:border-primary-300 hover:bg-action-soft focus-visible:ring-2 focus-visible:ring-primary-400 last:odd:col-span-2"
+                  @click="closeBalanceDetails"
+                >
+                  <Icon :name="item.icon" size="sm" :class="item.color" aria-hidden="true" />
+                  {{ item.label }}
+                </router-link>
               </div>
             </div>
           </div>
@@ -374,6 +389,9 @@ import { resolveBrandLogo } from '@/utils/branding'
 import { useThemeMode } from '@/composables/useThemeMode'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveRouteMetaKeys } from '@/router/title'
+import { paymentAPI } from '@/api/payment'
+import { getVisibleMethods } from '@/components/payment/paymentFlow'
+import { isUSDTPaymentMethod } from '@/components/payment/providerConfig'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 
 const router = useRouter()
@@ -431,7 +449,7 @@ const totalBalance = computed(() => availableBalance.value + frozenBalance.value
 const balanceAvailableText = computed(() => t('common.availableBalance') === 'common.availableBalance' ? '可用余额' : t('common.availableBalance'))
 const balanceFrozenText = computed(() => t('common.frozenBalance') === 'common.frozenBalance' ? '冻结金额' : t('common.frozenBalance'))
 const balanceTotalText = computed(() => t('common.totalBalance') === 'common.totalBalance' ? '总余额' : t('common.totalBalance'))
-const rechargeLabel = computed(() => t('payment.tabTopUp'))
+const rechargeLabel = computed(() => t('nav.recharge'))
 const showRechargeShortcut = computed(() => Boolean(
   user.value
   && !authStore.isSimpleMode
@@ -440,6 +458,30 @@ const showRechargeShortcut = computed(() => Boolean(
   && paymentStore.config?.enabled === true
   && paymentStore.config.balance_disabled === false,
 ))
+const usdtAvailable = ref(false)
+watch([balanceDetailsOpen, showRechargeShortcut], async ([open, canRecharge], _, onCleanup) => {
+  usdtAvailable.value = false
+  if (!open || !canRecharge || appStore.backendModeEnabled) return
+  let stale = false
+  onCleanup(() => { stale = true })
+  try {
+    const { data } = await paymentAPI.getCheckoutInfo()
+    if (!stale && !data.balance_disabled) {
+      const methods = getVisibleMethods(data.methods)
+      usdtAvailable.value = Object.keys(methods).some(key => isUSDTPaymentMethod(key) && methods[key].available !== false)
+    }
+  } catch {
+    // Keep the other shortcuts available when checkout is offline.
+  }
+})
+
+const walletLinks = computed(() => ([
+  { to: '/purchase', icon: 'creditCard', color: 'text-primary-600', label: rechargeLabel.value, visible: showRechargeShortcut.value },
+  { to: '/purchase?method=usdt', icon: 'wallet', color: 'text-emerald-500', label: t('nav.usdtRecharge'), visible: showRechargeShortcut.value && usdtAvailable.value },
+  { to: '/redeem', icon: 'gift', color: 'text-violet-500', label: t('nav.redeem'), visible: true },
+  { to: '/orders', icon: 'document', color: 'text-ink-muted', label: t('nav.myOrders'), visible: paymentEnabled.value },
+] as const).filter(item => item.visible))
+
 const balanceWalletLabel = computed(() => showRechargeShortcut.value
   ? `${balanceAvailableText.value}: ${formatHeaderMoney(availableBalance.value)}; ${rechargeLabel.value}`
   : `${balanceAvailableText.value}: ${formatHeaderMoney(availableBalance.value)}`,
@@ -739,6 +781,12 @@ onBeforeUnmount(() => {
 @media (max-width: 639.98px) {
   .header-primary-actions {
     gap: 0.25rem;
+  }
+
+  .wallet-details {
+    position: fixed;
+    inset: auto 0.5rem auto auto;
+    margin-top: 3rem;
   }
 
   .header-balance {

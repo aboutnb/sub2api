@@ -157,6 +157,7 @@ var auditActionOverrides = map[string]string{
 var auditBodyOmittedRoutes = map[string]struct{}{
 	"POST /api/v1/keys":                                         {},
 	"POST /api/v1/keys/:id/secret-seal":                         {},
+	"PUT /api/v1/keys/:id/secret-seal":                          {},
 	"POST /api/v1/keys/:id/rotate":                              {},
 	"POST /api/v1/auth/passkey/login/finish":                    {},
 	"POST /api/v1/user/passkeys/register/finish":                {},

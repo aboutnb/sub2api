@@ -113,6 +113,7 @@ func RegisterUserRoutes(
 			keys.POST("", h.APIKey.Create)
 			keys.POST("/:id/rotate", h.APIKey.RequireRotationVerification(h.User, h.Totp), h.APIKey.Rotate)
 			keys.POST("/:id/secret-seal", h.APIKey.RequireRotationVerification(h.User, h.Totp), h.APIKey.SecretSeal)
+			keys.PUT("/:id/secret-seal", h.APIKey.RequireRotationVerification(h.User, h.Totp), h.APIKey.SaveSecretSeal)
 			keys.PUT("/:id", h.APIKey.Update)
 			keys.DELETE("/:id", h.APIKey.Delete)
 		}

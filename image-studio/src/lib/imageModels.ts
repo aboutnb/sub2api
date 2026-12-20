@@ -17,7 +17,7 @@ export function getImageModelFamily(profile: Pick<ApiProfile, 'provider' | 'apiM
 }
 
 export function supportsGrokQuality(model: string) {
-  return /grok-imagine-image(?:-|\/v)2[.-]0(?:$|[-/])/.test(model.toLowerCase())
+  return /(?:^|\/)grok-imagine(?:-image)?[-_/]v?(?:[2-9]|[1-9]\d+)(?:[._-]\d+)*(?:$|[-_./])/.test(model.trim().toLowerCase())
 }
 
 export function usesGrokSizeParams(profile: ApiProfile) {

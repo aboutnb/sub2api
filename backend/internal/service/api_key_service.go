@@ -2,7 +2,11 @@ package service
 
 import (
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/hkdf"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -75,6 +79,7 @@ const (
 // 若编辑 Key 时无条件整行回写，并发累计的配额与限流计数就会被旧快照覆盖。
 // 因此调用方必须显式声明要改的列。
 type APIKeyUpdateFields struct {
+	Seal        bool
 	Credential  bool
 	PreviousKey string
 	Name        bool
@@ -227,7 +232,6 @@ type APIKeyAuthCacheInvalidator interface {
 
 // CreateAPIKeyRequest 创建API Key请求
 type CreateAPIKeyRequest struct {
-	SecretSeal  string   `json:"-"`
 	Name        string   `json:"name"`
 	GroupID     *int64   `json:"group_id"`
 	CustomKey   *string  `json:"custom_key"`   // 可选的自定义key
@@ -273,17 +277,6 @@ func validateAPIKeyLimit(v float64) error {
 }
 
 func validateCreateAPIKeyRequest(req CreateAPIKeyRequest) error {
-	if req.SecretSeal != "" {
-		payload, ok := strings.CutPrefix(req.SecretSeal, "v1.")
-		if !ok || len(payload) > 232 || req.CustomKey == nil || len(*req.CustomKey) > 128 {
-			return infraerrors.BadRequest("INVALID_KEY_SEAL", "Invalid key backup")
-		}
-		raw, err := base64.StdEncoding.Strict().DecodeString(payload)
-		// 16-byte salt, 12-byte nonce, ciphertext and 16-byte GCM tag.
-		if err != nil || len(*req.CustomKey) < 16 || len(raw) != 44+len(*req.CustomKey) || base64.StdEncoding.EncodeToString(raw) != payload {
-			return infraerrors.BadRequest("INVALID_KEY_SEAL", "Invalid key backup")
-		}
-	}
 	for _, v := range []float64{req.Quota, req.RateLimit5h, req.RateLimit1d, req.RateLimit7d} {
 		if err := validateAPIKeyLimit(v); err != nil {
 			return err
@@ -614,7 +607,6 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 	apiKey := &APIKey{
 		UserID:      userID,
 		Key:         key,
-		SecretSeal:  req.SecretSeal,
 		Name:        html.EscapeString(req.Name),
 		GroupID:     req.GroupID,
 		Status:      StatusActive,
@@ -1040,6 +1032,78 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 	}
 
 	return apiKey, nil
+}
+
+// Derive a separate key per owner, credential and version. Never use a
+// temporary startup key: a restart would make every backup unreadable.
+func (s *APIKeyService) sealCipher(key *APIKey) (cipher.AEAD, error) {
+	if s.cfg == nil || !s.cfg.Totp.EncryptionKeyConfigured {
+		return nil, infraerrors.ServiceUnavailable("KEY_SEAL_UNAVAILABLE", "Key backup unavailable")
+	}
+	master, err := hex.DecodeString(strings.TrimSpace(s.cfg.Totp.EncryptionKey))
+	if err != nil || len(master) != 32 {
+		return nil, infraerrors.ServiceUnavailable("KEY_SEAL_UNAVAILABLE", "Key backup unavailable")
+	}
+	info := fmt.Sprintf("aivoza:api-key:v3:%d:%d:%s", key.UserID, key.ID, APIKeyInvalidationDigest(key.Key))
+	derived, err := hkdf.Key(sha256.New, master, nil, info, 32)
+	if err != nil {
+		return nil, err
+	}
+	block, err := aes.NewCipher(derived)
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCMWithRandomNonce(block)
+}
+
+func (s *APIKeyService) SaveLoginSeal(ctx context.Context, id, userID int64, raw string) error {
+	key, err := s.apiKeyRepo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if key.UserID != userID || key.Purpose == ImageStudioKeyPurpose || IsImageStudioCredential(key.Key) || key.SecretSeal != "" {
+		return ErrAPIKeyNotFound
+	}
+	if raw == "" || len(raw) > 128 || HashAPIKey(raw) != APIKeyInvalidationDigest(key.Key) {
+		return infraerrors.BadRequest("INVALID_KEY_SEAL", "Invalid key backup")
+	}
+	aead, err := s.sealCipher(key)
+	if err != nil {
+		return err
+	}
+	previous := key.Key
+	key.Key = APIKeyStorageValue(raw)
+	key.SecretSeal = "v3." + base64.RawStdEncoding.EncodeToString(aead.Seal(nil, nil, []byte(raw), nil))
+	if err := s.apiKeyRepo.Update(ctx, key, APIKeyUpdateFields{Seal: true, PreviousKey: previous}); err != nil {
+		return err
+	}
+	s.InvalidateAuthCacheByKey(ctx, previous)
+	return nil
+}
+
+func (s *APIKeyService) OpenLoginSeal(ctx context.Context, id, userID int64) (string, error) {
+	key, err := s.apiKeyRepo.GetByID(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	digest, hashed := StoredAPIKeyDigest(key.Key)
+	payload, ok := strings.CutPrefix(key.SecretSeal, "v3.")
+	if !hashed || !ok || key.UserID != userID || key.Purpose == ImageStudioKeyPurpose {
+		return "", ErrAPIKeyNotFound
+	}
+	aead, err := s.sealCipher(key)
+	if err != nil {
+		return "", err
+	}
+	data, err := base64.RawStdEncoding.Strict().DecodeString(payload)
+	if err != nil {
+		return "", ErrAPIKeyNotFound
+	}
+	raw, err := aead.Open(nil, nil, data, nil)
+	if err != nil || HashAPIKey(string(raw)) != digest {
+		return "", ErrAPIKeyNotFound
+	}
+	return string(raw), nil
 }
 
 // Rotate uses a compare-and-swap update so concurrent rotations cannot disclose a stale credential.

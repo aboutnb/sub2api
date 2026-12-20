@@ -1,4 +1,5 @@
 import type { StudioBootstrap } from '../../../shared/image-studio'
+import { latestGPT } from '../../../shared/creativeModels'
 import type { ApiProfile } from '../types'
 import { createDefaultOpenAIProfile } from './apiProfiles'
 import { getImageModelFamily } from './imageModels'
@@ -29,6 +30,7 @@ export function studioProfiles(config: StudioBootstrap, origin: string, saved: A
   })
   // 同步/异步开关变化不应改变用户选择的渠道和模型。
   const identity = activeID.replace(/:(async|sync)$/, '')
-  const active = available.find((item) => item.id.replace(/:(async|sync)$/, '') === identity) ?? available[0]
+  const latest = latestGPT(available, item => item.model) ?? available[0]
+  const active = available.find((item) => item.id.replace(/:(async|sync)$/, '') === identity) ?? latest
   return { available, profiles: [...available, ...historical], activeProfileId: active?.id ?? '' }
 }

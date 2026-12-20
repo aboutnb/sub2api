@@ -14,6 +14,7 @@ import (
 )
 
 type canvasKeys interface {
+	GetUserGroupRates(context.Context, int64) (map[int64]float64, error)
 	GetAvailableGroups(context.Context, int64) ([]service.Group, error)
 	ImageStudioKey(context.Context, int64, int64, bool) (*service.APIKey, error)
 	RefreshCreativeSession(context.Context, int64) (*service.APIKey, []service.Group, error)
@@ -41,9 +42,18 @@ func registerInfiniteCanvasRoutes(v1 *gin.RouterGroup, jwt middleware.JWTAuthMid
 		for _, option := range options {
 			invalidateCreativeSession(c.Request.Context(), option.routes, key.ID)
 		}
+		rates, err := keys.GetUserGroupRates(c.Request.Context(), subject.UserID)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
 		result := []gin.H{}
 		for _, group := range groups {
-			result = append(result, gin.H{"id": group.ID, "name": group.Name, "platform": group.Platform})
+			rate, ok := rates[group.ID]
+			if !ok {
+				rate = group.RateMultiplier
+			}
+			result = append(result, gin.H{"id": group.ID, "name": group.Name, "platform": group.Platform, "rate_multiplier": rate})
 		}
 		response.Success(c, gin.H{"user_id": subject.UserID, "groups": result})
 	})

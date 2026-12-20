@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { createSettingsWriter } from "@workbench/utils/settings-writer";
 import { channels } from "@workbench/services/channels/runtime";
 import { groupConnection, siteChannelId } from "@workbench/services/channels/site";
+import { latestGPT } from "../../../../../shared/creativeModels";
 import { defaultCallScriptId } from "@workbench/lib/model-utils";
 import { defaultGenerationOptions, normalizeGenerationOptions, type GenerationOptions } from "@workbench/lib/generation-options";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -48,6 +49,7 @@ export type AiConfig = {
     proxyEnabled: boolean;
     proxyUrl: string;
     autoFocusOnSelect: boolean;
+    generateImageThumbnails: boolean;
     generationOptions: GenerationOptions;
 };
 
@@ -88,6 +90,7 @@ export const defaultConfig: AiConfig = {
     proxyEnabled: false,
     proxyUrl: DEFAULT_LOCAL_PROXY_URL,
     autoFocusOnSelect: false,
+    generateImageThumbnails: false,
     generationOptions: defaultGenerationOptions,
 };
 
@@ -294,7 +297,17 @@ export async function loadChannelConfig() {
     try {
         const saved = await channels.load();
         const initial = saved === null ? await channels.save(defaultConfig.channels) : saved;
-        useConfigStore.setState((state) => ({ channelLoadStatus: "ready", config: withChannels(state.config, initial.map(createModelChannel)) }));
+        useConfigStore.setState((state) => {
+            const config = withChannels(state.config, initial.map(createModelChannel));
+            if (initial.some(channel => channel.id === siteChannelId)) {
+                for (const kind of ["image", "text"] as const) {
+                    const options = selectableModelsByCapability(config, kind);
+                    const latest = latestGPT(options, modelOptionName);
+                    if (latest) config[`${kind}Model`] = latest;
+                }
+            }
+            return { channelLoadStatus: "ready", config };
+        });
         void importChannelFromUrl();
     } catch (error) {
         useConfigStore.setState({ channelLoadStatus: "error" });

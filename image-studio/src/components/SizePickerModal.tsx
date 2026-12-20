@@ -212,7 +212,10 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, autoDi
           <div className="flex shrink-0 rounded-xl bg-gray-100/80 p-1 dark:bg-white/[0.04]">
             <div className="relative flex flex-1" {...disabledHintHandlers('auto', Boolean(autoDisabledReason))}>
               <button
-                onClick={() => setMode('auto')}
+                onClick={() => {
+                  if (seedream && tier === '4K') setTier('2K')
+                  setMode('auto')
+                }}
                 disabled={Boolean(autoDisabledReason)}
                 className={`flex-1 rounded-lg py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${mode === 'auto' ? 'bg-white text-gray-800 shadow-sm dark:bg-gray-700 dark:text-gray-100' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}`}
               >
@@ -273,7 +276,7 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, autoDi
                 <section>
                   <div className="mb-2 text-xs font-medium text-gray-400 dark:text-gray-500">基准分辨率</div>
                   <div className="grid grid-cols-3 gap-2">
-                    {(seedream ? SEEDREAM_RESOLUTIONS : TIERS).map((item) => {
+                    {(seedream ? [...SEEDREAM_RESOLUTIONS, '4K'] as const : TIERS).map((item) => {
                       const disabled = codexCli && item !== '1K'
                       return (
                         <div key={item} className="relative" {...disabledHintHandlers(item, disabled)}>

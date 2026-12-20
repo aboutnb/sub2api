@@ -388,7 +388,7 @@ import { formatBalanceRechargeMultiplier, normalizeRechargeBonusMode, normalizeR
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
-import { METHOD_ORDER, getPaymentPopupFeaturesForMethod } from '@/components/payment/providerConfig'
+import { METHOD_ORDER, getPaymentPopupFeaturesForMethod, isUSDTPaymentMethod } from '@/components/payment/providerConfig'
 import {
   formatRechargeBonusPercent,
   resolveRechargeBonusPercent,
@@ -677,6 +677,21 @@ watch(tabs, (available) => {
 
 const visibleMethods = computed(() => getVisibleMethods(checkout.value.methods))
 const enabledMethods = computed(() => Object.keys(visibleMethods.value))
+
+function selectWalletMethod() {
+  if (route.query.method !== 'usdt' || route.query.tab === 'subscription' || hasWechatResumeQuery(route.query)
+    || paymentPhase.value !== 'select' || !tabs.value.some(tab => tab.key === 'recharge')) return
+  const methods = visibleMethods.value
+  const method = enabledMethods.value.find(key => isUSDTPaymentMethod(key) && methods[key].available !== false)
+  if (!method) return
+  activeTab.value = 'recharge'
+  selectedPlan.value = null
+  selectedMethod.value = method
+}
+
+watch(() => route.query.method, () => {
+  if (!loading.value) selectWalletMethod()
+})
 const validAmount = computed(() => amount.value ?? 0)
 const balanceRechargeMultiplier = computed(() => {
   const multiplier = checkout.value.balance_recharge_multiplier
@@ -1379,6 +1394,7 @@ onMounted(async () => {
         return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi)
       })
       selectedMethod.value = sorted[0]
+      selectWalletMethod()
     }
     if (typeof window !== 'undefined') {
       if (hasWechatResumeQuery(route.query)) {

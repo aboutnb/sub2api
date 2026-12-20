@@ -152,10 +152,10 @@ function checkoutInfoFixture(overrides: Partial<CheckoutInfoResponse> = {}) {
   }
 }
 
-async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}) {
+async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}, method?: string) {
   vi.useRealTimers()
   routeState.path = '/purchase'
-  routeState.query = { tab: 'recharge' }
+  routeState.query = { tab: 'recharge', ...(method ? { method } : {}) }
   getCheckoutInfo.mockReset().mockResolvedValue(checkoutInfoFixture(checkout))
   window.localStorage.clear()
 
@@ -176,6 +176,16 @@ async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}) {
 }
 
 describe('PaymentView balance recharge credited fee', () => {
+  it('selects a real USDT channel from the wallet and falls back when disabled', async () => {
+    const wxpay = checkoutInfoFixture().data.methods.wxpay
+    const withUSDT = await mountRecharge({ methods: { wxpay, 'usdt.trc20': wxpay } }, 'usdt')
+    expect(withUSDT.findComponent({ name: 'PaymentMethodSelector' }).props('selected')).toBe('usdt.trc20')
+    withUSDT.unmount()
+    const withoutUSDT = await mountRecharge({ methods: { wxpay } }, 'usdt')
+    expect(withoutUSDT.findComponent({ name: 'PaymentMethodSelector' }).props('selected')).toBe('wxpay')
+    withoutUSDT.unmount()
+  })
+
   it('shows the selected payment method range and currency instead of the combined range', async () => {
     const method = checkoutInfoFixture().data.methods.wxpay
     const wrapper = await mountRecharge({ methods: {

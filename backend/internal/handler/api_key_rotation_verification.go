@@ -35,6 +35,7 @@ func (h *APIKeyHandler) RequireRotationVerification(users *UserHandler, totp *To
 			return
 		}
 		var in struct {
+			Key      string `json:"api_key"`
 			Password string `json:"password"`
 			TotpCode string `json:"totp_code"`
 		}
@@ -49,6 +50,7 @@ func (h *APIKeyHandler) RequireRotationVerification(users *UserHandler, totp *To
 			c.Abort()
 			return
 		}
+		saving := c.Request.Method == "PUT" && strings.HasSuffix(c.FullPath(), "/secret-seal")
 		if user.TotpEnabled {
 			if totp == nil || totp.totpService == nil {
 				response.Error(c, 503, "Key verification unavailable")
@@ -68,6 +70,10 @@ func (h *APIKeyHandler) RequireRotationVerification(users *UserHandler, totp *To
 			response.Error(c, 403, "Login password verification failed")
 			c.Abort()
 			return
+		}
+		c.Set("keyIdentityVerified", true)
+		if saving {
+			c.Set("keyToSeal", in.Key)
 		}
 		c.Next()
 	}

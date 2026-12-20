@@ -76,6 +76,10 @@ func (s *canvasKeysStub) RefreshCreativeSession(ctx context.Context, user int64)
 	return &service.APIKey{ID: 10, UserID: user, Key: "studio-internal-refreshed"}, groups, err
 }
 
+func (s *canvasKeysStub) GetUserGroupRates(context.Context, int64) (map[int64]float64, error) {
+	return map[int64]float64{7: 2.5}, nil
+}
+
 func (s *canvasKeysStub) GetAvailableGroups(_ context.Context, user int64) ([]service.Group, error) {
 	s.users = append(s.users, user)
 	if s.groups != nil {
@@ -183,6 +187,9 @@ func TestCanvasBridgeAuthorizationAndForwarding(t *testing.T) {
 			require.Equal(t, tc.status, w.Code)
 			require.NotContains(t, w.Body.String(), "studio-internal-test")
 			require.NotContains(t, w.Body.String(), "studio-internal-refreshed")
+			if tc.name == "bootstrap" {
+				require.Contains(t, w.Body.String(), `"rate_multiplier":2.5`)
+			}
 			if tc.status == 200 && tc.name != "bootstrap" {
 				require.True(t, forwarded)
 				require.Equal(t, "data: test\n\n", w.Body.String())

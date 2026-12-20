@@ -12,6 +12,13 @@ in this embedded distribution. Site authentication, billing bridge, user-scoped
 storage and prompt optimization remain local integration patches.
 License: MIT, retained in LICENSE.
 
+Selected backports from CookSleep/gpt_image_playground at
+`c27ea0b46a40f680a7257abb9ffd5fae498d624c` (v0.10.3):
+Seedream 5.5 explicit 4K dimensions (1f00b1d) and Grok async JSON
+generation/edit requests with quality and ordered references (e7c6732).
+The embedded baseline remains v0.9.8. The standalone provider/store rewrite,
+cloud sync and localization migration are not part of these backports.
+
 This sub-application is built independently with npm. StudioApp replaces the
 standalone entry, and studioBridge sends only allowlisted image requests to the
 authenticated parent. No credentials are configured or persisted here.

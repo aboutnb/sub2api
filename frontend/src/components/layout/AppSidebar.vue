@@ -577,7 +577,7 @@ const flagUserSubscriptions = () =>
   isFeatureFlagEnabled(FeatureFlags.userSubscriptions) && isFeatureFlagEnabled(FeatureFlags.subscription)
 const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)
 
-// 购买入口文案随站点计费模式切换：仅充值 → 「充值」，仅订阅 → 「订阅」，否则「充值/订阅」。
+// 购买入口文案随站点计费模式切换：仅充值 → 「在线充值」，仅订阅 → 「订阅」，否则「充值/订阅」。
 const purchaseNavLabel = computed(() => {
   switch (resolveSiteBillingMode(appStore.cachedPublicSettings)) {
     case 'recharge_only':
@@ -647,7 +647,7 @@ const userNavItems = computed((): NavItem[] => finalizeNav([
   { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ModelPlazaIcon, featureFlag: makeSidebarFlag(FeatureFlags.modelPlaza) },
 ]))
 const userNavGroups = computed(() => {
-  const accountPaths = new Set(['/purchase', '/purchase/usdt', '/subscriptions', '/orders', '/redeem', '/qq-community/transfer', '/affiliate'])
+  const accountPaths = new Set(['/purchase', '/subscriptions', '/orders', '/redeem', '/qq-community/transfer', '/affiliate'])
   const referencePaths = new Set(['/help', '/model-plaza?embedded=1'])
   return [
     { label: t('nav.toolsSection'), items: userNavItems.value.filter(item => !accountPaths.has(item.path) && !referencePaths.has(item.path)) },

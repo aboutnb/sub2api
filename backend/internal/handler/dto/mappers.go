@@ -91,7 +91,7 @@ func APIKeyFromService(k *service.APIKey) *APIKey {
 		ID:                 k.ID,
 		UserID:             k.UserID,
 		Key:                credential,
-		HasSecretSeal:      k.SecretSeal != "",
+		HasSecretSeal:      strings.HasPrefix(k.SecretSeal, "v3."),
 		Name:               k.Name,
 		Purpose:            k.Purpose,
 		GroupID:            k.GroupID,

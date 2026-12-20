@@ -37,12 +37,16 @@ func TestAPIKeyRepoSuite(t *testing.T) {
 
 func (s *APIKeyRepoSuite) TestSecretSeal() {
 	user := s.mustCreateUser("seal@test.com")
-	key := &service.APIKey{UserID: user.ID, Name: "sealed", Key: "sk-test-secret-with-backup", SecretSeal: "v1.test", Status: service.StatusActive}
+	key := &service.APIKey{UserID: user.ID, Name: "sealed", Key: "sk-test-secret-with-backup", Status: service.StatusActive}
 	s.Require().NoError(s.repo.Create(s.ctx, key))
+	sealed := *key
+	sealed.SecretSeal = "v3.test"
+	sealed.Key = service.APIKeyStorageValue(key.Key)
+	s.Require().NoError(s.repo.Update(s.ctx, &sealed, service.APIKeyUpdateFields{Seal: true, PreviousKey: key.Key}))
 	got, err := s.repo.GetByID(s.ctx, key.ID)
 	s.Require().NoError(err)
 	s.Require().Equal(service.APIKeyStorageValue(key.Key), got.Key)
-	s.Require().Equal(key.SecretSeal, got.SecretSeal)
+	s.Require().Equal(sealed.SecretSeal, got.SecretSeal)
 	_, err = s.repo.GetByKey(s.ctx, key.Key)
 	s.Require().NoError(err)
 	_, err = s.repo.GetByKey(s.ctx, got.Key)

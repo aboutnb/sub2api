@@ -41,6 +41,21 @@ describe('embedded studio client', () => {
     await bridge.initializeStudio()
     return bridge
   }
+  it('limits GPT to three highest rates and defaults to the latest available version', async () => {
+    const bridge = await import('./studioBridge')
+    const { studioProfiles } = await import('./studioProfiles')
+    const groups = [1, 4, 2, 3].map(rate => ({
+      ...config.groups[0], id: rate, rate_multiplier: rate,
+      models: ['gpt-image-2.9', ...(rate === 4 ? [] : ['gpt-image-2.10']), ...(rate === 1 ? ['flux'] : [])]
+        .map(id => ({ id, platform: 'openai' })),
+    }))
+    parent.postMessage.mockImplementation(request => reply(request.id, { ...config, groups }))
+    const result = await bridge.initializeStudio()
+    expect(result.groups.map(group => group.id)).toEqual([4, 3, 2, 1])
+    expect(result.groups[3].models.map(model => model.id)).toEqual(['flux'])
+    expect(studioProfiles(result, 'https://site.test').activeProfileId).toBe('studio:3:gpt-image-2.10:async')
+  })
+
   it('ignores forged bootstrap replies and uses only the server user namespace', async () => {
     const bridge = await import('./studioBridge')
     const pending = bridge.initializeStudio()

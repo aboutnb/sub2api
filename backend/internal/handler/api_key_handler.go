@@ -39,7 +39,6 @@ func NewAPIKeyHandler(apiKeyService *service.APIKeyService) *APIKeyHandler {
 
 // CreateAPIKeyRequest represents the create API key request payload
 type CreateAPIKeyRequest struct {
-	SecretSeal    string   `json:"secret_seal"`
 	Name          string   `json:"name" binding:"required"`
 	GroupIDs      []int64  `json:"group_ids"`
 	GroupID       *int64   `json:"group_id"`        // nullable
@@ -259,7 +258,6 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 		Name:          req.Name,
 		GroupID:       req.GroupID,
 		CustomKey:     req.CustomKey,
-		SecretSeal:    req.SecretSeal,
 		IPWhitelist:   req.IPWhitelist,
 		IPBlacklist:   req.IPBlacklist,
 		ExpiresInDays: req.ExpiresInDays,
@@ -307,6 +305,21 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 	})
 }
 
+func (h *APIKeyHandler) SaveSecretSeal(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if !ok || err != nil || id <= 0 || !c.GetBool("keyIdentityVerified") {
+		response.Error(c, 403, "Verification required")
+		return
+	}
+	if err := h.apiKeyService.SaveLoginSeal(c.Request.Context(), id, subject.UserID, c.GetString("keyToSeal")); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"has_secret_seal": true})
+}
+
 // SecretSeal is only registered behind interactive step-up verification.
 func (h *APIKeyHandler) SecretSeal(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
@@ -316,17 +329,16 @@ func (h *APIKeyHandler) SecretSeal(c *gin.Context) {
 		response.NotFound(c, "Key backup unavailable")
 		return
 	}
-	key, err := h.apiKeyService.GetByID(c.Request.Context(), id)
+	if !c.GetBool("keyIdentityVerified") {
+		response.Error(c, 403, "Verification required")
+		return
+	}
+	raw, err := h.apiKeyService.OpenLoginSeal(c.Request.Context(), id, subject.UserID)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-	digest, hashed := service.StoredAPIKeyDigest(key.Key)
-	if !hashed || key.UserID != subject.UserID || key.Purpose == service.ImageStudioKeyPurpose || key.SecretSeal == "" {
-		response.NotFound(c, "Key backup unavailable")
-		return
-	}
-	response.Success(c, gin.H{"seal": key.SecretSeal, "digest": digest})
+	response.Success(c, gin.H{"key": raw})
 }
 
 // Rotate replaces the credential while preserving configuration and usage.

@@ -1,5 +1,11 @@
 # Aivoza repository workflow
 
+- Update `docs/AIVOZA_CHANGELOG.md` with every change in the same changeset.
+  Record affected paths, intended behavior, verification results and gaps.
+  Keep `docs/AIVOZA_BRANCH_CONTRACT.md` current for behavior that must survive
+  upstream merges and `docs/AIVOZA_RELEASE_CHECKLIST.md` for regression checks.
+  Review affected contracts before merging upstream and verify them afterward,
+  including files Git merged automatically without conflicts.
 - `main` is the default development, upstream integration, and release branch.
 - Reuse the existing `main` checkout/worktree. Do not create a branch or worktree
   for each fix, modification, upstream version, or deployment. Create a topic

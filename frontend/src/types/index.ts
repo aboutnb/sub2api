@@ -850,7 +850,6 @@ export interface ApiKey {
 }
 
 export interface CreateApiKeyRequest {
-  secret_seal?: string
   name: string
   group_id?: number | null
   group_ids?: number[]

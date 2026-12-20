@@ -1,4 +1,5 @@
 import { STUDIO_CHANNEL, isStudioRequest } from '../../../shared/image-studio'
+import { creativeGroups } from '../../../shared/creativeModels'
 import type { StudioBootstrap, StudioCapabilities, StudioRequest } from '../../../shared/image-studio'
 import { parseStudioPromptOptimization } from './promptOptimization'
 import { dataUrlToBlob, imageDataUrlToPngBlob, maskDataUrlToPngBlob, validateMaskMatchesImage } from './canvasImage'
@@ -62,6 +63,9 @@ export async function initializeStudio() {
   if (result.status !== 200) throw new Error('无法加载绘图配置，请重新登录本站')
   const value = result.data as Bootstrap
   if (!/^image-studio-user-\d+$/.test(value.storage_namespace) || !Array.isArray(value.groups)) throw new Error('绘图配置无效')
+  value.groups = creativeGroups<Bootstrap['groups'][number]['models'][number], Bootstrap['groups'][number]>(
+    value.groups, group => group.rate_multiplier, model => model.id, () => 'image',
+  )
   bootstrap = value
   appearance(value.theme, value.lang, value.tokens)
   return value

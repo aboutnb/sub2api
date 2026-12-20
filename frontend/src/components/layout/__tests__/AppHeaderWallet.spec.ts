@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AppHeader from '../AppHeader.vue'
 import SupportContact from '../SupportContact.vue'
 
+const getWalletCheckout = vi.hoisted(() => vi.fn().mockResolvedValue({ data: { methods: {}, balance_disabled: false } }))
+vi.mock('@/api/payment', () => ({ paymentAPI: { getCheckoutInfo: getWalletCheckout } }))
+
 const state = vi.hoisted(() => ({
   flags: {
     modelPlaza: false,
@@ -79,7 +82,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
         'common.availableBalance': '可用余额',
         'common.frozenBalance': '冻结金额',
         'common.totalBalance': '总余额',
-        'payment.tabTopUp': '充值',
+        'nav.recharge': '在线充值',
         'nav.tickets': '工单支持',
         'common.contactSupport': '联系客服',
       })[key] ?? key,
@@ -250,10 +253,29 @@ describe('AppHeader wallet and recharge control', () => {
 
     expect(recharge.element.tagName).toBe('A')
     expect(recharge.attributes('href')).toBe('/purchase')
-    expect(recharge.attributes('aria-label')).toBe('充值')
-    expect(recharge.attributes('title')).toBe('充值')
+    expect(recharge.attributes('aria-label')).toBe('在线充值')
+    expect(recharge.attributes('title')).toBe('在线充值')
     expect(recharge.classes()).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']))
-    expect(wallet.attributes('aria-label')).toBe('可用余额: $9.06; 充值')
+    expect(wallet.attributes('aria-label')).toBe('可用余额: $9.06; 在线充值')
+  })
+
+  it('shows USDT only while the checkout offers the channel and balance top-ups', async () => {
+    const mounted = mountHeader()
+    const trigger = mounted.get('[data-testid="header-balance"]')
+    const methods = { usdt_polygon: { available: true } }
+    for (const [data, visible] of [
+      [{ methods, balance_disabled: false }, true],
+      [{ methods, balance_disabled: true }, false],
+      [{ methods: { wxpay: {} }, balance_disabled: false }, false],
+    ] as const) {
+      getWalletCheckout.mockResolvedValueOnce({ data })
+      await trigger.trigger('click')
+      await flushPromises()
+      const links = mounted.get('#header-balance-details').findAll('a').map(link => link.attributes('href'))
+      expect(links.includes('/purchase?method=usdt')).toBe(visible)
+      expect(links).toEqual(expect.arrayContaining(['/redeem', '/orders']))
+      await trigger.trigger('click')
+    }
   })
 
   it('toggles the labelled balance details and reports disclosure state', async () => {

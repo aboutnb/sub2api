@@ -10,6 +10,12 @@
 这份清单用于 main 的每次上游合并、功能发布和服务器更新。勾选项必须有
 命令输出、测试结果、镜像标签或截图等证据；没有证据就视为未完成。
 
+## 同步上游后复验：钱包与创作入口
+
+- [ ] 合并前对照变更台账标出受影响的分支契约，合并后复查自动合并及手工解决冲突的文件，记录测试结果。
+- [ ] 在 `frontend` 运行 `pnpm exec vitest run src/components/layout/__tests__/AppHeaderWallet.spec.ts src/components/layout/__tests__/AppHeaderAccessibility.spec.ts src/components/layout/__tests__/AppSidebar src/views/user/__tests__/PaymentView.spec.ts` 和 `pnpm run typecheck`。核对余额、在线充值菜单、兑换和订单入口。切换 USDT 可用状态，确认关闭时隐藏，开启后点击仅预选，不创建订单。
+- [ ] 在 `backend` 运行 `go test -tags unit ./internal/server/routes -run 'Canvas|ImageStudio'`，在 `infinite-canvas` 运行 `pnpm --filter @infinite-canvas/workbench test`，在 `image-studio` 运行 `npm test`。复查用户倍率覆盖、GPT 分能力前三、混合组保留及版本 2.10 优先于 2.9。
+
 ## 1. 发布前冻结和识别
 
 - [ ] 当前工作目录是 /Users/xiaobo/develop/sub2api（或已确认的同一仓库副本）。

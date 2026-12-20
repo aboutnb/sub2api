@@ -43,13 +43,9 @@ func (r *apiKeyRepository) activeQuery() *dbent.APIKeyQuery {
 }
 
 func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) error {
-	stored := key.Key
-	if key.SecretSeal != "" {
-		stored = service.APIKeyStorageValue(key.Key)
-	}
 	builder := clientFromContext(ctx, r.client).APIKey.Create().
 		SetUserID(key.UserID).
-		SetKey(stored).
+		SetKey(key.Key).
 		SetName(key.Name).
 		SetStatus(key.Status).
 		SetNillableGroupID(key.GroupID).
@@ -61,9 +57,6 @@ func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) erro
 		SetRateLimit1d(key.RateLimit1d).
 		SetRateLimit7d(key.RateLimit7d)
 
-	if key.SecretSeal != "" {
-		builder.SetSecretSeal(key.SecretSeal)
-	}
 	if len(key.IPWhitelist) > 0 {
 		builder.SetIPWhitelist(key.IPWhitelist)
 	}
@@ -277,9 +270,29 @@ func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fiel
 	// 同时显式设置 updated_at，避免二次查询带来的并发可见性问题。
 	client := clientFromContext(ctx, r.client)
 	now := time.Now()
+	if fields.Seal {
+		// Migration 433 clears the seal when key changes, so write it second.
+		tx, err := client.Tx(ctx)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		n, err := tx.APIKey.Update().Where(apikey.IDEQ(key.ID), apikey.UserIDEQ(key.UserID), apikey.DeletedAtIsNil(), apikey.KeyEQ(fields.PreviousKey), apikey.Or(apikey.SecretSealIsNil(), apikey.SecretSealEQ(""))).SetKey(key.Key).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return service.ErrAPIKeyNotFound
+		}
+		if err := tx.APIKey.UpdateOneID(key.ID).SetSecretSeal(key.SecretSeal).Exec(ctx); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
 	builder := client.APIKey.Update().
 		Where(apikey.IDEQ(key.ID), apikey.DeletedAtIsNil()).
 		SetUpdatedAt(now)
+
 	if fields.Credential {
 		stored := key.Key
 		if _, hashed := service.StoredAPIKeyDigest(fields.PreviousKey); hashed {

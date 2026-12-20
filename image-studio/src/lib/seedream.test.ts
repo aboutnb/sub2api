@@ -117,7 +117,12 @@ describe('Seedream 5.5', () => {
     expect(params).toMatchObject({ background: 'transparent', transparent_output: true })
   })
 
-  it.each(['1281x721', '8192x512', '512x8192', '2100x2100'])('preserves valid custom dimensions %s', (size) => {
+  it('uses explicit pixel dimensions for 4K', () => {
+    expect(getSeedreamRatioSize('4K', '16:9')).toBe('3840x2160')
+    expect(getSeedreamRatioSize('4K', '9:16')).toBe('2160x3840')
+  })
+
+  it.each(['3840x2160', '1281x721', '8192x512', '512x8192', '2100x2100'])('preserves valid custom dimensions %s', (size) => {
     expect(normalizeSeedreamImageSize(size)).toBe(size)
     const profile = switchApiProfileProvider(createDefaultOpenAIProfile(), 'bytedance')
     const settings = normalizeSettings({ profiles: [profile], activeProfileId: profile.id })
@@ -129,7 +134,7 @@ describe('Seedream 5.5', () => {
   it.each(['1x1', '1x100000', '100000x1', '10000x10000', '100x100', '999999999999x999999999999'])('normalizes out-of-range custom dimensions %s', (size) => {
     const [w, h] = normalizeSeedreamImageSize(size).split('x').map(Number)
     expect(w * h).toBeGreaterThanOrEqual(921600)
-    expect(w * h).toBeLessThanOrEqual(4624220)
+    expect(w * h).toBeLessThanOrEqual(8294400)
     expect(w / h).toBeGreaterThanOrEqual(1 / 16)
     expect(w / h).toBeLessThanOrEqual(16)
   })
@@ -182,7 +187,7 @@ describe('Seedream 5.5', () => {
         }
         const [w, h] = size.split('x').map(Number)
         expect(w * h).toBeGreaterThanOrEqual(921600)
-        expect(w * h).toBeLessThanOrEqual(4624220)
+        expect(w * h).toBeLessThanOrEqual(8294400)
         expect(w / h).toBeGreaterThanOrEqual(1 / 16)
         expect(w / h).toBeLessThanOrEqual(16)
       }
@@ -194,7 +199,7 @@ describe('Seedream 5.5', () => {
     expect(w / h).toBeGreaterThanOrEqual(1 / 16)
     expect(w / h).toBeLessThanOrEqual(16)
     expect(w * h).toBeGreaterThanOrEqual(921600)
-    expect(w * h).toBeLessThanOrEqual(4624220)
+    expect(w * h).toBeLessThanOrEqual(8294400)
   })
 
   it.each(['16:9', '16x9', '16X9', '16×9', ' 16 : 9 '])('accepts ratio separators used by the size dialog: %s', (ratio) => {

@@ -13,7 +13,7 @@ export type SizeTier = '1K' | '2K' | '4K'
 export const SIZE_TIERS: SizeTier[] = ['1K', '2K', '4K']
 export const SIZE_LIMIT_TEXT = '由于模型限制，不符合要求的分辨率会被自动规整：\n宽高均为 16 的倍数，最大边长 3840px，宽高比不超过 3:1，总像素限制为 655360-8294400。'
 export const CODEX_CLI_SIZE_LIMIT_TEXT = '由于模型和 Codex CLI 限制，不符合要求的分辨率会被自动规整：\n宽高均为 16 的倍数，宽高比不超过 3:1，分辨率不超过 1K。'
-export const SEEDREAM_SIZE_LIMIT_TEXT = '由于模型限制，不符合要求的分辨率会被自动规整：\n宽高比不超过 16:1，总像素限制为 921600-4624220。'
+export const SEEDREAM_SIZE_LIMIT_TEXT = '由于模型限制，不符合要求的分辨率会被自动规整：\n宽高比不超过 16:1，总像素限制为 921600-8294400。'
 export const SIZE_RATIOS = [
   { label: '1:1', value: '1:1' },
   { label: '3:2', value: '3:2' },
@@ -101,8 +101,8 @@ export function normalizeSeedreamImageSize(size: string) {
       const scale = Math.sqrt(921600 / pixels)
       width = Math.ceil(width * scale)
       height = Math.ceil(height * scale)
-    } else if (pixels > 4624220) {
-      const scale = Math.sqrt(4624220 / pixels)
+    } else if (pixels > 8294400) {
+      const scale = Math.sqrt(8294400 / pixels)
       width = Math.floor(width * scale)
       height = Math.floor(height * scale)
     }
@@ -115,7 +115,7 @@ export function getSeedreamRatioSize(resolution: string, ratio: string) {
   const parsed = parseRatio(ratio)
   if (!parsed) return ''
   const { width, height } = parsed
-  const side = resolution === '1K' ? 1024 : resolution === '1.5K' ? 1536 : 2048
+  const side = resolution === '1K' ? 1024 : resolution === '1.5K' ? 1536 : resolution === '4K' ? 2880 : 2048
   const short = Math.floor(side / Math.sqrt(Math.max(width, height) / Math.min(width, height)))
   const long = Math.floor(short * Math.max(width, height) / Math.min(width, height))
   return normalizeSeedreamImageSize(width >= height ? `${long}x${short}` : `${short}x${long}`)

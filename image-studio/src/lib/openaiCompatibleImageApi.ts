@@ -789,8 +789,11 @@ function createCustomProviderContext(opts: CallApiOptions, profile: ApiProfile, 
 
   const inputImageUrls = opts.inputImageUrls?.filter(isHttpUrl) ?? []
   const requestParams = { ...params, ...(modelParams ? { ...modelParams, size: modelParams.aspect_ratio } : {}), ...(familyParams ? { quality: familyParams.quality } : {}), ...seedreamParams }
+  const images = profile.provider === 'sb2api-async' && getImageModelFamily(profile) === 'grok'
+    ? opts.inputImageDataUrls.map((url) => ({ type: 'image_url', url })) : []
 
   return {
+    grok: images.length === 1 ? { image: images[0] } : images.length > 1 ? { images } : undefined,
     profile,
     prompt,
     params: requestParams,
@@ -1044,7 +1047,19 @@ async function callCustomHttpImageApi(opts: CallApiOptions, profile: ApiProfile,
   try {
     const proxyConfig = readClientDevProxyConfig()
     const useApiProxy = shouldUseApiProxy(profile.apiProxy, proxyConfig)
-    const submitMapping = isEdit && customProvider.editSubmit ? customProvider.editSubmit : customProvider.submit
+    const mapping = isEdit && customProvider.editSubmit ? customProvider.editSubmit : customProvider.submit
+    // Grok edits require JSON to retain quality and structured reference images.
+    const submitMapping: CustomProviderSubmitMapping = profile.provider === 'sb2api-async' && getImageModelFamily(profile) === 'grok'
+      ? {
+          path: mapping.path, taskIdPath: mapping.taskIdPath, method: 'POST', contentType: 'json',
+          body: {
+            model: '$profile.model', prompt: '$prompt', n: '$params.n',
+            aspect_ratio: '$params.aspect_ratio', resolution: '$resolution.lower', quality: '$params.quality',
+            image: '$grok.image', images: '$grok.images',
+          },
+          omitValues: { '$params.aspect_ratio': ['auto'] },
+        }
+      : mapping
     if (useApiProxy && (submitMapping.taskIdPath || customProvider.poll)) {
       throw new Error('API 代理暂不支持使用异步任务的自定义服务商。请关闭 API 代理，或改用同步返回图片的自定义服务商配置。')
     }

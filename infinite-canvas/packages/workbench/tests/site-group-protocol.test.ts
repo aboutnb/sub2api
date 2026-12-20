@@ -35,9 +35,9 @@ test('site calls, model lists and pending videos retain their authorized group',
     t.mock.method(globalThis, 'fetch', async (path: string, init?: RequestInit) => {
         requested = path;
         if (!path.includes('/metadata?')) assert.equal(init?.cache, 'no-store');
-        if (path.endsWith('/bootstrap')) return Response.json({ data: { user_id: 42, groups: ids.map(id => ({ id, name: `G${id}`, platform: 'openai' })) } });
+        if (path.endsWith('/bootstrap')) return Response.json({ data: { user_id: 42, groups: ids.map(id => ({ id, name: `G${id}`, platform: 'openai', rate_multiplier: id === 7 ? 12 : id })) } });
         if (path.includes('/metadata?')) return Response.json({ data: {} });
-        assert.ok([`${baseUrl}/7/v1/models`, `${baseUrl}/8/v1/models`].includes(path));
+        assert.ok(ids.some(id => path === `${baseUrl}/${id}/v1/models`));
         return Response.json({ data: listedModels });
     });
     const channels = (await adapter.load())!;
@@ -90,4 +90,11 @@ test('site calls, model lists and pending videos retain their authorized group',
     assert.deepEqual((await adapter.load())![0].groups, []);
     await loadChannelConfig();
     assert.equal(useConfigStore.getState().config.textModel, '');
+    ids = [8, 9, 7, 10];
+    listedModels = [{ id: 'gpt-image-2.9' }, { id: 'gpt-image-2.10' }, { id: 'gpt-6.1' }];
+    await loadChannelConfig();
+    const ranked = useConfigStore.getState().config;
+    assert.deepEqual(ranked.channels[0].groups.map(group => group.id), ['aivoza-7', 'aivoza-10', 'aivoza-9']);
+    assert.equal(ranked.imageModel, 'aivoza-7::gpt-image-2.10');
+    assert.equal(ranked.textModel, 'aivoza-7::gpt-6.1');
 });

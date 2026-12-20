@@ -119,12 +119,14 @@ export async function toggleStatus(id: number, status: 'active' | 'inactive'): P
   return update(id, { status })
 }
 
+type SealProof = { password: string; totp_code?: never } | { totp_code: string; password?: never }
+
 export const keysAPI = {
-  getSeal: async (id: number, proof: string) => {
-    const { data } = await apiClient.post<{ seal: string; digest: string }>(`/keys/${id}/secret-seal`, {
-      password: proof,
-      totp_code: /^\d{6}$/.test(proof) ? proof : undefined
-    })
+  saveSeal: async (id: number, key: string, proof: SealProof) => {
+    await apiClient.put(`/keys/${id}/secret-seal`, { api_key: key, ...proof })
+  },
+  getSeal: async (id: number, proof: SealProof) => {
+    const { data } = await apiClient.post<{ key: string }>(`/keys/${id}/secret-seal`, proof)
     return data
   },
   rotate: async (id: number, verification: { password?: string; totp_code?: string }): Promise<ApiKey> => {

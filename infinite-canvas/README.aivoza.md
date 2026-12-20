@@ -2,6 +2,10 @@
 
 Vendored from `aboutnb/infinite-canvas` at
 `a848b4694c81409992bff6950a188a8c97ec6e1b` (MIT, v1.0.0).
+Web packages synced from `basketikun/infinite-canvas` at
+`1eff1c64671eeb46873b4ae859f7dcc17b028899` (v1.1.0).
+Retain the embedded channel settings without sponsor presets, the authenticated
+bridge, and per-user storage. CLI and desktop releases are not bundled.
 
 Open `/infinite-canvas` after signing in to Aivoza. The host embeds the Web app
 at `/infinite-canvas-app/` and supplies authenticated streaming requests through

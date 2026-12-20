@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PARAMS } from '../types'
-import { createDefaultOpenAIProfile, DEFAULT_IMAGES_MODEL, DEFAULT_SETTINGS } from './apiProfiles'
+import { createDefaultOpenAIProfile, createSettingsForApiProfile, DEFAULT_IMAGES_MODEL, DEFAULT_SETTINGS } from './apiProfiles'
 import { normalizePersistedState } from './persistedState'
 import { callImageApi } from './api'
 import { maybeAppendImageToolDroppedHint, maybeAppendStreamingHint } from './imageApiShared'
@@ -25,6 +25,24 @@ describe('API error hints', () => {
 })
 
 describe('callImageApi', () => {
+  it.each([0, 1, 2])('preserves Grok async quality and %i reference images', async (count) => {
+    const profile = createDefaultOpenAIProfile({ provider: 'sb2api-async', model: 'grok-imagine-image-2.1', baseUrl: 'https://site.test/v1', apiKey: 'test-key' })
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ task_id: 'imgtask_grok' }, { status: 202 }))
+      .mockResolvedValueOnce(Response.json({ status: 'completed', result: { data: [{ b64_json: '/9j/AAAA' }] } }))
+    const inputImageDataUrls = ['data:image/png;base64,YQ==', 'data:image/png;base64,Yg=='].slice(0, count)
+    await callImageApi({
+      settings: createSettingsForApiProfile(DEFAULT_SETTINGS, profile),
+      prompt: 'test', params: { ...DEFAULT_PARAMS, quality: 'medium', resolution: '2K' }, inputImageDataUrls,
+    })
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
+    expect(body).toMatchObject({ quality: 'medium', resolution: '2k' })
+    const images = inputImageDataUrls.map(url => ({ type: 'image_url', url }))
+    expect(body.image).toEqual(count === 1 ? images[0] : undefined)
+    expect(body.images).toEqual(count > 1 ? images : undefined)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllEnvs()

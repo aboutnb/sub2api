@@ -2,8 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { initializeStorage } from "../src/services/storage/runtime.ts";
 import { initializeNetwork } from "../src/services/network/runtime.ts";
-import { prepareImageResult } from "../src/pages/create/image-result.ts";
-import { persistImageOriginal, readImageBlob } from "../src/services/image-storage.ts";
+import { createMemoryStorage } from "./helpers/storage";
 
 // Exercise the production persistence path with deterministic decode/storage
 // adapters. Actual browser decoding and IndexedDB remain separate acceptance.
@@ -13,8 +12,11 @@ const collection = (values: Map<string, Blob>) => ({
     async getItem(key: string) { return values.get(key) ?? null; },
     async setItem(key: string, value: Blob) { values.set(key, value); return value; },
 });
-initializeStorage({ images: collection(originals), previews: collection(previews) } as never);
+initializeStorage({ ...createMemoryStorage(), images: collection(originals), previews: collection(previews) } as never);
 initializeNetwork({ kind: "browser", url: (url) => url });
+const { useConfigStore } = await import("../src/stores/use-config-store");
+const { prepareImageResult } = await import("../src/pages/create/image-result");
+const { persistImageOriginal, readImageBlob } = await import("../src/services/image-storage");
 Object.assign(globalThis, {
     window: globalThis,
     Image: class {
@@ -38,7 +40,15 @@ test("inline image results retain original bytes for history and asset reads", a
     assert.ok(result.storageKey);
     assert.equal(result.dataUrl, undefined);
     assert.equal(result.bytes, 8);
-    assert.ok(previews.has(result.storageKey));
+    assert.equal(previews.has(result.storageKey), false);
+    const { config } = useConfigStore.getState();
+    useConfigStore.setState({ config: { ...config, generateImageThumbnails: true } });
+    try {
+        const second = await prepareImageResult("result-2", source, performance.now());
+        assert.ok(second.storageKey && previews.has(second.storageKey));
+    } finally {
+        useConfigStore.setState({ config });
+    }
     for (let read = 0; read < 2; read++) {
         const blob = await readImageBlob(result.storageKey, undefined);
         assert.equal(Buffer.from(await blob.arrayBuffer()).toString("base64"), "iVBORw0KGgo=");

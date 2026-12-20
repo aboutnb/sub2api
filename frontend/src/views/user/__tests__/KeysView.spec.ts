@@ -5,9 +5,9 @@ import { nextTick } from 'vue'
 import type { ApiKey } from '@/types'
 import { keysAPI } from '@/api'
 import KeysView from '../KeysView.vue'
-import { openApiKey, sealApiKey } from '@/utils/apiKeySeal'
 
-vi.mock('@/utils/apiKeySeal', () => ({ openApiKey: vi.fn(), sealApiKey: vi.fn() }))
+const totpStatus = vi.hoisted(() => vi.fn(async () => ({ enabled: false })))
+vi.mock('@/api/totp', () => ({ getStatus: totpStatus }))
 
 const {
   listKeys,
@@ -70,6 +70,7 @@ vi.mock('@/api', () => ({
     toggleStatus: vi.fn(),
     rotate: vi.fn(),
     getSeal: vi.fn(),
+    saveSeal: vi.fn(),
   },
   authAPI: {
     getPublicSettings,
@@ -319,20 +320,20 @@ describe('user KeysView column settings', () => {
     wrapper.unmount()
   })
 
-  it('only requests a backup after proof and keeps plaintext out of the table', async () => {
+  it.each([true, false])('requires one proof to reveal a key (2FA: %s)', async (enabled) => {
     listKeys.mockResolvedValueOnce({ items: [{ ...createApiKey(), has_secret_seal: true }], total: 1, page: 1, page_size: 20, pages: 1 })
     const wrapper = await mountView()
-    const backup = { digest: 'hash', seal: 'v1.test' }
-    vi.mocked(keysAPI.getSeal).mockResolvedValue(backup)
-    vi.mocked(openApiKey).mockResolvedValue('sk-revealed-example')
+    totpStatus.mockResolvedValueOnce({ enabled })
+    vi.mocked(keysAPI.getSeal).mockClear().mockResolvedValue({ key: 'sk-revealed-example' })
     await wrapper.get('button[title="keys.reveal"]').trigger('click')
-    expect(keysAPI.getSeal).not.toHaveBeenCalled()
-    await wrapper.get('input[aria-label="keys.rotationProof"]').setValue('proof')
-    await wrapper.get('input[aria-label="keys.sealPassword"]').setValue('local passphrase')
-    await wrapper.get('input[aria-label="keys.sealPassword"]').element.closest('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
     await flushPromises()
-    expect(keysAPI.getSeal).toHaveBeenCalledWith(1, 'proof')
-    expect(openApiKey).toHaveBeenCalledWith('local passphrase', backup)
+    expect(keysAPI.getSeal).not.toHaveBeenCalled()
+    const input = wrapper.get(enabled ? 'input[aria-label="keys.sealCode"]' : 'input[aria-label="keys.loginPassword"]')
+    expect(input.element.closest('form')!.querySelectorAll('input')).toHaveLength(1)
+    await input.setValue(enabled ? '123456' : 'login')
+    input.element.closest('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    expect(keysAPI.getSeal).toHaveBeenCalledWith(1, enabled ? { totp_code: '123456' } : { password: 'login' })
     expect(wrapper.get('[data-testid="one-time-key"]').text()).toBe('sk-revealed-example')
     await getButtonByText(wrapper, 'keys.savedKey').trigger('click')
     expect(wrapper.html()).not.toContain('sk-revealed-example')
@@ -762,24 +763,30 @@ describe('user KeysView column settings', () => {
       expect(wrapper.findAllComponents({ name: 'Select' })[0].props('options')).toHaveLength(14)
     })
 
-    it('defaults to once and submits the seal without the passphrase', async () => {
+    it.each([true, false])('offers backup after creation and preserves the key on failure (2FA: %s)', async (enabled) => {
       const wrapper = await openCreate()
-      const toggle = wrapper.get('[aria-label="keys.keepSeal"]')
-      expect(toggle.attributes('aria-checked')).toBe('false')
-      await toggle.trigger('click')
+      expect(wrapper.find('[aria-label="keys.keepSeal"]').exists()).toBe(false)
       await wrapper.get('[data-tour="key-form-name"]').setValue('My key')
       await groupSelect(wrapper).vm.$emit('update:modelValue', 1)
-      const password = 'fixture passphrase'
-      await wrapper.get('input[aria-label="keys.sealPassword"]').setValue(password)
-      await wrapper.get('#key-form').trigger('submit')
-      expect(keysAPI.create).not.toHaveBeenCalled()
-      await wrapper.get('input[aria-label="keys.sealConfirm"]').setValue(password)
-      vi.mocked(sealApiKey).mockResolvedValue({ custom_key: 'sk-example', secret_seal: 'v1.example' })
-      vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), has_secret_seal: true })
+      vi.mocked(keysAPI.create).mockResolvedValue(createApiKey())
       await wrapper.get('#key-form').trigger('submit')
       await flushPromises()
-      expect(keysAPI.create).toHaveBeenCalledWith(expect.objectContaining({ secret_seal: 'v1.example' }))
-      expect(JSON.stringify(vi.mocked(keysAPI.create).mock.calls)).not.toContain(password)
+      const toggle = wrapper.get('[aria-label="keys.keepSeal"]')
+      expect(toggle.attributes('aria-checked')).toBe('false')
+      totpStatus.mockResolvedValueOnce({ enabled })
+      await toggle.trigger('click')
+      await flushPromises()
+      const input = wrapper.get(enabled ? 'input[aria-label="keys.sealCode"]' : 'input[aria-label="keys.loginPassword"]')
+      expect(input.element.closest('form')!.querySelectorAll('input')).toHaveLength(1)
+      vi.mocked(keysAPI.saveSeal).mockRejectedValueOnce(new Error('invalid'))
+      for (const password of enabled ? ['000000', '123456'] : ['wrong', 'login']) {
+        await input.setValue(password)
+        input.element.closest('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+        await flushPromises()
+        expect(keysAPI.saveSeal).toHaveBeenCalledWith(1, 'sk-test-key', enabled ? { totp_code: password } : { password })
+        expect(wrapper.get('[data-testid="one-time-key"]').text()).toBe('sk-test-key')
+      }
+      expect(wrapper.find('[aria-label="keys.keepSeal"]').exists()).toBe(false)
       wrapper.unmount()
     })
 

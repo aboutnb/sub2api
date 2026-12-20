@@ -4,6 +4,7 @@ import localforage from "localforage";
 import { fetchChannelModels } from "@infinite-canvas/model-runtime/channels";
 import { detectChannelModel } from "@workbench/lib/model-utils";
 import { groupConnection, siteChannelId, siteGroupsPath } from './site';
+import { creativeGroups } from "../../../../../../shared/creativeModels";
 
 import type { ChannelAdapter } from "./runtime";
 import type { ChannelModel, ModelChannel } from "@infinite-canvas/shared/channels";
@@ -32,12 +33,12 @@ export function createBrowserChannels(): ChannelAdapter {
             if (`aivoza-canvas-${data.user_id}` !== window.name) throw new Error('登录用户已改变');
             const saved = await store.getItem<ModelChannel[]>("channels") || [];
             const site: ModelChannel = { id: siteChannelId, name: '本站渠道', baseUrl: `${location.origin}${siteGroupsPath}`, groups: [] };
-            type SiteGroup = { id: number; name: string; platform: string };
+            type SiteGroup = { id: number; name: string; platform: string; rate_multiplier?: number };
             const groups = new Map<number, SiteGroup>();
             for (const group of data.groups as SiteGroup[]) {
                 if (Number.isSafeInteger(group.id) && group.id > 0 && !groups.has(group.id)) groups.set(group.id, group);
             }
-            site.groups = await Promise.all(Array.from(groups.values(), async group => {
+            const loaded = await Promise.all(Array.from(groups.values(), async group => {
                 const id = `aivoza-${group.id}`;
                 const { baseUrl } = groupConnection(site, { id });
                 // Model discovery must not prevent opening and editing local canvases.
@@ -68,6 +69,10 @@ export function createBrowserChannels(): ChannelAdapter {
                 const previous = saved.find(channel => channel.id === siteChannelId || channel.id === id)?.groups.find(group => group.id === id)?.models || [];
                 return { id, name: group.name, apiKey: 'aivoza-session', models: models.map((model: ChannelModel) => restoreSiteModel(model, previous.find(item => item.name === model.name))) };
             }));
+            site.groups = creativeGroups<ChannelModel, typeof loaded[number]>(
+                loaded, group => groups.get(Number(group.id.slice('aivoza-'.length)))?.rate_multiplier ?? 1,
+                model => model.name, model => model.capability,
+            );
             return [site];
         },
         async save(channels) {

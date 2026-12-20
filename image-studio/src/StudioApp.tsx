@@ -28,7 +28,7 @@ let initialization: Promise<void> | undefined
 function initialize() {
   if (initialization) return initialization
   const state = useStore.getState()
-  const restored = studioProfiles(config, window.location.origin, state.settings.profiles, state.settings.activeProfileId)
+  const restored = studioProfiles(config, window.location.origin, state.settings.profiles)
   state.setSettings({ profiles: restored.profiles, customProviders: [],
     activeProfileId: restored.activeProfileId,
     agentApiConfigMode: 'off', reuseTaskApiProfileTemporarily: false })
