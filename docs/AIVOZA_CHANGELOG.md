@@ -1516,6 +1516,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 是否存在于标记区，新增代码提交未登记时，CI/发布门禁失败。
 
 <!-- AIVOZA_LEDGER_NON_MERGE_BEGIN -->
+| 2026-12-17 | `e8f70e331` | 余额入口与创作分组；API Key 登录封存和验证调整；Infinite Canvas/ Image Studio 更新 | 后端 handler/service/repository/routes 单测、前端定向 124 项与类型检查、Image Studio 1,535 项、Infinite Canvas 243 项及前端双构建通过；完整 CI 待验证 |
 | 2026-12-17 | `563b0d2b7` | 可用分组接口契约快照补齐拒答计费模式及价格两个新增字段，不改接口实现 | unit 标签下 TestAPIContracts 通过；完整 CI 再验证 |
 | 2026-12-17 | `732c5a465` | 国内渠道按请求名计价，补强合并保护记录 | CNChannel 和计价回归，无迁移 |
 | 2026-12-17 | `3fd4085d0` | 画布 pnpm-workspace.yaml 和 pnpm-lock.yaml 限定 Vite 7.3.8，修复 50021942266 审计失败，不增加例外 | 冻结锁与画布审计通过，后端 unit 86 包通过；无迁移 |
