@@ -712,17 +712,15 @@ readLoop:
 		}
 		imageCounter.AddSSEData(message)
 
-		if eventType == "response.failed" {
-			if hit, code, msg := detectOpenAICyberPolicy(message); hit {
-				MarkOpsCyberPolicy(c, CyberPolicyMark{
-					Code:           code,
-					Message:        msg,
-					Body:           truncateString(string(message), 4096),
-					UpstreamStatus: http.StatusOK,
-					UpstreamInTok:  usage.InputTokens,
-					UpstreamOutTok: usage.OutputTokens,
-				})
+		switch eventType {
+		case "error", "response.failed":
+			if !markOpenAICyberPolicyEvent(c, message, http.StatusOK, usage) {
+				MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, message, "")
 			}
+		case "response.incomplete":
+			MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, message, "")
+		}
+		if eventType == "response.failed" {
 			failedMessage := extractOpenAISSEErrorMessage(message)
 			if (!reqStream || !wroteDownstream) && isOpenAIModelCapacityErrorMessage(failedMessage) {
 				headers := lease.HandshakeHeaders()
@@ -736,9 +734,6 @@ readLoop:
 					headers,
 				)
 			}
-		}
-		if eventType == "error" {
-			markOpenAICyberPolicyEvent(c, message, http.StatusOK, usage)
 		}
 
 		if eventType == "error" {

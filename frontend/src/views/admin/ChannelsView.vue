@@ -1722,7 +1722,7 @@ async function handleSubmit() {
       const req: UpdateChannelRequest = {
         preview_qq_notice: previewQQNotice.value,
         name: form.name.trim(),
-        description: form.description.trim() || undefined,
+        description: form.description.trim(),
         status: form.status,
         group_ids,
         model_pricing,

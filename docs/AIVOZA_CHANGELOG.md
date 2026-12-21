@@ -1,6 +1,15 @@
 # Aivoza 分支变更台账
 
-### v0.2.31 合并前：本地钱包调整与文档归档（待提交）
+### v0.2.31 上游合并候选（51）
+
+- `.github/aivoza-upstream-ref` 从 `bbdd6de93` 更新到上游正式标签 v0.2.31 指向的 `eb78a3370021d777dba47b3c5774e8165c49eea3`（103 提交、380 文件，157 个共同改动路径，35 个文本冲突）。沿用上游 `backend/cmd/server/VERSION`。保留本站三份 README 和钱包归档，未重置工作树。
+- 手工合并 `backend/cmd/server/wire*.go`、`backend/internal/{config,service}/` 与 `backend/ent/`：重新生成 Ent/Wire，保留发票、区域运行、性能保护、QQ 和邮件生命周期；接入优雅排空及任务领导锁，滚动启动不清空并发槽。健康检查兼容依赖探测和 GET/HEAD Boot ID。
+- 网关 `gateway_handler.go`、`gateway_service.go`、`gateway_*passthrough.go`、`gateway_forward_as_*.go`、`gemini_messages_compat_service.go`、`openai_{gateway,ws,compact}*.go`：合并渠道过滤与多分组逐组授权、流式计时、终态及用量、错误脱敏、拒答识别和安全审计。保留本地优先级、负并发与账号性能暂停；复核自动合并的粘性会话回滚、账号快照、短期准入缓存和缓冲流返回值。
+- `api_key_auth_cache*.go` 合并两种 v29 字段为 v30；`image_task.go` 保留分组和平台归属并增加超时终态；`billing_service*.go` 与 `provider_pricing*.go` 保留国内 GLM 价卡、8K 档位和公开价隔离。仅新增上游可空列，既有迁移不改。支付/赠金、签到、邮箱去重和工作台开关不变。
+- `frontend/src/{main.ts,components/layout/AppSidebar.vue,components/admin/channel/IntervalRow.vue,views/admin/SettingsView.vue}`：保留主题、订阅、渠道和监控导航、无障碍标记，增加 8K 和版本切换资源恢复。修正合并后的导航、设置与账号撤销测试。`backend/internal/web/` 对主站及工作台缺失静态资源返回空 404 + no-store，保留 SPA 路由。
+- 本地已验证：前端 lint、类型、4,497 项测试；图片工作台 1,535 项；画布类型与 243 项；三端构建、嵌入式资源与生产编译；Go 1.27.5 全量 unit 和 Docker integration，service/repository/handler/routes 定向 race，golangci-lint 0 问题。蓝绿脚本 8 项、Compose 配置、部署 shell、Scanguard、发布矩阵与 diff 检查通过。GitHub 检查与线上结果另记；未做真实支付、外部上游付费请求。
+
+### v0.2.31 合并前：本地钱包调整与文档归档（`e25c45de5`）
 
 - 顶部收起状态只显示余额，展开后仍按权限展示充值、USDT、兑换、订单；保留独立侧栏导航。路径：`frontend/src/components/layout/AppHeader.vue`、`__tests__/AppHeader{Wallet,Accessibility}.spec.ts`、`frontend/src/styles/flat-theme.css`。与下两项文档整理一同保存到现有 main，不包含忽略的本地报告，不改支付接口或迁移。
 - 合并前复验：钱包、可访问性、侧栏及支付页 4 文件 82 项通过，`pnpm --dir frontend run typecheck` 与 `git diff --check` 通过。合并后还需复验侧栏简单模式和 CI；未进行真实下单。
@@ -1163,12 +1172,9 @@ AIVOZA_UPSTREAM_REVIEW_ACK=5097b31457e6dc9f49e5f5c9c72b925ce79543b3 \
 
 ## 3. 当前行为总表
 
-代码口径：`HEAD=b1590d17a26c5cb1f0bbf33ba3d44cd88a268849`；已审上游基线为
-`.github/aivoza-upstream-ref` 中的 `bbdd6de93857a7c3c1a678488f9a963ba4406896`
-（v0.2.30），本地 merge-base 与该 SHA 相同，整合提交为
-`3ccdbbbcf9198c958cca68bd1ead7511b572d7fe`。本表描述代码和兼容约定，不等同于生产
-部署或外部服务验收状态。当前工作区另有未提交修改；只在顶部“未发布”条目中记录，不
-混入此 HEAD 快照。
+代码口径：本站钱包与文档归档 `e25c45de5` 合入上游 v0.2.31，已审基线为
+`.github/aivoza-upstream-ref` 中的 `eb78a3370021d777dba47b3c5774e8165c49eea3`。
+整合提交见合并台账。本表描述代码和兼容约定，不等同于生产部署或外部服务验收状态。
 
 分类口径：括号标注区分上游既有基础上的行为改写、本站新增/扩展、外部项目二次集成、
 展示层适配、可选运行时和已退役模块。未修改的上游通用能力、生成代码、锁文件和纯素材
@@ -1377,6 +1383,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 重复，必须以完整文件名识别，不能因为编号相同而覆盖或删除。
 
 <!-- AIVOZA_MIGRATION_LEDGER_BEGIN -->
+| `backend/migrations/253_group_image_price_8k.sql` | 上游 v0.2.31；groups.image_price_8k 可空，不覆盖同号的帮助探测迁移 | 不可编辑；文件 SHA256 `50556891b462e123d40c02d5f1cacc41de52ad07e17b1732cd8834e2b2ea5cec`；回滚旧应用不逆向删列 |
 | `backend/migrations/276_scheduled_test_latency_budget.sql` | 功能分支新增：276_scheduled_test_latency_budget | 不可编辑；SHA256 `24f1f87ec2181bfca6b93bd1aa7f53fd0cef2aec6a8d93d0dd82168318adf8ea`；本次未执行数据库迁移 |
 | `backend/migrations/277_api_key_hash_storage_compat.sql` | 功能分支新增：277_api_key_hash_storage_compat | 不可编辑；SHA256 `919900862d67752f09fab8a9f0ea91749f19da4d2f8a4b03584e1bc39678405b`；本次未执行数据库迁移 |
 | `backend/migrations/278_user_default_model_pricing.sql` | 功能分支新增：278_user_default_model_pricing | 不可编辑；SHA256 `9e91eb18d1b53a19f7e7470b96093bcf97fbbb55a65d972a2f103b5258f26ddf`；本次未执行数据库迁移 |
@@ -1571,6 +1578,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 是否存在于标记区，新增代码提交未登记时，CI/发布门禁失败。
 
 <!-- AIVOZA_LEDGER_NON_MERGE_BEGIN -->
+| 2026-12-21 | `e25c45de5` | 收起钱包时移除重复充值链接，保留展开权限和侧栏，归档文档及索引 | 合并前 82 项和类型检查通过 |
 | 2026-12-20 | `c5725014a` | 修复 API Key seal 集成夹具；用普通 Ent client 测试会创建事务的 repository 更新并注册数据清理 | unit repository 通过；Docker 集成需 GitHub CI 验证 |
 | 2026-12-20 | `e69b1c488` | 将 G407 精确标注放在 API Key seal 的 Seal 调用处，说明随机 nonce 由 AEAD 内部生成 | 本地 golangci-lint 复验与 GitHub CI 待验证 |
 | 2026-12-20 | `06c790251` | 窄范围修正 G407 随机 nonce 误报并显式接收事务 rollback 返回值 | unit APIKey/LoginSeal 与 repository 测试通过；完整 CI 待验证 |

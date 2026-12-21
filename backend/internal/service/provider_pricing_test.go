@@ -74,6 +74,28 @@ func TestProviderPricingImagePricePrefersTwoK(t *testing.T) {
 	}
 }
 
+func TestProviderPricingPrivate8KDoesNotOverridePublicImageRate(t *testing.T) {
+	private := 3.75
+	group := &Group{ID: 1, Name: "images", Platform: PlatformOpenAI, Status: StatusActive, RateMultiplier: 2, ImagePrice8K: &private}
+	if got := providerPricingImagePrice(group); got == nil || *got != private {
+		t.Fatalf("missing configured 8K price: %v", got)
+	}
+	catalog := &PricingService{pricingData: map[string]*LiteLLMModelPricing{
+		"image-model": {Mode: "image_generation", TokenPricingAbsent: true, OutputCostPerImage: .1},
+	}}
+	billing := NewBillingService(nil, catalog)
+	svc := NewProviderPricingService(nil, nil, nil, billing, NewModelPricingResolver(nil, billing))
+	row, ok := svc.buildModelRow(context.Background(), group, &providerPricingCandidate{
+		name: "image-model", platform: PlatformOpenAI, enabled: true,
+	})
+	if !ok || row.UnitPrice == nil || *row.UnitPrice != .2 {
+		t.Fatalf("want catalog rate times group multiplier, got %+v", row)
+	}
+	if group.ImagePrice8K == nil || *group.ImagePrice8K != private {
+		t.Fatal("public export changed private pricing")
+	}
+}
+
 func TestProviderPricingRowFromChannelPricing(t *testing.T) {
 	input := 2e-6
 	output := 8e-6

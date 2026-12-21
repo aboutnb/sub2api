@@ -17,7 +17,7 @@ func TestScheduledQualityWiringAndRuntimeRole(t *testing.T) {
 	for _, role := range []string{config.RuntimeRoleGateway, config.RuntimeRoleFull} {
 		t.Run(role, func(t *testing.T) {
 			cfg := &config.Config{Runtime: config.RuntimeConfig{Role: role}}
-			runner := ProvideScheduledTestRunnerService(nil, scheduled, tests, nil, cfg, judge)
+			runner := ProvideScheduledTestRunnerService(nil, scheduled, tests, nil, nil, nil, cfg, judge)
 			t.Cleanup(runner.Stop)
 			require.NotNil(t, runner.runPelican)
 			require.NotNil(t, runner.judgeQuality)

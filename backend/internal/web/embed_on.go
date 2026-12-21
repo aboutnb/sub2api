@@ -110,18 +110,25 @@ func (s *FrontendServer) Middleware() gin.HandlerFunc {
 			cleanPath = "index.html"
 		}
 
-		// For index.html or SPA routes, serve with injected settings
-		if (strings.HasPrefix(cleanPath, "image-studio-app/") || strings.HasPrefix(cleanPath, "infinite-canvas-app/")) && !s.fileExists(cleanPath) {
-			c.AbortWithStatus(http.StatusNotFound)
-			return
-		}
-		if cleanPath == "index.html" || !s.fileExists(cleanPath) {
+		// For index.html, always serve with injected settings
+		if cleanPath == "index.html" {
 			s.serveIndexHTML(c)
 			return
 		}
 
 		// Try local override first
 		if s.tryServeOverride(c, cleanPath) {
+			return
+		}
+
+		// Missing embedded files: return 404 + no-store for /assets/* so version
+		// transitions never serve or cache index.html as a JS/CSS bundle.
+		if !s.fileExists(cleanPath) {
+			if isEmbeddedAssetPath(cleanPath) {
+				serveMissingAsset(c)
+				return
+			}
+			s.serveIndexHTML(c)
 			return
 		}
 
@@ -343,24 +350,31 @@ func ServeEmbeddedFrontend() gin.HandlerFunc {
 			cleanPath = "index.html"
 		}
 
-		if file, err := distFS.Open(strings.TrimSuffix(cleanPath, "/")); err == nil {
-			_ = file.Close()
-			// Try local override first
+		if cleanPath != "index.html" {
 			if tryServeOverrideFile(c, overrideDir, cleanPath) {
 				return
 			}
+		}
+
+		if file, err := distFS.Open(cleanPath); err == nil {
+			_ = file.Close()
 			applyStaticAssetCacheHeaders(c.Writer.Header(), cleanPath)
 			fileServer.ServeHTTP(c.Writer, c.Request)
 			c.Abort()
 			return
 		}
 
-		if strings.HasPrefix(cleanPath, "image-studio-app/") || strings.HasPrefix(cleanPath, "infinite-canvas-app/") {
-			c.AbortWithStatus(http.StatusNotFound)
+		if cleanPath != "index.html" && isEmbeddedAssetPath(cleanPath) {
+			serveMissingAsset(c)
 			return
 		}
 		serveIndexHTML(c, distFS)
 	}
+}
+
+func serveMissingAsset(c *gin.Context) {
+	c.Header("Cache-Control", missingAssetCacheControl)
+	c.AbortWithStatus(http.StatusNotFound)
 }
 
 // tryServeOverrideFile is a standalone version of tryServeOverride for legacy usage.

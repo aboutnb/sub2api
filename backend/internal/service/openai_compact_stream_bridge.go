@@ -133,14 +133,32 @@ func writeOpenAICompactSSEFailureWithCode(c *gin.Context, statusCode int, code, 
 }
 
 func writeOpenAICompactSSEFailureMessageParam(c *gin.Context, statusCode int, errType, message, param string) {
-	writeOpenAICompactSSEFailureEvent(c, statusCode, errType, errType, message, param)
+	writeOpenAICompactSSEFailureEventWithOptions(c, statusCode, errType, errType, message, false, param)
 }
 
-func writeOpenAICompactSSEFailureEvent(c *gin.Context, statusCode int, opsErrType, code, message string, params ...string) {
+func writeOpenAICompactSSEFailureEvent(c *gin.Context, statusCode int, opsErrType, code, message string) {
+	writeOpenAICompactSSEFailureEventWithOptions(c, statusCode, opsErrType, code, message, false)
+}
+
+func writeOpenAICompactSSERequestScopedFailureEvent(c *gin.Context, statusCode int, opsErrType, code, message string) {
+	writeOpenAICompactSSEFailureEventWithOptions(c, statusCode, opsErrType, code, message, true)
+}
+
+func writeOpenAICompactSSEFailureEventWithOptions(c *gin.Context, statusCode int, opsErrType, code, message string, requestScoped bool, params ...string) {
 	if c == nil {
 		return
 	}
-	MarkOpsStreamError(c, opsErrType, message, statusCode)
+	if requestScoped {
+		MarkOpsStreamErrorValue(c, OpsStreamError{
+			ErrType:        opsErrType,
+			Code:           code,
+			Message:        message,
+			IntendedStatus: statusCode,
+			RequestScoped:  true,
+		})
+	} else {
+		MarkOpsStreamError(c, opsErrType, message, statusCode)
+	}
 	message = SanitizeUpstreamErrorMessageForClient(c, message)
 	errorBody := map[string]any{"code": code, "message": message}
 	if len(params) > 0 && params[0] != "" {

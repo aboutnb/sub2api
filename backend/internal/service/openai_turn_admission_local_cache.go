@@ -1,8 +1,6 @@
 package service
 
 import (
-	"maps"
-	"slices"
 	"sync"
 	"time"
 )
@@ -58,24 +56,14 @@ func cloneOpenAITurnAdmissionAccount(account *Account) *Account {
 	if account == nil {
 		return nil
 	}
-	clone := *account
-	clone.Credentials = maps.Clone(account.Credentials)
-	clone.Extra = maps.Clone(account.Extra)
-	clone.GroupIDs = slices.Clone(account.GroupIDs)
+	clone := account.CopySchedulerSnapshot()
 	clone.Groups = nil
-	clone.AccountGroups = make([]AccountGroup, len(account.AccountGroups))
-	for i := range account.AccountGroups {
-		clone.AccountGroups[i] = account.AccountGroups[i]
-		clone.AccountGroups[i].AllowedModels = slices.Clone(account.AccountGroups[i].AllowedModels)
+	for i := range clone.AccountGroups {
 		clone.AccountGroups[i].Group = nil
 	}
 	if account.Proxy != nil {
 		proxy := *account.Proxy
 		clone.Proxy = &proxy
 	}
-	clone.modelMappingCache = nil
-	clone.modelMappingCacheReady = false
-	clone.headerOverrideCache = nil
-	clone.headerOverrideCacheReady = false
 	return &clone
 }

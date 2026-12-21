@@ -25,10 +25,15 @@ func TestRegionalHealthReflectsFundsReadiness(t *testing.T) {
 		return nil
 	})
 	for _, status := range []int{http.StatusServiceUnavailable, http.StatusOK} {
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/health", nil))
-		require.Equal(t, status, w.Code)
-		require.NotContains(t, w.Body.String(), "private database diagnostic")
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest(method, "/health", nil))
+			require.Equal(t, status, w.Code)
+			require.NotContains(t, w.Body.String(), "private database diagnostic")
+			if !ready {
+				require.JSONEq(t, `{"status":"not_ready"}`, w.Body.String())
+			}
+		}
 		ready = true
 	}
 }

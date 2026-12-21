@@ -285,7 +285,8 @@ func (s *ProviderPricingService) buildModelRow(ctx context.Context, group *Group
 		return ProviderPricingModel{}, false
 	case BillingModeImage, BillingModePerRequest:
 		publicGroup := *group
-		publicGroup.ImagePrice1K, publicGroup.ImagePrice2K, publicGroup.ImagePrice4K = nil, nil, nil
+		publicGroup.ImagePrice1K, publicGroup.ImagePrice2K = nil, nil
+		publicGroup.ImagePrice4K, publicGroup.ImagePrice8K = nil, nil
 		return s.buildPerCallRow(row, &publicGroup, resolved)
 	case BillingModeVideo:
 		return ProviderPricingModel{}, false
@@ -425,7 +426,7 @@ func providerPricingImagePrice(group *Group) *float64 {
 	if group == nil {
 		return nil
 	}
-	for _, price := range []*float64{group.ImagePrice2K, group.ImagePrice1K, group.ImagePrice4K} {
+	for _, price := range []*float64{group.ImagePrice2K, group.ImagePrice1K, group.ImagePrice4K, group.ImagePrice8K} {
 		if price != nil && *price > 0 {
 			return price
 		}

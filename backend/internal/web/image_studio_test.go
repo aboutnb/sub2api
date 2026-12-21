@@ -32,5 +32,8 @@ func TestImageStudioStaticDirectoryAndMissingAsset(t *testing.T) {
 		router.ServeHTTP(w, httptest.NewRequest("GET", tc.path, nil))
 		require.Equal(t, tc.status, w.Code)
 		require.Equal(t, tc.body, w.Body.String())
+		if tc.status == http.StatusNotFound {
+			require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+		}
 	}
 }
