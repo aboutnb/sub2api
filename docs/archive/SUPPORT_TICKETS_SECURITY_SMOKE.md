@@ -30,7 +30,7 @@
 
 ## API 验证
 
-133 项检查通过，逐项结果保存在 [主 API 结果](../output/security-smoke/api-results.json) 与 [管理员 Key 补充结果](../output/security-smoke/admin-key-results.json)。
+133 项检查通过。逐项结果当时写入本机忽略目录 `output/security-smoke/api-results.json` 和 `output/security-smoke/admin-key-results.json`；原始日志/截图未纳入版本控制，以下路径不是共享附件。
 
 - 未认证的全部工单入口返回 401；普通用户的全部管理员工单入口返回 403。
 - 用户 B 读取、回复、关闭用户 A 工单均返回 404，与不存在工单响应一致；列表不能通过 `user_id` 查询他人工单。普通用户详情不附带邮箱，管理员可按用户邮箱查询。
@@ -57,15 +57,15 @@
 
 | 检查 | 最终结果 | 证据 |
 | --- | --- | --- |
-| 后端目标包测试与 race | 7 个包通过，无竞态报告 | [日志](../output/security-smoke/backend-fixed-race.log) |
-| PostgreSQL 工单集成测试 | 6 项通过，含实际并发与事务回滚 | [日志](../output/security-smoke/postgres-integration-fixed.log) |
-| 工单、导航、签到、i18n 前端测试 | 63 项通过 | [日志](../output/security-smoke/frontend-tests-final.log) |
-| 客服链接与布局无障碍回归 | 17 项通过 | [日志](../output/security-smoke/contact-a11y.log) |
-| typecheck、目标 ESLint、go vet | 通过 | [类型检查](../output/security-smoke/typecheck-final.log)、[ESLint](../output/security-smoke/eslint-final.log)、[go vet](../output/security-smoke/go-vet.log) |
-| 原工作目录同步验证 | 后端目标包、27 项前端测试及目标 ESLint 通过 | [后端](../output/security-smoke/original-backend.log)、[前端](../output/security-smoke/original-frontend.log) |
-| 最终 Docker 构建 | 成功，更新后 healthy | [构建日志](../output/security-smoke/docker-build-final.log) |
+| 后端目标包测试与 race | 7 个包通过，无竞态报告 | `output/security-smoke/backend-fixed-race.log`（本机忽略） |
+| PostgreSQL 工单集成测试 | 6 项通过，含实际并发与事务回滚 | `output/security-smoke/postgres-integration-fixed.log`（本机忽略） |
+| 工单、导航、签到、i18n 前端测试 | 63 项通过 | `output/security-smoke/frontend-tests-final.log`（本机忽略） |
+| 客服链接与布局无障碍回归 | 17 项通过 | `output/security-smoke/contact-a11y.log`（本机忽略） |
+| typecheck、目标 ESLint、go vet | 通过 | `output/security-smoke/typecheck-final.log`、`eslint-final.log`、`go-vet.log`（本机忽略） |
+| 原工作目录同步验证 | 后端目标包、27 项前端测试及目标 ESLint 通过 | `output/security-smoke/original-backend.log`、`original-frontend.log`（本机忽略） |
+| 最终 Docker 构建 | 成功，更新后 healthy | `output/security-smoke/docker-build-final.log`（本机忽略） |
 
-浏览器证据：[用户](../output/security-smoke/browser-user-results.json)、[管理员](../output/security-smoke/browser-admin-results.json)、[第二用户](../output/security-smoke/browser-isolation-results.json)、[现有本地应用](../output/security-smoke/runtime-browser-results.json)。示例截图：[手机客服](../output/playwright/ticket-security-contact-375.png)、[手机深色主题](../output/playwright/ticket-security-mobile-dark.png)、[管理员恶意文本](../output/playwright/ticket-security-admin-xss.png)。
+浏览器结果当时记录在 `output/security-smoke/browser-user-results.json`、`browser-admin-results.json`、`browser-isolation-results.json` 和 `runtime-browser-results.json`；示例截图在 `output/playwright/ticket-security-contact-375.png`、`ticket-security-mobile-dark.png`、`ticket-security-admin-xss.png`。这些都是本机忽略文件，不包含在共享归档。
 
 ## 边界与清理
 

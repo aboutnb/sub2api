@@ -54,18 +54,15 @@ describe('AppHeader accessibility', () => {
     expect(componentSource).toContain('isFeatureFlagEnabled(FeatureFlags.lottery)')
   })
 
-  it('integrates a compact recharge action into the balance control', () => {
-    expect(componentSource).toContain('data-testid="header-recharge-shortcut"')
-    expect(componentSource).toContain("v-if=\"showRechargeShortcut\"")
-    expect(componentSource).toContain('to="/purchase"')
+  it('keeps recharge inside wallet details', () => {
+    expect(componentSource).not.toContain('data-testid="header-recharge-shortcut"')
+    expect(componentSource).toContain("to: '/purchase'")
     expect(componentSource).not.toContain('to="/payment"')
     expect(componentSource).toContain('paymentStore.configLoaded')
     expect(componentSource).toContain("paymentStore.config?.enabled === true")
     expect(componentSource).toContain("paymentStore.config.balance_disabled === false")
     expect(componentSource).toContain('!authStore.isSimpleMode')
-    expect(componentSource).toContain('class="whitespace-nowrap">{{ rechargeLabel }}</span>')
-    expect(componentSource).toMatch(/data-testid="header-recharge-shortcut"[\s\S]{0,500}min-h-11 min-w-11/)
-    expect(componentSource).toContain('.header-recharge-link:focus-visible')
+    expect(componentSource).toContain('v-for="item in walletLinks"')
   })
 
   it('keeps the five frequent actions directly visible and renders each only once', () => {

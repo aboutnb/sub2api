@@ -185,7 +185,6 @@ input[type='checkbox'][role='switch']:disabled { opacity: .5; cursor: not-allowe
 .nav-action,
 .app-header .nav-action,
 .app-header .header-wallet,
-.app-header .header-recharge-link,
 .app-header .header-secondary-actions > a {
   border: 0;
   border-radius: 0;
@@ -196,7 +195,6 @@ input[type='checkbox'][role='switch']:disabled { opacity: .5; cursor: not-allowe
 }
 .nav-action:hover,
 .app-header .nav-action:hover,
-.app-header .header-recharge-link:hover,
 .app-header .header-secondary-actions > a:hover {
   background: transparent;
   color: var(--av-color-brand-primary);

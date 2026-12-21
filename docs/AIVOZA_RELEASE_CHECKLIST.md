@@ -12,6 +12,8 @@
 
 ## 同步上游后复验：钱包与创作入口
 
+- [ ] 核对顶部余额旁无独立充值链接，悬浮或点击展开后仍可按权限进入在线充值。
+
 - [ ] 合并前对照变更台账标出受影响的分支契约，合并后复查自动合并及手工解决冲突的文件，记录测试结果。
 - [ ] 在 `frontend` 运行 `pnpm exec vitest run src/components/layout/__tests__/AppHeaderWallet.spec.ts src/components/layout/__tests__/AppHeaderAccessibility.spec.ts src/components/layout/__tests__/AppSidebar src/views/user/__tests__/PaymentView.spec.ts` 和 `pnpm run typecheck`。核对余额、在线充值菜单、兑换和订单入口。切换 USDT 可用状态，确认关闭时隐藏，开启后点击仅预选，不创建订单。
 - [ ] 在 `backend` 运行 `go test -tags unit ./internal/server/routes -run 'Canvas|ImageStudio'`，在 `infinite-canvas` 运行 `pnpm --filter @infinite-canvas/workbench test`，在 `image-studio` 运行 `npm test`。复查用户倍率覆盖、GPT 分能力前三、混合组保留及版本 2.10 优先于 2.9。
@@ -47,13 +49,17 @@ grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' backend/cmd/server/VERSION
 `docs/AIVOZA_BRANCH_CONTRACT.md`（行为契约）一起使用；只看上游 release note
 不能替代分支台账核对。
 
-- [ ] 已阅读变更台账的当前行为总表、受保护路径和上游合并冲突矩阵。
+- [ ] 已阅读变更台账第 3 节当前功能地图、对应分支契约条款、受保护路径和上游合并冲突矩阵。
 - [ ] 已确认本次功能提交已先写入“功能与提交台账”；仅治理文档提交才可使用
       `[aivoza-governance]` 标记，且不得夹带业务代码（历史标记仅作兼容识别）。
 - [ ] 本次每个功能块均有独立台账记录（行为、路径、兼容边界、目标测试）；尚未提交的 SHA
       明确标记为待提交，提交后已替换为真实 SHA。
 - [ ] 已确认上游变更没有覆盖 Aivoza 的调度、并发、i18n、支付、签到、邮件、迁移或部署
       行为；有冲突时已在发布记录中写明保留哪一方及测试证据。
+- [ ] 已按当前功能地图核对本次改动涉及的产品模块和代码入口；已移除的渠道运维、优先
+      调度、利润运维及 BEpusdt 入口未被旧页面、路由或上游自动合并意外恢复。
+- [ ] 已把代码/自动化验证与真实外部验收分开记录；未用模拟 QQ、测试供应商、HTTP 200、
+      本机区域节点或构建通过来宣称真实群送达、链上结算、真实付费用量或远端故障验收。
 
 - [ ] 已更新上游引用并记录明确 SHA；未审阅的上游代码尚未进入本地 main。
 - [ ] 如果 `upstream/main` 已前进，已完成预审并用完整 SHA 显式确认；未确认时不得合并或发布。
@@ -139,6 +145,8 @@ make check-aivoza-contract-strict
       当天已结算请求仍幂等返回；关闭可编辑风控也不会关闭硬性同源/指纹保护。
 - [ ] 邮件召回的未活跃天数筛选、事件模板和受众快照正确；`sent`/`sending` 防重语义未改变。
 - [ ] 前端 lint、typecheck、关键 Vitest 和 i18n 测试通过。
+- [ ] 本次触及模型广场/价格、QQ/工单/公告、创作应用/视频或协议/区域计量时，按台账第 3 节
+      对应的代码入口运行定向回归；未触及的领域不要求重复跑其全量集成验收。
 - [ ] Docker Compose 配置渲染通过，环境变量没有把生产密钥写入仓库。
 - [ ] 若涉及上游协议或支付回调，已做真实配置下的连通性/回调状态核对；没有把 HTTP
       200、钱包存在或浏览器跳转当作链上结算证据。

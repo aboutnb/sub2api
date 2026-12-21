@@ -208,8 +208,7 @@ tools/            开发辅助、检查与维护工具
 | [分支契约](docs/AIVOZA_BRANCH_CONTRACT.md) | 必须保留的业务语义与兼容约束 |
 | [更新日志](docs/AIVOZA_CHANGELOG.md) | 定制变更及历史决策 |
 | [发布检查清单](docs/AIVOZA_RELEASE_CHECKLIST.md) | 发布门禁、备份及回滚要求 |
-| [社区支付与渠道保护](docs/COMMUNITY_PAYMENTS_CHANNEL_GUARD.md) | 相关模块的设计及接入说明 |
-| [QQ 运营核查](docs/QQBOT_OPERATIONS_INTEGRATION_AUDIT.md) | 接入范围与验证记录 |
+| [文档索引](docs/README.md) | 现行说明与历史归档的分类入口 |
 | [视频 API 指南](frontend/src/components/help/video-api.zh.md) | 视频任务的 API 调用方式 |
 | [无限画布接入说明](infinite-canvas/README.aivoza.md) | 画布与本站的集成边界 |
 | [数据库迁移说明](backend/migrations/README.md) | 迁移文件与执行约定 |

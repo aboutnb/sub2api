@@ -1,6 +1,45 @@
 # Aivoza 分支变更台账
 
-### 未发布 | 余额快捷入口、创作分组与同步规则
+### v0.2.31 合并前：本地钱包调整与文档归档（待提交）
+
+- 顶部收起状态只显示余额，展开后仍按权限展示充值、USDT、兑换、订单；保留独立侧栏导航。路径：`frontend/src/components/layout/AppHeader.vue`、`__tests__/AppHeader{Wallet,Accessibility}.spec.ts`、`frontend/src/styles/flat-theme.css`。与下两项文档整理一同保存到现有 main，不包含忽略的本地报告，不改支付接口或迁移。
+- 合并前复验：钱包、可访问性、侧栏及支付页 4 文件 82 项通过，`pnpm --dir frontend run typecheck` 与 `git diff --check` 通过。合并后还需复验侧栏简单模式和 CI；未进行真实下单。
+
+### 2026-12-20 文档索引与历史材料归档
+
+- 逐篇盘点 `docs/` 下现有 Markdown，将 33 篇一次性发布/环境验收、历史接入/计费快照、清理审计批次、性能记录及旧分支 PRD/撤回方案归入 `docs/archive/`；正文和验证摘要保留，不再作为当前功能清单。
+- 新增 `docs/README.md` 与 `docs/archive/README.md`；更新根 `README.md`、分支契约和定价规则中的归档链接，并修正签到 PRD、渠道监控参考及注册旧 PRD 的状态提示。`.gitignore` 只放行索引及原本已跟踪的归档文件；其他本机忽略报告保留在工作区，但不扩展为版本控制内容。
+- 本次仅整理文档路径和入口，不改业务代码、配置、迁移或运行行为。验证：`make check-aivoza-contract` 通过（0 失败、1 条工作区有未提交改动警告）；全目录 63 篇 Markdown 的 71 个本地 Markdown 链接均可解析；`git diff --check` 通过。未跑完整 CI 或站点渲染构建。
+
+### 2026-12-20 主线定制功能与文档口径复核
+
+- 以 `HEAD=b1590d17a26c5cb1f0bbf33ba3d44cd88a268849` 和已审基线
+  `bbdd6de93857a7c3c1a678488f9a963ba4406896` 为比较口径；确认 merge-base 一致，基线
+  对应 v0.2.30 合并提交 `3ccdbbbcf9198c958cca68bd1ead7511b572d7fe`。按改写、扩展、上游
+  基础能力上的本站适配、外部项目集成、已退役五类整理当前功能、主要代码入口和验收边界。
+- 更新 `docs/AIVOZA_BRANCH_CONTRACT.md`：修正已过期的 v0.2.7/v0.2.8 基线，补齐渠道计费、
+  创作/视频、QQ、公告/工单、Key 安全及可选协议/区域计量契约；明确渠道运维、优先调度、
+  利润运维和 BEpusdt 已退役，历史数据/迁移保留不代表入口仍存在。
+- 更新本台账第 3 节当前功能地图及 `docs/AIVOZA_RELEASE_CHECKLIST.md`；为
+  `docs/archive/FEATURE_INTEGRATION_AUDIT_20261130.md`、
+  `docs/archive/MODEL_PLAZA_BILLING_ACCEPTANCE_20261129.md` 和
+  `docs/archive/CHANNEL_MONITOR_V2_AIVOZA_PRD.md` 加入历史快照/后续规范提示，避免旧测试状态和旧分支
+  结论冒充当前主线状态。
+- 修正 API Key 安全说明：代码是服务端基于持久化 `TOTP_ENCRYPTION_KEY` 派生密钥做加密封存，
+  密码/TOTP 是保存/取回二次验证；不是浏览器用密码加密备份。`shared/browser-crypto.ts` 不再
+  被误作 Key 加密实现。
+- 验证：`make check-aivoza-contract` 通过（0 失败，1 条既有工作区未提交警告）；
+  `git diff --check` 通过；AppHeader 钱包/可访问性 2 个测试文件共 28 项通过，前端
+  `pnpm run typecheck` 通过。当前表按 HEAD 快照说明，不含本地未提交代码行为。
+- 范围与缺口：本次只改文档，未改业务代码、未 fetch 新上游、未跑完整 CI/全量后端回归，
+  也未进行浏览器实机、真实 QQ/供应商、链上付款或远端区域验收。原有用户未提交工作均保留。
+  归档和复核的提交见页首合并前记录。
+
+### 51 上一次发布 v0.2.30 / b1590d17a26c
+
+- 上次发布记录：Aivoza Image #236，固定摘要 `sha256:77429ab8ff0a3fcbd49bd1c0b0c48f915409426e30c68e1e2746bb564dc82959`，蓝绿状态 `state/aivoza-b1590d17a26c.json` 已 promoted。3004 为应用、3003 为上一版，末轮公网首页 5 次 HTTP 200。此前本机 5 次探测针对 3003，不能视为 3004 的连续探测；本次需重新核对实际端口。
+
+### 余额快捷入口、创作分组与同步规则
 
 - 功能提交：`e8f70e3319e217f3e4d22dbc52e4cc588954d480`。
 
@@ -45,7 +84,7 @@
 
 - 本次仅发布本地修改，沿用 v0.2.29 和已审上游 `b0d97176144fddc6e860a011bb43e10397650165`。已抓取 origin/main 与 upstream/main，后者新增 58 个提交且存在业务冲突，未合入本次候选；保留本站 README。
 - 完善 HTTP、SSE、WebSocket 请求计时及账号性能展示，分别记录推理、文本、工具、音频和图片首个输出；代理链路明确标识观测范围。
-- DeepSeek/Grok 明确安全拒答接入分组免费、按可信用量或固定金额计费策略，默认免费；普通鉴权、限流和上游故障不归入安全拒答。新增 API Key 浏览器端密码加密备份，服务端保存摘要与密文，取回密文必须二次验证，轮换或删除密钥会清除旧密文。
+- DeepSeek/Grok 明确安全拒答接入分组免费、按可信用量或固定金额计费策略，默认免费；普通鉴权、限流和上游故障不归入安全拒答。新增 API Key 服务端加密封存：服务端保存 Key 摘要和密文，使用持久化 `TOTP_ENCRYPTION_KEY` 派生加密密钥；保存/取回需密码或 TOTP 二次验证，轮换或删除 Key 会清除旧封存。浏览器本身不负责加密封存。
 - 追加 432/433 迁移，不修改历史 SQL。51 蓝绿布局使用既有 `aivoza-*` 容器、网络与 Caddy 路径，继承运行环境及挂载，保留 app.env；首次部署元数据 .env 可缺省，回滚恢复原有存在状态。23 不在本次发布范围。
 - 本地后端全量测试、前端 546 文件/4429 项测试、类型检查、ESLint、生产构建及蓝绿脚本 8 项测试通过。GitHub 同源 CI、安全、镜像和生产备份及切流仍待执行，不将候选记录视为发布完成。
 
@@ -462,7 +501,7 @@
 - DeepSeek search/fetch/OCR/TTS/ASR 接入鉴权、工具账号筛选、安全审计、并发释放、余额预留和实际用量结算；展示、预留和实扣共用精确工具价格规则，保留全局自定义价、默认价用户和显式零价。
 - MiniMax-H3 接入分组定价表单及数据库回显，支持按秒/固定时长；创建时冻结报价，查询按任务归属和持久化去重结算。报价缺失时先拒绝结果获取，避免无报价放行；未配置价目时不向上游提交。
 - 特殊模型规则按本分支语义适配：Codex 已知别名回落；Claude 保留选中分组的显式价格和倍率，不照搬参考分支按名称强制改组的逻辑。相关回归包含默认价用户与跨平台账号场景。
-- 参考源码固定为 `kiss-kedaya/sub2api@43382e5`。没有修改历史迁移；没有切换、合并或推送 main。验收范围、配置方式及发布前剩余门禁见 `docs/MODEL_PLAZA_BILLING_ACCEPTANCE_20261129.md`。
+- 参考源码固定为 `kiss-kedaya/sub2api@43382e5`。没有修改历史迁移；没有切换、合并或推送 main。验收范围、配置方式及发布前剩余门禁见归档记录 `docs/archive/MODEL_PLAZA_BILLING_ACCEPTANCE_20261129.md`。
 
 ### 2026-11-21 内置收款功能开发中（未提交、未发布）
 
@@ -690,7 +729,7 @@ PY
 - 本地实测后修复非法空字符及极大分页触发 500、超大无关 JSON 字段可被接受的问题。工单 JSON 写请求上限 64 KiB，拒绝未知字段、非法 UTF-8 和尾随 JSON；查询限制每页 100 条、页码 1000000、搜索 200 字符。
 - 工单独立按用户限流：创建 5 次/分钟、20 次/小时，回复 20 次/分钟、120 次/小时；不受全局面板限流开关或管理员豁免影响。Redis 不可用时暂停工单创建/回复、保留读取；每工单最多 200 条消息，以事务内锁和计数保护并发边界。
 - 修复顶部签到菜单焦点在触发按钮时 Esc 无法关闭的问题。新增错误文案保持中英文一致。
-- 独立本地数据库及真实账号完成 133 项 API 检查、47 项浏览器断言，后端目标包及 race、6 项 PostgreSQL 集成测试、80 项前端测试、typecheck、ESLint、go vet 通过；具体范围、证据与限制见 [工单安全冒烟报告](SUPPORT_TICKETS_SECURITY_SMOKE.md)。
+- 独立本地数据库及真实账号完成 133 项 API 检查、47 项浏览器断言，后端目标包及 race、6 项 PostgreSQL 集成测试、80 项前端测试、typecheck、ESLint、go vet 通过；具体范围、证据与限制见归档的 [工单安全冒烟报告](archive/SUPPORT_TICKETS_SECURITY_SMOKE.md)。
 - 本地镜像 `sub2api-local:ticket-security-20261014` 已更新并通过健康、配置与数据计数核验。该记录原为本地验收；源码现已合入 main 并随上述 v0.2.16 发布，未执行线上攻击测试。
 
 ### 2026-10-14 EasyPay USDT 回调主动确认修复（GMPay 已部署，Sub2API 尚未部署）
@@ -1124,22 +1163,36 @@ AIVOZA_UPSTREAM_REVIEW_ACK=5097b31457e6dc9f49e5f5c9c72b925ce79543b3 \
 
 ## 3. 当前行为总表
 
-| 功能域 | Aivoza 当前约定 | 主要实现入口 | 主要回归测试 |
+代码口径：`HEAD=b1590d17a26c5cb1f0bbf33ba3d44cd88a268849`；已审上游基线为
+`.github/aivoza-upstream-ref` 中的 `bbdd6de93857a7c3c1a678488f9a963ba4406896`
+（v0.2.30），本地 merge-base 与该 SHA 相同，整合提交为
+`3ccdbbbcf9198c958cca68bd1ead7511b572d7fe`。本表描述代码和兼容约定，不等同于生产
+部署或外部服务验收状态。当前工作区另有未提交修改；只在顶部“未发布”条目中记录，不
+混入此 HEAD 快照。
+
+分类口径：括号标注区分上游既有基础上的行为改写、本站新增/扩展、外部项目二次集成、
+展示层适配、可选运行时和已退役模块。未修改的上游通用能力、生成代码、锁文件和纯素材
+不会在表中逐项伪装成独立业务定制；表内代码入口按功能主链列示，不是完整文件 diff 清单。
+
+| 功能域 | 当前代码行为与边界 | 主要实现入口 | 回归入口 / 验收边界 |
 | --- | --- | --- | --- |
-| 账号调度 | 账号 `priority` 为 1 时最高，数值越小越优先；相同优先级再比较负载、LRU、OAuth 等 | `backend/internal/service/gateway_scheduling.go`、`openai_account_scheduler.go`、`openai_gateway_scheduling.go`、`gemini_messages_compat_service.go`、`backend/internal/repository/account_repo.go` | `gateway_account_selection_test.go`、`scheduler_layered_filter_test.go`、OpenAI scheduler 测试、`account_repo_sort_integration_test.go` |
-| 用户/账号并发 | `-1` 立即拒绝，`0` 不限，正数为上限；小于 `-1` 不得写入 | `backend/internal/service/concurrency_service.go`、`backend/internal/handler/gateway_helper.go`、设置/用户管理路径 | `concurrency_service_test.go`、`gateway_helper_hotpath_test.go` |
-| 风险注册赠送 | 授权判断前余额为 0、并发为 `-1`；一次性授权成功后才写入实际赠送值 | `backend/internal/service/auth_service.go`、`signup_risk_context.go`、`signup_risk_grant_repo.go` | `signup_risk_grant_test.go`、签到安全测试 |
-| API key 智能路由 | 默认保持单分组兼容模式；显式开启 `smart_routing_enabled` 后支持最多 20 个同平台/计费类型候选组，按价格、速度、成功率或自定义权重评分，并保留速率护栏 | `backend/internal/service/smart_route.go`、`backend/internal/server/middleware/smart_route_resolver.go`、`SmartRouteEditor.vue` | `smart_route_test.go`、`smart_route_resolver_test.go`、API key handler 测试 |
-| 渠道监控 V3 | V2 后端聚合和权限边界不变；V2 模式默认使用紧凑卡片视图，可用 `monitor_view=v2` 回退完整 V2 页面 | `ChannelStatusV3View.vue`、`ChannelMonitorV3Card.vue`、`ChannelMonitorV3Timeline.vue` | `ChannelStatusView.mode.spec.ts`、V3 组件测试、`monitorFormat` 测试 |
-| Project Mihomo | 支持 URL/静态源、多源、兼容请求头、节点测速、筛选、自动路由、多 listener 和账号池分配；状态持久化 | `backend/internal/service/project_mihomo_service.go`、admin handler、`deploy/docker-compose.preview.yml` | `project_mihomo_service_test.go`、admin handler 测试 |
-| 账号导入/批量测试 | 导入可指定分组/代理池，返回新账号集合；批量测试需人工点击开始，不能自动误发请求 | `backend/internal/handler/admin/account_data.go`、`BatchAccountTestModal.vue`、`AccountsView.vue` | `data-import.spec.ts`、`BatchAccountTestModal.spec.ts`、账号测试 i18n 测试 |
-| USDT/发票 | 独立 GM 通过 EasyPay 接入；USDT 最低金额默认 50；GM 保持精确金额匹配且不做网络费补偿；checkout 弹窗为 625x900；余额充值默认 50 赠 5%、100 赠 10%；BEpusdt 专用代码已移除；发票流程保持不变 | `payment_config_service.go`、`payment_recharge_bonus.go`、`payment_config_limits.go`、`payment_order.go`、`providerConfig.ts`、`rechargeBonus.ts`、EasyPay provider、`invoice_service.go` | USDT minimum/method limit、recharge bonus、popup、EasyPay custom method、invoice service 和支付 API 测试 |
-| 签到/奖励 | 每用户每业务日最多结算一次；普通/幸运模式、概率、倍率/固定金额、阶梯、精度和未充值策略均受事务与风控约束；可单独启用 Turnstile，硬性同源/指纹防护不能被后台开关关闭 | `backend/internal/service/checkin_service.go`、`checkin_record_repo.go`、`TurnstileWidget.vue` | `checkin_service_test.go`、Turnstile widget、精度/安全/handler 测试 |
-| 邮件广播 | 受众和模板快照持久化；`FOR UPDATE SKIP LOCKED` 领取；发送结果不确定时不自动重试；召回广播可按未活跃天数固定受众快照 | `email_broadcast_repo.go`、`email_broadcast_service.go` | repository integration tests、service tests、email broadcast API tests |
-| 注册/访问安全 | 注册 challenge、邮箱策略、IP 封禁、公开 POST 发布密钥、上游错误脱敏和 Cloudflare 保护必须保留 | auth handlers/services、middleware、`upstream_error_sanitize.go` | auth/middleware/service 安全测试 |
-| i18n | 中文和英文模块、聚合入口、key 级合并都必须保留；账号优先级文案必须与调度方向一致 | `frontend/src/i18n/index.ts`、`frontend/src/i18n/locales/{zh,en}/` | locale compile/collision/default/account/checkin 测试 |
-| 站点配置 | 社区群、订阅页开关、充值/订阅费用策略、主题、品牌 logo、公告和法律文档是分支功能 | settings service、`App.vue`、`useThemeMode.ts`、相关 views | Settings、router、branding、announcement 测试 |
-| 发布 | GitHub Actions 构建 GHCR 镜像；23 服务器只 pull 并重建应用服务，不在生产机打包 | `.github/workflows/preview-image.yml`、`deploy/deploy-preview-image.sh` | workflow/compose 渲染、health smoke test |
+| 账号调度（行为改写） | `priority=1` 最高、数值越小越先；同优先级才按调度器策略比较负载、LRU、OAuth 等。账号优先级与账号组成员优先级是不同字段 | `backend/internal/service/{gateway_scheduling,openai_account_scheduler,openai_gateway_scheduling,gemini_messages_compat_service}.go`、`backend/internal/repository/account_repo.go` | `gateway_account_selection_test.go`、`scheduler_layered_filter_test.go`、OpenAI scheduler 测试、`account_repo_sort_integration_test.go` |
+| 并发与注册准入（安全扩展） | 并发 `-1` 立即拒绝且不触碰用户 Redis 槽位，`0` 不限，正数为上限；风险注册在一次性授权成功前保持余额 0/并发 -1。注册 challenge、邮箱策略、IP 封禁和 Turnstile 按各自开关/许可工作 | `backend/internal/service/concurrency_service.go`、`signup_risk_context.go`、`signup_risk_grant_repo.go`、认证 handlers/middleware | `concurrency_service_test.go`、`signup_risk_grant_test.go`、auth/Turnstile tests |
+| API Key 路由与保护（新增/兼容） | 多分组智能路由默认关闭；开启后候选组最多 20 个且平台/计费类型一致。Key 创建仍兼容单分组；服务端封存密文需密码/TOTP 二次验证，轮换/删除清理旧封存；不是浏览器端加密备份 | `backend/internal/service/smart_route.go`、`backend/internal/server/middleware/smart_route_resolver.go`、`backend/internal/service/api_key_service.go`、`backend/internal/handler/api_key_handler.go`、`frontend/src/views/user/KeysView.vue` | `backend/internal/service/smart_route_test.go`、`backend/internal/server/middleware/smart_route_resolver_test.go`、`backend/internal/handler/api_key_seal_test.go`、`frontend/src/views/user/__tests__/KeysView.spec.ts` |
+| Gateway 安全与观测（行为增强） | 低流保护按用户+分组隔离，只在冷却期拒绝符合低流阈值的请求并返回协议错误/Retry-After；可信安全拒答按单独规则计费且默认免费，不把普通鉴权、限流和上游错误当拒答。400/409 历史恢复须在发送前校验，已发送且结果不确定时不跨账号重放；账号异常要有足够有效样本 | `backend/internal/service/group_anti_distillation.go`、`group_anti_distillation_request.go`、`openai_400_omit_history.go`、`openai_409_omit_history.go`、`provider_refusal.go`、`account_performance.go`、`upstream_error_sanitize.go` | `group_anti_distillation_request_test.go`、`provider_refusal_test.go`、400/409 recovery tests、`account_performance_test.go` 与 scheduler integration、`upstream_error_sanitize_test.go`；受控上游测试不等于真实 provider acceptance |
+| 模型目录与渠道计费（上游基础+本站改造） | 保留渠道管理和模型广场；分组/渠道价卡、单位、上下文档位、分时时段及倍率用于展示/结算，不能混成一个默认价。DeepSeek 工具、视频和国内模型映射各走明确的计费语义 | `backend/internal/handler/model_plaza_handler.go`、`backend/internal/service/model_plaza_service.go`、`gateway_request_pricing.go`、`gateway_usage_billing.go`、`backend/internal/repository/channel_repo_pricing.go`、`frontend/src/views/ModelPlazaView.vue` | `model_plaza_service_test.go`、`deepseek_pricing_test.go`、`channel_repo_pricing_time_test.go`、工具/视频计费及 PostgreSQL round-trip tests；规则见 `CHANNEL_PLAZA_UPSTREAM_RESTORE_20261204.md` |
+| 支付、发票与赠金（新增/替换/退役） | GM 作为独立服务经通用 EasyPay 接入；USDT 最低充值默认 50、GM 精确匹配；充值赠送订单创建时固化。XZNOAuth 发票有本地申请状态。BEpusdt 运行时已退役，旧迁移/历史数据仍保留 | `backend/internal/service/payment_config_service.go`、`payment_recharge_bonus.go`、`payment_config_limits.go`、`payment_order.go`、`invoice_service.go`、`backend/internal/payment/provider/easypay.go`、`frontend/src/views/user/PaymentView.vue` | `backend/internal/service/payment_usdt_minimum_test.go`、`payment_recharge_bonus_test.go`、provider tests、`invoice_service_test.go`；实际链上结算不由单测或 HTTP 200 证明 |
+| 签到与站点奖励（新增） | 每用户/业务日一次；普通/幸运奖励、精度、配置版本和风控受事务/幂等约束。Turnstile 可选；硬性同源/指纹防刷不受可编辑风控关闭影响 | `backend/internal/service/checkin_service.go`、`backend/internal/repository/checkin_record_repo.go`、`checkin_abuse_guard.go`、`backend/internal/handler/checkin_handler.go`、`frontend/src/views/user/CheckinView.vue` | `backend/internal/service/checkin_service_test.go`、repository/security/handler/Turnstile tests |
+| QQ 社区机器人（新增/二次集成） | 包含账号绑定、群策略、命令/公告、邀请与转移、活动/奖励/抽奖、审核及记录。QQ 签到/抽奖可显式选择站点规则，默认仍独立；QQ 与站点结算共享时必须保留幂等和所有权 | `backend/internal/qqbot/`、`backend/internal/handler/qq_community_handler.go`、`frontend/src/views/admin/QQBotView.vue`、`frontend/src/components/admin/qqbot/` | QQ unit/real-PostgreSQL suites；外部群消息、授权回调等范围见 `QQBOT_OPERATIONS_INTEGRATION_AUDIT.md`，不得由自动化测试代替 |
+| 公告、工单与邮件广播（新增） | 站内公告按受众/时间控制；发 QQ 需管理员明确选群和确认。工单覆盖用户/管理员处理与提醒。邮件广播固定收件人/模板快照，`pending -> sending -> sent/failed`，不自动重发不确定结果 | `backend/internal/service/announcement_service.go`、`support_ticket.go`、`email_broadcast_service.go`、`backend/internal/handler/admin/announcement_handler.go`、`support_ticket_handler.go`、`frontend/src/views/admin/AnnouncementsView.vue`、`SupportTicketsView.vue`、`TicketsView.vue` | `announcement_service_test.go`、`support_ticket_test.go`、`email_broadcast_service_test.go` 和对应 repository/API tests；邮件 `sending` 和已发送记录不可为计数而重置 |
+| Image Studio、Infinite Canvas 与视频（外部项目集成） | 两个创作应用由 Vue 同源宿主接入，使用用户授权的分组/凭证并保留任务归属；模型分组排序共享 `shared/creativeModels.ts`。视频 API 接入 Seedance/Ark 与 MiniMax-H3，任务按创建时分组和可信用量结算 | `backend/internal/server/routes/image_studio.go`、`infinite_canvas.go`、`backend/internal/handler/seedance.go`、`minimax_h3.go`、`backend/internal/service/seedance.go`、`minimax_h3.go`、`image-studio/src/`、`infinite-canvas/`、`shared/creativeModels.ts` | route/handler/service and embedded-app tests/builds；真实付费生成须单独验收 |
+| 协议、区域计量与安全审计（可选运行时） | BPS/Excel 授权独立加密保存；Astra 有生产路由接线；Prism 无可信 usage 时收费请求发送前拒绝。区域计量只覆盖明确支持的有界文本 Responses HTTP/SSE/WS，未确认终态保留预留、不自动重放。安全提示词当前限于接入的 OpenAI OAuth 请求/响应，不代表所有平台均扫描 | `backend/internal/service/openai_excel_grant_admin.go`、`openai_excel_bps_model_access.go`、`openai_prism_browser.go`、`backend/internal/mihomo/astra.go`、`backend/internal/regional/ledger/`、`backend/internal/securityaudit/prompt_guard.go` | 11/30 审计仅是历史快照；真实上游/Prism/远端区域验收状态须看最新日期的发布记录，不由本地定向测试推断 |
+| 渠道监控（展示层适配） | V3 是 V2 用户侧展示模式，后端聚合/权限不因 UI 改版放宽；`monitor_view=v2` 只回退显示 | `frontend/src/views/user/ChannelStatusV3View.vue`、`frontend/src/components/user/monitor/ChannelMonitorV3Card.vue`、`frontend/src/components/user/monitor/ChannelMonitorV3Timeline.vue` | `frontend/src/views/user/__tests__/ChannelStatusView.mode.spec.ts`、V3 组件与 `monitorFormat` tests |
+| Project Mihomo（运行时集成） | 管理订阅/静态源、节点检测、过滤、listener 和账号代理池，状态持久化；它不是上游供应商账号授权的替代品 | `backend/internal/service/project_mihomo_service.go`、`backend/internal/handler/admin/project_mihomo.go`、`deploy/docker-compose.preview.yml` | `backend/internal/service/project_mihomo_service_test.go`、`backend/internal/handler/admin/project_mihomo_test.go`；发布不得覆盖 `/app/data/mihomo` |
+| 导入与账号测试（管理流程定制） | 导入可指定分组/代理池且返回本次新账号；批量测试需用户显式开始，不能自动向上游发探测请求 | `backend/internal/handler/admin/account_data.go`、`frontend/src/components/admin/account/BatchAccountTestModal.vue` | `frontend/src/__tests__/integration/data-import.spec.ts`、`BatchAccountTestModal.spec.ts`、账号测试 locale tests |
+| 品牌、设置与 i18n（主题/兼容改造） | Aivoza 品牌/主题/法律文档、站点开关和中英文 locale 是一条前后端配置链；订阅有效期开关缺省为 true，关闭也不复活已明确过期/停用订阅。中文/英文 key 需同步；上游同名文件按 key 合并，不整目录覆盖 | `backend/internal/service/setting_service.go`、`backend/migrations/235_subscription_expiration_enabled.sql`、`frontend/src/App.vue`、`frontend/src/composables/useThemeMode.ts`、`frontend/src/i18n/`、`aivoza-home-pixel.html` | locale compile/collision/default tests、settings/router/branding/subscription tests |
+| 已退役模块 | 渠道运维、优先调度、利润运维专用页面/API/运行时已移除；基础账号调度、渠道/供应商接入、模型价卡和必要成本归属仍在。BEpusdt 专用运行时也已移除 | 退役记录见 `backend/migrations/428_retire_operations_modules.sql`、`430_retire_provider_profit_runtime.sql`、`backend/internal/service/payment_retired_provider_test.go` | 迁移升级/重复执行/共享数据保留与 retired-provider tests；旧 changelog 条目仅是历史，不代表当前入口存在 |
+| 发布与部署 | 先由 GitHub 对同一 SHA 通过 CI/security，再构建不可变 GHCR 镜像；23 通过既有蓝绿 prepare/promote 切流，不在服务器构建、不清理数据卷 | `.github/workflows/preview-image.yml`、`deploy/deploy-aivoza-bluegreen.py` | contract/workflow/compose tests 和逐次发布证据；本表不表示本 SHA 已部署 |
 
 ## 4. 功能与提交台账
 
@@ -1697,7 +1750,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 | 2026-10-14 | `a56720855cf0c3ca38aea6da2a24c73e57ec1342` | 已审上游 v0.2.16：fix(ui): refresh countdown when tab becomes visible；随 1905ee5ce 合并并跑完整回归 | 上游同步 |
 | 2026-10-14 | `f48866958b1ddcda57dab6844b6a3ade7783bc2d` | 已审上游 v0.2.16：fix(openai): only inject the Codex image generation bridge for OpenAI accounts；随 1905ee5ce 合并并跑完整回归 | 上游同步 |
 
-| 2026-10-14 | `68ebc5b1235ba937df54703f5538d93ce24901e8` | 站内工单用户隔离、管理员队列、事务并发边界、严格 JSON、独立 Redis 限流和顶部导航；本地安全冒烟报告见 SUPPORT_TICKETS_SECURITY_SMOKE.md | 工单/导航 |
+| 2026-10-14 | `68ebc5b1235ba937df54703f5538d93ce24901e8` | 站内工单用户隔离、管理员队列、事务并发边界、严格 JSON、独立 Redis 限流和顶部导航；本地安全冒烟报告见 `docs/archive/SUPPORT_TICKETS_SECURITY_SMOKE.md` | 工单/导航 |
 | 2026-10-14 | `92ed23164b716dc19015519dbc3addb74fafb6eb` | 支付查单测试使用 any 满足仓库 gofmt rewrite 规则；同版本 golangci-lint 全仓 0 issues，provider unit 通过 | 支付安全 CI |
 | 2026-10-14 | `910c44bc2af2250760ee24fbc13dd8e6147f01eb` | EasyPay USDT 回调通过同一 provider 实例主动查单；签名、PID、订单号、GM 流水、类型、金额、支付状态和链上哈希全部匹配后才入账；失败保持 PENDING、写审计并返回 503；RMB EasyPay 保持原路径 | GM/EasyPay USDT 回调安全 |
 | 2026-10-14 | `9d9e982f62ef395c8248fd21f56bf83ac21a173d` | 修复 EasyPay 创建签名重组为成功回调：拒绝未知/重复/缺失字段、错误 PID/签名类型/支付类型，绑定订单支付方式并拒绝 return_url userinfo 注入；真实攻击载荷回归通过 | EasyPay 回调防重放 |

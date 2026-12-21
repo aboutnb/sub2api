@@ -218,12 +218,13 @@ describe('AppHeader wallet and recharge control', () => {
     const mounted = mountHeader()
 
     expect(state.paymentStore.fetchConfig).toHaveBeenCalledOnce()
-    expect(mounted.find('[data-testid="header-recharge-shortcut"]').exists()).toBe(false)
+    await mounted.get('[data-testid="header-balance"]').trigger('click')
+    expect(mounted.find('#header-balance-details a[href="/purchase"]').exists()).toBe(false)
 
     finishRequest(null)
     await flushPromises()
 
-    expect(mounted.find('[data-testid="header-recharge-shortcut"]').exists()).toBe(false)
+    expect(mounted.find('#header-balance-details a[href="/purchase"]').exists()).toBe(false)
   })
 
   it.each([
@@ -232,7 +233,7 @@ describe('AppHeader wallet and recharge control', () => {
     ['the payment system is disabled', { enabled: false }],
     ['balance recharge is disabled', { balanceDisabled: true }],
     ['the account uses simple mode', { simpleMode: true }],
-  ])('hides recharge when %s', (_description, override) => {
+  ])('hides recharge when %s', async (_description, override) => {
     state.flags.payment = override.paymentFlag ?? true
     state.paymentStore.configLoaded = override.configLoaded ?? true
     state.paymentStore.config = {
@@ -243,20 +244,18 @@ describe('AppHeader wallet and recharge control', () => {
 
     const mounted = mountHeader()
 
-    expect(mounted.find('[data-testid="header-recharge-shortcut"]').exists()).toBe(false)
+    await mounted.get('[data-testid="header-balance"]').trigger('click')
+    expect(mounted.find('#header-balance-details a[href="/purchase"]').exists()).toBe(false)
   })
 
-  it('links the enabled recharge action to the real purchase route with a 44px accessible target', () => {
-    const mounted = mountHeader()
-    const wallet = mounted.get('[data-testid="header-wallet"]')
-    const recharge = mounted.get('[data-testid="header-recharge-shortcut"]')
-
-    expect(recharge.element.tagName).toBe('A')
-    expect(recharge.attributes('href')).toBe('/purchase')
-    expect(recharge.attributes('aria-label')).toBe('在线充值')
-    expect(recharge.attributes('title')).toBe('在线充值')
-    expect(recharge.classes()).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']))
-    expect(wallet.attributes('aria-label')).toBe('可用余额: $9.06; 在线充值')
+  it('shows online recharge only inside the expanded wallet', async () => {
+    const wallet = mountHeader().get('[data-testid="header-wallet"]')
+    expect(wallet.attributes('aria-label')).toBe('可用余额: $9.06')
+    expect(wallet.find('a[href="/purchase"]').exists()).toBe(false)
+    await wallet.get('[data-testid="header-balance"]').trigger('click')
+    const recharge = wallet.get('#header-balance-details a[href="/purchase"]')
+    expect(recharge.text()).toBe('在线充值')
+    expect(recharge.classes()).toContain('min-h-11')
   })
 
   it('shows USDT only while the checkout offers the channel and balance top-ups', async () => {

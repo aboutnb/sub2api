@@ -1,12 +1,12 @@
 # 640 项未使用声明分类核查
 
-> 当前第三十六批扫描结果：511 项，详见 [最新核查](UNUSED_DECLARATIONS_WIRING_20261205.md)。以下为各批历史证据，不是当前数量。
+> 归档时间点：2026-12-06 第三十六批 Linux/amd64 扫描报告 511 项；这是当时结果，不是当前数量。该批详细说明在本机忽略文件 `UNUSED_DECLARATIONS_WIRING_20261205.md`，未纳入共享归档。
 
 日期：2026-12-05（Asia/Shanghai）。工作树：`main`，HEAD：`ba9fdc015e9b8ccdbe918c5144e1c6c778223ab8`，包含已有未提交修改。
 
 > 后续清理：用户确认可删除无用遗留后，已删除 U001、U094、U095、U340、U348、U575 共 6 项。下文及 TSV/JSON 保留清理前的 640 项证据快照，不代表当前仍有这些声明。逐项删除理由和本批验证见 [清理记录](RELEASE_BLOCKERS_REMEDIATION_20261205.md#第三批确证清理与共享功能保护2026-12-05)。其余 634 项没有在本批删除或接入。
 
-> 第五批继续复核 42 项，确认删除其中 11 项；该批扫描为 623 项 unused。第六批进一步确认并删除 17 项，扫描为 606 项。第七批再删除 11 项，最新 Linux/amd64 扫描为 595 项，无新增其他告警。详情见 [第五批复核](UNUSED_DECLARATIONS_FOLLOWUP_20261205.md)、[第六批清理](UNUSED_DECLARATIONS_CLEANUP_20261205.md) 和 [第七批清理及当前清单](UNUSED_DECLARATIONS_REMAINING_20261205.md)。下文仍是原 640 项历史分类，保留项不代表已验收。
+> 第五批复核 42 项并删除 11 项（623 项）；第六批删除 17 项（606 项）；第七批删除 11 项（595 项）。各批详细材料为本机忽略文件，未纳入共享归档。下文仍是原 640 项历史分类，保留项不代表已验收或当前仍存在。
 
 ## 结论
 
@@ -26,18 +26,18 @@
 **“未接入”是这批声明的静态状态，不等于对应整个模块失效；“有业务职责”也不等于“已经验收的有效代码”。**
 20 条待确认项仍未得出最终去留结论，因而不能宣称所有声明的生命周期核查已结束。
 
-逐项明细：[TSV 清单](UNUSED_DECLARATIONS_AUDIT_20261205.tsv)；完整引用位置和文件 SHA-256：[JSON 证据](UNUSED_DECLARATIONS_AUDIT_20261205.json)。
+逐项明细：[TSV 清单](../UNUSED_DECLARATIONS_AUDIT_20261205.tsv)；完整引用位置和文件 SHA-256：[JSON 证据](../UNUSED_DECLARATIONS_AUDIT_20261205.json)。
 TSV 每条均含 ID、类别、功能、文件/行、声明名、精确引用、理由和处理建议。
 
 ## 确认冗余
 
 | ID | 声明 | 核查依据 |
 | --- | --- | --- |
-| U094 | [`(*OpenAIGatewayService).astraRouteFailover`](../backend/internal/service/astra_route_failover.go#L7) | 函数无条件返回传入 err，无副作用、无引用；仅删除空壳声明不会删除任何实际路由行为。 |
-| U095 | [`(*OpenAIGatewayService).checkAstraSchedulingRoute`](../backend/internal/service/astra_route_failover.go#L11) | 函数无条件返回 nil，无副作用、无引用；不包含 readiness 校验。 |
-| U340 | [`excelBPSModelPermissionFilterReason`](../backend/internal/service/openai_excel_bps_model_cooldown.go#L11) | 无人引用的纯字符串常量；只清理该声明，不清理 BPS 模型权限 cooldown。 |
-| U348 | [`excelBPSRateLimitedFilterReason`](../backend/internal/service/openai_excel_bps_ratelimit.go#L21) | 无人引用的纯字符串常量；真实限流错误另用 ExcelBPSRateLimitedReason，cooldown 实现保留。 |
-| U575 | [`quality5xxPendingKey`](../backend/internal/service/quality_5xx_trigger.go#L15) | 无人引用的 qualityqueue.PendingKey 别名；Redis 队列实现直接使用 qualityqueue 包内 PendingKey。 |
+| U094 | `(*OpenAIGatewayService).astraRouteFailover` (removed file: `backend/internal/service/astra_route_failover.go:7`) | 函数无条件返回传入 err，无副作用、无引用；仅删除空壳声明不会删除任何实际路由行为。 |
+| U095 | `(*OpenAIGatewayService).checkAstraSchedulingRoute` (removed file: `backend/internal/service/astra_route_failover.go:11`) | 函数无条件返回 nil，无副作用、无引用；不包含 readiness 校验。 |
+| U340 | [`excelBPSModelPermissionFilterReason`](../../backend/internal/service/openai_excel_bps_model_cooldown.go#L11) | 无人引用的纯字符串常量；只清理该声明，不清理 BPS 模型权限 cooldown。 |
+| U348 | [`excelBPSRateLimitedFilterReason`](../../backend/internal/service/openai_excel_bps_ratelimit.go#L21) | 无人引用的纯字符串常量；真实限流错误另用 ExcelBPSRateLimitedReason，cooldown 实现保留。 |
+| U575 | [`quality5xxPendingKey`](../../backend/internal/service/quality_5xx_trigger.go#L15) | 无人引用的 qualityqueue.PendingKey 别名；Redis 队列实现直接使用 qualityqueue 包内 PendingKey。 |
 
 这里仅确认以上五个声明，**不是批准删除其所在文件或整个 Astra/BPS/质量检测模块**。
 其中 qualityqueue 的 Redis 实现仍直接使用自身 PendingKey；BPS 真实错误常量和 cooldown 逻辑保留。
@@ -46,12 +46,12 @@ TSV 每条均含 ID、类别、功能、文件/行、声明名、精确引用、
 
 | ID | 声明 | 核查依据 |
 | --- | --- | --- |
-| U057 | [`(*AccountOpsService).observeThreshold`](../backend/internal/service/account_ops_once.go#L96) | 仅 account_ops_integration_helper.go:14 在 integration 构建中调用。桥接 ObserveThresholdForTesting 在当前测试文件中无消费者，属于测试入口设计，不是测试通过或生产生效证据。 |
-| U578 | [`(*ScheduledTestRunnerService).startQualityTriggers`](../backend/internal/service/quality_5xx_trigger.go#L66) | 仅 quality_quota_integration_helper.go:32 在 integration 构建中调用。桥接 StartQuotaTriggerWorkerForTesting 在当前测试文件中无消费者；同时保留生产 worker 尚未接入的风险标记。 |
-| U579 | [`(*ScheduledTestRunnerService).runQualityTriggeredAccount`](../backend/internal/service/quality_5xx_trigger.go#L123) | integration 桥接启动的 startQualityTriggers 调用此 worker；单独 integration 扫描不再报告本项。当前测试未调用该桥接，仍不代表生产启动或真实测试覆盖。 |
-| U581 | [`qualitySignalCovered`](../backend/internal/service/quality_5xx_trigger.go#L252) | integration 桥接启动的 worker 使用覆盖判定；单独 integration 扫描不再报告本项。属于条件构建可达依赖，当前测试未调用桥接。 |
-| U588 | [`triggerCancel`](../backend/internal/service/scheduled_test_runner_service.go#L25) | startQualityTriggers 在 integration 桥接中设置的取消字段；单独 integration 扫描不再报告本项。默认生产启动链仍缺失。 |
-| U589 | [`triggerWG`](../backend/internal/service/scheduled_test_runner_service.go#L26) | startQualityTriggers 在 integration 桥接中使用的 worker 等待字段；单独 integration 扫描不再报告本项。默认生产启动链仍缺失。 |
+| U057 | [`(*AccountOpsService).observeThreshold`](../../backend/internal/service/account_ops_once.go#L96) | 仅 account_ops_integration_helper.go:14 在 integration 构建中调用。桥接 ObserveThresholdForTesting 在当前测试文件中无消费者，属于测试入口设计，不是测试通过或生产生效证据。 |
+| U578 | [`(*ScheduledTestRunnerService).startQualityTriggers`](../../backend/internal/service/quality_5xx_trigger.go#L66) | 仅 quality_quota_integration_helper.go:32 在 integration 构建中调用。桥接 StartQuotaTriggerWorkerForTesting 在当前测试文件中无消费者；同时保留生产 worker 尚未接入的风险标记。 |
+| U579 | [`(*ScheduledTestRunnerService).runQualityTriggeredAccount`](../../backend/internal/service/quality_5xx_trigger.go#L123) | integration 桥接启动的 startQualityTriggers 调用此 worker；单独 integration 扫描不再报告本项。当前测试未调用该桥接，仍不代表生产启动或真实测试覆盖。 |
+| U581 | [`qualitySignalCovered`](../../backend/internal/service/quality_5xx_trigger.go#L252) | integration 桥接启动的 worker 使用覆盖判定；单独 integration 扫描不再报告本项。属于条件构建可达依赖，当前测试未调用桥接。 |
+| U588 | [`triggerCancel`](../../backend/internal/service/scheduled_test_runner_service.go#L25) | startQualityTriggers 在 integration 桥接中设置的取消字段；单独 integration 扫描不再报告本项。默认生产启动链仍缺失。 |
+| U589 | [`triggerWG`](../../backend/internal/service/scheduled_test_runner_service.go#L26) | startQualityTriggers 在 integration 桥接中使用的等待字段；单独 integration 扫描不再报告本项。默认生产启动链仍缺失。 |
 
 需要更正此前核查说明中的容易误解之处：存在 integration helper 不意味着现有集成测试调用了它。
 本轮精确类型引用及全仓符号检索仅发现两处 helper 到实现的调用，没有找到当前测试文件对对应 helper 的调用。单独 integration 扫描进一步确认其四条依赖也因桥接而可达，因此特殊用途共 6 条，而非仅两条直接入口。

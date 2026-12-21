@@ -11,9 +11,12 @@
 >
 > 这份文档记录 Aivoza 分支相对于上游 main 的业务约定、必须保留的功能和
 > 发布边界。它不是上游项目的通用说明。每次合并上游或发布前，必须先阅读
-> docs/AIVOZA_CHANGELOG.md，再执行 make check-aivoza-contract，并按发布核对清单留下证据。
+> docs/AIVOZA_CHANGELOG.md 第 3 节的当前功能地图，再执行 make check-aivoza-contract，
+> 并按发布核对清单留下证据。此契约定义行为边界；台账记录路径、测试和逐次发布状态。
 
 ## 上游合并保护项：余额入口与创作分组
+
+- 顶部余额收起时不并排展示充值链接；展开后按支付配置显示在线充值。
 
 - 钱包：保留可用、冻结、总余额以及按权限显示的在线充值、USDT 充值、兑换中心和我的订单。仅充值菜单使用“在线充值”，保留订阅模式差异。USDT 依赖支付和余额充值开启且结算页返回可用 USDT 通道；通道查询失败时隐藏。使用 `/purchase?method=usdt` 预选实际通道，保留已有订单恢复优先级。
 - 创作分组：画布与 AI 绘图共用 `shared/creativeModels.ts`。仅在授权可用组内按有效倍率降序排列，用户专属倍率优先。GPT 按能力分别取前三组，混合组保留非 GPT 模型。默认选入围的最新 GPT 版本，同版本优先高倍率组；不改变扣费或分组授权。
@@ -54,8 +57,10 @@
 8. 清理分支前先核对职责、独有提交、PR 和本地工作区，列出具体清单并取得用户确认。
    已确认清单不代表其他分支也可以删除；本地未提交改动和素材始终保留。
 
-当前代码检查基线是已审并合入的上游 0.2.7（`1a9d49e16f7a22c432b428fce4af8d731f1fa364`），
-合并提交为 `e8821fe0db36d24edea75b2b65f9976e076ab094`。上游引用可以暂时前进，但在预审、
+当前代码检查基线是已审并合入的上游 0.2.30
+（`bbdd6de93857a7c3c1a678488f9a963ba4406896`），与 `.github/aivoza-upstream-ref` 一致；
+对应整合提交为 `3ccdbbbcf9198c958cca68bd1ead7511b572d7fe`。当前 `main` HEAD 为
+`b1590d17a26c5cb1f0bbf33ba3d44cd88a268849`。上游引用可以暂时前进，但在预审、
 冲突结论和契约检查完成前，不能把新上游当作已同步版本发布。版本号会继续变化，行为契约
 不会因为版本号变化而自动变化。
 
@@ -287,6 +292,112 @@ bd3b7b205 又恢复为 DESC。本分支现再次明确采用“1 最高、数值
 - `backend/migrations/234_api_key_smart_routing.sql` 只新增智能路由表、候选组表和默认
   关闭设置；已有迁移不可改写，回滚不能盲目逆向删除这些数据。
 
+### 4.8 渠道计费与模型广场
+
+- 渠道管理、模型广场和价格 API 是上游基础能力上的 Aivoza 适配，不应误记成全部由本站
+  新建；本站保护的是价格来源、用户倍率、渠道模型映射和实际扣费之间的一致性。
+- 分组价卡、渠道价卡、上下文档位、视频/工具计费单位和分时时段是不同价格维度。已保存
+  的有效渠道价卡参与计费；分时配置未命中时使用基础价。不能恢复已移除的隐藏计费开关、
+  把管理员原价误当折后价、或自动改写已保存系数和历史价格。
+- 模型广场公开价格不能泄露渠道自定义基础价；有官方价时展示公开参考价和适用倍率后的
+  用户报价，实际扣费按请求时选中渠道/分组的规则计算。国内余额价不做隐式汇率换算。
+- 渠道映射只决定上游模型路由，不当然覆盖客户请求模型的计费标识；DeepSeek 等国内渠道
+  的特殊计费以请求模型和可信 usage 为准。DeepSeek 工具及视频的按次、按秒、按页、按字数
+  或时长单位不能互相套用，失败或不可信 usage 不得估算收费。
+- 主要实现：`backend/internal/repository/channel_repo_pricing.go`、
+  `backend/internal/service/gateway_request_pricing.go`、`gateway_usage_billing.go`、
+  `model_plaza_service.go`、`deepseek_pricing_test.go`、`video_billing.go`；前端入口为
+  `frontend/src/views/ModelPlazaView.vue` 和 `frontend/src/views/admin/ChannelsView.vue`。
+  当前渠道/模型广场规则以本节和现行代码为准；上游恢复过程见归档记录
+  `docs/archive/CHANNEL_PLAZA_UPSTREAM_RESTORE_20261204.md`。
+  `docs/archive/MODEL_PLAZA_BILLING_ACCEPTANCE_20261129.md` 是较早的专项验收快照，只供 DeepSeek
+  工具/H3 特殊计费回归追溯；若与 12-04 恢复记录或当前代码冲突，以后者为准。
+
+### 4.9 Image Studio、Infinite Canvas 与视频 API
+
+- Vue 用户页承载同源 Image Studio 和 Infinite Canvas 应用；两个嵌入应用不能拿到 JWT、
+  普通 API Key 或任意请求地址。后台 image-studio 专用密钥与用户普通密钥隔离，任务/历史
+  读取必须按用户、Key 和已记录分组校验。
+- Infinite Canvas 与 AI 绘图共用 `shared/creativeModels.ts`。候选只来自该用户授权可用组，
+  应用实际倍率、模型能力和请求平台约束；GPT 按能力各取前三，混合模型组不能因 GPT 过滤
+  被清空。默认模型选择与扣费/权限校验分离，不能借默认模型选择放宽授权。
+- 视频 API 对 Seedance/Ark 和 MiniMax-H3 的创建、查询/下载及取消（按接口能力）沿用任务
+  所属用户、Key、创建分组和报价快照。Seedance/Ark 按成功任务返回的可信 usage 结算；H3
+  按组级按秒/固定时长价目结算。H3/Ark 不可按查询次数重复收费；没有可信成功结果或
+  usage 时不能按估算量收费。
+- 主要入口：`backend/internal/server/routes/image_studio.go`、
+  `infinite_canvas.go`、`backend/internal/handler/image_studio.go`、
+  `backend/internal/handler/seedance.go`、`minimax_h3.go`、`openai_video_files.go`、
+  `backend/internal/service/seedance.go`、`minimax_h3.go`、
+  `frontend/src/views/user/ImageStudioView.vue`、`InfiniteCanvasView.vue`、`image-studio/`、
+  `infinite-canvas/` 和 `shared/creativeModels.ts`。对应嵌入权限、路由、任务和构建测试需
+  与主站前端、两个子应用一起复验。真实付费生成须单独授权和验收。
+
+### 4.10 QQ 社区、公告和工单
+
+- QQ 机器人拥有独立配置、群策略、绑定、幂等任务/回执和管理记录；转账、抽奖、签到、
+  邀请、增长奖励、审核和 AI 功能不得被描述成一个普通通知 webhook。权限检查需绑定 QQ
+  群、用户与站内账户，重试不能重复结算或重复发奖。
+- QQ 签到/抽奖默认使用独立规则。只有管理员显式开启 `use_site_rules` 并选择站点奖池时，
+  才与网站共用记录/票券；共享结算期间仍受群白名单、账户绑定和事务幂等保护。切换模式
+  不是历史奖励转换。
+- 站内公告保存本身不群发 QQ。只有公开、有效且内容快照未改变的公告才可由管理员选择
+  目标群并再次确认发送；群推送失败不回滚站内公告。群推送授权事件是观察记录，不可被
+  推断成已获得发送许可。
+- 工单包含用户提交、管理员处理/关闭、速率限制、待处理数和站内提醒；关闭失败须保留
+  工单与草稿。站内提醒不能强制刷新正在编辑的工单。
+- 主要实现：`backend/internal/qqbot/`、`backend/internal/handler/qq_community_handler.go`、
+  `qq_bot_announcements_handler.go`、`support_ticket_handler.go`、
+  `backend/internal/service/support_ticket.go`、`announcement_service.go`、
+  `frontend/src/views/admin/QQBotView.vue`、`SupportTicketsView.vue` 和 `TicketsView.vue`。
+  QQ 外部事件、实群送达及各子功能的历史验收证据见
+  `docs/archive/QQBOT_OPERATIONS_INTEGRATION_AUDIT.md`；
+  站内工单历史实现记录见 `docs/archive/TICKET_MANAGEMENT_PRD.md`。
+
+### 4.11 邮件广播与 Key 安全
+
+- 邮件广播快照与防重复语义见 4.3；SMTP 结果不确定不等于可安全重试，`sending` 残留必须
+  先查 provider 证据。
+- API Key 登录封存由服务端使用持久化 `TOTP_ENCRYPTION_KEY` 派生密钥加密；交互式密码或
+  TOTP 只作为保存/取回时的二次验证，不是密文加密密钥。列表不返回 Key 明文，轮换或删除
+  Key 会使旧封存失效。不得将此功能描述成浏览器端密码加密备份。
+- 主要实现：`backend/internal/handler/api_key_handler.go`、
+  `backend/internal/handler/api_key_rotation_verification.go`、
+  `backend/internal/repository/api_key_repo.go`、`backend/internal/service/api_key_service.go`、
+  `frontend/src/api/keys.ts` 和 `frontend/src/views/user/KeysView.vue`。迁移
+  `backend/migrations/433_api_key_secret_seal.sql`
+  不得改写；密钥轮换和删除需验证旧密文不能再恢复。
+
+### 4.12 可选上游协议与区域计量
+
+- BPS/Excel 授权独立于普通 OAuth 凭证加密保存，读写需按账号归属、CAS 和授权状态校验；
+  模型发现、代理池和图片短期 capability URL 不能泄漏原始凭证。相关授权 API 为
+  `PUT /api/v1/admin/accounts/:id/excel-grant`。
+- Astra 适配器在生产组合根按配置启用；功能关闭或配置无效时不得静默改变普通 OpenAI
+  请求。真实上游联通需单独验收。
+- Prism 参考桥接当前无法提供可信 token usage；普通计费请求必须在发送前以
+  `prism_billing_unavailable` 拒绝，不能先生成再用估算量结账，也不能由客户端请求头开启
+  受控诊断路径。
+- 区域计量只接受代码明确支持的原生 Responses 有界文本请求，按轮预留、记录发送、验证
+  终态 usage 后结算；未发送可取消，已发送而终态不可信时保留预留并禁止自动重放。图片、
+  工具、隐式历史和未认证适配器不能进入区域收费链路。区域账本/rpc/节点本地测试不等于
+  两台远端机器或真实上游故障验收。
+- 安全提示词扫描目前仅按已接入的 OpenAI OAuth 请求/响应协议执行；不能据此声称所有平台
+  和所有 API Key 流量均经过扫描。注册 challenge/Turnstile 在要求验证时 fail
+  closed；上游错误只做结构化安全脱敏。不得将这些机制统称为一套全局 fail-closed
+  策略，不得扩大拦截面或把内部地址、token 和原始用户内容写入普通日志。细节与当前外部
+  历史验收缺口见 `docs/archive/FEATURE_INTEGRATION_AUDIT_20261130.md`，不代表当前缺口。
+
+### 4.13 已移除功能与历史数据
+
+- 渠道运维、优先调度、利润运维作为独立产品模块已从当前路由、页面和运行时移除；不能
+  在功能总表中写成仍可操作。基础账号调度、渠道/供应商连接、价卡，以及用量账单已有的
+  成本归属能力不是这些模块，仍按代码保留。
+- BEpusdt 内置 provider、专用页面和扫描/结算路径已移除。历史支付配置/订单和迁移
+  `206_add_usdt_payments.sql` 保留仅用于兼容审计，不代表当前可新建或处理 BEpusdt 订单。
+- 退役迁移只清理已确认的专属运行时数据，不修改既有迁移文件及 checksum；历史台账中的
+  开发、测试或上线记录不作为当前入口存在或当前生产状态的证据。
+
 ## 5. 数据库迁移和不可变性
 
 1. 应用启动时通过 backend/internal/repository/migrations_runner.go 按文件名执行迁移，
@@ -303,7 +414,7 @@ bd3b7b205 又恢复为 DESC。本分支现再次明确采用“1 最高、数值
 ## 6. Aivoza 主线与连续服务发布
 
 - 日常开发、上游同步和发布统一复用 `main`，不为每次工作创建分支。旧 sub2api-flowai 与主题分支保留历史，不再作为发布源。
-- 上游已审基线记录在 `.github/aivoza-upstream-ref`，当前为 0.2.8 的 `a3eb7ef302961cba716dc78b39b93b60c467db0e`。在 main 审阅并合并明确的上游 SHA 后更新该文件；CI 不追逐移动中的上游。
+- 已审上游 SHA 记录在 `.github/aivoza-upstream-ref`，当前值和对应 main merge commit 见第 1 节。只有在 main 完成预审并合入明确 SHA 后才更新该文件；CI 不追逐移动中的上游。
 - CI 与 Security Scan 必须在同一 main SHA 成功，然后 Aivoza Image 构建 linux/amd64 镜像 `ghcr.io/aboutnb/aivoza-sub2api:sha-<sha12>`；生产使用对应 digest。
 - 保留 BUILD_TYPE=source，避免内置上游二进制更新覆盖自定义版。版本文件对应已合入的上游版本，Aivoza 发布身份由仓库、镜像名及源码 SHA 确定。
 - 23 的 `/root/flowai/deploy/.env` 和持久化数据目录保持原生产配置。发布前在线备份 PostgreSQL、应用配置及数据，记录镜像和依赖容器启动时间。

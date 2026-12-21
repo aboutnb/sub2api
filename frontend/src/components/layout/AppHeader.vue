@@ -125,8 +125,7 @@
             ref="balanceButtonRef"
             type="button"
             data-testid="header-balance"
-            class="balance-focus header-balance relative flex min-h-11 min-w-11 items-center gap-2 px-3 py-1.5"
-            :class="showRechargeShortcut ? 'rounded-l-xl' : 'rounded-xl'"
+            class="balance-focus header-balance relative flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-3 py-1.5"
             :aria-label="`${balanceAvailableText}: ${formatHeaderMoney(availableBalance)}`"
             :aria-expanded="balanceDetailsOpen"
             aria-controls="header-balance-details"
@@ -176,19 +175,6 @@
               </div>
             </div>
           </div>
-
-          <router-link
-            v-if="showRechargeShortcut"
-            data-testid="header-recharge-shortcut"
-            to="/purchase"
-            class="header-recharge-link flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-r-xl border-l border-primary-200/80 bg-action-soft px-2.5 text-xs font-semibold leading-tight text-ink-strong transition-colors hover:bg-action hover:text-action-foreground dark:border-primary-700/70"
-            :aria-label="rechargeLabel"
-            :title="rechargeLabel"
-            @click="closeBalanceDetails"
-          >
-            <Icon name="plus" size="sm" :stroke-width="2" aria-hidden="true" />
-            <span class="whitespace-nowrap">{{ rechargeLabel }}</span>
-          </router-link>
         </div>
       </div>
 
@@ -482,10 +468,7 @@ const walletLinks = computed(() => ([
   { to: '/orders', icon: 'document', color: 'text-ink-muted', label: t('nav.myOrders'), visible: paymentEnabled.value },
 ] as const).filter(item => item.visible))
 
-const balanceWalletLabel = computed(() => showRechargeShortcut.value
-  ? `${balanceAvailableText.value}: ${formatHeaderMoney(availableBalance.value)}; ${rechargeLabel.value}`
-  : `${balanceAvailableText.value}: ${formatHeaderMoney(availableBalance.value)}`,
-)
+const balanceWalletLabel = computed(() => `${balanceAvailableText.value}: ${formatHeaderMoney(availableBalance.value)}`)
 
 watch([user, paymentEnabled], ([currentUser, enabled]) => {
   if (currentUser && enabled && !paymentStore.configLoaded && !paymentStore.configLoading) {
@@ -707,20 +690,13 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 
-.header-recharge-link:focus-visible {
-  position: relative;
-  z-index: 1;
-  outline: 3px solid var(--av-focus);
-  outline-offset: 2px;
-}
-
 /* Keep the compact action row visually short while the global header rule
    preserves the 44px keyboard and touch target. */
 .header-primary-actions {
   line-height: 1.15;
 }
 
-.header-primary-actions :where(.header-wallet, .header-balance, .header-recharge-link) {
+.header-primary-actions :where(.header-wallet, .header-balance) {
   min-height: 2.75rem;
 }
 
@@ -732,7 +708,7 @@ onBeforeUnmount(() => {
     min-height: 2.25rem;
   }
 
-  .header-primary-actions :where(.header-balance, .header-recharge-link),
+  .header-primary-actions :where(.header-balance),
   .header-primary-actions :deep(button),
   .header-primary-actions :deep(a[href]) {
     min-height: 2.25rem;

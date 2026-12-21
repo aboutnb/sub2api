@@ -1,7 +1,7 @@
 # Channel Monitor V2 Safe Defaults & Gentle Backfill
 
 **Date:** 2026-08-08  
-**Status:** Approved for implementation  
+**Status:** Implemented compatibility reference in the repository; production rollout status is not asserted here.
 **Branch:** `fix/channel-monitor-v2-ops-ui-blockers` (onto channel-monitor-v2)
 
 ## Problem
