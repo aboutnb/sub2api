@@ -1896,7 +1896,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 审阅结论加入标记区。`git merge-base HEAD upstream/main` 变化后，以命令输出为准补齐。
 
 <!-- AIVOZA_LEDGER_MERGE_BEGIN -->
-| `2acd8ce57` | 上游 v0.2.31 `eb78a3370`，第一父提交 `e25c45de5` | 逐项解决 35 个冲突并核对自动合并，保留三份自定义 README、价格、路由、缓存与生命周期；只新增 253_group_image_price_8k.sql | 本地全量 unit、integration、定向 race、三端测试和嵌入式构建通过，发布门禁及线上记录见页首 |
+| `2acd8ce57` | 上游 v0.2.31 eb78a3370，第一父提交 e25c45de5 | 逐项解决 35 个冲突并核对自动合并，保留三份自定义 README、价格、路由、缓存与生命周期；只新增 253_group_image_price_8k.sql | 仅索引合并 SHA；本地全量 unit、integration、定向 race、三端测试和嵌入式构建通过，发布门禁及线上记录见页首 |
 | `3ccdbbbcf` | 上游 v0.2.30 bbdd6de93 | 无文本冲突，保留账号优先级及模型级 WS 限制，见页首；无迁移 | 调度及会话回归通过 |
 | `510416ce8` | 合入 f8eebb07a，保持 v0.2.29 | 9 个冲突文件和流式回调处理见页首；无迁移 | 前端 4463 项、类型、lint 通过，后端和 CI 另验 |
 | `51e9c5583` | 合并已审上游 v0.2.29，基线见页首审阅记录 | 83 个文件逐块审阅；保留优先级、并发、README 与支付定制，合并 GPT-6.3/Astra、Service Tier 及自动重置更新；无迁移 | 后端全量测试、前端 4417 项、typecheck/lint/build、严格契约与同 SHA CI/安全扫描待核验 |
