@@ -1,6 +1,6 @@
 # Aivoza 分支变更台账
 
-### v0.2.31 上游合并候选（51）
+### v0.2.31 上游合并候选（51，合并 `2acd8ce57`）
 
 - `.github/aivoza-upstream-ref` 从 `bbdd6de93` 更新到上游正式标签 v0.2.31 指向的 `eb78a3370021d777dba47b3c5774e8165c49eea3`（103 提交、380 文件，157 个共同改动路径，35 个文本冲突）。沿用上游 `backend/cmd/server/VERSION`。保留本站三份 README 和钱包归档，未重置工作树。
 - 手工合并 `backend/cmd/server/wire*.go`、`backend/internal/{config,service}/` 与 `backend/ent/`：重新生成 Ent/Wire，保留发票、区域运行、性能保护、QQ 和邮件生命周期；接入优雅排空及任务领导锁，滚动启动不清空并发槽。健康检查兼容依赖探测和 GET/HEAD Boot ID。
@@ -1896,6 +1896,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 审阅结论加入标记区。`git merge-base HEAD upstream/main` 变化后，以命令输出为准补齐。
 
 <!-- AIVOZA_LEDGER_MERGE_BEGIN -->
+| `2acd8ce57` | 上游 v0.2.31 `eb78a3370`，第一父提交 `e25c45de5` | 逐项解决 35 个冲突并核对自动合并，保留三份自定义 README、价格、路由、缓存与生命周期；只新增 253_group_image_price_8k.sql | 本地全量 unit、integration、定向 race、三端测试和嵌入式构建通过，发布门禁及线上记录见页首 |
 | `3ccdbbbcf` | 上游 v0.2.30 bbdd6de93 | 无文本冲突，保留账号优先级及模型级 WS 限制，见页首；无迁移 | 调度及会话回归通过 |
 | `510416ce8` | 合入 f8eebb07a，保持 v0.2.29 | 9 个冲突文件和流式回调处理见页首；无迁移 | 前端 4463 项、类型、lint 通过，后端和 CI 另验 |
 | `51e9c5583` | 合并已审上游 v0.2.29，基线见页首审阅记录 | 83 个文件逐块审阅；保留优先级、并发、README 与支付定制，合并 GPT-6.3/Astra、Service Tier 及自动重置更新；无迁移 | 后端全量测试、前端 4417 项、typecheck/lint/build、严格契约与同 SHA CI/安全扫描待核验 |
