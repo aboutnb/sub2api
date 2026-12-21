@@ -6,7 +6,6 @@ set -Eeuo pipefail
 AIVOZA_REQUIRE_CLEAN="${AIVOZA_REQUIRE_CLEAN:-${FLOWAI_REQUIRE_CLEAN:-0}}"
 AIVOZA_UPSTREAM_REVIEW_ACK="${AIVOZA_UPSTREAM_REVIEW_ACK:-${FLOWAI_UPSTREAM_REVIEW_ACK:-}}"
 
-EXPECTED_BRANCH="main"
 UPSTREAM_REVIEW_ACK="${AIVOZA_UPSTREAM_REVIEW_ACK:-}"
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 
@@ -74,17 +73,8 @@ is_protected_path() {
 printf 'Aivoza upstream pre-merge review\n'
 printf 'root: %s\n' "$ROOT"
 
-branch="$(git symbolic-ref --quiet --short HEAD || true)"
-if [[ -z "$branch" ]]; then
-  branch="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-}}"
-fi
-case "$branch" in
-  main|feature/*|fix/*|sync/*|migrate/*)
-    pass "Aivoza mainline or reviewed candidate branch: $branch" ;;
-  *) fail "expected main or feature/fix/sync/migrate candidate, got ${branch:-detached HEAD}" ;;
-esac
-if [[ -n "${GITHUB_BASE_REF:-}" && "$GITHUB_BASE_REF" != "main" ]]; then
-  fail "Aivoza pull requests must target main"
+if ! bash tools/check_aivoza_ref.sh; then
+  fail "Aivoza ref check failed"
 fi
 
 if git show-ref --verify --quiet refs/remotes/upstream/main; then

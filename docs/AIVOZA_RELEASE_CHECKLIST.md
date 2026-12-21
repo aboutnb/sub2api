@@ -120,6 +120,9 @@ git diff --check
 ## 3. 自动契约检查
 
 - [ ] make check-aivoza-contract 通过。
+- [ ] `bash tools/test_aivoza_ref.sh` 通过。正式标签复检核对事件类型、完整引用、VERSION、
+      事件 SHA、标签指向和 origin/main 祖先关系；错误版本、其他分支和非主线提交必须拒绝。
+      复检与 main 的镜像发布权限分开，不能把标签伪装成 main 或覆盖旧标签重跑。
 - [ ] 发布候选使用 `make check-aivoza-contract-strict`；该命令必须在工作树无暂存、未暂存
       和未跟踪文件时通过。
 - [ ] 检查报告确认当前分支包含已获取的 upstream/main，与 .github/aivoza-upstream-ref 的已审 SHA 一致。

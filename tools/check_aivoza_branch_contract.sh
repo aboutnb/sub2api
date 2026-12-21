@@ -7,7 +7,6 @@ set -Eeuo pipefail
 # Retain externally supplied release settings from installations predating the rename.
 AIVOZA_REQUIRE_CLEAN="${AIVOZA_REQUIRE_CLEAN:-${FLOWAI_REQUIRE_CLEAN:-0}}"
 
-EXPECTED_BRANCH="main"
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 CHANGELOG="docs/AIVOZA_CHANGELOG.md"
 CONTRACT="docs/AIVOZA_BRANCH_CONTRACT.md"
@@ -202,6 +201,9 @@ validate_ledger_section() {
 
 governance_path_allowed() {
   case "$1" in
+    tools/check_aivoza_ref.sh|tools/test_aivoza_ref.sh)
+      return 0
+      ;;
     tools/check_flowai_branch_contract.sh|tools/review_flowai_upstream.sh|docs/FLOWAI_*.md|AGENTS.md|.gitignore|Makefile|.github/workflows/preview-image.yml|.github/workflows/release.yml|.github/workflows/backend-ci.yml|.github/aivoza-upstream-ref|tools/check_aivoza_branch_contract.sh|tools/review_aivoza_upstream.sh|docs/AIVOZA_*.md|deploy/README.md)
       return 0
       ;;
@@ -405,19 +407,8 @@ require_text AGENTS.md \
   'Retain only the current application and one previous rollback version.' \
   'production retains one rollback version'
 
-# Branch and ancestry are hard gates. GitHub Actions checks out a detached ref,
-# so use GITHUB_REF_NAME there while still rejecting an unrelated local ref.
-branch="$(git symbolic-ref --quiet --short HEAD || true)"
-if [[ -z "$branch" ]]; then
-  branch="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-}}"
-fi
-case "$branch" in
-  main|feature/*|fix/*|sync/*|migrate/*)
-    pass "Aivoza mainline or reviewed candidate branch: $branch" ;;
-  *) fail "expected main or feature/fix/sync/migrate candidate, got ${branch:-detached HEAD}" ;;
-esac
-if [[ -n "${GITHUB_BASE_REF:-}" && "$GITHUB_BASE_REF" != "main" ]]; then
-  fail "Aivoza pull requests must target main"
+if ! bash tools/check_aivoza_ref.sh; then
+  fail "Aivoza ref check failed"
 fi
 
 merge_base=""

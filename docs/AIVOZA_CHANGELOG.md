@@ -1,5 +1,12 @@
 # Aivoza 分支变更台账
 
+### 51 正式发布 v0.2.31 / b48062dca3c6 与标签复检
+
+- GitHub 正式发布 `v0.2.31` 和 51 生产提交均为 `b48062dca3c6207bd43b1eddbd02046f1836ecfa`。main CI 50818130313、安全扫描 50818130457、镜像 50821125819 成功，固定镜像 `ghcr.io/aboutnb/aivoza-sub2api@sha256:f4ccbc81e1679a71ebd8f648d2a9c24ed09488aaae6e7bd2c5fec8d22db5a77d`。
+- 发布前 PostgreSQL、Redis AOF/RDB、应用、Mihomo、部署配置及容器元数据备份完成，7 项校验通过。51 上 `state/aivoza-b48062dca3c6.json` 已 promoted；3002 提供服务，3004 保留上一版 `b1590d17a26c`，两处 Caddy 路由均指向新版。核验启动标识、版本、两项同编号 253 迁移及依赖未重启；切流期健康探测 56/56 成功。更早的 `60a0160105fc` 排空后移除容器及无引用镜像，保留卷和备份，公网健康复测 5/5 成功。
+- 标签安全扫描 50823623712 成功，但 CI 50823623736 的上游预审把标签当作分支拒绝。统一 `tools/{review_aivoza_upstream,check_aivoza_branch_contract,check_aivoza_ref}.sh` 的入口校验；`tools/test_aivoza_ref.sh` 和 `.github/workflows/backend-ci.yml` 增加分支、PR、标签回归。更新分支契约和发布清单，不改变业务、镜像发布权限或已发布标签。
+- 基于已发布提交的隔离 Git 引用回归 18 项通过，包括轻量及带注释标签、错误版本/指向、缺失引用、主线之外的提交及 PR 目标约束。上游预审和普通契约无失败，仅工作树待提交警告；严格契约及新 CI 在提交后验证。未做真实支付或收费模型调用；生产抽样中仍有上游 404/502/503 被网关转换为 502，切流前已有同类记录。
+
 ### v0.2.31 上游合并候选（51，合并 `2acd8ce57`）
 
 - `.github/aivoza-upstream-ref` 从 `bbdd6de93` 更新到上游正式标签 v0.2.31 指向的 `eb78a3370021d777dba47b3c5774e8165c49eea3`（103 提交、380 文件，157 个共同改动路径，35 个文本冲突）。沿用上游 `backend/cmd/server/VERSION`。保留本站三份 README 和钱包归档，未重置工作树。
