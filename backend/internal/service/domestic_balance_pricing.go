@@ -59,6 +59,14 @@ func domesticBalancePricing(model string) (domesticBalanceCard, bool) {
 	switch name {
 	case "k3", "k3-256k":
 		name = "kimi-k3"
+	case "kimi-for-coding-highspeed":
+		name = "kimi-k2.7-code-highspeed"
+	case "glm-5.3-flashx-legal":
+		name = "glm-5.3-flashx"
+	default:
+		if id := kimiK31APIModelID(name); id != "" {
+			name = id
+		}
 	}
 	if p, ok := domesticBalanceCards[name]; ok {
 		return p, true

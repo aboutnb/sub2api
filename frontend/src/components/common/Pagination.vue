@@ -13,7 +13,9 @@
         {{ t('pagination.previous') }}
       </button>
       <span class="min-w-0 text-center text-sm text-ink-muted">
-        {{ t('pagination.pageOf', { page, total: totalPages }) }}
+        {{ totalIsLowerBound
+          ? t('pagination.pageOfAtLeast', { page, total: totalPages })
+          : t('pagination.pageOf', { page, total: totalPages }) }}
       </span>
       <button
         type="button"
@@ -33,7 +35,7 @@
           <span class="font-medium">{{ fromItem }}</span>
           {{ t('pagination.to') }}
           <span class="font-medium">{{ toItem }}</span>
-          {{ t('pagination.of') }}
+          {{ totalIsLowerBound ? t('pagination.ofAtLeast') : t('pagination.of') }}
           <span class="font-medium">{{ total }}</span>
           {{ t('pagination.results') }}
         </p>
@@ -130,6 +132,7 @@ const { t } = useI18n()
 
 interface Props {
   total: number
+  totalIsLowerBound?: boolean
   page: number
   pageSize: number
   pageSizeOptions?: number[]
@@ -143,6 +146,7 @@ interface Emits {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  totalIsLowerBound: false,
   pageSizeOptions: () => getConfiguredTablePageSizeOptions(),
   showPageSizeSelector: true,
   showJump: false

@@ -1,5 +1,16 @@
 # Aivoza 分支变更台账
 
+### v0.2.32 上游合并候选（51）
+
+- `.github/aivoza-upstream-ref` 从 `eb78a3370` 更新为上游 v0.2.32 正式标签解引用的 `998890b2d8841464191cea06a297b27d39adb2f6`，沿用 `backend/cmd/server/VERSION`。33 提交、105 文件，46 个共同修改路径，7 个文件手工解冲突；逐项核对其余 39 个自动合并路径，仅有已有导入和空行位置差异。三份自定义 README、旧迁移和本站钱包保留。
+- `backend/internal/service/{billing_service*,domestic_balance_pricing*,ollama_cloud_pricing_test,pricing_service}.go`、`backend/resources/model-pricing/`：保留国内价卡，统一 Kimi K3.1、K2.7 高速及 GLM FlashX Legal 别名在目录、兜底、复合组及缓存结算中的口径；保留管理员定价。同步 Claude 5.6、GLM 视觉及 MiniMax 新型号，测试远端美元目录与零价覆盖。
+- `backend/internal/{handler,service,config,pkg}/`、`deploy/config.example.yaml` 和 `docs/COMPOSITE_GROUPS.md`：合入复合无账号专用规则、重试模型记录、工具参数兼容、MiniMax 视觉与套餐、Antigravity 配额；保留 RPM 分类、优先级、负并发与脱敏。`account_test_service.go` 合并可见文本判断、Chat 状态码和 Responses 用量处理。
+- `frontend/{package.json,pnpm-lock.yaml,src/{api,stores,views/admin,components,i18n,types}/}`：合并 parse5 覆盖、会话隔离、密钥模型白名单、用量下界分页、账号状态及中英文文案，保留本站样式和既有依赖约束。更新 `docs/AIVOZA_{BRANCH_CONTRACT,RELEASE_CHECKLIST}.md`。
+- 首轮单测发现本站 `backend/internal/service/account_diagnostic_payload_test.go` 的成功样本没有可见文本。补充终态与增量文本样本，反向验证空响应保留用量但不报告成功，不放宽运行时条件。
+- 首轮集成测试定位 `backend/internal/service/pricing_service_test.go` 的 Kimi 短名把 API 原价等同于本站结算。分别断言原始美元目录和国内余额价，保留缓存分档与渠道覆写校验。
+- 本地复测通过：Go 全量 unit（88 包）与 integration（83 包）、4 包定向 race、golangci-lint 0 问题、嵌入式 Web 测试与服务编译；Ent 与隔离工具依赖的 Wire 重新生成无漂移。主站冻结安装、lint、类型、核心 731 项及完整 4515 项，Image Studio 1535 项、Infinite Canvas 类型和 243 项，三端生产构建通过。
+- 部署 Shell、蓝绿 8 项、Scanguard 5 项、发布矩阵 16 项、Git 引用 18 项、Compose 配置（示例环境及在服摘要）和 diff 检查通过。合并前普通契约仅旧 HEAD 尚未包含待提交上游，工作树预期为暂存状态；合并后复查严格契约、GitHub 和生产。未调用真实收费模型或支付通道。
+
 ### 51 正式发布 v0.2.31 / b48062dca3c6 与标签复检
 
 - GitHub 正式发布 `v0.2.31` 和 51 生产提交均为 `b48062dca3c6207bd43b1eddbd02046f1836ecfa`。main CI 50818130313、安全扫描 50818130457、镜像 50821125819 成功，固定镜像 `ghcr.io/aboutnb/aivoza-sub2api@sha256:f4ccbc81e1679a71ebd8f648d2a9c24ed09488aaae6e7bd2c5fec8d22db5a77d`。
@@ -1179,8 +1190,8 @@ AIVOZA_UPSTREAM_REVIEW_ACK=5097b31457e6dc9f49e5f5c9c72b925ce79543b3 \
 
 ## 3. 当前行为总表
 
-代码口径：本站钱包与文档归档 `e25c45de5` 合入上游 v0.2.31，已审基线为
-`.github/aivoza-upstream-ref` 中的 `eb78a3370021d777dba47b3c5774e8165c49eea3`。
+代码口径：本站主线 `695efa98a` 合入上游 v0.2.32，已审基线为
+`.github/aivoza-upstream-ref` 中的 `998890b2d8841464191cea06a297b27d39adb2f6`。
 整合提交见合并台账。本表描述代码和兼容约定，不等同于生产部署或外部服务验收状态。
 
 分类口径：括号标注区分上游既有基础上的行为改写、本站新增/扩展、外部项目二次集成、
@@ -1205,7 +1216,7 @@ AIVOZA_UPSTREAM_REVIEW_ACK=5097b31457e6dc9f49e5f5c9c72b925ce79543b3 \
 | 导入与账号测试（管理流程定制） | 导入可指定分组/代理池且返回本次新账号；批量测试需用户显式开始，不能自动向上游发探测请求 | `backend/internal/handler/admin/account_data.go`、`frontend/src/components/admin/account/BatchAccountTestModal.vue` | `frontend/src/__tests__/integration/data-import.spec.ts`、`BatchAccountTestModal.spec.ts`、账号测试 locale tests |
 | 品牌、设置与 i18n（主题/兼容改造） | Aivoza 品牌/主题/法律文档、站点开关和中英文 locale 是一条前后端配置链；订阅有效期开关缺省为 true，关闭也不复活已明确过期/停用订阅。中文/英文 key 需同步；上游同名文件按 key 合并，不整目录覆盖 | `backend/internal/service/setting_service.go`、`backend/migrations/235_subscription_expiration_enabled.sql`、`frontend/src/App.vue`、`frontend/src/composables/useThemeMode.ts`、`frontend/src/i18n/`、`aivoza-home-pixel.html` | locale compile/collision/default tests、settings/router/branding/subscription tests |
 | 已退役模块 | 渠道运维、优先调度、利润运维专用页面/API/运行时已移除；基础账号调度、渠道/供应商接入、模型价卡和必要成本归属仍在。BEpusdt 专用运行时也已移除 | 退役记录见 `backend/migrations/428_retire_operations_modules.sql`、`430_retire_provider_profit_runtime.sql`、`backend/internal/service/payment_retired_provider_test.go` | 迁移升级/重复执行/共享数据保留与 retired-provider tests；旧 changelog 条目仅是历史，不代表当前入口存在 |
-| 发布与部署 | 先由 GitHub 对同一 SHA 通过 CI/security，再构建不可变 GHCR 镜像；23 通过既有蓝绿 prepare/promote 切流，不在服务器构建、不清理数据卷 | `.github/workflows/preview-image.yml`、`deploy/deploy-aivoza-bluegreen.py` | contract/workflow/compose tests 和逐次发布证据；本表不表示本 SHA 已部署 |
+| 发布与部署 | 先由 GitHub 对同一 SHA 通过 CI/security，再构建不可变 GHCR 镜像；51 通过既有蓝绿 prepare/promote 切流，不在服务器构建、不清理数据卷 | `.github/workflows/preview-image.yml`、`deploy/deploy-aivoza-bluegreen.py` | contract/workflow/compose tests 和逐次发布证据；本表不表示本 SHA 已部署 |
 
 ## 4. 功能与提交台账
 

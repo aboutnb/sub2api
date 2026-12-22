@@ -16,6 +16,10 @@ func TestDomesticBalancePricingCatalogAndUnifiedBilling(t *testing.T) {
 	catalog := mustCatalogFromJSON(`{
 		"glm-5.2":{"input_cost_per_token":0.0000014,"output_cost_per_token":0.0000044,"cache_read_input_token_cost":0.00000026},
 		"kimi-k3":{"input_cost_per_token":0.000003,"output_cost_per_token":0.000015,"cache_read_input_token_cost":0.0000003},
+		"k3.1-pro":{"input_cost_per_token":0.000002,"output_cost_per_token":0.000010},
+		"k3.1-pro-highspeed":{"input_cost_per_token":0.000004,"output_cost_per_token":0.000020},
+		"kimi-for-coding-highspeed":{"input_cost_per_token":0.0000019,"output_cost_per_token":0.000008},
+		"glm-5.3-flashx-legal":{"input_cost_per_token":0.00000037,"output_cost_per_token":0.00000125},
 		"minimax-m4":{"input_cost_per_token":0.0000007,"output_cost_per_token":0.0000028},
 		"gpt-5.4-mini":{"input_cost_per_token":0.00000075,"output_cost_per_token":0.0000045}
 	}`)
@@ -28,6 +32,10 @@ func TestDomesticBalancePricingCatalogAndUnifiedBilling(t *testing.T) {
 		{"deepseek-v4-pro", 4.5, 13.5, .15},
 		{"glm-5.2", 8, 28, 2},
 		{"kimi-k3", 20, 100, 2},
+		{"k3.1-pro", 13, 68, 1.3},
+		{"k3.1-pro-highspeed", 26, 136, 1.3},
+		{"kimi-for-coding-highspeed", 13, 54, 2.6},
+		{"glm-5.3-flashx-legal", 2, 7, .57},
 		{"minimax-m4", 5, 20, .3},
 		{"Qwen/Qwen3-Embedding-8B", .28, 0, 0},
 		{"gpt-5.4-mini", .75, 4.5, 0},
@@ -105,11 +113,14 @@ func TestDomesticBalancePricingPreservesOperatorOverrides(t *testing.T) {
 }
 
 func TestDomesticBalancePricingAliasesAndIsolation(t *testing.T) {
-	for _, name := range []string{" GLM-5.2 ", "zai/glm-5.2-20261001", "moonshot/k3-256k", "MiniMax-M4"} {
+	bs := newTestBillingService()
+	for _, name := range []string{" GLM-5.2 ", "zai/glm-5.2-20261001", "moonshot/k3-256k", "MiniMax-M4",
+		"k3.1-pro", "moonshot/K3.1-PRO-HIGHSPEED", "kimi-for-coding-highspeed", "glm-5.3-flashx-legal"} {
 		_, ok := domesticBalancePricing(name)
 		require.True(t, ok, name)
+		require.True(t, bs.HasIdentifiedPositiveTokenPricing(name), name)
 	}
-	for _, name := range []string{"glm-unknown", "qwen-unknown", "kimi-k30", "gpt-5.4"} {
+	for _, name := range []string{"glm-unknown", "qwen-unknown", "kimi-k30", "k3.1-pro-preview", "gpt-5.4"} {
 		_, ok := domesticBalancePricing(name)
 		require.False(t, ok, name)
 	}
@@ -117,6 +128,16 @@ func TestDomesticBalancePricingAliasesAndIsolation(t *testing.T) {
 	after := applyDomesticBalancePricing("minimax-m3", before)
 	require.InDelta(t, .3e-6, before.InputPricePerToken, 1e-15)
 	require.Equal(t, after, applyDomesticBalancePricing("minimax-m3", after), "normalization is idempotent")
+}
+
+func TestDomesticBalancePricingExplicitZeroAlias(t *testing.T) {
+	catalog := newPricingServiceWithOverride(t, `{"k3.1-pro":{"input_cost_per_token":0,"output_cost_per_token":0}}`)
+	data, err := catalog.parsePricingData([]byte(`{"k3.1-pro":{"input_cost_per_token":0.000002,"output_cost_per_token":0.000010}}`))
+	require.NoError(t, err)
+	catalog.pricingData = data
+	bs := NewBillingService(&config.Config{}, catalog)
+	require.True(t, bs.HasIdentifiedTokenPricing("k3.1-pro"))
+	require.False(t, bs.HasIdentifiedPositiveTokenPricing("k3.1-pro"))
 }
 
 func TestDomesticBalancePricingPlazaScheduleMatchesBilling(t *testing.T) {

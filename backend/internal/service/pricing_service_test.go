@@ -1423,8 +1423,8 @@ func TestBillingService_AntigravityClaude55TierFallbacksUseBaseRates(t *testing.
 	}
 }
 
-// Coding Plan aliases use the official USD API rates as proxy billing defaults,
-// not as the subscription provider's actual token charges.
+// The bundled API catalog stays in USD. Billing applies the site's domestic
+// balance card to both the canonical model and the Coding Plan aliases.
 // Source: https://platform.kimi.ai/docs/pricing/chat (2026-10-26).
 func TestKimiK31BundledPricing(t *testing.T) {
 	cfg := &config.Config{}
@@ -1435,18 +1435,26 @@ func TestKimiK31BundledPricing(t *testing.T) {
 	svc.pricingData = data
 	billing := NewBillingService(cfg, svc)
 	for _, tt := range []struct {
-		model                  string
-		input, output, write1h float64
+		model                           string
+		usdInput, usdOutput, usdWrite1h float64
+		input, output, write1h          float64
 	}{
-		{"k3.1-pro", 2e-6, 10e-6, 4e-6},
-		{"k3.1-pro-highspeed", 4e-6, 20e-6, 8e-6},
+		{"k3.1-pro", 2e-6, 10e-6, 4e-6, 13e-6, 68e-6, 26e-6},
+		{"k3.1-pro-highspeed", 4e-6, 20e-6, 8e-6, 26e-6, 136e-6, 52e-6},
 	} {
 		t.Run(tt.model, func(t *testing.T) {
+			raw := data[tt.model]
+			require.NotNil(t, raw)
+			require.InDelta(t, tt.usdInput, raw.InputCostPerToken, 1e-12)
+			require.InDelta(t, tt.usdOutput, raw.OutputCostPerToken, 1e-12)
+			require.InDelta(t, 0.2e-6, raw.CacheReadInputTokenCost, 1e-12)
+			require.InDelta(t, tt.usdInput, raw.CacheCreationInputTokenCost, 1e-12)
+			require.InDelta(t, tt.usdWrite1h, raw.CacheCreationInputTokenCostAbove1hr, 1e-12)
 			pricing, err := billing.GetModelPricing(tt.model)
 			require.NoError(t, err)
 			require.InDelta(t, tt.input, pricing.InputPricePerToken, 1e-12)
 			require.InDelta(t, tt.output, pricing.OutputPricePerToken, 1e-12)
-			require.InDelta(t, 0.2e-6, pricing.CacheReadPricePerToken, 1e-12)
+			require.InDelta(t, 1.3e-6, pricing.CacheReadPricePerToken, 1e-12)
 			require.InDelta(t, tt.input, pricing.CacheCreation5mPrice, 1e-12)
 			require.InDelta(t, tt.write1h, pricing.CacheCreation1hPrice, 1e-12)
 			require.True(t, pricing.SupportsCacheBreakdown)
@@ -1455,7 +1463,7 @@ func TestKimiK31BundledPricing(t *testing.T) {
 				CacheCreationTokens: 500, CacheCreation5mTokens: 200, CacheCreation1hTokens: 300,
 			}, 1)
 			require.NoError(t, err)
-			require.InDelta(t, 1200*tt.input+100*tt.output+400*0.2e-6+300*tt.write1h, cost.TotalCost, 1e-12)
+			require.InDelta(t, 1200*tt.input+100*tt.output+400*1.3e-6+300*tt.write1h, cost.TotalCost, 1e-12)
 			customInput := 7e-6
 			custom, err := billing.GetModelPricingWithChannel(tt.model, &ChannelModelPricing{InputPrice: &customInput})
 			require.NoError(t, err)
@@ -1483,4 +1491,21 @@ func TestKimiK31RemotePricingOverridesBundledDefaults(t *testing.T) {
 			require.InDelta(t, 19e-6, data[model].OutputCostPerToken, 1e-12)
 		})
 	}
+}
+
+func TestClaude56PricingIsolatedFromOlderCatalogEntries(t *testing.T) {
+	old := &LiteLLMModelPricing{InputCostPerToken: 99e-6}
+	opus := &LiteLLMModelPricing{InputCostPerToken: 6e-6}
+	sonnet := &LiteLLMModelPricing{InputCostPerToken: 3e-6}
+	s := &PricingService{pricingData: map[string]*LiteLLMModelPricing{
+		"claude-opus-5-5": old, "claude-sonnet-5-5": old,
+		"claude-opus-5-6": opus, "claude-sonnet-5-6": sonnet,
+	}}
+	require.Same(t, opus, s.GetModelPricing("anthropic/claude-opus-5.6"))
+	require.Same(t, sonnet, s.GetModelPricing("claude-sonnet-5-6-high"))
+	require.Nil(t, s.GetModelPricing("claude-opus-5"))
+	delete(s.pricingData, "claude-opus-5-6")
+	delete(s.pricingData, "claude-sonnet-5-6")
+	require.Equal(t, 4e-6, s.GetModelPricing("claude-opus-5-6").InputCostPerToken)
+	require.Equal(t, 0.1e-6, s.GetModelPricing("claude-sonnet-5-6").CacheReadInputTokenCost)
 }

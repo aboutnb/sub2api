@@ -33,7 +33,7 @@ func TestDiagnosticPayloadReachesUpstream(t *testing.T) {
 					}
 					response := "data: {\"type\":\"message_stop\"}\n\n"
 					if platform == PlatformOpenAI {
-						response = "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n"
+						response = "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output_text\":\"ok\"}}\n\n"
 					}
 					upstream := &httpUpstreamRecorder{resp: newJSONResponse(http.StatusOK, response)}
 					svc := &AccountTestService{accountRepo: &mockAccountRepoForGemini{accountsByID: map[int64]*Account{31: account}},
@@ -152,6 +152,19 @@ func TestDiagnosticChatCompletionsPayloadReachesUpstream(t *testing.T) {
 	}
 }
 
+func TestDiagnosticEmptyResponsesRetainsUsageWithoutSuccess(t *testing.T) {
+	c, recorder := newTestContext()
+	collector := &pelicanTestUsageCollector{model: "gpt-5.4"}
+	c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), pelicanTestUsageKey{}, collector))
+	stream := "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}}\n\n"
+	err := (&AccountTestService{}).processOpenAIStream(c, strings.NewReader(stream))
+	require.ErrorContains(t, err, "without text output")
+	require.NotContains(t, recorder.Body.String(), "\"success\":true")
+	require.Len(t, collector.requests, 1)
+	require.Equal(t, 10, collector.requests[0].tokens.InputTokens)
+	require.Equal(t, 5, collector.requests[0].tokens.OutputTokens)
+}
+
 func TestDiagnosticStreamUsageIsCollected(t *testing.T) {
 	tests := []struct {
 		name                 string
@@ -160,7 +173,7 @@ func TestDiagnosticStreamUsageIsCollected(t *testing.T) {
 		input, output, cache int
 	}{
 		{"anthropic", "data: {\"type\":\"message_start\",\"message\":{\"model\":\"test-model\",\"usage\":{\"input_tokens\":10,\"output_tokens\":1,\"cache_read_input_tokens\":2}}}\n\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":5}}\n\ndata: {\"type\":\"message_stop\"}\n\n", (*AccountTestService).processClaudeStream, 10, 5, 2},
-		{"responses", "data: {\"type\":\"response.completed\",\"response\":{\"model\":\"test-model\",\"usage\":{\"input_tokens\":10,\"output_tokens\":5,\"input_tokens_details\":{\"cached_tokens\":2}}}}\n\n", (*AccountTestService).processOpenAIStream, 8, 5, 2},
+		{"responses", "data: {\"type\":\"response.output_text.delta\",\"delta\":\"ok\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"model\":\"test-model\",\"usage\":{\"input_tokens\":10,\"output_tokens\":5,\"input_tokens_details\":{\"cached_tokens\":2}}}}\n\n", (*AccountTestService).processOpenAIStream, 8, 5, 2},
 		{"chat", "data: {\"model\":\"test-model\",\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"prompt_tokens_details\":{\"cached_tokens\":2}}}\n\ndata: [DONE]\n\n", (*AccountTestService).processOpenAIChatCompletionsStream, 8, 5, 2},
 		{"gemini", "data: {\"response\":{\"model\":\"test-model\",\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":10,\"candidatesTokenCount\":5,\"thoughtsTokenCount\":3,\"cachedContentTokenCount\":2}}}\n\n", (*AccountTestService).processGeminiStream, 8, 8, 2},
 	}
