@@ -12,6 +12,8 @@
 
 ## v0.2.32 合并后的回归
 
+- [ ] 分别冻结安装并审计主站、Image Studio 和 Infinite Canvas 的三个独立锁文件，含构建和测试依赖。核对 parse5 等传递依赖的实际解析版本，不以主站覆盖代替两套工作台复查；重跑工作台测试、生产构建及嵌入验证。
+- [ ] 改动画布打包依赖时在 `infinite-canvas` 冻结安装 `--filter @infinite-canvas/desktop --ignore-scripts`，运行 `node --test apps/desktop/packaging.test.mjs`；三套 Electron 工具不再使用默认导入后才移除 plist 兼容补丁并调整测试。
 - [ ] 复验 Kimi K3.1、K2.7 高速、GLM FlashX Legal 和 MiniMax M4：国内价卡、缓存读写、远端目录覆盖、复合组正价格识别与显式零价。检查 Claude 5.6、MiniMax 视觉及 M Plan、Antigravity 免费额度。
 - [ ] 复验空响应、纯推理及有文本的账号测试、网关重试模型记录、复合无账号专用规则与本地 RPM 分类。确认会话刷新隔离、用量下界分页、钱包和两种工作台入口无回归。
 - [ ] 核验标签对应同一 main SHA，单独检查标签 CI 和安全扫描；发布 Release 后核验 Latest、线上版本与容器的源提交及摘要。

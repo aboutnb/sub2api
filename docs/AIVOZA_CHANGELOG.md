@@ -1,5 +1,11 @@
 # Aivoza 分支变更台账
 
+### v0.2.32 工作台依赖复核（51 候选）
+
+- 首轮 main 的上游预审和严格契约通过，GitHub CI #289 成功；Security Scan #313 在 Image Studio 的 parse5 审计失败。画布独立锁文件另有旧 parse5 和桌面打包间接依赖 plist。未改变审计阈值、例外或工作流。
+- `image-studio/{package.json,package-lock.json}`、`infinite-canvas/{pnpm-workspace.yaml,pnpm-lock.yaml}`：对齐主站 parse5 8.1.1 及 entities 9；画布固定 plist 5.0.1。实测直接升级会令 Electron 工具加载失败，`infinite-canvas/patches/plist@5.0.1.patch` 仅恢复 parse/build 默认导出，保留新版解析逻辑。新增 `infinite-canvas/apps/desktop/packaging.test.mjs` 并更新 `docs/AIVOZA_RELEASE_CHECKLIST.md`。
+- 冻结安装、审计规则单测 3 项和三端审计门槛通过，无高危或严重项；主站与画布仍各有 1 和 2 项 semver 中等级别提示。Image Studio 1535 项、画布类型与 243 项、Electron 实际加载与读写 3 项、两个工作台生产构建、Go 嵌入式 Web 测试与编译通过。未签名或分发桌面版；最终提交的 GitHub 检查、镜像与上线结果另验。
+
 ### v0.2.32 上游合并候选（51，合并 `3a40bebdf`）
 
 - `.github/aivoza-upstream-ref` 从 `eb78a3370` 更新为上游 v0.2.32 正式标签解引用的 `998890b2d8841464191cea06a297b27d39adb2f6`，沿用 `backend/cmd/server/VERSION`。33 提交、105 文件，46 个共同修改路径，7 个文件手工解冲突；逐项核对其余 39 个自动合并路径，仅有已有导入和空行位置差异。三份自定义 README、旧迁移和本站钱包保留。
