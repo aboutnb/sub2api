@@ -1,6 +1,6 @@
 # Aivoza 分支变更台账
 
-### v0.2.32 上游合并候选（51）
+### v0.2.32 上游合并候选（51，合并 `3a40bebdf`）
 
 - `.github/aivoza-upstream-ref` 从 `eb78a3370` 更新为上游 v0.2.32 正式标签解引用的 `998890b2d8841464191cea06a297b27d39adb2f6`，沿用 `backend/cmd/server/VERSION`。33 提交、105 文件，46 个共同修改路径，7 个文件手工解冲突；逐项核对其余 39 个自动合并路径，仅有已有导入和空行位置差异。三份自定义 README、旧迁移和本站钱包保留。
 - `backend/internal/service/{billing_service*,domestic_balance_pricing*,ollama_cloud_pricing_test,pricing_service}.go`、`backend/resources/model-pricing/`：保留国内价卡，统一 Kimi K3.1、K2.7 高速及 GLM FlashX Legal 别名在目录、兜底、复合组及缓存结算中的口径；保留管理员定价。同步 Claude 5.6、GLM 视觉及 MiniMax 新型号，测试远端美元目录与零价覆盖。
@@ -1914,6 +1914,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 审阅结论加入标记区。`git merge-base HEAD upstream/main` 变化后，以命令输出为准补齐。
 
 <!-- AIVOZA_LEDGER_MERGE_BEGIN -->
+| `3a40bebdf` | 上游 v0.2.32 998890b2d，第一父提交 695efa98a | 逐项核对 7 个冲突文件及 39 个自动合并的共同修改路径；保留国内结算、诊断、RPM、双语分页和自定义 README，无迁移变更 | 已验两父提交、前后端全量回归、定向 race、部署脚本和嵌入式构建；GitHub 与生产另验，见页首 |
 | `2acd8ce57` | 上游 v0.2.31 eb78a3370，第一父提交 e25c45de5 | 逐项解决 35 个冲突并核对自动合并，保留三份自定义 README、价格、路由、缓存与生命周期；只新增 253_group_image_price_8k.sql | 仅索引合并 SHA；本地全量 unit、integration、定向 race、三端测试和嵌入式构建通过，发布门禁及线上记录见页首 |
 | `3ccdbbbcf` | 上游 v0.2.30 bbdd6de93 | 无文本冲突，保留账号优先级及模型级 WS 限制，见页首；无迁移 | 调度及会话回归通过 |
 | `510416ce8` | 合入 f8eebb07a，保持 v0.2.29 | 9 个冲突文件和流式回调处理见页首；无迁移 | 前端 4463 项、类型、lint 通过，后端和 CI 另验 |
