@@ -1602,6 +1602,7 @@ Aivoza 的 Mihomo 控制面不是单一订阅 URL：
 是否存在于标记区，新增代码提交未登记时，CI/发布门禁失败。
 
 <!-- AIVOZA_LEDGER_NON_MERGE_BEGIN -->
+| 2026-12-22 | `c7d332160` | v0.2.32 两套工作台升级 parse5，画布升级 plist 并保留 Electron 默认导出 | 三端审计门槛、工作台测试和构建、打包工具加载及嵌入验证通过 |
 | 2026-12-21 | `e25c45de5` | 收起钱包时移除重复充值链接，保留展开权限和侧栏，归档文档及索引 | 合并前 82 项和类型检查通过 |
 | 2026-12-20 | `c5725014a` | 修复 API Key seal 集成夹具；用普通 Ent client 测试会创建事务的 repository 更新并注册数据清理 | unit repository 通过；Docker 集成需 GitHub CI 验证 |
 | 2026-12-20 | `e69b1c488` | 将 G407 精确标注放在 API Key seal 的 Seal 调用处，说明随机 nonce 由 AEAD 内部生成 | 本地 golangci-lint 复验与 GitHub CI 待验证 |
