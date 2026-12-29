@@ -48,7 +48,7 @@ func (c *CryptoDepositConfigService) validateSharedAddress(ctx context.Context, 
 	if err != nil {
 		return "", err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	if rows.Next() {
 		return "", errors.New("cannot share dedicated addresses")
 	}
@@ -56,7 +56,7 @@ func (c *CryptoDepositConfigService) validateSharedAddress(ctx context.Context, 
 }
 
 func (s *PaymentService) CreateSharedOrder(ctx context.Context, uid int64, network, symbol, input string) (*SharedCryptoOrder, error) {
-	if uid <= 0 || len(input) > 12 || strings.Trim(input, "0123456789.") != "" || !(symbol == "USDT" || symbol == "USDC") {
+	if uid <= 0 || len(input) > 12 || strings.Trim(input, "0123456789.") != "" || (symbol != "USDT" && symbol != "USDC") {
 		return nil, errors.New("invalid order")
 	}
 	base, err := decimal.NewFromString(input)
@@ -197,7 +197,7 @@ func (s *PaymentService) SharedOrders(ctx context.Context, uid int64) ([]SharedC
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []SharedCryptoOrder{}
 	for rows.Next() {
 		var o SharedCryptoOrder

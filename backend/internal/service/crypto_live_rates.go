@@ -250,7 +250,10 @@ func (p *cryptoPrices) quote(ctx context.Context, symbol string, ttl time.Durati
 		if r.Err != nil {
 			return cryptoPrice{}, r.Err
 		}
-		q := r.Val.(cryptoPrice)
+		q, ok := r.Val.(cryptoPrice)
+		if !ok {
+			return cryptoPrice{}, errCryptoPrice
+		}
 		if age := time.Since(q.at); age < 0 || age >= ttl {
 			return cryptoPrice{}, errCryptoPrice
 		}

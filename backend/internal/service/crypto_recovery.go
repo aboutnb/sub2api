@@ -30,7 +30,7 @@ func (s *PaymentService) CryptoRecovery(ctx context.Context) ([]CryptoRecoveryIt
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := []CryptoRecoveryItem{}
 	for rows.Next() {
 		var item CryptoRecoveryItem
@@ -81,7 +81,7 @@ func (s *PaymentService) ResumeSolanaBackfill(ctx context.Context, address strin
 		}
 		return s.scanSolanaWindow(ctx, chain, a, from, through, cold)
 	}
-	return errors.New("Solana is not enabled")
+	return errors.New("solana is not enabled")
 }
 
 // Reconcile only the original signed transaction. No input can select a
@@ -291,7 +291,7 @@ func (s *PaymentService) recoverSweepLocked(ctx context.Context, chain cryptoCha
 			return err
 		}
 		if !valid || sweepHash != job.SweepTxHash || gasHash != job.GasTxHash ||
-			(status != "review" && !(batch > 0 && status == "swept")) || (status == "review" && review != reason) {
+			(status != "review" && (batch <= 0 || status != "swept")) || (status == "review" && review != reason) {
 			_ = members.Close()
 			return errSweepUnproven
 		}

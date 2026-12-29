@@ -74,7 +74,7 @@ func lockSweepSetting(ctx context.Context, tx *dbent.Tx, name string) error {
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var locked bool
 	if !rows.Next() || rows.Scan(&locked) != nil || !locked {
 		return errors.New("sweep worker busy; retry after the current operation")
@@ -104,7 +104,7 @@ func checkSweepDestinationChange(ctx context.Context, tx *dbent.Tx, chain, targe
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var owned, pending bool
 	if !rows.Next() {
 		return errors.New("cannot check sweep destination")

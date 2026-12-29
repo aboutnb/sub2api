@@ -18,7 +18,7 @@ func (s *PaymentService) sweepSibling(ctx context.Context, id int64, gas bool, o
 	if err != nil {
 		return "", "", err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	if !rows.Next() {
 		return "", "", rows.Err()
 	}

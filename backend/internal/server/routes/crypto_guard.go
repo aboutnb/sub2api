@@ -66,7 +66,7 @@ func walletAdminDenial(path string, userID int64) string {
 	if err != nil {
 		return walletPolicyInvalid
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	opened, err := file.Stat()
 	if err != nil || !os.SameFile(info, opened) {
 		return walletPolicyInvalid

@@ -38,7 +38,7 @@ func (s *PaymentService) scanSolanaWindow(ctx context.Context, chain cryptoChain
 	var raw []byte
 	if !rows.Next() {
 		_ = rows.Close()
-		return errors.New("Solana checkpoint unavailable")
+		return errors.New("solana checkpoint unavailable")
 	}
 	err = rows.Scan(&from, &through, &raw)
 	_ = rows.Close()
@@ -54,7 +54,7 @@ func (s *PaymentService) scanSolanaWindow(ctx context.Context, chain cryptoChain
 		_, _ = s.entClient.ExecContext(bounded, `UPDATE crypto_solana_backfills SET last_error='scan_interrupted',updated_at=NOW() WHERE address=$1 AND cold=$2 AND from_slot=$3 AND through_slot=$4 AND progress=$5::jsonb`, owner.Address, cold, from, through, string(raw))
 	}()
 	if (!cold && from != owner.Next) || through > requested || through >= int64(^uint64(0)>>1) {
-		return errors.New("Solana cursor changed")
+		return errors.New("solana cursor changed")
 	}
 	state := map[string]solanaCheckpoint{}
 	if err = json.Unmarshal(raw, &state); err != nil || state == nil {
@@ -71,7 +71,7 @@ func (s *PaymentService) scanSolanaWindow(ctx context.Context, chain cryptoChain
 			return e
 		}
 		if n, e := res.RowsAffected(); e != nil || n != 1 {
-			return errors.New("Solana checkpoint superseded")
+			return errors.New("solana checkpoint superseded")
 		}
 		raw = b
 		return nil
@@ -98,14 +98,14 @@ func (s *PaymentService) scanSolanaWindow(ctx context.Context, chain cryptoChain
 		return err
 	}
 	if n, e := res.RowsAffected(); e != nil || n != 1 {
-		return errors.New("Solana address cursor changed")
+		return errors.New("solana address cursor changed")
 	}
 	res, err = tx.ExecContext(ctx, `DELETE FROM crypto_solana_backfills WHERE address=$1 AND cold=$2 AND from_slot=$3 AND through_slot=$4 AND progress=$5::jsonb`, owner.Address, cold, from, through, string(raw))
 	if err != nil {
 		return err
 	}
 	if n, e := res.RowsAffected(); e != nil || n != 1 {
-		return errors.New("Solana scan already completed")
+		return errors.New("solana scan already completed")
 	}
 	return tx.Commit()
 }
@@ -133,7 +133,7 @@ func (client *cryptoSolanaClient) scanOwnerPage(ctx context.Context, assets []cr
 	// this pass may not reach. Never skip an unfinished, now-disabled asset.
 	for account, pos := range state {
 		if !pos.Done && !slices.Contains(accounts, account) {
-			return false, errors.New("Solana checkpoint still needs a disabled asset")
+			return false, errors.New("solana checkpoint still needs a disabled asset")
 		}
 	}
 	changed := false

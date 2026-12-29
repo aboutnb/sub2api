@@ -173,7 +173,7 @@ func (s *QQCommunityIngress) UpdateExistingApp(ctx context.Context, cfg QQCommun
 	if err != nil {
 		return QQCommunityPublicConfig{}, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err := lockLegacyQQApp(ctx, tx, cfg.AppID); err != nil {
 		return QQCommunityPublicConfig{}, err
 	}
@@ -452,7 +452,7 @@ func (s *QQCommunityIngress) SaveGroupSettings(ctx context.Context, settings QQC
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err := lockLegacyQQApp(ctx, tx, settings.AppID); err != nil {
 		return err
 	}
