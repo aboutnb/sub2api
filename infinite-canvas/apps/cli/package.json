@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "axios": "^1.16.0",
+    "axios": "^1.23.0",
     "express": "^5.1.0",
     "fs-native-extensions": "^1.5.3",
     "npm-package-arg": "^13.0.0",
@@ -54,5 +54,5 @@
   "publishConfig": {
     "access": "public"
   },
-  "packageManager": "pnpm@12.6.0"
+  "packageManager": "pnpm@12.31.0"
 }

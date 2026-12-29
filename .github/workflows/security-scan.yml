@@ -65,7 +65,7 @@ jobs:
       - name: Check infinite canvas dependencies including build tools
         working-directory: infinite-canvas
         run: |
-          npm install --global pnpm@12.6.0 --force
+          npm install --global pnpm@12.31.0 --force
           export PATH="$(npm prefix -g)/bin:$PATH"
           pnpm install --frozen-lockfile --filter @infinite-canvas/web...
           pnpm audit --json > audit.json || true

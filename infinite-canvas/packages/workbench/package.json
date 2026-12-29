@@ -61,7 +61,7 @@
     "typescript": "^5",
     "vite": "^7.3.0"
   },
-  "packageManager": "pnpm@12.6.0",
+  "packageManager": "pnpm@12.31.0",
   "description": "Web 与本地工作台复用的画布、业务页面和客户端 adapter",
   "exports": {
     "./env": "./src/vite-env.d.ts",
