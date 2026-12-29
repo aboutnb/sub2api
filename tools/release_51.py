@@ -56,6 +56,19 @@ def check_main(sha):
     require(resolve("origin", "refs/heads/main") == sha, "origin/main 已变化，停止交接")
 
 
+def check_reviewed_upstream(baseline, sha):
+    marker = Path(".github/aivoza-snapshot")
+    if marker.is_file():
+        fields = marker.read_text().splitlines()
+        require(len(fields) == 4 and fields[0] == "AIVOZA_CODE_ONLY_SNAPSHOT_V1"
+                and fields[2] == "upstream_ref=" + baseline,
+                "代码快照未绑定当前已审上游基线")
+        subprocess.run(["bash", "tools/check_aivoza_snapshot.sh"], check=True)
+        return
+    run("git", "merge-base", "--is-ancestor", baseline, sha)
+    run("git", "merge-base", "--is-ancestor", "upstream/main", sha)
+
+
 def jobs(runs, sha, branch):
     required = dict(CHECKS)
     if branch == "main":
@@ -271,11 +284,10 @@ def main():
     run("git", "merge-base", "--is-ancestor", "origin/main", sha)
     require(not run("bash", "tools/aivoza_release_tree.sh", "origin/main"),
             "待推送历史包含 docs/ 修改或工作区已变化")
-    run("git", "merge-base", "--is-ancestor", baseline, sha)
+    check_reviewed_upstream(baseline, sha)
     upstream_head = run("git", "rev-parse", "upstream/main")
     require(upstream_head == baseline,
             f"上游已有未合并提交 {upstream_head[:12]}；先运行 make upstream-plan 并完成人工审阅")
-    run("git", "merge-base", "--is-ancestor", "upstream/main", sha)
     require(run("git", "show", baseline + ":backend/cmd/server/VERSION") == upstream_version,
             "VERSION 与已审上游不一致")
     if args.official:

@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("release_51", ROOT / "tools/release_51.py")
@@ -83,6 +83,24 @@ class ReleaseTests(unittest.TestCase):
         ref = "refs/tags/v1.2.3"
         with patch.object(release, "run", return_value=f"abc\t{ref}\n{SHA}\t{ref}^{{}}"):
             self.assertEqual(release.resolve("origin", ref), SHA)
+
+    def test_reviewed_snapshot_is_validated_without_upstream_ancestry(self):
+        marker = ("AIVOZA_CODE_ONLY_SNAPSHOT_V1\norigin_base=" + "b" * 40 +
+                  "\nupstream_ref=" + SHA + "\nsource_head=" + "c" * 40 + "\n")
+        with patch.object(release.Path, "is_file", return_value=True), \
+                patch.object(release.Path, "read_text", return_value=marker), \
+                patch.object(subprocess, "run") as validator, patch.object(release, "run") as command:
+            release.check_reviewed_upstream(SHA, "d" * 40)
+        validator.assert_called_once_with(["bash", "tools/check_aivoza_snapshot.sh"], check=True)
+        command.assert_not_called()
+
+    def test_non_snapshot_requires_upstream_ancestry(self):
+        with patch.object(release.Path, "is_file", return_value=False), patch.object(release, "run") as command:
+            release.check_reviewed_upstream(SHA, "d" * 40)
+        self.assertEqual(command.call_args_list, [
+            call("git", "merge-base", "--is-ancestor", SHA, "d" * 40),
+            call("git", "merge-base", "--is-ancestor", "upstream/main", "d" * 40),
+        ])
 
     def test_conflict_cannot_move_tag(self):
         with patch.object(release, "check_main"), patch.object(release, "resolve", return_value="other"), \
