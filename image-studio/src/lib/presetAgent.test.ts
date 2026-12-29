@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PresetConfig } from '../types'
 import { DEFAULT_PARAMS } from '../types'
-import { createDefaultOpenAIProfile, DEFAULT_SETTINGS, importCustomProviderSettingsFromJson, mergePresetImportedSettings, normalizeSettings } from './apiProfiles'
+import { createDefaultOpenAIProfile } from '../providers/profileConfig'
+import { DEFAULT_SETTINGS, normalizeSettings } from '../store/settingsSchema'
+import { importCustomProviderSettingsFromJson, mergePresetImportedSettings } from '../providers/presetMerge'
 import { normalizePersistedState } from './persistedState'
 
 const image = createDefaultOpenAIProfile({ id: 'image', isDefault: true })
@@ -38,12 +40,27 @@ describe('Agent deployment settings', () => {
     { textProfileId: 'missing' },
     { textProfileId: image.id },
     { imageProfileId: null },
-  ])('ignores invalid agent settings without losing profiles: %j', (agent) => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const imported = importCustomProviderSettingsFromJson(JSON.stringify({ ...config, agent }), [], { deploymentConfig: true })
-    expect(imported.agent).toBeUndefined()
-    expect(imported.profiles.map((profile) => profile.id)).toEqual(['image', 'text', 'other'])
-    expect(warn).toHaveBeenCalledOnce()
+  ])('拒绝引用或模式无效的 Agent 预置 %j', (agent) => {
+    expect(() => importCustomProviderSettingsFromJson(JSON.stringify({ ...config, agent }), [], { deploymentConfig: true })).toThrow('agent.')
+  })
+
+  it('混合模式允许引用 Google 或 New API 的 Gemini 3+ 文本配置，原生模式拒绝纯 Gemini 文本配置', () => {
+    const googleText = createDefaultOpenAIProfile({ id: 'google-text', provider: 'google', model: 'gemini-3-pro' })
+    const newApiGeminiResp = createDefaultOpenAIProfile({ id: 'newapi-gemini', provider: 'new-api', apiMode: 'responses', baseUrl: 'https://newapi.example.com', model: 'gemini-3-pro' })
+    const hybrid = importCustomProviderSettingsFromJson(JSON.stringify({
+      customProviders: [],
+      profiles: [image, googleText, newApiGeminiResp],
+      agent: { apiConfigMode: 'hybrid', textProfileId: googleText.id, imageProfileId: image.id },
+    }), [], { deploymentConfig: true })
+    expect(hybrid.agent).toEqual({ apiConfigMode: 'hybrid', textProfileId: googleText.id, imageProfileId: image.id })
+
+    for (const id of [googleText.id, newApiGeminiResp.id]) {
+      expect(() => importCustomProviderSettingsFromJson(JSON.stringify({
+        customProviders: [],
+        profiles: [image, googleText, newApiGeminiResp],
+        agent: { apiConfigMode: 'native', textProfileId: id },
+      }), [], { deploymentConfig: true })).toThrow('Responses API 配置')
+    }
   })
 
   it('applies deployment changes once, preserves local edits, and releases removed fields', () => {

@@ -131,16 +131,12 @@ require_marker_section() {
   fi
 }
 
-extract_marker_section() {
-  local path="$1"
-  local begin="$2"
-  local end="$3"
-  awk -v begin="$begin" -v end="$end" '
-    index($0, begin) { inside = 1; found_begin = 1; next }
-    inside && index($0, end) { found_end = 1; exit }
-    inside { print }
-    END { if (!found_begin || !found_end) exit 1 }
-  ' "$path"
+read_ledger() {
+  if [[ "$AIVOZA_REQUIRE_CLEAN" == "1" ]]; then
+    python3 tools/aivoza_ledger.py "$1" --committed
+  else
+    python3 tools/aivoza_ledger.py "$1"
+  fi
 }
 
 ledger_has_commit() {
@@ -201,7 +197,7 @@ validate_ledger_section() {
 
 governance_path_allowed() {
   case "$1" in
-    tools/check_aivoza_ref.sh|tools/test_aivoza_ref.sh)
+    .github/aivoza-ledger|tools/check_aivoza_ref.sh|tools/test_aivoza_ref.sh)
       return 0
       ;;
     tools/check_flowai_branch_contract.sh|tools/review_flowai_upstream.sh|docs/FLOWAI_*.md|AGENTS.md|.gitignore|Makefile|.github/workflows/preview-image.yml|.github/workflows/release.yml|.github/workflows/backend-ci.yml|.github/aivoza-upstream-ref|tools/check_aivoza_branch_contract.sh|tools/review_aivoza_upstream.sh|docs/AIVOZA_*.md|deploy/README.md)
@@ -267,14 +263,11 @@ check_commit_ledger() {
   local governance_exempt=0
   local prefix
 
-  if ! nonmerge_ledger="$(extract_marker_section "$CHANGELOG" \
-    '<!-- AIVOZA_LEDGER_NON_MERGE_BEGIN -->' \
-    '<!-- AIVOZA_LEDGER_NON_MERGE_END -->')"; then
+  if ! nonmerge_ledger="$(read_ledger non-merge)"; then
     fail "could not read the non-merge commit ledger"
+    return
   fi
-  if ! merge_ledger="$(extract_marker_section "$CHANGELOG" \
-    '<!-- AIVOZA_LEDGER_MERGE_BEGIN -->' \
-    '<!-- AIVOZA_LEDGER_MERGE_END -->')"; then
+  if ! merge_ledger="$(read_ledger merge)"; then
     fail "could not read the merge commit ledger"
   fi
 
@@ -292,7 +285,7 @@ check_commit_ledger() {
     if is_governance_commit "$commit"; then
       governance_exempt=$((governance_exempt + 1))
     elif ! ledger_has_commit "$nonmerge_ledger" "$commit"; then
-      fail "non-merge commit is missing from $CHANGELOG: $prefix $(git show -s --format=%s "$commit")"
+      fail "non-merge commit is missing from .github/aivoza-ledger: $prefix $(git show -s --format=%s "$commit")"
       missing_nonmerge=$((missing_nonmerge + 1))
     fi
   done < <(git rev-list --no-merges "$merge_base..HEAD")
@@ -302,7 +295,7 @@ check_commit_ledger() {
     total_merge=$((total_merge + 1))
     prefix="${commit:0:9}"
     if ! ledger_has_commit "$merge_ledger" "$commit" && ! is_reviewed_pr_merge "$commit"; then
-      fail "merge commit is missing from $CHANGELOG: $prefix $(git show -s --format=%s "$commit")"
+      fail "merge commit is missing from .github/aivoza-ledger: $prefix $(git show -s --format=%s "$commit")"
       missing_merge=$((missing_merge + 1))
     fi
   done < <(git rev-list --merges "$merge_base..HEAD")
@@ -326,9 +319,7 @@ check_migration_ledger() {
   local modified_without_record=0
   local migration_record
 
-  if ! migration_ledger="$(extract_marker_section "$CHANGELOG" \
-    '<!-- AIVOZA_MIGRATION_LEDGER_BEGIN -->' \
-    '<!-- AIVOZA_MIGRATION_LEDGER_END -->')"; then
+  if ! migration_ledger="$(read_ledger migration)"; then
     fail "could not read the migration ledger"
     return
   fi
@@ -359,7 +350,7 @@ check_migration_ledger() {
     if grep -Fq -- "\`$path\`" <<< "$migration_ledger"; then
       :
     else
-      fail "changed migration is missing from $CHANGELOG: $path"
+      fail "changed migration is missing from .github/aivoza-ledger: $path"
       missing=$((missing + 1))
     fi
   done < <(git diff --name-only "$merge_base" HEAD -- 'backend/migrations/*.sql')
@@ -417,6 +408,10 @@ if git show-ref --verify --quiet refs/remotes/upstream/main; then
   merge_base="$(git merge-base HEAD upstream/main 2>/dev/null || true)"
   if git merge-base --is-ancestor upstream/main HEAD; then
     pass "HEAD contains upstream/main"
+  elif bash tools/check_aivoza_snapshot.sh; then
+    snapshot_base="$(sed -n 's/^origin_base=//p' .github/aivoza-snapshot)"
+    merge_base="$(git merge-base "$snapshot_base" upstream/main 2>/dev/null || true)"
+    pass "HEAD is a reviewed code-only snapshot with root docs unchanged"
   else
     fail "HEAD is behind or unrelated to upstream/main; review and merge upstream before release"
   fi
@@ -436,24 +431,27 @@ else
   fail "backend/cmd/server/VERSION is not a semantic version: ${version:-empty}"
 fi
 
-if git diff --check && git diff --cached --check; then
+aivoza_version="$(cat backend/cmd/server/AIVOZA_VERSION 2>/dev/null || true)"
+if [[ "$aivoza_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(_[1-9][0-9]*)?$ &&
+      "${aivoza_version%%_*}" == "$version" ]]; then
+  pass "Aivoza version $aivoza_version follows upstream $version"
+else
+  fail "backend/cmd/server/AIVOZA_VERSION must be the upstream version with an optional positive _N suffix"
+fi
+
+if git diff --check -- . ':(top,exclude)docs' && git diff --cached --check; then
   pass "working tree diff has no whitespace errors"
 else
   fail "working tree diff contains whitespace errors"
 fi
 
-if [[ "${AIVOZA_REQUIRE_CLEAN:-0}" == "1" ]]; then
-  if [[ -z "$(git status --porcelain=v1)" ]]; then
-    pass "worktree is clean"
-  else
-    fail "worktree is dirty (AIVOZA_REQUIRE_CLEAN=1); review staged, unstaged, and untracked files"
-  fi
+tree_changes="$(bash tools/aivoza_release_tree.sh)"
+if [[ -z "$tree_changes" ]]; then
+  pass "release tree is clean (local documentation excluded)"
+elif [[ "${AIVOZA_REQUIRE_CLEAN:-0}" == "1" ]]; then
+  fail "release tree is dirty; review staged docs, code, legal assets and untracked files"
 else
-  if [[ -z "$(git status --porcelain=v1)" ]]; then
-    pass "worktree is clean"
-  else
-    warn "worktree has staged, unstaged, or untracked changes; review them before publishing"
-  fi
+  warn "release tree has changes; review them before publishing"
 fi
 
 # Account priority: 1 is highest and lower account values win. These checks

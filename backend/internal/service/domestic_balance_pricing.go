@@ -125,6 +125,9 @@ func applyDomesticBalancePricing(model string, pricing *ModelPricing) *ModelPric
 // The available-channel/export fallback reads the raw catalog instead of the
 // billing resolver. Keep those displayed token prices in the same denomination.
 func domesticBalanceDisplayCatalog(model string, raw *LiteLLMModelPricing) *LiteLLMModelPricing {
+	if raw != nil && raw.aliasTarget != "" {
+		model = raw.aliasTarget
+	}
 	card, ok := domesticBalancePricing(model)
 	if !ok || raw == nil || raw.TokenPricingAbsent {
 		return raw

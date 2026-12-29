@@ -70,6 +70,48 @@ func qqCommunityUpgradeDB(t *testing.T) *sql.DB {
 	return db
 }
 
+func TestQQBotCommunityLegacyManagementOwnership(t *testing.T) {
+	db := qqCommunityUpgradeDB(t)
+	ctx := context.Background()
+	svc := NewQQCommunityIngress(db, qqIngressTestEncryptor{})
+	_, err := db.Exec(`INSERT INTO settings(key,value) VALUES ('unrelated','not json'),('qq_bot_config','{"enabled":true,"app_id":"app"}')`)
+	require.NoError(t, err)
+	cfg, err := svc.PublicAppConfig(ctx)
+	require.NoError(t, err)
+	require.True(t, cfg.ManagedByBot)
+	_, err = svc.UpdateExistingApp(ctx, QQCommunityAppConfig{AppID: "app", AppSecret: "replacement"})
+	require.ErrorIs(t, err, ErrQQCommunityManagedByBot)
+	require.ErrorIs(t, svc.SaveGroupSettings(ctx, QQCommunityGroupSettings{
+		AppID: "app", GroupID: "group", CheckinAmount: "1",
+	}), ErrQQCommunityManagedByBot)
+	_, err = svc.UpdateExistingApp(ctx, QQCommunityAppConfig{AppID: "other", AppSecret: "replacement"})
+	require.ErrorIs(t, err, ErrQQCommunityLegacyOnly)
+	var created bool
+	require.NoError(t, db.QueryRow(`SELECT EXISTS(SELECT 1 FROM qq_community_apps WHERE app_id='other')`).Scan(&created))
+	require.False(t, created)
+	_, err = db.Exec(`INSERT INTO qq_bot_community_upgrades(app_id) VALUES ('app');
+		UPDATE settings SET value='{"enabled":false,"app_id":"app"}' WHERE key='qq_bot_config';
+		INSERT INTO qq_community_apps VALUES ('z','cipher:test',true,ARRAY['group'],NOW()),('a','cipher:test',false,ARRAY['group'],NOW())`)
+	require.NoError(t, err)
+	_, err = svc.UpdateExistingApp(ctx, QQCommunityAppConfig{AppID: "app", Enabled: true})
+	require.ErrorIs(t, err, ErrQQCommunityManagedByBot)
+	cfg, err = svc.PublicAppConfig(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "z", cfg.AppID)
+	require.False(t, cfg.ManagedByBot)
+	cfg, err = svc.UpdateExistingApp(ctx, QQCommunityAppConfig{AppID: "a", AllowedGroupIDs: []string{"other-group"}})
+	require.NoError(t, err)
+	require.Equal(t, "a", cfg.AppID)
+	require.Equal(t, []string{"other-group"}, cfg.AllowedGroupIDs)
+	var stored string
+	require.NoError(t, db.QueryRow(`SELECT encrypted_app_secret FROM qq_community_apps WHERE app_id='a'`).Scan(&stored))
+	require.Equal(t, "cipher:test", stored)
+	_, err = svc.UpdateExistingApp(ctx, QQCommunityAppConfig{AppID: "a", AppSecret: "replacement"})
+	require.NoError(t, err)
+	require.NoError(t, db.QueryRow(`SELECT encrypted_app_secret FROM qq_community_apps WHERE app_id='a'`).Scan(&stored))
+	require.Equal(t, "cipher:replacement", stored)
+}
+
 func TestQQBotCommunityUpgradePreservesBalancesAndIsOneTime(t *testing.T) {
 	db := qqCommunityUpgradeDB(t)
 	ctx := context.Background()

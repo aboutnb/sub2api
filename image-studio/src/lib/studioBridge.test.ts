@@ -26,7 +26,7 @@ describe('embedded studio client', () => {
     surface = new EventTarget()
     parent = { postMessage: vi.fn() }
     vi.stubGlobal('window', Object.assign(surface, { parent, location: { origin: 'https://site.test' } }))
-    vi.stubGlobal('document', { documentElement: { classList: { toggle: vi.fn() }, style: { setProperty: vi.fn(), removeProperty: vi.fn() }, lang: '' } })
+    vi.stubGlobal('document', { documentElement: { classList: { toggle: vi.fn() }, style: { setProperty: vi.fn(), removeProperty: vi.fn() }, dataset: {}, lang: '' } })
     const storage = new Map<string, string>()
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -78,6 +78,47 @@ describe('embedded studio client', () => {
     expect(response.status).toBe(403)
     expect(parent.postMessage).toHaveBeenCalledTimes(1)
     expect(parent.postMessage.mock.calls[0][0].path).toContain('/async')
+  })
+  it.each([
+    ['gpt-image-1', false, false],
+    ['gpt-image-2', false, false],
+    ['gemini-3-pro-image-preview', false, true],
+    ['grok-imagine-image-2.1', true, true],
+    ['gpt-image-2', true, false],
+  ] as const)('routes %s (async=%s, edit=%s) through the host without a browser key', async (model, asyncEnabled, edit) => {
+    const bridge = await import('./studioBridge')
+    const { studioProfiles } = await import('./studioProfiles')
+    const { callImageApi, validateApiProfile, normalizeSettings } = await import('../providers')
+    const { DEFAULT_PARAMS } = await import('../types')
+    const direct = vi.fn(() => { throw new Error('Direct network request') })
+    vi.stubGlobal('fetch', direct)
+    const result = { data: [{ b64_json: 'aW1hZ2U=' }] }
+    parent.postMessage.mockImplementation((request) => {
+      if (request.operation === 'bootstrap') return reply(request.id, {
+        ...config, async_enabled: asyncEnabled, groups: [{ ...config.groups[0], models: [{ id: model, platform: 'openai' }] }],
+      })
+      if (!asyncEnabled) return reply(request.id, result)
+      if (request.method === 'POST') return reply(request.id, { task_id: 'imgtask_check' }, 202)
+      reply(request.id, { status: 'completed', result })
+    })
+    const profile = studioProfiles(await bridge.initializeStudio(), window.location.origin).available[0]
+    expect(profile.apiKey).toBe('')
+    expect(validateApiProfile(profile)).toBeNull()
+    expect(validateApiProfile({ ...profile, id: profile.id.replace('studio:3:', 'studio:91:') })).toBe('缺少 API Key')
+    const response = await callImageApi({
+      settings: normalizeSettings({ profiles: [profile], activeProfileId: profile.id }),
+      prompt: 'test', params: { ...DEFAULT_PARAMS },
+      inputImageDataUrls: edit ? ['data:image/png;base64,YQ=='] : [],
+    })
+    expect(response.images).toHaveLength(1)
+    const requests = parent.postMessage.mock.calls.slice(1).map(([request]) => request)
+    const prefix = '/image-studio/groups/3/images/'
+    expect(requests.map((request) => request.path)).toEqual([
+      prefix + (edit ? 'edits' : 'generations') + (asyncEnabled ? '/async' : ''),
+      ...(asyncEnabled ? [prefix + 'tasks/imgtask_check'] : []),
+    ])
+    expect(requests.every((request) => !request.headers)).toBe(true)
+    expect(direct).not.toHaveBeenCalled()
   })
   it('validates upload constraints and forwards no credentials', async () => {
     const bridge = await initialize()

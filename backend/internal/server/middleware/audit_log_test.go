@@ -132,12 +132,16 @@ func TestPromptAuditAdminOperationsUseOmittedBodiesAndAllowlistedDetails(t *test
 
 func TestPromptAuditMutationAuditRoutesHaveStableActionsAndOmitBodies(t *testing.T) {
 	expected := map[string]string{
-		"PUT /api/v1/admin/prompt-audit/config":                   "admin.prompt_audit.config.update",
-		"POST /api/v1/admin/prompt-audit/endpoints/probe":         "admin.prompt_audit.endpoint.probe",
-		"DELETE /api/v1/admin/prompt-audit/events/:id":            "admin.prompt_audit.event.delete",
-		"POST /api/v1/admin/prompt-audit/events/batch-delete":     "admin.prompt_audit.events.batch_delete",
-		"POST /api/v1/admin/prompt-audit/events/delete-preview":   "admin.prompt_audit.events.delete_preview",
-		"POST /api/v1/admin/prompt-audit/events/delete-by-filter": "admin.prompt_audit.events.filter_delete",
+		"PUT /api/v1/admin/payment/crypto-deposit":                    "admin.payment.crypto_deposit.update",
+		"PUT /api/v1/admin/payment/crypto-deposit/sweep":              "admin.payment.crypto_deposit.sweep.update",
+		"POST /api/v1/admin/payment/crypto-deposit/recovery":          "admin.payment.crypto_deposit.recovery",
+		"POST /api/v1/admin/payment/crypto-deposit/wallet/initialize": "admin.payment.crypto_wallet.initialize",
+		"PUT /api/v1/admin/prompt-audit/config":                       "admin.prompt_audit.config.update",
+		"POST /api/v1/admin/prompt-audit/endpoints/probe":             "admin.prompt_audit.endpoint.probe",
+		"DELETE /api/v1/admin/prompt-audit/events/:id":                "admin.prompt_audit.event.delete",
+		"POST /api/v1/admin/prompt-audit/events/batch-delete":         "admin.prompt_audit.events.batch_delete",
+		"POST /api/v1/admin/prompt-audit/events/delete-preview":       "admin.prompt_audit.events.delete_preview",
+		"POST /api/v1/admin/prompt-audit/events/delete-by-filter":     "admin.prompt_audit.events.filter_delete",
 	}
 	for route, action := range expected {
 		require.Equal(t, action, auditActionOverrides[route])

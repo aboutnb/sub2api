@@ -60,10 +60,12 @@ func (s *AntigravityOAuthService) GenerateAuthURL(ctx context.Context, proxyID *
 		ProxyURL:     proxyURL,
 		CreatedAt:    time.Now(),
 	}
-	s.sessionStore.Set(sessionID, session)
-
 	codeChallenge := antigravity.GenerateCodeChallenge(codeVerifier)
-	authURL := antigravity.BuildAuthorizationURL(state, codeChallenge)
+	authURL, err := antigravity.BuildAuthorizationURL(state, codeChallenge)
+	if err != nil {
+		return nil, err
+	}
+	s.sessionStore.Set(sessionID, session)
 
 	return &AntigravityAuthURLResult{
 		AuthURL:   authURL,

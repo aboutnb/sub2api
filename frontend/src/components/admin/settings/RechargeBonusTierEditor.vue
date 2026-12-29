@@ -1,12 +1,12 @@
 <template>
-  <div class="recharge-tier-editor min-w-0 border-t border-line pt-5" data-testid="recharge-bonus-tier-editor">
+  <div class="recharge-tier-editor min-w-0" data-testid="recharge-bonus-tier-editor">
     <div class="pb-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+          <h3 class="text-base font-semibold text-ink-strong">
             {{ t('admin.settings.payment.rechargeBonus.label') }}
-          </h2>
-          <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+          </h3>
+          <p class="mt-1 text-xs leading-relaxed text-ink-muted">
             {{ t('admin.settings.payment.rechargeBonus.hint') }}
           </p>
         </div>
@@ -26,7 +26,7 @@
     <div class="space-y-4">
       <!-- 模式：整条阶梯共用 -->
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <span class="text-sm font-medium text-ink-strong">
           {{ t('admin.settings.payment.rechargeBonus.modeLabel') }}
         </span>
         <div
@@ -46,7 +46,7 @@
             {{ option.label }}
           </button>
         </div>
-        <span class="text-xs text-gray-400 dark:text-gray-500">
+        <span class="text-xs leading-relaxed text-ink-muted">
           {{ currentMode === 'discount'
             ? t('admin.settings.payment.rechargeBonus.modeDiscountHint')
             : t('admin.settings.payment.rechargeBonus.modeBonusHint') }}
@@ -72,7 +72,7 @@
           </span>
           <span></span>
         </div>
-        <div class="divide-y divide-gray-100 dark:divide-dark-700">
+        <div class="divide-y divide-line">
           <div
             v-for="(tier, index) in tiers"
             :key="index"
@@ -105,7 +105,7 @@
               />
               <span
                 class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-xs font-medium"
-                :class="currentMode === 'discount' ? 'text-red-600 dark:text-red-400' : 'text-gray-400'"
+                :class="currentMode === 'discount' ? 'text-red-600 dark:text-red-400' : 'text-ink-muted'"
               >{{ currentMode === 'discount' ? '% OFF' : '%' }}</span>
             </div>
             <button
@@ -127,7 +127,7 @@
             </p>
             <p
               v-else-if="rowIncomplete(index)"
-              class="col-span-3 -mt-1 text-xs text-gray-400 dark:text-gray-500"
+              class="col-span-3 -mt-1 text-xs text-ink-muted"
               data-testid="recharge-bonus-tier-incomplete"
             >
               {{ t('admin.settings.payment.rechargeBonus.incompleteRow') }}
@@ -139,10 +139,10 @@
       <!-- 区间预览：单行内联 -->
       <p
         v-if="intervals.length > 0"
-        class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400"
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted"
         data-testid="recharge-bonus-tier-preview"
       >
-        <span class="font-medium text-gray-700 dark:text-gray-300">
+        <span class="font-medium text-ink-strong">
           {{ t('admin.settings.payment.rechargeBonus.previewTitle') }}
         </span>
         <span
@@ -153,11 +153,12 @@
       </p>
 
       <!-- 活动文案 -->
-      <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
-        <label class="input-label">
+      <div class="border-t border-line pt-4">
+        <label class="input-label" for="recharge-bonus-notice">
           {{ t('admin.settings.payment.rechargeBonus.noticeLabel') }}
         </label>
         <textarea
+          id="recharge-bonus-notice"
           :value="notice ?? ''"
           rows="3"
           class="input"
@@ -165,7 +166,7 @@
           data-testid="recharge-bonus-notice-input"
           @input="emit('update:notice', ($event.target as HTMLTextAreaElement).value)"
         ></textarea>
-        <p class="mt-1 text-xs text-gray-400">
+        <p class="mt-1 text-xs text-ink-muted">
           {{ t('admin.settings.payment.rechargeBonus.noticeHint') }}
         </p>
       </div>

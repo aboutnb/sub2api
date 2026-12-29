@@ -229,10 +229,6 @@ func validateConfig(c Config) error {
 	return nil
 }
 
-func (s *Service) SaveConfig(ctx context.Context, c Config) (Config, error) {
-	return s.saveConfig(ctx, func(Config) Config { return c })
-}
-
 // SaveBasicConfig preserves activity settings under the same lock as invitation edits.
 func (s *Service) SaveBasicConfig(ctx context.Context, c Config) (Config, error) {
 	return s.saveConfigChecked(ctx, func(old Config) (Config, error) {
@@ -261,10 +257,6 @@ func (s *Service) SaveBasicConfig(ctx context.Context, c Config) (Config, error)
 		c.TransferMaxAmount = old.TransferMaxAmount
 		return c, nil
 	}, "")
-}
-
-func (s *Service) saveConfig(ctx context.Context, update func(Config) Config) (Config, error) {
-	return s.saveConfigChecked(ctx, func(c Config) (Config, error) { return update(c), nil }, "")
 }
 
 func (s *Service) saveConfigChecked(ctx context.Context, update func(Config) (Config, error), section string) (Config, error) {
@@ -355,6 +347,12 @@ func (s *Service) saveConfigTransaction(ctx context.Context, update func(*sql.Tx
 	c.ClearImageAPIKey = false
 	if err = validateConfig(c); err != nil {
 		return c, err
+	}
+	// All activation paths must validate the final merged credentials and capabilities.
+	if c.Enabled && (!old.Enabled || c.AppID != old.AppID) {
+		if err = validateSetupActivation(ctx, tx, c); err != nil {
+			return c, err
+		}
 	}
 	if err = resetSpamReports(ctx, tx, old, c); err != nil {
 		return c, err

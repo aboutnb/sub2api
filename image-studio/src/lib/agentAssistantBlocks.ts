@@ -1,7 +1,8 @@
 import type { AgentRound, ResponsesOutputItem, TaskRecord } from '../types'
-import { collectWebSearchCalls, getAgentRoundOutputItems, getWebSearchStatusForCalls, type AgentWebSearchStatus } from './agentWebSearch'
-
-const AGENT_STOPPED_MESSAGE = '已停止生成。'
+import { parseBatchImageCallArguments } from './agentApi'
+import { getAgentRoundResponseOutput } from './agentResponseState'
+import { collectWebSearchCalls, getWebSearchStatusForCalls, type AgentWebSearchStatus } from './agentWebSearch'
+import { AGENT_STOPPED_MESSAGE } from './taskState'
 
 export type AgentAssistantBlock =
   | { type: 'web-search'; status: AgentWebSearchStatus; key: string }
@@ -19,9 +20,9 @@ function isAgentRoundInterrupted(round: AgentRound | null) {
   return round?.status === 'error' && round.error === AGENT_STOPPED_MESSAGE
 }
 
-function markToolStatusStopped(status: AgentWebSearchStatus): AgentWebSearchStatus {
+function markToolStatusStopped(status: AgentWebSearchStatus, stoppedByUser: boolean): AgentWebSearchStatus {
   if (status.completed) return status
-  return { text: status.text.replace(/^正在/, '已停止'), completed: true }
+  return { text: status.text.replace(/^正在/, stoppedByUser ? '已停止' : '已中断'), completed: true }
 }
 
 function taskMatchesImageOutputItem(task: TaskRecord, item: ResponsesOutputItem) {
@@ -39,34 +40,26 @@ function taskMatchesImageOutputItem(task: TaskRecord, item: ResponsesOutputItem)
 
 function getBatchImageCount(item: ResponsesOutputItem) {
   if (item.type !== 'function_call' || item.name !== 'generate_image_batch' || !item.arguments) return 0
-  try {
-    const parsed = JSON.parse(item.arguments) as { images?: unknown }
-    if (!Array.isArray(parsed.images)) return 0
-    return parsed.images.filter((value) => {
-      if (!value || typeof value !== 'object') return false
-      const prompt = (value as Record<string, unknown>).prompt
-      return typeof prompt === 'string' && Boolean(prompt.trim())
-    }).length
-  } catch {
-    return 0
-  }
+  return parseBatchImageCallArguments(item.arguments)?.length ?? 0
 }
 
 function getTextFromOutputItem(item: ResponsesOutputItem) {
   if (item.type !== 'message') return ''
-  return (item.content ?? [])
-    .map((part) => {
-      if ((part.type === 'output_text' || part.type === 'text') && typeof part.text === 'string') return part.text
-      if (part.type === 'refusal' && typeof part.refusal === 'string') return part.refusal
-      return ''
-    })
-    .filter(Boolean)
-    .join('\n')
-    .trim()
+  let text = ''
+  let prevWasSignedText = false
+  for (const part of item.content ?? []) {
+    const isTextPart = (part.type === 'output_text' || part.type === 'text') && typeof part.text === 'string'
+    const value = isTextPart ? part.text! : part.type === 'refusal' && typeof part.refusal === 'string' ? part.refusal : ''
+    if (!value) continue
+    if (text) text += isTextPart && prevWasSignedText ? '' : '\n'
+    text += value
+    prevWasSignedText = isTextPart && Boolean(part.thoughtSignature)
+  }
+  return text.trim()
 }
 
 export function getAgentAssistantBlocks(round: AgentRound | null, taskSlots: AgentRoundTaskSlot[], allTasks: TaskRecord[], hasText: boolean): AgentAssistantBlock[] {
-  const outputItems = getAgentRoundOutputItems(round, allTasks)
+  const outputItems = getAgentRoundResponseOutput(round, allTasks) ?? []
   const slotIds = new Set<string>()
   const uniqueTaskSlots = taskSlots.filter((slot) => {
     if (slotIds.has(slot.taskId)) return false
@@ -74,6 +67,7 @@ export function getAgentAssistantBlocks(round: AgentRound | null, taskSlots: Age
     return true
   })
   const roundInterrupted = isAgentRoundInterrupted(round)
+  const roundEndedWithError = round?.status === 'error'
   const blocks: AgentAssistantBlock[] = []
   const renderedTaskIds = new Set<string>()
   const pushTaskSlot = (slot: AgentRoundTaskSlot) => {
@@ -178,7 +172,7 @@ export function getAgentAssistantBlocks(round: AgentRound | null, taskSlots: Age
   const flushWebSearchGroup = () => {
     if (webSearchGroup.length === 0) return
     const status = getWebSearchStatusForCalls(collectWebSearchCalls(webSearchGroup))
-    if (status) blocks.push({ type: 'web-search', status: roundInterrupted ? markToolStatusStopped(status) : status, key: `web-search:${webSearchGroupStart}` })
+    if (status) blocks.push({ type: 'web-search', status: roundEndedWithError ? markToolStatusStopped(status, roundInterrupted) : status, key: `web-search:${webSearchGroupStart}` })
     webSearchGroup = []
     webSearchGroupStart = -1
   }
@@ -189,6 +183,7 @@ export function getAgentAssistantBlocks(round: AgentRound | null, taskSlots: Age
       webSearchGroup.push(item)
       continue
     }
+    if (item.type === 'gemini_tool_call' || item.type === 'gemini_tool_response' || (item.type === 'message' && !getTextFromOutputItem(item))) continue
 
     flushWebSearchGroup()
 
@@ -203,11 +198,11 @@ export function getAgentAssistantBlocks(round: AgentRound | null, taskSlots: Age
     }
     if (singleImageCall) continue
 
-    if ((round?.status === 'running' || roundInterrupted) && batchImageCall) {
+    if ((round?.status === 'running' || roundEndedWithError) && batchImageCall) {
       blocks.push({
         type: 'batch-params',
-        status: roundInterrupted
-          ? markToolStatusStopped({ text: '正在填写并发图像生成参数', completed: false })
+        status: roundEndedWithError
+          ? markToolStatusStopped({ text: '正在填写并发图像生成参数', completed: false }, roundInterrupted)
           : { text: '正在填写并发图像生成参数', completed: false },
         key: `batch-params:${item.call_id ?? item.id ?? outputIndex}:${outputIndex}`,
       })

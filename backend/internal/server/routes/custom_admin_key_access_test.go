@@ -118,6 +118,8 @@ func TestScopedAdminRegisteredRoutesEnforceDefaultDenyAndAccountScope(t *testing
 				{"GET", "/api/v1/admin/payment/orders"},
 				{"POST", "/api/v1/admin/payment/orders/1/refund"},
 				{"PUT", "/api/v1/admin/payment/config"},
+				{"GET", "/api/v1/admin/payment/crypto-deposit"},
+				{"PUT", "/api/v1/admin/payment/crypto-deposit"},
 			} {
 				req := httptest.NewRequest(tc.method, tc.path, nil)
 				req.Header.Set("x-api-key", key)

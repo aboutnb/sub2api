@@ -71,3 +71,44 @@ check-aivoza-contract-strict:
 # Review upstream-only changes and simulate the merge without touching the worktree.
 review-aivoza-upstream:
 	@bash tools/review_aivoza_upstream.sh
+
+.PHONY: upstream-plan release-preflight release-local release-plan release-51 release-51-official release-51-termius
+upstream-plan:
+	@python3 tools/release_51.py --upstream-plan
+
+release-local:
+	@bash -n deploy/release-51.sh
+	@bash -n tools/aivoza_release_tree.sh
+	@bash tools/test_aivoza_snapshot.sh
+	@python3 -m unittest discover -s .github/release-tools -p 'test_release_matrix.py'
+	@python3 -m unittest discover -s deploy/tests -p 'test_aivoza*.py'
+	@go -C backend test -tags=unit ./cmd/server ./internal/web
+	@go -C backend build -trimpath -o /dev/null ./cmd/server
+	@$(MAKE) test-frontend-critical
+
+release-preflight: check-aivoza-contract-strict
+	@$(MAKE) release-local
+
+.PHONY: release-record
+release-record:
+	@python3 tools/aivoza_ledger.py record
+
+release-plan:
+	@python3 tools/release_51.py
+
+release-51:
+	@python3 tools/release_51.py --publish
+
+release-51-official:
+	@python3 tools/release_51.py --publish --official
+
+release-51-termius:
+	@python3 tools/release_51.py --publish --termius
+
+.PHONY: release-51-check
+release-51-check:
+	@python3 tools/release_51.py --server-check
+
+.PHONY: release-51-status release-51-verify release-51-cleanup release-51-rollback
+release-51-status release-51-verify release-51-cleanup release-51-rollback:
+	@python3 tools/release_51.py --operate $(@:release-51-%=%) --sha "$$SHA"

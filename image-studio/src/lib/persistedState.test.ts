@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentConversation, AppSettings, FavoriteCollection } from '../types'
 import { DEFAULT_PARAMS } from '../types'
-import { DEFAULT_IMAGES_MODEL, DEFAULT_SETTINGS, switchApiProfileProvider } from './apiProfiles'
+import { DEFAULT_IMAGES_MODEL, switchApiProfileProvider } from '../providers/profileConfig'
+import { DEFAULT_SETTINGS } from '../store/settingsSchema'
 import { DEFAULT_FAVORITE_COLLECTION_ID } from './favoriteState'
 import { createPersistedState, mergePersistedAgentConversations, migratePersistedState, normalizePersistedState } from './persistedState'
 
@@ -83,6 +84,12 @@ describe('persisted state codec', () => {
     })
   })
 
+  it('旧草稿的搜索开关默认关闭，已保存的偏好保持原值', () => {
+    expect(normalizePersistedState({ params: {} }, fallback())!.state.params).toMatchObject({ google_search: false, image_search: false })
+    expect(normalizePersistedState({ params: { google_search: true, image_search: false } }, fallback())!.state.params)
+      .toMatchObject({ google_search: true, image_search: false })
+  })
+
   it('retains new defaults when no settings were persisted', () => {
     expect(normalizePersistedState({}, fallback(), 100)!.state.settings.profiles[0].imageGenerationModel).toBe(DEFAULT_IMAGES_MODEL)
   })
@@ -154,6 +161,38 @@ describe('persisted state codec', () => {
     expect(serialized).toContain('image_generation_call')
     expect(serialized).not.toContain('legacy-base64')
     expect(migratePersistedState('invalid', 1)).toBe('invalid')
+  })
+
+  it('migrates Google streamImages and transparentBackgroundMethod defaults only for persisted versions < 3', () => {
+    const raw = {
+      settings: {
+        profiles: [
+          { id: 'g', provider: 'google', streamImages: false, transparentBackgroundMethod: 'local' },
+          {
+            id: 'o',
+            provider: 'openai',
+            streamImages: false,
+            transparentBackgroundMethod: 'local',
+            providerDrafts: { google: { streamImages: false, transparentBackgroundMethod: 'local' } },
+          },
+        ],
+      },
+      previousPresetConfig: {
+        profiles: [
+          { id: 'g', provider: 'google', streamImages: false, transparentBackgroundMethod: 'local' },
+        ],
+      },
+    }
+    const migrated = migratePersistedState(raw, 2) as typeof raw
+    expect(migrated.settings.profiles[0]).toMatchObject({ streamImages: true, transparentBackgroundMethod: 'api' })
+    expect(migrated.settings.profiles[1]).toMatchObject({ streamImages: false, transparentBackgroundMethod: 'local' })
+    expect(migrated.settings.profiles[1].providerDrafts?.google).toMatchObject({ streamImages: true, transparentBackgroundMethod: 'api' })
+    expect(migrated.previousPresetConfig.profiles[0]).toMatchObject({ streamImages: true, transparentBackgroundMethod: 'api' })
+
+    const current = migratePersistedState(raw, 3) as typeof raw
+    expect(current.settings.profiles[0]).toMatchObject({ streamImages: false, transparentBackgroundMethod: 'local' })
+    expect(current.settings.profiles[1].providerDrafts?.google).toMatchObject({ streamImages: false, transparentBackgroundMethod: 'local' })
+    expect(current.previousPresetConfig.profiles[0]).toMatchObject({ streamImages: false, transparentBackgroundMethod: 'local' })
   })
 
   it('normalizes legacy conversations, active ID, and top-level Agent draft fallback', () => {
@@ -416,4 +455,19 @@ describe('persisted state codec', () => {
     expect(merged.map((item) => item.id)).toEqual(['first', 'same'])
     expect(merged[1].title).toBe('legacy')
   })
+})
+
+it('旧设置及预置快照为服务商引用和任务迁移保留同一个可用 ID', () => {
+  const legacy = { id: 'new-api', name: '旧服务商', submit: {} }
+  const previous = { customProviders: [legacy], profiles: [{ provider: 'new-api' }] }
+  const raw = { settings: { ...previous, customProviders: [legacy, { ...legacy, id: 'custom-new-api' }] },
+    previousPresetConfig: previous, dismissedPresetProviderIds: ['new-api', 'other'] }
+  const restored = normalizePersistedState(raw, fallback(), 100)!.state
+  expect(restored.settings.profiles[0].provider).toBe('custom-new-api-2')
+  expect(restored.previousPresetConfig?.profiles[0].provider).toBe('custom-new-api-2')
+  expect(restored.dismissedPresetProviderIds).toEqual(['custom-new-api-2', 'other'])
+  expect(restored.pendingTaskProviderMigration).toEqual({ providers: { 'new-api': 'custom-new-api-2' } })
+  const persisted = createPersistedState(restored)
+  expect(normalizePersistedState(persisted, fallback(), 200)?.state.pendingTaskProviderMigration).toEqual(restored.pendingTaskProviderMigration)
+  expect(normalizePersistedState({ settings: { profiles: [{ provider: 'new-api' }] } }, fallback())?.state.pendingTaskProviderMigration).toBeUndefined()
 })

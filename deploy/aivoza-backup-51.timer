@@ -1,0 +1,9 @@
+[Unit]
+Description=Check whether the Aivoza 51 weekly backup is due
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

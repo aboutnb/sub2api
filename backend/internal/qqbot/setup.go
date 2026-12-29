@@ -99,10 +99,8 @@ func (s *Service) SaveSetup(ctx context.Context, owner int64, req SetupRequest) 
 	ctx = context.WithValue(ctx, setupContextKey{}, true)
 	var created []SiteAIConnection
 	var previous Config
-	var needsActivation bool
 	result, err := s.saveConfigTransaction(ctx, func(tx *sql.Tx, old Config) (Config, error) {
 		previous = old
-		needsActivation = !old.Enabled
 		next := old
 		seen := map[string]bool{}
 		for _, section := range req.Sections {
@@ -207,11 +205,6 @@ func (s *Service) SaveSetup(ctx context.Context, owner int64, req SetupRequest) 
 		}
 		return next, nil
 	}, "", func(tx *sql.Tx, c Config) error {
-		if c.Enabled && needsActivation {
-			if err := validateSetupActivation(ctx, tx, c); err != nil {
-				return err
-			}
-		}
 		// Include dependent scope changes in history, not just requested modules.
 		history := []ConfigChange{}
 		if _, err := readActivityConfig(ctx, tx, configHistoryKey, &history); err != nil {

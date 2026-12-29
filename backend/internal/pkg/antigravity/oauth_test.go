@@ -10,30 +10,58 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 )
 
+const testOAuthClientID = "antigravity-test-client-id"
+
+func TestMain(m *testing.M) {
+	ClientID = testOAuthClientID
+	defaultClientSecret = ""
+	os.Exit(m.Run())
+}
+
 func TestBuildUserAgentUsesHubClientFamily(t *testing.T) {
-	if got := BuildUserAgent(" 2.23.0 "); got != "antigravity/hub/2.23.0 windows/amd64" {
+	if got := BuildUserAgent(" 2.42.0 "); got != expectedHubUserAgent("2.42.0") {
 		t.Fatalf("Hub client family must be sent with the configured version: %q", got)
+	}
+}
+
+func expectedHubUserAgent(version string) string {
+	metadata := "aidev_client; os_type=" + runtime.GOOS + "; arch=" + runtime.GOARCH
+	if version == "2.42.0" {
+		metadata += "; cl=1047352452"
+	}
+	return "antigravity/hub/" + version + " (" + metadata + ")"
+}
+
+func TestBuildUserAgentOmitsBuildCLForOverriddenVersion(t *testing.T) {
+	if got := BuildUserAgent(DefaultUserAgentVersion); !strings.Contains(got, "; cl="+DefaultUserAgentBuildCL+")") {
+		t.Fatalf("built-in version must carry its build CL: %q", got)
+	}
+	for _, version := range []string{"1.23.2", "2.23.0", "2.42.1"} {
+		if got := BuildUserAgent(version); strings.Contains(got, "cl=") {
+			t.Fatalf("version %s must not be paired with the built-in build CL: %q", version, got)
+		}
 	}
 }
 
 func TestBuildUserAgentValidatesCustomVersion(t *testing.T) {
 	previous := defaultUserAgentVersion
-	defaultUserAgentVersion = "2.23.0"
+	defaultUserAgentVersion = "2.42.0"
 	t.Cleanup(func() { defaultUserAgentVersion = previous })
 	for _, tc := range []struct {
 		version string
 		want    string
 	}{
-		{version: " 3.4.5 ", want: "antigravity/hub/3.4.5 windows/amd64"},
-		{version: "", want: "antigravity/hub/2.23.0 windows/amd64"},
-		{version: "hub/3.4.5", want: "antigravity/hub/2.23.0 windows/amd64"},
-		{version: "3.4", want: "antigravity/hub/2.23.0 windows/amd64"},
-		{version: "3.4.5\r\nInjected: header", want: "antigravity/hub/2.23.0 windows/amd64"},
+		{version: " 3.4.5 ", want: expectedHubUserAgent("3.4.5")},
+		{version: "", want: expectedHubUserAgent("2.42.0")},
+		{version: "hub/3.4.5", want: expectedHubUserAgent("2.42.0")},
+		{version: "3.4", want: expectedHubUserAgent("2.42.0")},
+		{version: "3.4.5\r\nInjected: header", want: expectedHubUserAgent("2.42.0")},
 	} {
 		t.Run(tc.version, func(t *testing.T) {
 			if got := BuildUserAgent(tc.version); got != tc.want {
@@ -60,21 +88,21 @@ func withTestUserAgentVersionResolver(t *testing.T) {
 func TestGetUserAgentForContextPreservesVersionOverride(t *testing.T) {
 	withTestUserAgentVersionResolver(t)
 	previous := defaultUserAgentVersion
-	defaultUserAgentVersion = "2.23.0"
+	defaultUserAgentVersion = "2.42.0"
 	t.Cleanup(func() { defaultUserAgentVersion = previous })
 	for _, tc := range []struct {
 		version string
 		want    string
 	}{
-		{version: " 3.4.5 ", want: "antigravity/hub/3.4.5 windows/amd64"},
-		{version: "invalid", want: "antigravity/hub/2.23.0 windows/amd64"},
+		{version: " 3.4.5 ", want: expectedHubUserAgent("3.4.5")},
+		{version: "invalid", want: expectedHubUserAgent("2.42.0")},
 	} {
 		ctx := context.WithValue(context.Background(), userAgentVersionTestContextKey{}, tc.version)
 		if got := GetUserAgentForContext(ctx); got != tc.want {
 			t.Fatalf("context version override must use Hub family: got %q, want %q", got, tc.want)
 		}
 	}
-	if got := GetUserAgentForContext(nil); got != "antigravity/hub/2.23.0 windows/amd64" {
+	if got := GetUserAgentForContext(nil); got != expectedHubUserAgent("2.42.0") {
 		t.Fatalf("nil context must keep the default Hub user agent: %q", got)
 	}
 }
@@ -85,7 +113,7 @@ func TestGetUserAgentEnvironmentOverride(t *testing.T) {
 		if got := GetDefaultUserAgentVersion(); got != expected {
 			t.Fatalf("environment version must be loaded during initialization: got %q, want %q", got, expected)
 		}
-		if got := GetUserAgent(); got != "antigravity/hub/"+expected+" windows/amd64" {
+		if got := GetUserAgent(); got != expectedHubUserAgent(expected) {
 			t.Fatalf("environment override must keep Hub family: %q", got)
 		}
 		return
@@ -95,7 +123,7 @@ func TestGetUserAgentEnvironmentOverride(t *testing.T) {
 		want    string
 	}{
 		{version: " 3.4.5 ", want: "3.4.5"},
-		{version: "invalid", want: "2.23.0"},
+		{version: "invalid", want: "2.42.0"},
 	} {
 		t.Run(tc.version, func(t *testing.T) {
 			binary, err := os.Executable()
@@ -119,6 +147,30 @@ func TestGetUserAgentEnvironmentOverride(t *testing.T) {
 // ---------------------------------------------------------------------------
 // getClientSecret
 // ---------------------------------------------------------------------------
+
+func TestGetClientID_未配置(t *testing.T) {
+	old := ClientID
+	ClientID = ""
+	t.Cleanup(func() { ClientID = old })
+
+	_, err := getClientID()
+	if err == nil {
+		t.Fatal("client_id 未配置时应返回错误")
+	}
+	if !strings.Contains(err.Error(), AntigravityOAuthClientIDEnv) {
+		t.Errorf("错误信息应包含环境变量名: got %s", err.Error())
+	}
+}
+
+func TestBuildAuthorizationURL_缺少ClientID(t *testing.T) {
+	old := ClientID
+	ClientID = ""
+	t.Cleanup(func() { ClientID = old })
+
+	if _, err := BuildAuthorizationURL("state", "challenge"); err == nil {
+		t.Fatal("client_id 未配置时应拒绝构建授权 URL")
+	}
+}
 
 func TestGetClientSecret_环境变量设置(t *testing.T) {
 	old := defaultClientSecret
@@ -701,7 +753,10 @@ func TestBuildAuthorizationURL_参数验证(t *testing.T) {
 	state := "test-state-123"
 	codeChallenge := "test-challenge-abc"
 
-	authURL := BuildAuthorizationURL(state, codeChallenge)
+	authURL, err := BuildAuthorizationURL(state, codeChallenge)
+	if err != nil {
+		t.Fatalf("构建授权 URL 失败: %v", err)
+	}
 
 	// 验证以 AuthorizeURL 开头
 	if !strings.HasPrefix(authURL, AuthorizeURL+"?") {
@@ -738,7 +793,10 @@ func TestBuildAuthorizationURL_参数验证(t *testing.T) {
 }
 
 func TestBuildAuthorizationURL_参数数量(t *testing.T) {
-	authURL := BuildAuthorizationURL("s", "c")
+	authURL, err := BuildAuthorizationURL("s", "c")
+	if err != nil {
+		t.Fatalf("构建授权 URL 失败: %v", err)
+	}
 	parsed, err := url.Parse(authURL)
 	if err != nil {
 		t.Fatalf("解析 URL 失败: %v", err)
@@ -756,7 +814,10 @@ func TestBuildAuthorizationURL_特殊字符编码(t *testing.T) {
 	state := "state+with/special=chars"
 	codeChallenge := "challenge+value"
 
-	authURL := BuildAuthorizationURL(state, codeChallenge)
+	authURL, err := BuildAuthorizationURL(state, codeChallenge)
+	if err != nil {
+		t.Fatalf("构建授权 URL 失败: %v", err)
+	}
 
 	parsed, err := url.Parse(authURL)
 	if err != nil {
@@ -783,23 +844,19 @@ func TestConstants_值正确(t *testing.T) {
 	if UserInfoURL != "https://www.googleapis.com/oauth2/v2/userinfo" {
 		t.Errorf("UserInfoURL 不匹配: got %s", UserInfoURL)
 	}
-	if ClientID != "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com" {
+	if ClientID != testOAuthClientID {
 		t.Errorf("ClientID 不匹配: got %s", ClientID)
 	}
-	secret, err := getClientSecret()
-	if err != nil {
-		t.Fatalf("getClientSecret 应返回默认值，但报错: %v", err)
-	}
-	if secret != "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" {
-		t.Errorf("默认 client_secret 不匹配: got %s", secret)
+	if _, err := getClientSecret(); err == nil {
+		t.Fatal("client_secret 未配置时应返回错误")
 	}
 	if RedirectURI != "http://localhost:8085/callback" {
 		t.Errorf("RedirectURI 不匹配: got %s", RedirectURI)
 	}
-	if DefaultUserAgentVersion != "2.23.0" {
+	if DefaultUserAgentVersion != "2.42.0" {
 		t.Errorf("default Hub version must match the verified upstream release: got %s", DefaultUserAgentVersion)
 	}
-	if GetUserAgent() != "antigravity/hub/2.23.0 windows/amd64" {
+	if GetUserAgent() != expectedHubUserAgent("2.42.0") {
 		t.Errorf("UserAgent 不匹配: got %s", GetUserAgent())
 	}
 	if SessionTTL != 30*time.Minute {

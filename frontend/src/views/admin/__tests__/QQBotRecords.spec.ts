@@ -7,7 +7,9 @@ import en from '@/i18n/locales/en'
 import QQBotRecordsView from '../QQBotRecordsView.vue'
 import type { QQActivityRecord } from '@/api/qqbot'
 
-const api = vi.hoisted(() => ({ activityRecords: vi.fn() }))
+const api = vi.hoisted(() => ({ activityRecords: vi.fn(), config: vi.fn(), configHistory: vi.fn() }))
+const legacyApp = vi.hoisted(() => vi.fn())
+vi.mock('@/api/admin/qqCommunity', () => ({ qqCommunityAdminAPI: { getConfig: legacyApp } }))
 vi.mock('@/components/admin/qqbot/QQCommunityNav.vue', () => ({ default: { template: '<nav />' } }))
 vi.mock('@/api/qqbot', () => ({ qqbotAPI: api }))
 vi.mock('@/components/layout/AppLayout.vue', () => ({ default: { template: '<main><slot /></main>' } }))
@@ -21,6 +23,8 @@ const invitation: QQActivityRecord = {
 function page(items: QQActivityRecord[] = [], total = items.length, current = 1) { return { items, total, page: current, page_size: 20 } }
 async function setup(locale: 'zh' | 'en' = 'zh', query = '?tab=checkin') {
   const router = createRouter({ history: createMemoryHistory(), routes: [
+    { path: '/admin/qq-community', component: { template: '<div />' } },
+    { path: '/admin/qqbot/config', component: { template: '<div />' } },
     { path: '/admin/qqbot/records', component: QQBotRecordsView },
     { path: '/admin/qqbot/activities', component: { template: '<div />' } }
   ] })
@@ -37,6 +41,15 @@ describe('QQ activity records', () => {
     api.activityRecords.mockResolvedValue(page())
   })
   afterEach(() => vi.restoreAllMocks())
+
+  it.each(['', 'existing'])('only shows the legacy app in history for an existing app: %s', async app_id => {
+    api.config.mockResolvedValue({ app_id: 'bot' })
+    api.configHistory.mockResolvedValue([])
+    legacyApp.mockResolvedValue({ app_id })
+    const { wrapper } = await setup('zh', '?tab=history')
+    expect(wrapper.find('a[href="/admin/qq-community"]').exists()).toBe(!!app_id)
+    wrapper.unmount()
+  })
 
   it.each(['zh', 'en'] as const)('%s shows QQ invitation relationships and current bindings', async locale => {
     api.activityRecords.mockResolvedValue(page([invitation]))

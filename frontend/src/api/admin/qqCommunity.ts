@@ -5,6 +5,7 @@ export interface QQCommunityConfig {
   enabled: boolean
   allowed_group_ids: string[]
   secret_configured: boolean
+  managed_by_bot: boolean
 }
 
 export interface QQCommunityGroupSettings {

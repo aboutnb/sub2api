@@ -406,6 +406,7 @@ const baseSettingsResponse = {
   custom_menu_items: [],
   custom_endpoints: [],
   frontend_url: "",
+  frontend_url_allowlist: [],
   smtp_host: "",
   smtp_port: 587,
   smtp_username: "",
@@ -581,6 +582,7 @@ function mountView() {
         Toggle: ToggleStub,
         Icon: true,
         ConfirmDialog: true,
+        CryptoDepositAdminSettings: { template: '<input data-testid="crypto-draft" />' },
         PaymentProviderList: true,
         PaymentProviderDialog: true,
         GroupBadge: true,
@@ -1208,6 +1210,101 @@ describe("admin SettingsView payment visible method controls", () => {
     );
   });
 
+  it("loads, validates, and saves frontend_url_allowlist under password reset settings", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      email_verify_enabled: true,
+      password_reset_enabled: true,
+      frontend_url: "https://main.example.com",
+      frontend_url_allowlist: [
+        "https://mirror.example.com",
+        "https://alt.example.com/portal",
+      ],
+    });
+    const wrapper = mountView();
+
+    await flushPromises();
+    await openSecurityTab(wrapper);
+
+    const textarea = wrapper.get('[data-testid="frontend-url-allowlist-input"]');
+    expect((textarea.element as HTMLTextAreaElement).value).toBe(
+      "https://mirror.example.com\nhttps://alt.example.com/portal",
+    );
+
+    // Invalid entry blocks submit and surfaces an error
+    showError.mockClear();
+    updateSettings.mockClear();
+    await textarea.setValue("https://mirror.example.com\nhttps://user:pass@evil.example.com");
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(showError).toHaveBeenCalledTimes(1);
+    expect(updateSettings).not.toHaveBeenCalled();
+
+    // Valid entries trim trailing slashes, skip blank lines, and deduplicate
+    showError.mockClear();
+    await textarea.setValue(
+      "  https://mirror.example.com/ \n\nhttps://mirror.example.com\nhttps://new.example.com:8443/sub/\n",
+    );
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(showError).not.toHaveBeenCalled();
+    expect(updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        frontend_url: "https://main.example.com",
+        frontend_url_allowlist: [
+          "https://mirror.example.com",
+          "https://new.example.com:8443/sub",
+        ],
+      }),
+    );
+  });
+
+  it("keeps payment drafts across sections and leaves coupon management in QQ operations", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await openPaymentTab(wrapper);
+    const payment = wrapper.get('[data-testid="payment-settings"]');
+    const open = (section: string) => payment.get(`[data-testid="payment-section-${section}"]`).trigger("click");
+    const min = payment.get('input[aria-label="admin.settings.payment.minAmount"]');
+    expect(min.isVisible()).toBe(true);
+    expect(payment.find('[data-testid="crypto-draft"]').exists()).toBe(false);
+    await min.setValue("12");
+
+    for (const section of ["methods", "orderRules", "bonus", "invoice", "crypto"]) {
+      await open(section);
+      expect(payment.get(`#payment-panel-${section}`).isVisible()).toBe(true);
+      expect((payment.get("#payment-panel-pricing").element as HTMLElement).style.display).toBe("none");
+      expect(payment.get('[aria-pressed="true"][aria-controls]').attributes("aria-controls")).toBe(`payment-panel-${section}`);
+    }
+    await payment.get('[data-testid="crypto-draft"]').setValue("draft");
+    await open("pricing");
+    expect((min.element as HTMLInputElement).value).toBe("12");
+    await open("crypto");
+    expect((payment.get('[data-testid="crypto-draft"]').element as HTMLInputElement).value).toBe("draft");
+    expect(updateSettings).not.toHaveBeenCalled();
+    expect(wrapper.findComponent({ name: "PaymentCouponsPanel" }).exists()).toBe(false);
+    expect(payment.find('a[href*="coupons"], #coupon-enabled, #coupon-stackable').exists()).toBe(false);
+    expect(payment.text()).not.toContain("coupon.adminTitle");
+  });
+
+  it("retains independent invoice and on-chain settings with payments off", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await openPaymentTab(wrapper);
+    const payment = wrapper.get('[data-testid="payment-settings"]');
+    const enabled = payment.get('input[aria-label="admin.settings.payment.enabled"]');
+    await enabled.setValue(false);
+    expect(payment.get("#payment-panel-invoice").isVisible()).toBe(true);
+    expect(payment.find('[data-testid="payment-section-methods"]').exists()).toBe(false);
+    expect(payment.find('[data-testid="recharge-bonus-tier-editor"]').exists()).toBe(false);
+    await payment.get('[data-testid="payment-section-crypto"]').trigger("click");
+    expect(payment.get('[data-testid="crypto-draft"]').isVisible()).toBe(true);
+    await enabled.setValue(true);
+    await payment.get('[data-testid="payment-section-bonus"]').trigger("click");
+    expect(payment.get('[data-testid="recharge-bonus-tier-editor"]').isVisible()).toBe(true);
+  });
+
   it("loads, edits, and saves recharge bonus tiers and the notice", async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1222,6 +1319,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await flushPromises();
     await openPaymentTab(wrapper);
 
+    await wrapper.get('[data-testid="payment-section-bonus"]').trigger("click");
     // 回填按阈值升序，并渲染区间预览（首段为「不赠送」）
     let rows = wrapper.findAll('[data-testid="recharge-bonus-tier-row"]');
     expect(rows).toHaveLength(2);
@@ -1487,6 +1585,7 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(showError).toHaveBeenCalledWith(
       "admin.settings.payment.invoice.incompleteError",
     );
+    expect(wrapper.get('[data-testid="invoice-settings"]').isVisible()).toBe(true);
     expect(wrapper.text()).toContain(
       "admin.settings.payment.invoice.secretEncryptionKeyRequired",
     );

@@ -3,14 +3,15 @@ import { useDialogLayer } from '../../hooks/useDialogLayer'
 import type { ZipDownloadRoute } from '../../types'
 import { Checkbox } from '../Checkbox'
 import { CloseIcon } from '../icons'
+import { t, useLanguage } from '../../lib/i18n'
 
-export const ZIP_DOWNLOAD_ROUTE_OPTIONS: Array<{ route: ZipDownloadRoute; label: string; description: string }> = [
-  { route: 'task-selection', label: '任务列表 > 多选', description: '主页或收藏夹详情中框选、Ctrl/⌘ 点选或移动端滑动选中任务后的“下载选中”。' },
-  { route: 'favorite-collection-selection', label: '收藏夹列表 > 多选', description: '收藏夹概览页选中一个或多个收藏夹后的“下载选中”。' },
-  { route: 'image-context-menu-all', label: '图片右键菜单 > 下载全部', description: '右键图片时下载同一组输出图片。' },
-  { route: 'task-detail-all', label: '任务详情 > 下载全部', description: '任务详情弹窗中下载当前任务的所有输出图。' },
-  { route: 'task-detail-partial', label: '任务详情 > 下载中间步骤图', description: '任务详情弹窗中下载流式生成保留的中间步骤图。' },
-  { route: 'agent-round-all', label: 'Agent 对话轮次 > 下载所有图片', description: 'Agent 对话中下载某轮回复关联的全部图片。' },
+export const ZIP_DOWNLOAD_ROUTE_OPTIONS: Array<{ route: ZipDownloadRoute; label: () => string; description: () => string }> = [
+  { route: 'task-selection', label: () => t('zipDownloadRouteModal.taskListMultiSelect'), description: () => t('zipDownloadRouteModal.downloadSelectedTasksFromTheHomeScreen') },
+  { route: 'favorite-collection-selection', label: () => t('zipDownloadRouteModal.collectionListMultiSelect'), description: () => t('zipDownloadRouteModal.downloadSelectedCollectionsFromTheCollectionsOverview') },
+  { route: 'image-context-menu-all', label: () => t('zipDownloadRouteModal.imageContextMenuDownloadAll'), description: () => t('zipDownloadRouteModal.downloadAllImagesFromTheSameOutput') },
+  { route: 'task-detail-all', label: () => t('zipDownloadRouteModal.taskDetailsDownloadAll'), description: () => t('zipDownloadRouteModal.downloadAllOutputImagesFromTheCurrent') },
+  { route: 'task-detail-partial', label: () => t('zipDownloadRouteModal.taskDetailsDownloadPreviews'), description: () => t('zipDownloadRouteModal.downloadPreviewsSavedDuringStreamingGeneration') },
+  { route: 'agent-round-all', label: () => t('zipDownloadRouteModal.agentTurnDownloadAllImages'), description: () => t('zipDownloadRouteModal.downloadAllImagesFromTheCurrentAgent') },
 ]
 
 interface ZipDownloadRouteModalProps {
@@ -24,33 +25,34 @@ export default function ZipDownloadRouteModal({
   onSetEnabled,
   onClose,
 }: ZipDownloadRouteModalProps) {
+  useLanguage()
   const layer = useDialogLayer(onClose)
   return createPortal(
     <div
       data-no-drag-select
-      className="fixed inset-0 flex items-center justify-center p-4"
+      className="modal-shell"
       onClick={onClose}
     >
-      <div className="absolute inset-0 bg-black/20 dark:bg-black/40 backdrop-blur-md animate-overlay-in" />
+      <div className="modal-backdrop" />
       <div
-        className="relative z-10 w-full max-w-md rounded-3xl bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border border-white/50 dark:border-white/[0.08] shadow-[0_8px_40px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_40px_rgb(0,0,0,0.4)] ring-1 ring-black/5 dark:ring-white/10 animate-confirm-in flex flex-col max-h-[85vh] sm:max-h-[90vh]"
+        className="relative z-10 w-full max-w-md modal-panel animate-confirm-in flex flex-col max-h-[85vh] sm:max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="shrink-0 p-6 pb-2">
           <div className="mb-3 flex items-center justify-between gap-4">
-            <h3 className="text-base font-bold text-gray-800 dark:text-gray-100">使用压缩包进行批量下载</h3>
+            <h3 className="text-base font-bold text-fg">{t('zipDownloadRouteModal.downloadBatchesAsZip')}</h3>
             <button
               type="button"
               onClick={onClose}
-              className="studio-quiet-action studio-icon-action"
-              aria-label="关闭"
+              className="modal-close shrink-0"
+              aria-label={t('common.close')}
             >
               <CloseIcon className="h-5 w-5" />
             </button>
           </div>
 
-          <div data-selectable-text className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">
-            开启后，在对应途径进行批量下载时会将结果下载为一个 ZIP，而不是多个图片文件。
+          <div data-selectable-text className="text-sm leading-relaxed text-fg-muted">
+            {t('zipDownloadRouteModal.forEachEnabledLocationDownloadASingle')}
           </div>
         </div>
 
@@ -69,17 +71,17 @@ export default function ZipDownloadRouteModal({
                   event.preventDefault()
                   onSetEnabled(option.route, !isChecked)
                 }}
-                className={`cursor-pointer rounded-2xl border p-3.5 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${isChecked ? 'border-transparent bg-blue-50 dark:bg-blue-500/[0.1]' : 'border-transparent bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.06] dark:hover:bg-white/[0.08]'}`}
+                className={`cursor-pointer rounded-2xl border border-transparent p-3.5 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${isChecked ? 'bg-tint-blue' : 'bg-fill hover:bg-fill-hover'}`}
               >
                 <div onClick={(event) => event.stopPropagation()}>
                   <Checkbox
                     checked={isChecked}
                     onChange={(checked) => onSetEnabled(option.route, checked)}
-                    label={<span className="text-sm font-medium text-gray-700 dark:text-gray-200">{option.label}</span>}
+                    label={<span className="text-sm font-medium text-fg-body">{option.label()}</span>}
                   />
                 </div>
-                <div data-selectable-text className="mt-1.5 pl-6 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-                  {option.description}
+                <div data-selectable-text className="mt-1.5 pl-6 text-xs leading-relaxed text-fg-muted">
+                  {option.description()}
                 </div>
               </div>
             )
@@ -90,9 +92,9 @@ export default function ZipDownloadRouteModal({
           <button
             type="button"
             onClick={onClose}
-            className="studio-quiet-action studio-primary-action flex-1"
+            className="flex-1 rounded-xl btn-primary py-2 text-sm font-medium transition"
           >
-            完成
+            {t('common.done')}
           </button>
         </div>
       </div>

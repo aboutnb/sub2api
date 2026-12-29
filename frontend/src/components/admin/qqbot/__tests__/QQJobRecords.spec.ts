@@ -9,6 +9,20 @@ import Select from '@/components/common/Select.vue'
 const api = vi.hoisted(() => ({ jobs: vi.fn(), members: vi.fn().mockResolvedValue({ app_id: 'app', items: [], total: 0, page: 1, page_size: 20 }) }))
 vi.mock('@/api/qqbot', () => ({ qqbotAPI: api }))
 
+it('applies and clears queue filters when following dashboard links', async () => {
+  api.jobs.mockResolvedValue({ items: [], page: 1, page_size: 20, total: 0 })
+  const w = mount(QQJobRecords, {
+    props: { initialStatus: 'today_failed' },
+    global: { plugins: [createI18n({ legacy: false, locale: 'zh', messages: { zh } })] }
+  })
+  for (const status of ['today_failed', 'active_queue', ''] as const) {
+    await w.setProps({ initialStatus: status })
+    await flushPromises()
+    expect(api.jobs).toHaveBeenLastCalledWith(expect.objectContaining({ status, page: 1 }))
+  }
+  w.unmount()
+})
+
 describe('image intent receipts', () => {
   it.each(['zh', 'en'])('shows retry diagnostics without treating missing usage as confirmed zero in %s', async locale => {
     api.jobs.mockResolvedValue({ items: [{
@@ -51,7 +65,7 @@ describe('image intent receipts', () => {
     expect(api.jobs).toHaveBeenCalledTimes(callsBeforeSelection)
     await w.get('form').trigger('submit'); await flushPromises()
     expect(api.jobs).toHaveBeenLastCalledWith(expect.objectContaining({ query_kind: 'model_price', query_status: 'failed', page: 1 }))
-    expect(w.get('article strong').text()).toContain('completed')
+    expect(w.get('article strong').text()).toContain(i18n.global.t('qqbot.workbench.status.completed'))
     const query = w.get('[data-testid="qq-job-site-query"]')
     expect(query.text()).toContain(i18n.global.t('qqbot.siteQuery.statuses.failed'))
     expect(query.text()).toContain('model-test')

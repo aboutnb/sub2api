@@ -138,6 +138,7 @@ deploy/docker-compose.override.yml
 .gocache/
 vite.config.js
 docs/*
+!docs/RECHARGE_ACTIVITY_CENTER.md
 !docs/agent-resource-safety.md
 !docs/moego-json-batching.md
 !docs/admin-api-keys.md
@@ -165,6 +166,8 @@ docs/archive/*
 !docs/ADMIN_PAYMENT_INTEGRATION_API.md
 !docs/ASYNC_IMAGE_TASKS.md
 !docs/AIVOZA_BRANCH_CONTRACT.md
+!docs/AIVOZA_BSC_USDT.md
+!docs/AIVOZA_EVM_ADDRESS_ROTATION.md
 !docs/AIVOZA_RELEASE_CHECKLIST.md
 !docs/AIVOZA_CHANGELOG.md
 !docs/RELEASE_BLOCKERS_REMEDIATION_20261205.md

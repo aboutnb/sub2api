@@ -1,6 +1,7 @@
 import { useState, type InputHTMLAttributes } from 'react'
 import { CollapseIcon, ExpandIcon } from '../icons'
 import { TooltipButton } from '../TooltipButton'
+import { t, useLanguage } from '../../lib/i18n'
 
 type Props = Pick<InputHTMLAttributes<HTMLInputElement>, 'value' | 'disabled' | 'placeholder' | 'aria-label'> & {
   onChange: (value: string) => void
@@ -8,8 +9,9 @@ type Props = Pick<InputHTMLAttributes<HTMLInputElement>, 'value' | 'disabled' | 
 }
 
 export default function ModelIdInput(props: Props) {
+  useLanguage()
   const [expanded, setExpanded] = useState(false)
-  const className = 'block w-full rounded-xl border border-transparent bg-black/[0.04] pl-3 pr-10 py-2.5 text-sm text-gray-700 outline-none transition-[border-color] focus:border-blue-300 dark:bg-white/[0.06] dark:text-gray-200 dark:focus:border-blue-500/50'
+  const className = 'input-field block w-full pl-3 pr-10 py-2.5 text-sm transition-[border-color]'
   const inputProps = {
     value: props.value,
     disabled: props.disabled,
@@ -40,9 +42,9 @@ export default function ModelIdInput(props: Props) {
         />
       )}
       <TooltipButton
-        tooltip={expanded ? '恢复输入框' : '展开输入框'}
+        tooltip={expanded ? t('modelIdInput.collapseInput') : t('common.expandInput')}
         wrapperClassName="absolute right-2 top-2"
-        className="flex items-center justify-center rounded-md p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 focus:outline-none dark:hover:bg-white/[0.08] dark:hover:text-gray-200"
+        className="flex items-center justify-center rounded-md p-1 text-fg-faint transition-colors hover:bg-fill hover:text-fg-secondary focus:outline-none"
         onClick={() => setExpanded((value) => !value)}
       >
         {expanded ? <CollapseIcon className="h-4 w-4" /> : <ExpandIcon className="h-4 w-4" />}

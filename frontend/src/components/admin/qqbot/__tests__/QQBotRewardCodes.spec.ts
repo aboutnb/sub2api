@@ -13,6 +13,18 @@ function setup(locale = 'zh') {
 }
 
 describe('QQ reward code management', () => {
+  it('filters pending rewards from the dashboard without issuing a reward', async () => {
+    api.rewardCodes.mockResolvedValue({ items: [], total: 0 })
+    const { wrapper } = setup()
+    await wrapper.setProps({ pendingOnly: true })
+    await flushPromises()
+    expect(api.rewardCodes).toHaveBeenLastCalledWith('', 'pending', 1)
+    await wrapper.setProps({ pendingOnly: false })
+    await flushPromises()
+    expect(api.rewardCodes).toHaveBeenLastCalledWith('', '', 1)
+    expect(api.updateRewardCode).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
   beforeEach(() => {
     vi.resetAllMocks()
     api.rewardCodes.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20 })

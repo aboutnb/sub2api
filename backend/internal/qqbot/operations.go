@@ -28,6 +28,8 @@ type JobPage struct {
 	PageSize int   `json:"page_size"`
 }
 
+const failedJobSQL = "status IN ('failed','delivery_failed','interrupted','expired')"
+
 func (s *Service) ListJobs(ctx context.Context, f JobFilter) (JobPage, error) {
 	out := JobPage{Items: []Job{}, Page: f.Page, PageSize: f.PageSize}
 	if f.Page < 1 || f.Page > 100000 || f.PageSize < 1 || f.PageSize > 100 {
@@ -57,6 +59,15 @@ func (s *Service) ListJobs(ctx context.Context, f JobFilter) (JobPage, error) {
 		return out, err
 	}
 	where := ` FROM qq_bot_jobs WHERE app_id=$1 AND ($2='' OR group_id=$2) AND ($3='' OR member_id=$3) AND ($4='' OR kind=$4 OR ($4='notifications' AND kind IN ('price_notification','health_notification','ranking_notification','announcement'))) AND ($5='' OR status=$5) AND ($6::timestamptz IS NULL OR created_at >= $6) AND ($7::timestamptz IS NULL OR created_at <= $7) AND ($8='' OR site_query->>'kind'=$8) AND ($9='' OR site_query->>'status'=$9)`
+	// Apply overview shortcuts before pagination, in the same snapshot as the count.
+	switch f.Status {
+	case "today_failed":
+		where += ` AND ` + failedJobSQL + ` AND (created_at AT TIME ZONE 'Asia/Shanghai')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date`
+		f.Status = ""
+	case "active_queue":
+		where += ` AND status IN ('queued','running')`
+		f.Status = ""
+	}
 	args := []any{c.AppID, f.GroupID, f.MemberID, f.Kind, f.Status, from, to, f.QueryKind, f.QueryStatus}
 	// Count and page share one snapshot even while workers finish jobs.
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
@@ -133,7 +144,7 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 	if err != nil {
 		return out, err
 	}
-	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FILTER(WHERE status='queued'),COUNT(*) FILTER(WHERE status='running'),COUNT(*) FILTER(WHERE status IN ('failed','delivery_failed','interrupted','expired') AND (created_at AT TIME ZONE 'Asia/Shanghai')::date=$2::date) FROM qq_bot_jobs WHERE app_id=$1`, c.AppID, out.Day).Scan(&out.Queued, &out.Running, &out.Failed)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FILTER(WHERE status='queued'),COUNT(*) FILTER(WHERE status='running'),COUNT(*) FILTER(WHERE `+failedJobSQL+` AND (created_at AT TIME ZONE 'Asia/Shanghai')::date=$2::date) FROM qq_bot_jobs WHERE app_id=$1`, c.AppID, out.Day).Scan(&out.Queued, &out.Running, &out.Failed)
 	if err != nil {
 		return out, err
 	}

@@ -44,13 +44,34 @@ func TestUserDefaultModelPricingBilling(t *testing.T) {
 			estimate := deps.estimateOne(ctx, key, "gemini-2.5-pro", InflightEstimateRequest{BodyBytes: 4000, MaxTokens: 100}, 0.5, 0.5)
 			require.InDelta(t, want, estimate, 1e-12, "reservation must use the same user price")
 			openai := &OpenAIGatewayService{billingService: bs, resolver: resolver}
-			got, err = openai.calculateOpenAIRecordUsageTokenCost(ctx, key, "gemini-2.5-pro", 0.5, time.Time{}, tokens, "", "", nil, false)
+			got, err = openai.calculateOpenAIRecordUsageTokenCost(ctx, key, "gemini-2.5-pro", 0.5, time.Time{}, tokens, 0, false, "", "", nil, false)
 			require.NoError(t, err)
 			require.InDelta(t, want, got.ActualCost, 1e-12)
 		})
 	}
 	// Neither calculation mutates the shared group/card.
 	require.InDelta(t, 20e-6, *group.ModelPricing[0].InputPrice, 1e-12)
+}
+
+func TestUserDefaultModelPricingPrecedesZeroImageGuard(t *testing.T) {
+	const model = "gemini-2.5-pro"
+	bs, resolver := newTokenCostTestEnv(t, PlatformGemini, nil, geminiCatalogStub())
+	group := &Group{ID: 100, Platform: PlatformGemini, ModelPricing: []ChannelModelPricing{{
+		Models: []string{model}, BillingMode: BillingModeImage, PerRequestPrice: testPtrFloat64(3),
+	}}}
+	svc := &OpenAIGatewayService{billingService: bs, resolver: resolver}
+	key := &APIKey{User: &User{}, Group: group, GroupID: &group.ID}
+	tokens := UsageTokens{InputTokens: 1000, OutputTokens: 100}
+	for _, useDefault := range []bool{false, true} {
+		key.User.DefaultModelPricing = useDefault
+		got, err := svc.calculateOpenAIRecordUsageTokenCost(context.Background(), key, model, 0.5, time.Time{}, tokens, 0, false, "", "", nil, false)
+		require.NoError(t, err)
+		if useDefault {
+			require.InDelta(t, (1000*1.25e-6+100*10e-6)*0.5, got.ActualCost, 1e-12)
+		} else {
+			require.Zero(t, got.ActualCost)
+		}
+	}
 }
 
 func TestUserDefaultModelPricingMissingCatalogRetainsConfiguredPrice(t *testing.T) {

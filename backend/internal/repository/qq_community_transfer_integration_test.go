@@ -29,8 +29,7 @@ func TestQQCommunityMemberTransferIsAtomicAndOneTime(t *testing.T) {
 		_, _ = integrationDB.ExecContext(ctx, `DELETE FROM users WHERE id=$1 OR id=$2`, sender.ID, recipient.ID)
 		_, _ = integrationDB.ExecContext(ctx, `DELETE FROM qq_community_apps WHERE app_id=$1`, appID)
 	})
-	ingress := service.NewQQCommunityIngress(integrationDB, qqCommunityIntegrationEncryptor{})
-	require.NoError(t, ingress.SaveAppConfig(ctx, service.QQCommunityAppConfig{AppID: appID, AppSecret: "integration-secret", Enabled: true, AllowedGroupIDs: []string{"group-1"}}))
+	ingress := seedLegacyQQApp(t, ctx, appID)
 	_, err = integrationDB.ExecContext(ctx, `INSERT INTO qq_community_bindings(app_id,member_id,user_id,group_id,nickname) VALUES($1,'member-from',$2,'group-1','sender')`, appID, sender.ID)
 	require.NoError(t, err)
 

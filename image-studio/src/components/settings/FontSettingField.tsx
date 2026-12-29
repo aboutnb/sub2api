@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { FontMode } from '../../types'
 import { buildFontStack, getFontLabel, resolveFont, resolveSlotFont, type FontSlot, type ResolvedFont } from '../../lib/fonts'
 import Select from '../Select'
+import { SETTING_SELECT_SM_CLASS, SETTING_SELECT_WRAPPER_CLASS } from './settingFields'
+import { t, useLanguage } from '../../lib/i18n'
 
 interface FontSettingFieldProps {
   slot: FontSlot
@@ -39,6 +41,7 @@ function loadLocalFamilies() {
 }
 
 export default function FontSettingField({ slot, label, description, mode, name, onChange }: FontSettingFieldProps) {
+  useLanguage()
   const [nameInput, setNameInput] = useState(name)
   const [localFamilies, setLocalFamilies] = useState<string[]>([])
   const [listOpen, setListOpen] = useState(false)
@@ -75,23 +78,28 @@ export default function FontSettingField({ slot, label, description, mode, name,
   const otherModes = (['builtin', 'system', 'custom'] as const).filter((m) => m !== deployFont.source || m === 'custom')
   // 选项用各自的字体渲染；字体未加载时自然回退，不为预览主动加载字体文件
   const optionStyle = (font: ResolvedFont) => ({ fontFamily: buildFontStack(slot, font) })
+  const fontLabels = {
+    builtin: t('fontSettingField.builtInFont'),
+    system: t('fontSettingField.systemFont'),
+  }
   const previewFont = mode === 'custom' ? resolveFont('custom', nameInput, '') : resolveSlotFont(slot, mode, name)
 
   return (
     <div className="block">
       <div className="mb-1 flex items-center justify-between gap-3">
-        <span className="block text-sm text-gray-600 dark:text-gray-300">{label}</span>
-        <div className="w-28 shrink-0">
+        <span className="block min-w-0 text-sm text-fg-secondary">{label}</span>
+        <div className={SETTING_SELECT_WRAPPER_CLASS}>
           <Select
+            fitOptions
             value={mode !== 'custom' && mode === deployFont.source ? 'default' : mode}
             onChange={(val) => onChange(val as FontMode, name)}
             options={[
-              { label: getFontLabel(deployFont), value: 'default', style: optionStyle(deployFont) },
+              { label: getFontLabel(deployFont, fontLabels), value: 'default', style: optionStyle(deployFont) },
               ...otherModes.map((m) => m === 'custom'
-                ? { label: '自定义', value: m }
-                : { label: getFontLabel({ source: m }), value: m, style: optionStyle({ source: m }) }),
+                ? { label: t('common.custom'), value: m }
+                : { label: getFontLabel({ source: m }, fontLabels), value: m, style: optionStyle({ source: m }) }),
             ]}
-            className="w-full px-3 py-1.5 rounded-xl border border-transparent bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.07] dark:hover:bg-white/[0.1] text-xs transition-all duration-200 text-gray-700 dark:text-gray-200 outline-none"
+            className={SETTING_SELECT_SM_CLASS}
           />
         </div>
       </div>
@@ -134,17 +142,17 @@ export default function FontSettingField({ slot, label, description, mode, name,
                 setActiveIdx(-1)
               }
             }}
-            placeholder="本机已安装的字体名称"
-            aria-label={`${label}名称`}
+            placeholder={t('fontSettingField.nameOfAnInstalledFont')}
+            aria-label={t('fontSettingField.name', { label })}
             role="combobox"
             aria-expanded={showList}
             aria-autocomplete="list"
             aria-controls={listId}
             aria-activedescendant={showList && activeIdx >= 0 ? `${listId}-${activeIdx}` : undefined}
-            className="w-full rounded-xl border border-transparent bg-black/[0.04] px-3 py-1.5 text-xs text-gray-700 outline-none transition focus:border-blue-300 dark:bg-white/[0.06] dark:text-gray-200 dark:focus:border-blue-500/50"
+            className="input-field w-full px-3 py-1.5 text-xs"
           />
           {showList && (
-            <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 dark:bg-gray-800 dark:ring-white/10">
+            <div className="popover-panel absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl shadow-lg">
               <ul
                 ref={listRef}
                 id={listId}
@@ -163,7 +171,7 @@ export default function FontSettingField({ slot, label, description, mode, name,
                       pick(family)
                     }}
                     onMouseEnter={() => setActiveIdx(idx)}
-                    className={`cursor-pointer truncate rounded-lg px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200 ${idx === activeIdx ? 'bg-black/[0.05] dark:bg-white/[0.08]' : ''}`}
+                    className={`cursor-pointer truncate rounded-lg px-3 py-1.5 text-sm text-fg-body ${idx === activeIdx ? 'bg-fill-hover' : ''}`}
                     style={optionStyle({ source: 'custom', name: family })}
                   >
                     {family}
@@ -175,12 +183,12 @@ export default function FontSettingField({ slot, label, description, mode, name,
         </div>
       )}
       <div
-        className="mb-1.5 truncate rounded-xl bg-black/[0.02] px-3 py-2 text-sm text-gray-700 dark:bg-white/[0.03] dark:text-gray-200"
+        className="mb-1.5 truncate rounded-xl bg-fill-subtle px-3 py-2 text-sm text-fg-body"
         style={{ fontFamily: buildFontStack(slot, previewFont) }}
       >
         {PREVIEW_TEXT[slot]}
       </div>
-      <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
+      <div data-selectable-text className="text-xs leading-relaxed text-fg-muted">
         {description}
       </div>
     </div>

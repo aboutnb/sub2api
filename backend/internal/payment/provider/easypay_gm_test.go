@@ -37,6 +37,10 @@ func TestEasyPayPopupBuildsGMUsdtSelector(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreatePayment returned error: %v", err)
 	}
+	// GM only creates the upstream order when the browser visits submit.php.
+	if result.TradeNo != "" {
+		t.Fatalf("redirect must not supply an upstream trade number before submission: %q", result.TradeNo)
+	}
 
 	parsed, err := url.Parse(result.PayURL)
 	if err != nil {
@@ -197,6 +201,37 @@ func mapFromURLValues(values url.Values) map[string]string {
 		}
 	}
 	return params
+}
+
+func TestEasyPayGMPendingOrderForCheckout(t *testing.T) {
+	t.Parallel()
+
+	// A pending signed lookup binds the checkout to a GM trade, not a transfer.
+	fields := map[string]string{
+		"code":                 "1",
+		"msg":                  "success",
+		"pid":                  "1000",
+		"out_trade_no":         "sub2_gm_order_1",
+		"trade_no":             "gm-trade-1",
+		"type":                 "usdt.tron",
+		"money":                "50.0000",
+		"trade_status":         "WAITING",
+		"status":               "0",
+		"block_transaction_id": "",
+	}
+	server := newEasyPayGMQueryServer(t, fields, false)
+	provider := newEasyPayGMConfirmationProvider(t, server.URL)
+	result, err := provider.QueryOrder(context.Background(), fields["out_trade_no"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != payment.ProviderStatusPending || result.Amount != 50 ||
+		result.OrderID != fields["out_trade_no"] || result.TradeNo != fields["trade_no"] ||
+		result.Metadata["query_signature_verified"] != "true" || result.Metadata["query_pid"] != fields["pid"] ||
+		result.Metadata["payment_type"] != "usdt_trc20" || result.Metadata["upstream_payment_type"] != fields["type"] ||
+		result.Metadata["block_transaction_id"] != "" {
+		t.Fatalf("unexpected pending GM order: %+v", result)
+	}
 }
 
 func TestEasyPayConfirmsUSDTNotificationWithSignedOrderQuery(t *testing.T) {

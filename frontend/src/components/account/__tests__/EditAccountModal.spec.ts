@@ -338,6 +338,23 @@ describe('EditAccountModal', () => {
 
   afterEach(() => vi.useRealTimers())
 
+  it.each([0, -1])('preserves an existing concurrency of %i on blur and unrelated updates', async (concurrency) => {
+    const account = { ...buildAccount(), concurrency }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    const wrapper = mountModal(account)
+    const field = wrapper.get<HTMLInputElement>('[data-testid="edit-account-concurrency"]')
+    await field.trigger('blur')
+    expect(field.element.value).toBe(String(concurrency))
+    expect(field.element.validity.rangeUnderflow).toBe(false)
+    await wrapper.get('[data-tour="edit-account-form-name"]').setValue('new name')
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock).toHaveBeenCalledTimes(1)
+    expect(updateAccountMock.mock.calls[0][1]).not.toHaveProperty('concurrency')
+    wrapper.unmount()
+  })
+
   it('uses the saved connection until the administrator changes the upstream', async () => {
     const account = buildAccount()
     account.notes = 'local notes'

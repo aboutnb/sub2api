@@ -22,6 +22,12 @@ const AES256KeySize = 32
 // the transitional Decrypt fallback. Scheduled for removal after all live
 // deployments complete migration by re-saving their configs.
 func Encrypt(plaintext string, key []byte) (string, error) {
+	return SealSecret(plaintext, key)
+}
+
+// SealSecret uses the existing AES-GCM envelope for durable secrets such as
+// wallet vaults and pending transactions, independent of provider settings.
+func SealSecret(plaintext string, key []byte) (string, error) {
 	if len(key) != AES256KeySize {
 		return "", fmt.Errorf("encryption key must be %d bytes, got %d", AES256KeySize, len(key))
 	}
@@ -65,6 +71,11 @@ func Encrypt(plaintext string, key []byte) (string, error) {
 // ciphertext records. Scheduled for removal once all deployments re-save
 // their provider configs through the admin UI.
 func Decrypt(ciphertext string, key []byte) (string, error) {
+	return OpenSecret(ciphertext, key)
+}
+
+// OpenSecret reads both existing and newly sealed AES-GCM envelopes.
+func OpenSecret(ciphertext string, key []byte) (string, error) {
 	if len(key) != AES256KeySize {
 		return "", fmt.Errorf("encryption key must be %d bytes, got %d", AES256KeySize, len(key))
 	}
@@ -100,6 +111,9 @@ func Decrypt(ciphertext string, key []byte) (string, error) {
 	}
 
 	// Reconstruct the sealed data: ciphertext + authTag
+	if len(nonce) != gcm.NonceSize() || len(authTag) != gcm.Overhead() {
+		return "", fmt.Errorf("invalid ciphertext IV or tag length")
+	}
 	sealed := append(encrypted, authTag...)
 
 	plaintext, err := gcm.Open(nil, nonce, sealed, nil)

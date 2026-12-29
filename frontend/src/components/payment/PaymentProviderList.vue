@@ -2,7 +2,7 @@
   <div class="card">
     <!-- Header -->
     <div class="border-b border-line px-4 py-3 dark:border-line">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-semibold text-ink-strong dark:text-white">
             {{ t('admin.settings.payment.providerManagement') }}
@@ -18,6 +18,7 @@
             :disabled="loading"
             class="btn btn-secondary btn-sm"
             :title="t('common.refresh')"
+            :aria-label="t('common.refresh')"
           >
             <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
           </button>
@@ -72,20 +73,12 @@
       </VueDraggable>
 
       <!-- Empty -->
-      <div v-else-if="!loading" class="py-6 text-center">
+      <div v-else-if="!loading" class="py-3 text-center">
         <p class="text-sm text-ink-muted dark:text-ink-muted">
           {{ canCreate
             ? t('admin.settings.payment.noProviders')
             : t('admin.settings.payment.enableTypesFirst') }}
         </p>
-        <button
-          type="button"
-          v-if="canCreate"
-          @click="emit('create')"
-          class="btn btn-primary btn-sm mt-2"
-        >
-          {{ t('admin.settings.payment.createProvider') }}
-        </button>
       </div>
     </div>
   </div>

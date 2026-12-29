@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
@@ -199,6 +200,7 @@ type PaymentService struct {
 	redeemService            *RedeemService
 	subscriptionSvc          *SubscriptionService
 	configService            *PaymentConfigService
+	cryptoConfigService      *CryptoDepositConfigService
 	userRepo                 UserRepository
 	groupRepo                GroupRepository
 	resumeService            *PaymentResumeService
@@ -219,6 +221,84 @@ func NewPaymentService(entClient *dbent.Client, registry *payment.Registry, load
 
 func (s *PaymentService) SetNotificationEmailService(notificationEmailService *NotificationEmailService) {
 	s.notificationEmailService = notificationEmailService
+}
+
+func (s *PaymentService) SetCryptoDepositConfigService(configService *CryptoDepositConfigService) {
+	s.cryptoConfigService = configService
+}
+
+func (s *PaymentService) GetCryptoDepositAdminConfig(ctx context.Context) (*CryptoDepositAdminConfig, error) {
+	if s.cryptoConfigService == nil {
+		return cryptoAdminConfigFromEnv(), nil
+	}
+	return s.cryptoConfigService.GetAdminConfig(ctx)
+}
+
+func (s *PaymentService) UpdateCryptoDepositAdminConfig(ctx context.Context, cfg CryptoDepositAdminConfig) (*CryptoDepositAdminConfig, error) {
+	if s.cryptoConfigService == nil {
+		return nil, errors.New("crypto deposit settings are unavailable")
+	}
+	return s.cryptoConfigService.Update(ctx, cfg)
+}
+
+func (s *PaymentService) GetCryptoSweepAdminConfig(ctx context.Context) (*CryptoSweepAdminConfig, error) {
+	if s.cryptoConfigService == nil {
+		return defaultCryptoSweepAdminConfig(), nil
+	}
+	return s.cryptoConfigService.GetSweepAdminConfig(ctx)
+}
+
+func (s *PaymentService) UpdateCryptoSweepAdminConfig(ctx context.Context, actorID int64, cfg CryptoSweepAdminConfig) (*CryptoSweepAdminConfig, error) {
+	if s.cryptoConfigService == nil {
+		return nil, errors.New("crypto sweep settings are unavailable")
+	}
+	return s.cryptoConfigService.UpdateSweepAdminConfig(ctx, actorID, cfg)
+}
+
+func (s *PaymentService) GetCryptoWalletAdminStatus(ctx context.Context) (*CryptoWalletAdminStatus, error) {
+	status := &CryptoWalletAdminStatus{}
+	if s.cryptoConfigService != nil {
+		var err error
+		status, err = s.cryptoConfigService.WalletStatus(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	status.EVMAddressPolicy = cryptoEVMAddressPolicyStatus()
+	return status, nil
+}
+
+func (s *PaymentService) InitializeCryptoWallet(ctx context.Context, depositMnemonic, hotMnemonic string) error {
+	if s.cryptoConfigService == nil {
+		return errors.New("crypto wallet settings are unavailable")
+	}
+	return s.cryptoConfigService.InitializeWallet(ctx, depositMnemonic, hotMnemonic)
+}
+
+func (s *PaymentService) CryptoDepositEnabled(ctx context.Context) bool {
+	if s.cryptoConfigService == nil {
+		return false
+	}
+	chains, err := s.cryptoConfigService.LoadChains(ctx)
+	if err != nil || len(chains) == 0 {
+		return false
+	}
+	status, err := s.cryptoConfigService.WalletStatus(ctx)
+	return err == nil && status != nil && status.Configured
+}
+
+func (s *PaymentService) loadCryptoChains(ctx context.Context) ([]cryptoChainConfig, error) {
+	if s.cryptoConfigService != nil {
+		chains, err := s.cryptoConfigService.LoadChains(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for i := range chains {
+			s.cryptoConfigService.prices.apply(ctx, &chains[i])
+		}
+		return chains, nil
+	}
+	return loadCryptoChains()
 }
 
 // --- Provider Registry ---

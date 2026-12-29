@@ -11,6 +11,7 @@ import { useAdminComplianceStore } from '@/stores/adminCompliance'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
+import { QQ_COUPONS_PATH } from '@/constants/qqOperations'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
 
@@ -28,6 +29,8 @@ const routes: RouteRecordRaw[] = [
   { path: '/admin/qqbot/bindings', name: 'AdminQQBotBindings', component: () => import('@/views/admin/QQBotBindingsView.vue'), meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'qqbot.bindingsTitle' } },
   { path: '/admin/qqbot/records', name: 'AdminQQBotRecords', component: () => import('@/views/admin/QQBotRecordsView.vue'), meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'qqbot.recordsTitle' } },
   { path: '/admin/qqbot/activities', name: 'AdminQQBotActivities', component: () => import('@/views/admin/QQBotActivitiesView.vue'), meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'qqbot.activitiesTitle' } },
+  { path: QQ_COUPONS_PATH, name: 'AdminQQBotCoupons', component: () => import('@/views/admin/QQBotCouponsView.vue'), meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'coupon.adminTitle' } },
+  { path: '/admin/payment/coupons', redirect: QQ_COUPONS_PATH },
   { path: '/admin/qqbot/runtime', redirect: '/admin/qqbot/records' },
   { path: '/admin/qqbot/checkin', redirect: { path: '/admin/qqbot/activities', query: { tab: 'checkin' } } },
   { path: '/admin/qqbot/lottery', redirect: { path: '/admin/qqbot/activities', query: { tab: 'lottery' } } },
@@ -406,6 +409,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/usdt-deposit',
+    name: 'UsdtDeposit',
+    component: () => import('@/views/user/UsdtDepositView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'USDT Recharge',
+      titleKey: 'nav.usdtRecharge',
+      requiresPayment: true
+    }
+  },
+  {
     path: '/orders',
     name: 'OrderList',
     component: () => import('@/views/user/UserOrdersView.vue'),
@@ -716,7 +731,7 @@ const routes: RouteRecordRaw[] = [
     path: '/admin/qq-community',
     name: 'AdminQQCommunity',
     component: () => import('@/views/admin/QQCommunityView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, title: 'QQ Community', titleKey: 'qqCommunity.title' }
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Legacy group app', titleKey: 'qqbot.workbench.community' }
   },
   {
     path: '/qq-community/transfer',
@@ -1103,6 +1118,17 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   if (requiresAdmin && authStore.isAdmin) {
+    // The old QQ links shared ?tab=payment with payment settings. Only redirect
+    // bookmarks that explicitly identify the coupon section, including its form IDs.
+    if (to.path === '/admin/settings' && (
+      to.query.tab === 'coupons' ||
+      (to.query.tab === 'payment' && to.query.section === 'coupons') ||
+      ['#coupons', '#recharge-coupons', '#coupon-enabled', '#coupon-stackable'].includes(to.hash)
+    )) {
+      next({ path: QQ_COUPONS_PATH, replace: true })
+      return
+    }
+
     const adminComplianceStore = useAdminComplianceStore()
     if (!adminComplianceStore.initialized) {
       try {
@@ -1165,7 +1191,7 @@ router.beforeEach(async (to, _from, next) => {
 
   if (to.path === '/qq-community/transfer' || to.path === '/lottery') {
     await appStore.fetchPublicSettings(true).catch(() => null)
-    const key = to.path === '/lottery' ? 'lottery_enabled' : 'qq_transfer_enabled'
+    const key = to.path === '/qq-community/transfer' ? 'qq_transfer_enabled' : 'lottery_enabled'
     if (appStore.cachedPublicSettings?.[key] !== true) {
       next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
       return

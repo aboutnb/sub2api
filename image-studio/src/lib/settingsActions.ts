@@ -1,22 +1,14 @@
 import { DEFAULT_STREAM_PARTIAL_IMAGES, type ApiProfile, type AppSettings, type CustomProviderDefinition } from '../types'
-import { normalizeBaseUrl } from './api'
+import { builtinAdapters, findProviderAdapter } from '../providers/registry'
 import {
-  DEFAULT_FAL_BASE_URL,
-  NATIVE_IMAGE_PROVIDERS,
-  DEFAULT_FAL_MODEL_LIST,
-  DEFAULT_IMAGES_MODEL,
-  DEFAULT_RESPONSES_MODEL,
-  DEFAULT_SETTINGS,
   createDefaultOpenAIProfile,
-  getCustomProviderDefinition,
   getDefaultApiProfileId,
-  isOpenAICompatibleProvider,
-  normalizeCustomProviderDefinition,
-  normalizeSettings,
-  normalizeStreamPartialImages,
   switchApiProfileProvider,
-} from './apiProfiles'
-import { isApiProxyAvailable, isApiProxyLocked, readClientDevProxyConfig } from './devProxy'
+} from '../providers/profileConfig'
+import { DEFAULT_SETTINGS, normalizeSettings } from '../store/settingsSchema'
+import { normalizeCustomProviderDefinition } from '../providers/customProviderSchema'
+import { normalizeStreamPartialImages } from './defaultApiUrl'
+import { normalizeBaseUrl, normalizeNewApiBaseUrl, isApiProxyAvailable, isApiProxyLocked, readClientDevProxyConfig } from './devProxy'
 import { isTauri } from './platform'
 import {
   getDefaultPresetBaseUrl,
@@ -24,8 +16,10 @@ import {
   getPresetProfileIds,
   isPresetConfigDeletionPrevented,
   isPresetConfigOnlyEnabled,
+  isPresetProvider,
   isPresetProviderDeletionPrevented,
 } from './presetConfig'
+import { recordSyncDeletion } from './syncStateStorage'
 
 // 设置页与命令行共用的设置修改，结果都交给 store 的 setSettings 保存
 
@@ -33,18 +27,8 @@ export function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 }
 
-export function isAsyncCustomProvider(provider: CustomProviderDefinition | null | undefined) {
-  return Boolean(provider?.poll || provider?.submit.taskIdPath || provider?.editSubmit?.taskIdPath || provider?.modelOverrides?.some((item) => item.poll || item.submit.taskIdPath || item.editSubmit?.taskIdPath))
-}
-
 export function isProfileApiProxyEligible(settings: AppSettings, profile: ApiProfile) {
-  if (!isOpenAICompatibleProvider(settings, profile.provider)) return false
-  const customProvider = getCustomProviderDefinition(settings, profile.provider)
-  return !isAsyncCustomProvider(customProvider)
-}
-
-export function getDefaultModelForMode(apiMode: AppSettings['apiMode']) {
-  return apiMode === 'responses' ? DEFAULT_RESPONSES_MODEL : DEFAULT_IMAGES_MODEL
+  return findProviderAdapter(settings, profile.provider)?.features.apiProxy ?? false
 }
 
 /** 保存前整理各 API 配置：补齐空的名称、地址、模型和超时，按服务商清理不适用的选项 */
@@ -54,16 +38,17 @@ export function prepareSettingsForCommit(draft: AppSettings): AppSettings {
   const apiProxyLocked = isApiProxyLocked(proxyConfig)
   const defaultProfileId = getDefaultPresetProfileId() ?? getDefaultApiProfileId(draft)
   const profiles = draft.profiles.map((profile) => {
-    const nativeProvider = profile.provider === 'google' || profile.provider === 'xai' || profile.provider === 'bytedance' ? NATIVE_IMAGE_PROVIDERS[profile.provider] : null
-    const nextApiProxy = isProfileApiProxyEligible(draft, profile) && apiProxyAvailable ? (apiProxyLocked || profile.apiProxy) : false
-    const shouldKeepEmptyBaseUrl = profile.provider !== 'fal' && nextApiProxy && !profile.baseUrl.trim()
-    const emptyBaseUrlFallback = profile.id === defaultProfileId
-      ? getDefaultPresetBaseUrl()
-      : DEFAULT_SETTINGS.baseUrl
-    const baseUrl = profile.provider === 'fal'
-      ? profile.baseUrl.trim().replace(/\/+$/, '') || (profile.id === defaultProfileId ? '' : DEFAULT_FAL_BASE_URL)
-      : shouldKeepEmptyBaseUrl ? '' : normalizeBaseUrl(profile.baseUrl.trim() || nativeProvider?.baseUrl || emptyBaseUrlFallback, profile.provider === 'google' ? 'v1beta' : profile.provider === 'bytedance' ? 'v3' : 'v1')
-    const defaultModel = nativeProvider?.model ?? (profile.provider === 'fal' ? DEFAULT_FAL_MODEL_LIST : getDefaultModelForMode(profile.apiMode))
+    const adapter = findProviderAdapter(draft, profile.provider)
+    const { defaults, features } = adapter ?? builtinAdapters.get('openai')!
+    const nextApiProxy = Boolean(adapter?.features.apiProxy) && apiProxyAvailable && (apiProxyLocked || profile.apiProxy)
+    const isDefault = profile.id === defaultProfileId
+    const fallbackBaseUrl = isDefault && features.openAICompatible && profile.provider !== 'new-api' ? getDefaultPresetBaseUrl() : defaults.baseUrl
+    const base = profile.baseUrl.trim()
+    const baseUrl = features.optionalBaseUrl
+      ? base.replace(/\/+$/, '') || (isDefault ? '' : defaults.baseUrl)
+      : profile.provider === 'new-api' ? normalizeNewApiBaseUrl(base)
+      : nextApiProxy && !base ? '' : normalizeBaseUrl(base || fallbackBaseUrl, defaults.apiVersion)
+    const defaultModel = typeof defaults.defaultModel === 'string' ? defaults.defaultModel : defaults.defaultModel(profile.apiMode)
     return {
       ...profile,
       name: profile.name.trim() || (profile.id === defaultProfileId ? '默认' : '新配置'),
@@ -71,9 +56,9 @@ export function prepareSettingsForCommit(draft: AppSettings): AppSettings {
       model: profile.model.trim() || defaultModel,
       timeout: Number(profile.timeout) || DEFAULT_SETTINGS.timeout,
       apiProxy: isTauri ? profile.apiProxy : nextApiProxy,
-      codexCli: isOpenAICompatibleProvider(draft, profile.provider) ? profile.codexCli : false,
-      streamImages: profile.provider === 'openai' ? profile.streamImages : false,
-      streamPartialImages: profile.provider === 'openai' ? normalizeStreamPartialImages(profile.streamPartialImages) : DEFAULT_STREAM_PARTIAL_IMAGES,
+      codexCli: features.codexCli ? profile.codexCli : false,
+      streamImages: features.streaming ? profile.streamImages : false,
+      streamPartialImages: features.streaming ? normalizeStreamPartialImages(profile.streamPartialImages) : DEFAULT_STREAM_PARTIAL_IMAGES,
     }
   })
   const fallbackProfile = createDefaultOpenAIProfile({ id: newId('openai') })
@@ -98,6 +83,21 @@ export function getApiProfileDeleteBlock(settings: AppSettings, id: string) {
   return null
 }
 
+export type ModelListConnection = Pick<ApiProfile, 'id' | 'provider' | 'apiMode' | 'baseUrl' | 'apiKey' | 'apiProxy'> & {
+  modelList?: CustomProviderDefinition['modelList']
+}
+
+/** 拉取模型列表期间判断配置连接信息是否未变；单独修改模型列表仍允许追加 */
+export function isSameModelListConnection(a: ModelListConnection, b: ModelListConnection) {
+  return a.id === b.id
+    && a.provider === b.provider
+    && a.apiMode === b.apiMode
+    && a.baseUrl === b.baseUrl
+    && a.apiKey === b.apiKey
+    && a.apiProxy === b.apiProxy
+    && JSON.stringify(a.modelList) === JSON.stringify(b.modelList)
+}
+
 /** 删除 API 配置；删除的是启用中的配置时改为启用第一个。调用方先用 getApiProfileDeleteBlock 检查 */
 export function removeApiProfile(settings: AppSettings, id: string) {
   const profiles = settings.profiles.filter((item) => item.id !== id)
@@ -106,6 +106,26 @@ export function removeApiProfile(settings: AppSettings, id: string) {
     profiles,
     activeProfileId: settings.activeProfileId === id ? profiles[0].id : settings.activeProfileId,
   })
+}
+
+/** 执行删除 API 配置的全部副作用；不可删除时返回阻断原因，成功时返回 null */
+export function applyApiProfileDeletion(
+  settings: AppSettings,
+  id: string,
+  actions: {
+    reusedTaskApiProfileId: string | null
+    clearReusedTaskApiProfile: () => void
+    dismissPresetProfile: (id: string) => void
+    commit: (next: AppSettings) => void
+  },
+) {
+  const block = getApiProfileDeleteBlock(settings, id)
+  if (block) return block
+  if (id === actions.reusedTaskApiProfileId) actions.clearReusedTaskApiProfile()
+  if (getPresetProfileIds().has(id)) actions.dismissPresetProfile(id)
+  actions.commit(removeApiProfile(settings, id))
+  void recordSyncDeletion('profiles', [id])
+  return null
 }
 
 /** 不能删除这个自定义服务商的原因；可以删除时为 null */
@@ -124,6 +144,23 @@ export function removeCustomProvider(settings: AppSettings, id: string) {
       profile.provider === id ? switchApiProfileProvider(profile, 'openai') : profile,
     ),
   })
+}
+
+/** 执行删除自定义服务商的全部副作用；不可删除时返回阻断原因，成功时返回 null */
+export function applyCustomProviderDeletion(
+  settings: AppSettings,
+  id: string,
+  actions: {
+    dismissPresetProvider: (id: string) => void
+    commit: (next: AppSettings) => void
+  },
+) {
+  const block = getCustomProviderDeleteBlock(settings, id)
+  if (block) return block
+  if (isPresetProvider(id)) actions.dismissPresetProvider(id)
+  actions.commit(removeCustomProvider(settings, id))
+  void recordSyncDeletion('customProviders', [id])
+  return null
 }
 
 /** 由服务商 JSON 生成自定义服务商；editingId 为要替换的服务商，新建时 id 不与已有的重复。无效时抛出错误 */

@@ -1,9 +1,26 @@
 package handler
 
 import (
+	"errors"
+
+	"github.com/Wei-Shaw/sub2api/internal/coupon"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/gin-gonic/gin"
 )
+
+// Keep checkout errors identical for missing, foreign, reserved and spent coupons.
+func checkoutCouponError(err error) error {
+	switch {
+	case errors.Is(err, coupon.ErrUnavailable):
+		return infraerrors.Conflict("COUPON_UNAVAILABLE", "Coupon unavailable for this order")
+	case errors.Is(err, coupon.ErrInvalid), errors.Is(err, coupon.ErrCurrencyMismatch),
+		errors.Is(err, coupon.ErrMinimumAmount), errors.Is(err, coupon.ErrNoBenefit):
+		return infraerrors.BadRequest("COUPON_NOT_APPLICABLE", "Coupon does not apply to this order")
+	default:
+		return err
+	}
+}
 
 func (h *PaymentHandler) ListMyCoupons(c *gin.Context) {
 	subject, ok := requireAuth(c)
@@ -34,7 +51,7 @@ func (h *PaymentHandler) QuoteCoupon(c *gin.Context) {
 	}
 	quote, err := h.paymentService.QuoteCoupon(c.Request.Context(), subject.UserID, req.CouponID, req.Amount, req.PaymentType)
 	if err != nil {
-		response.ErrorFrom(c, err)
+		response.ErrorFrom(c, checkoutCouponError(err))
 		return
 	}
 	response.Success(c, quote)

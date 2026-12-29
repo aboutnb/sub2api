@@ -1,6 +1,7 @@
 import type { TaskParams } from '../types'
+import type { ImageModelFamily } from '../domain/image/modelCatalog'
 
-const SIZE_PATTERN = /^\s*(\d+)\s*[xX×]\s*(\d+)\s*$/
+export const SIZE_PATTERN = /^\s*(\d+)\s*[xX×]\s*(\d+)\s*$/
 const RATIO_PATTERN = /^\s*(\d+(?:\.\d+)?)\s*[:xX×]\s*(\d+(?:\.\d+)?)\s*$/
 const SIZE_MULTIPLE = 16
 const MAX_EDGE = 3840
@@ -25,8 +26,16 @@ export const SIZE_RATIOS = [
   { label: '21:9', value: '21:9' },
 ]
 
-/** Seedream 5.5 的分辨率档位，每档对应基准边长 1K=1024、1.5K=1536、2K=2048 */
-export const SEEDREAM_RESOLUTIONS = ['1K', '1.5K', '2K'] as const
+// Seedream 5.5 的 4K 仅支持指定像素宽高，16:9 对应 3840×2160。
+export const SEEDREAM_AUTO_RESOLUTIONS = ['1K', '1.5K', '2K'] as const
+export const SEEDREAM_RESOLUTIONS = [...SEEDREAM_AUTO_RESOLUTIONS, '4K'] as const
+const SEEDREAM_TIERS = [
+  { label: '1K', side: 1024 },
+  { label: '1.5K', side: 1536 },
+  { label: '2K', side: 2048 },
+  { label: '4K', side: 2880 },
+]
+
 type PresetRatio = '1:1' | '3:2' | '2:3' | '16:9' | '9:16' | '4:3' | '3:4' | '21:9'
 
 function roundToMultiple(value: number, multiple: number) {
@@ -78,21 +87,24 @@ function normalizeDimensions(width: number, height: number) {
   return { width: normalizedWidth, height: normalizedHeight }
 }
 
-export function normalizeImageSize(size: string) {
-  const trimmed = size.trim()
-  const match = trimmed.match(SIZE_PATTERN)
-  if (!match) return trimmed
+export function parseImageDimensions(size: string) {
+  const match = size.match(SIZE_PATTERN)
+  if (!match) return null
+  const dimensions = { width: Number(match[1]), height: Number(match[2]) }
+  return hasImageDimensions(dimensions) ? dimensions : null
+}
 
-  const { width, height } = normalizeDimensions(Number(match[1]), Number(match[2]))
+export function normalizeImageSize(size: string) {
+  const dimensions = parseImageDimensions(size)
+  if (!dimensions) return size.trim()
+  const { width, height } = normalizeDimensions(dimensions.width, dimensions.height)
   return `${width}x${height}`
 }
 
 export function normalizeSeedreamImageSize(size: string) {
-  const match = size.match(SIZE_PATTERN)
-  if (!match) return ''
-  let width = Number(match[1])
-  let height = Number(match[2])
-  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) return ''
+  const dimensions = parseImageDimensions(size)
+  if (!dimensions) return ''
+  let { width, height } = dimensions
   for (let i = 0; i < 4; i++) {
     width = Math.min(width, height * 16)
     height = Math.min(height, width * 16)
@@ -101,8 +113,8 @@ export function normalizeSeedreamImageSize(size: string) {
       const scale = Math.sqrt(921600 / pixels)
       width = Math.ceil(width * scale)
       height = Math.ceil(height * scale)
-    } else if (pixels > 8294400) {
-      const scale = Math.sqrt(8294400 / pixels)
+    } else if (pixels > MAX_PIXELS) {
+      const scale = Math.sqrt(MAX_PIXELS / pixels)
       width = Math.floor(width * scale)
       height = Math.floor(height * scale)
     }
@@ -115,20 +127,16 @@ export function getSeedreamRatioSize(resolution: string, ratio: string) {
   const parsed = parseRatio(ratio)
   if (!parsed) return ''
   const { width, height } = parsed
-  const side = resolution === '1K' ? 1024 : resolution === '1.5K' ? 1536 : resolution === '4K' ? 2880 : 2048
+  const side = SEEDREAM_TIERS.find((tier) => tier.label === resolution)?.side ?? 2048
   const short = Math.floor(side / Math.sqrt(Math.max(width, height) / Math.min(width, height)))
   const long = Math.floor(short * Math.max(width, height) / Math.min(width, height))
   return normalizeSeedreamImageSize(width >= height ? `${long}x${short}` : `${short}x${long}`)
 }
 
 export function normalizeCodexCliImageSize(size: string) {
-  const trimmed = size.trim()
-  const match = trimmed.match(SIZE_PATTERN)
-  if (!match) return trimmed
-
-  const originalWidth = Number(match[1])
-  const originalHeight = Number(match[2])
-  const normalized = normalizeDimensions(originalWidth, originalHeight)
+  const dimensions = parseImageDimensions(size)
+  if (!dimensions) return size.trim()
+  const normalized = normalizeDimensions(dimensions.width, dimensions.height)
   if (normalized.width * normalized.height > MAX_1K_PIXELS) {
     return calculateImageSize('1K', `${normalized.width}:${normalized.height}`) ?? `${normalized.width}x${normalized.height}`
   }
@@ -251,6 +259,7 @@ const RESOLUTION_TIERS = [
   { label: '2K', side: 2048 },
   { label: '3K', side: 3072 },
   { label: '4K', side: 4096 },
+  { label: '8K', side: 8192 },
 ]
 
 // 容差按对数差计，覆盖各家取整（Gemini 的 4:3 实际为 1184x864，约差 3%）。
@@ -260,7 +269,11 @@ const RATIO_TOLERANCE = 0.04
  * 由实际像素推算比例和分辨率档位，供按比例和分辨率出图的模型与请求值对比，这类接口一般不回传这两项。
  * 比例在取整误差内沿用请求值，档位由像素决定。
  */
-export function getActualRatioAndResolution(size: string | undefined, requested: Pick<TaskParams, 'aspect_ratio' | 'resolution'>): Pick<TaskParams, 'aspect_ratio' | 'resolution'> {
+export function getActualRatioAndResolution(
+  size: string | undefined,
+  requested: Pick<TaskParams, 'aspect_ratio' | 'resolution'>,
+  family?: ImageModelFamily,
+): Pick<TaskParams, 'aspect_ratio' | 'resolution'> {
   const match = size?.match(SIZE_PATTERN)
   if (!match) return {}
   const width = Number(match[1])
@@ -273,7 +286,8 @@ export function getActualRatioAndResolution(size: string | undefined, requested:
   const side = Math.sqrt(width * height)
   const requestedRatio = parseRatio(requested.aspect_ratio ?? '')
   const closestRatio = MODEL_RATIOS.reduce((best, item) => distance(ratio, item.value) < distance(ratio, best.value) ? item : best)
-  const closestTier = RESOLUTION_TIERS.reduce((best, tier) => distance(side, tier.side) < distance(side, best.side) ? tier : best)
+  const tiers = family === 'seedream' ? SEEDREAM_TIERS : RESOLUTION_TIERS
+  const closestTier = tiers.reduce((best, tier) => distance(side, tier.side) < distance(side, best.side) ? tier : best)
 
   return {
     aspect_ratio: requestedRatio && distance(ratio, requestedRatio.width / requestedRatio.height) <= RATIO_TOLERANCE

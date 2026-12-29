@@ -83,8 +83,9 @@ export function usePreventBackgroundScroll(active: boolean, allowRefs?: ScrollBo
     let lastTouchY = 0
 
     const preventOutsideWheel = (event: WheelEvent) => {
+      if (!event.cancelable) return
       const root = getAllowedRoot(event.target, allowRefs)
-      if (event.cancelable && (!root || !canScrollWithin(root, event.target, { x: event.deltaX, y: event.deltaY }))) {
+      if (!root || !canScrollWithin(root, event.target, { x: event.deltaX, y: event.deltaY })) {
         event.preventDefault()
       }
     }

@@ -120,7 +120,7 @@
         <template #actions="{ row }">
           <div class="flex flex-wrap items-center gap-2">
             <span
-              v-if="invoiceConfig.enabled && row.payment_type !== 'usdt' && row.invoice_status"
+              v-if="invoiceConfig.enabled && !['usdt', 'usdt_bsc_deposit'].includes(row.payment_type) && row.invoice_status"
               data-test="invoice-order-status"
               class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium"
               :class="invoiceOrderStatusClass(row.invoice_status)"
@@ -753,7 +753,7 @@ function canRequestRefund(order: PaymentOrder): boolean {
 }
 
 function isInvoiceEligibleOrder(order: PaymentOrder): boolean {
-  return order.status === 'COMPLETED' && order.payment_type.toLowerCase() !== 'usdt'
+  return order.status === 'COMPLETED' && !['usdt', 'usdt_bsc_deposit'].includes(order.payment_type.toLowerCase())
 }
 
 async function loadRefundEligibility() {

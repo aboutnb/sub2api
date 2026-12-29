@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -24,8 +25,8 @@ const (
 	TokenURL     = "https://oauth2.googleapis.com/token"
 	UserInfoURL  = "https://www.googleapis.com/oauth2/v2/userinfo"
 
-	// Antigravity OAuth 客户端凭证
-	ClientID = "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com"
+	// AntigravityOAuthClientIDEnv 是 Antigravity OAuth client_id 的环境变量名。
+	AntigravityOAuthClientIDEnv = "ANTIGRAVITY_OAUTH_CLIENT_ID"
 
 	// AntigravityOAuthClientSecretEnv 是 Antigravity OAuth client_secret 的环境变量名。
 	AntigravityOAuthClientSecretEnv = "ANTIGRAVITY_OAUTH_CLIENT_SECRET"
@@ -34,7 +35,10 @@ const (
 	AntigravityUserAgentVersionEnv = "ANTIGRAVITY_USER_AGENT_VERSION"
 
 	// DefaultUserAgentVersion 是未通过环境变量或后台设置覆盖时使用的默认版本号。
-	DefaultUserAgentVersion = "2.23.0"
+	DefaultUserAgentVersion = "2.42.0"
+	// DefaultUserAgentBuildCL 是 DefaultUserAgentVersion 对应的官方构建 CL。
+	// CL 随版本变化，升级 DefaultUserAgentVersion 时必须同步更新。
+	DefaultUserAgentBuildCL = "1047352452"
 
 	// 固定的 redirect_uri（用户需手动复制 code）
 	RedirectURI = "http://localhost:8085/callback"
@@ -63,23 +67,21 @@ var userAgentVersionPattern = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 type UserAgentVersionResolver func(ctx context.Context) string
 
 var (
+	ClientID = strings.TrimSpace(os.Getenv(AntigravityOAuthClientIDEnv))
+
 	// defaultUserAgentVersion 可通过环境变量 ANTIGRAVITY_USER_AGENT_VERSION 配置。
 	defaultUserAgentVersion  = DefaultUserAgentVersion
 	userAgentVersionMu       sync.RWMutex
 	userAgentVersionResolver UserAgentVersionResolver
 )
 
-// defaultClientSecret 可通过环境变量 ANTIGRAVITY_OAUTH_CLIENT_SECRET 配置
-var defaultClientSecret = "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"
+// OAuth client credentials are supplied by the deployment environment.
+var defaultClientSecret = strings.TrimSpace(os.Getenv(AntigravityOAuthClientSecretEnv))
 
 func init() {
 	// 从环境变量读取版本号，未设置则使用默认值
 	if version := NormalizeUserAgentVersion(os.Getenv(AntigravityUserAgentVersionEnv)); version != "" {
 		defaultUserAgentVersion = version
-	}
-	// 从环境变量读取 client_secret，未设置则使用默认值
-	if secret := os.Getenv(AntigravityOAuthClientSecretEnv); secret != "" {
-		defaultClientSecret = secret
 	}
 }
 
@@ -122,10 +124,21 @@ func GetUserAgentVersionForContext(ctx context.Context) string {
 
 // BuildUserAgent 使用指定版本号构造 User-Agent；版本为空或非法时回退默认值。
 func BuildUserAgent(version string) string {
-	if normalized := NormalizeUserAgentVersion(version); normalized != "" {
-		return fmt.Sprintf("antigravity/hub/%s windows/amd64", normalized)
+	normalized := NormalizeUserAgentVersion(version)
+	if normalized == "" {
+		normalized = defaultUserAgentVersion
 	}
-	return fmt.Sprintf("antigravity/hub/%s windows/amd64", defaultUserAgentVersion)
+	return fmt.Sprintf("antigravity/hub/%s (%s)", normalized, buildUserAgentMetadata(normalized))
+}
+
+// buildUserAgentMetadata 构造 UA 括号内的元数据。
+// 只有内置默认版本的 CL 是已知的，其他版本省略 cl，避免发出不存在的版本/CL 组合。
+func buildUserAgentMetadata(version string) string {
+	metadata := fmt.Sprintf("aidev_client; os_type=%s; arch=%s", runtime.GOOS, runtime.GOARCH)
+	if version == DefaultUserAgentVersion {
+		metadata += "; cl=" + DefaultUserAgentBuildCL
+	}
+	return metadata
 }
 
 // GetUserAgentForContext 返回当前请求应使用的 User-Agent。
@@ -143,6 +156,13 @@ func getClientSecret() (string, error) {
 		return v, nil
 	}
 	return "", infraerrors.Newf(http.StatusBadRequest, "ANTIGRAVITY_OAUTH_CLIENT_SECRET_MISSING", "missing antigravity oauth client_secret; set %s", AntigravityOAuthClientSecretEnv)
+}
+
+func getClientID() (string, error) {
+	if id := strings.TrimSpace(ClientID); id != "" {
+		return id, nil
+	}
+	return "", infraerrors.Newf(http.StatusBadRequest, "ANTIGRAVITY_OAUTH_CLIENT_ID_MISSING", "missing antigravity oauth client_id; set %s", AntigravityOAuthClientIDEnv)
 }
 
 // BaseURLs 定义 Antigravity API 端点（与 Antigravity-Manager 保持一致）
@@ -393,9 +413,13 @@ func base64URLEncode(data []byte) string {
 }
 
 // BuildAuthorizationURL 构建 Google OAuth 授权 URL
-func BuildAuthorizationURL(state, codeChallenge string) string {
+func BuildAuthorizationURL(state, codeChallenge string) (string, error) {
+	clientID, err := getClientID()
+	if err != nil {
+		return "", err
+	}
 	params := url.Values{}
-	params.Set("client_id", ClientID)
+	params.Set("client_id", clientID)
 	params.Set("redirect_uri", RedirectURI)
 	params.Set("response_type", "code")
 	params.Set("scope", Scopes)
@@ -406,5 +430,5 @@ func BuildAuthorizationURL(state, codeChallenge string) string {
 	params.Set("prompt", "consent")
 	params.Set("include_granted_scopes", "true")
 
-	return fmt.Sprintf("%s?%s", AuthorizeURL, params.Encode())
+	return fmt.Sprintf("%s?%s", AuthorizeURL, params.Encode()), nil
 }

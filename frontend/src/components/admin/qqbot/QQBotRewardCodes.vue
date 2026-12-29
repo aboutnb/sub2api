@@ -39,11 +39,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { qqbotAPI, type QQRewardCode } from '@/api/qqbot'
 import Select from '@/components/common/Select.vue'
 
+const props = defineProps<{ pendingOnly?: boolean }>()
 const { t } = useI18n()
 const statuses = ['unused', 'pending', 'fulfilled', 'disabled', 'expired'] as const
 const statusOptions = computed(() => [
@@ -53,7 +54,7 @@ const statusOptions = computed(() => [
 const error = ref(''), listError = ref(''), notice = ref(''), note = ref('')
 const busy = ref(false), loading = ref(false)
 const items = ref<QQRewardCode[]>([]), selected = ref<QQRewardCode | null>(null)
-const total = ref(0), page = ref(1), search = ref(''), status = ref('')
+const total = ref(0), page = ref(1), search = ref(''), status = ref(props.pendingOnly ? 'pending' : '')
 let loadVersion = 0
 const date = (value: string | null) => value ? new Date(value).toLocaleString() : '—'
 const balanceAmount = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8, useGrouping: false })
@@ -76,6 +77,12 @@ async function update() {
   catch (e) { error.value = message(e) }
   finally { busy.value = false }
 }
+watch(() => props.pendingOnly, pending => {
+  search.value = ''
+  status.value = pending ? 'pending' : ''
+  page.value = 1
+  void load()
+})
 onMounted(load)
 onBeforeUnmount(() => { loadVersion++ })
 </script>

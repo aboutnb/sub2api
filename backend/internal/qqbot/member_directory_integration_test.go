@@ -229,6 +229,11 @@ func TestMemberDirectoryAppChangeRequiresExplicitWhitelistClear(t *testing.T) {
 			require.NoError(t, err)
 			draft = cleared
 			draft.AppID, draft.AppSecret = "new-app", "new-secret"
+			if draft.Enabled {
+				_, err = s.SaveConfigSection(ctx, "connection", sectionVersion(cleared, "connection"), draft)
+				require.ErrorContains(t, err, "连接测试", "a different AppID must pass its own checks")
+				draft.Enabled = false
+			}
 			_, err = s.SaveConfigSection(ctx, "connection", sectionVersion(cleared, "connection"), draft)
 			require.NoError(t, err)
 			current, err := s.Config(ctx)

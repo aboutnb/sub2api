@@ -1,90 +1,57 @@
-# Sub2API Docker Image
+# Aivoza for Docker
 
-Sub2API is an AI API Gateway Platform for distributing and managing AI product subscription API quotas.
+Aivoza is a self-hosted AI API gateway based on Sub2API. For Aivoza, use the
+application image from GitHub Container Registry (GHCR) and the
+[Compose configuration](https://github.com/aboutnb/sub2api/blob/main/deploy/docker-compose.yml)
+from the same revision. The stack includes PostgreSQL, Redis and Mihomo.
 
-## Quick Start
+## New installation
+
+Use Docker Compose V2. From a fresh checkout of the
+[Aivoza repository](https://github.com/aboutnb/sub2api), prepare the configuration:
 
 ```bash
-docker run -d \
-  --name sub2api \
-  -p 8080:8080 \
-  -e DATABASE_URL="postgres://user:pass@host:5432/sub2api" \
-  -e REDIS_URL="redis://host:6379" \
-  weishaw/sub2api:latest
+cd deploy
+cp -n .env.example .env
+chmod 600 .env
 ```
 
-## Docker Compose
+Edit `.env` before starting any services:
 
-```yaml
-version: '3.8'
+- Set `SUB2API_IMAGE` to `ghcr.io/aboutnb/aivoza-sub2api@sha256:<verified-digest>`.
+  Replace the entire placeholder, including the brackets, with the 64 lowercase
+  hexadecimal characters of the image digest for a build that passed CI and
+  security checks. A Git commit ID is not an image digest.
+- Set `BIND_HOST=127.0.0.1` and `SERVER_PORT=8080` for local access or a reverse
+  proxy on the same host.
+- Choose separate passwords for `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
+  Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` for the initial administrator.
+- Run `openssl rand -hex 32` twice. Use one result for `JWT_SECRET` and the
+  other for `TOTP_ENCRYPTION_KEY`. Back up both values securely.
 
-services:
-  sub2api:
-    image: weishaw/sub2api:latest
-    ports:
-      - "8080:8080"
-    environment:
-      - DATABASE_URL=postgres://postgres:postgres@db:5432/sub2api?sslmode=disable
-      - REDIS_URL=redis://redis:6379
-    depends_on:
-      - db
-      - redis
+Check the image reference and Compose configuration before proceeding. This
+local check does not verify the remote build or its CI results.
 
-  db:
-    image: postgres:15-alpine
-    environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=sub2api
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-
-  redis:
-    image: redis:7-alpine
-    volumes:
-      - redis_data:/data
-
-volumes:
-  postgres_data:
-  redis_data:
+```bash
+bash docker-deploy.sh --check
 ```
 
-## Startup and Database Recovery
+Then start the stack and check readiness:
 
-Sub2API runs database migrations while starting. PostgreSQL may still be
-recovering briefly after a host or Docker daemon restart. The application
-retries transient PostgreSQL startup and connection errors with bounded
-exponential backoff, then continues startup when the database is ready.
-Permanent errors such as invalid credentials, migration checksum mismatches,
-SQL errors, and incompatible data fail immediately.
+```bash
+docker compose --env-file .env -f docker-compose.yml pull &&
+  docker compose --env-file .env -f docker-compose.yml up -d --wait
+docker compose --env-file .env -f docker-compose.yml ps
+curl -fsS http://127.0.0.1:8080/health
+```
 
-The Compose deployment also checks PostgreSQL readiness with both `pg_isready`
-and a simple SQL query. `depends_on: condition: service_healthy` helps order a
-fresh Compose start, but application-level retries are still required when
-Docker restores existing containers after a host restart.
+## Existing installations
 
-## Environment Variables
+Keep the existing configuration, encryption keys and named volumes. Back up
+persistent data before upgrading. Aivoza runs database migrations on startup;
+rolling back the application image does not undo those migrations. If startup
+fails, check the service logs rather than deleting volumes or reinitializing
+the database.
 
-| Variable | Description | Required | Default |
-|----------|-------------|----------|---------|
-| `DATABASE_URL` | PostgreSQL connection string | Yes | - |
-| `REDIS_URL` | Redis connection string | Yes | - |
-| `PORT` | Server port | No | `8080` |
-| `GIN_MODE` | Gin framework mode (`debug`/`release`) | No | `release` |
-
-## Supported Architectures
-
-- `linux/amd64`
-- `linux/arm64`
-
-## Tags
-
-- `latest` - Latest stable release
-- `x.y.z` - Specific version
-- `x.y` - Latest patch of minor version
-- `x` - Latest minor of major version
-
-## Links
-
-- [GitHub Repository](https://github.com/weishaw/sub2api)
-- [Documentation](https://github.com/weishaw/sub2api#readme)
+See the [deployment guide](https://github.com/aboutnb/sub2api/blob/main/deploy/README.md)
+for setup and maintenance instructions.

@@ -21,6 +21,8 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const legacyBSCDepositPaymentType = "usdt_bsc_deposit"
+
 // --- Order Creation ---
 
 func (s *PaymentService) UserRechargeBonusDisabled(ctx context.Context, userID int64) (bool, error) {
@@ -32,6 +34,12 @@ func (s *PaymentService) UserRechargeBonusDisabled(ctx context.Context, userID i
 }
 
 func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest) (*CreateOrderResponse, error) {
+	if strings.EqualFold(strings.TrimSpace(req.PaymentType), cryptoDepositMethod) {
+		return nil, infraerrors.BadRequest("CRYPTO_DEPOSIT_ONLY", "native deposits do not use checkout orders")
+	}
+	if strings.EqualFold(strings.TrimSpace(req.PaymentType), legacyBSCDepositPaymentType) {
+		return nil, infraerrors.BadRequest("BSC_DEPOSIT_ONLY", "BSC deposits do not use checkout orders")
+	}
 	if req.OrderType == "" {
 		req.OrderType = payment.OrderTypeBalance
 	}
@@ -325,6 +333,9 @@ func (s *PaymentService) createOrderInTx(ctx context.Context, req CreateOrderReq
 		return nil, fmt.Errorf("set recharge code: %w", err)
 	}
 	if err := s.reserveOrderCoupon(ctx, tx, req, order, cfg); err != nil {
+		return nil, err
+	}
+	if err := s.lotteryService.bindOrder(ctx, tx.Client(), order, limitAmount, payAmount, cfg.BalanceRechargeMultiplier); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {

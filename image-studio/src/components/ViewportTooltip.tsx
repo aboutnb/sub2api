@@ -7,15 +7,23 @@ interface ViewportTooltipProps {
   visible: boolean
   children: ReactNode
   className?: string
+  onDismiss?: () => void
 }
 
-export default function ViewportTooltip({ visible, children, className = '' }: ViewportTooltipProps) {
+export default function ViewportTooltip({ visible, children, className = '', onDismiss }: ViewportTooltipProps) {
   const anchorRef = useRef<HTMLSpanElement>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
+  const onDismissRef = useRef(onDismiss)
+  onDismissRef.current = onDismiss
   const [position, setPosition] = useState<{
     left: number
     top: number
+    arrowLeft: number
+    placement: 'top' | 'bottom'
   } | null>(null)
+
+  const hasContent = children !== null && children !== undefined && typeof children !== 'boolean'
+    && (typeof children !== 'string' || children.trim().length > 0)
 
   // Global dismiss: when any modal opens, suppress the tooltip even if
   // the parent still passes visible=true.  Reset when visible goes back
@@ -23,14 +31,17 @@ export default function ViewportTooltip({ visible, children, className = '' }: V
   const [suppressed, setSuppressed] = useState(false)
 
   useEffect(() => {
-    if (!visible) {
+    if (!visible || !hasContent) {
       setSuppressed(false)
       return
     }
-    return onDismissTooltips(() => setSuppressed(true))
-  }, [visible])
+    return onDismissTooltips(() => {
+      setSuppressed(true)
+      onDismissRef.current?.()
+    })
+  }, [visible, hasContent])
 
-  const effectiveVisible = visible && !suppressed
+  const effectiveVisible = visible && hasContent && !suppressed
 
   // 检查锚点中心是否仍在最上层可命中（未被弹窗等遮挡）
   const isAnchorExposed = (anchor: HTMLElement, rect: DOMRect) => {
@@ -50,18 +61,21 @@ export default function ViewportTooltip({ visible, children, className = '' }: V
       if (!(target instanceof Node)) return
       if (anchorParent?.contains(target) || tooltipRef.current?.contains(target)) return
       setSuppressed(true)
+      onDismissRef.current?.()
     }
 
+    const hideOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setSuppressed(true)
+      onDismissRef.current?.()
+    }
+    document.addEventListener('keydown', hideOnEscape)
     document.addEventListener('pointerdown', hideIfOutside, true)
     document.addEventListener('touchstart', hideIfOutside, true)
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSuppressed(true)
-    }
-    document.addEventListener('keydown', onKeyDown)
     return () => {
+      document.removeEventListener('keydown', hideOnEscape)
       document.removeEventListener('pointerdown', hideIfOutside, true)
       document.removeEventListener('touchstart', hideIfOutside, true)
-      document.removeEventListener('keydown', onKeyDown)
     }
   }, [effectiveVisible])
 
@@ -92,16 +106,25 @@ export default function ViewportTooltip({ visible, children, className = '' }: V
       const anchorCenter = anchorRect.left + anchorRect.width / 2
       const maxLeft = Math.max(margin, window.innerWidth - tooltipRect.width - margin)
       const left = Math.min(Math.max(anchorCenter - tooltipRect.width / 2, margin), maxLeft)
-      const aboveTop = anchorRect.top - tooltipRect.height - gap
-      const placement = aboveTop >= margin + TITLEBAR_HEIGHT ? 'top' : 'bottom'
-      const top = Math.max(margin + TITLEBAR_HEIGHT, Math.min(
-        placement === 'top' ? aboveTop : anchorRect.bottom + gap,
-        window.innerHeight - tooltipRect.height - margin,
-      ))
+      const minTop = margin + TITLEBAR_HEIGHT
+      const spaceAbove = anchorRect.top - gap - minTop
+      const spaceBelow = window.innerHeight - margin - anchorRect.bottom - gap
+      const placement = tooltipRect.height <= spaceAbove
+        ? 'top'
+        : tooltipRect.height <= spaceBelow
+          ? 'bottom'
+          : spaceAbove > spaceBelow + anchorRect.height ? 'top' : 'bottom'
+      const rawTop = placement === 'top'
+        ? anchorRect.top - tooltipRect.height - gap
+        : anchorRect.bottom + gap
+      const maxTop = Math.max(minTop, window.innerHeight - margin - tooltipRect.height)
+      const top = Math.min(Math.max(rawTop, minTop), maxTop)
 
       setPosition({
         left,
         top,
+        arrowLeft: anchorCenter - left,
+        placement,
       })
     }
 
@@ -121,7 +144,7 @@ export default function ViewportTooltip({ visible, children, className = '' }: V
         <div
           ref={tooltipRef}
           role="tooltip"
-          className={`studio-tooltip-surface fixed px-3 py-2 text-xs font-normal ${className}`}
+          className={`studio-tooltip-surface fixed pointer-events-none rounded-lg bg-gray-800 px-3 py-2 text-xs font-normal leading-relaxed text-white shadow-lg ${className}`}
           style={{
             left: position?.left ?? 0,
             top: position?.top ?? 0,
@@ -130,6 +153,13 @@ export default function ViewportTooltip({ visible, children, className = '' }: V
           }}
         >
           {children}
+          <div
+            className={`absolute left-0 border-4 border-transparent ${position?.placement === 'bottom' ? 'bottom-full border-b-gray-800' : 'top-full border-t-gray-800'}`}
+            style={{
+              left: position?.arrowLeft ?? 0,
+              transform: 'translateX(-50%)',
+            }}
+          />
         </div>,
         document.body,
       )}

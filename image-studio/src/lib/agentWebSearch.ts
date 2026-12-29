@@ -1,5 +1,5 @@
-import type { AgentRound, ResponsesApiResponse, ResponsesOutputItem, TaskRecord } from '../types'
-import { normalizeResponsesOutputItems } from './responsesOutputState'
+import type { ResponsesOutputItem } from '../types'
+import { isRecord } from './isRecord'
 
 export interface AgentWebSearchCallSummary {
   id?: string
@@ -12,10 +12,6 @@ export interface AgentWebSearchStatus {
   completed: boolean
 }
 
-function isRecordValue(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
 function getStringValue(source: Record<string, unknown>, key: string): string | undefined {
   const value = source[key]
   return typeof value === 'string' && value.trim() ? value : undefined
@@ -23,7 +19,7 @@ function getStringValue(source: Record<string, unknown>, key: string): string | 
 
 function getWebSearchActionType(action: unknown) {
   if (typeof action === 'string' && action.trim()) return action
-  if (!isRecordValue(action)) return 'search'
+  if (!isRecord(action)) return 'search'
   return getStringValue(action, 'type') ?? 'search'
 }
 
@@ -52,23 +48,4 @@ export function getWebSearchStatusForCalls(calls: AgentWebSearchCallSummary[]): 
     text: completed ? '完成搜索' : getRunningStatusText(latestCall.actionType),
     completed,
   }
-}
-
-export function getAgentRoundOutputItems(round: AgentRound | null, tasks: TaskRecord[]): ResponsesOutputItem[] {
-  if (!round) return []
-  if (round.responseOutput?.length) return round.responseOutput
-
-  for (const taskId of round.outputTaskIds) {
-    const task = tasks.find((item) => item.id === taskId)
-    if (!task?.rawResponsePayload) continue
-    try {
-      const payload = JSON.parse(task.rawResponsePayload) as ResponsesApiResponse
-      const output = normalizeResponsesOutputItems(payload.output)
-      if (output.length) return output
-    } catch {
-      continue
-    }
-  }
-
-  return []
 }

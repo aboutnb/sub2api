@@ -9,6 +9,8 @@ import {
   replaceAgentPromptImageReferencesForApi,
 } from './agentImageReferences'
 import { getAgentRoundResponseOutput, sanitizeResponseOutputForInput } from './agentResponseState'
+import { isRecord } from './isRecord'
+import { t } from '../i18n'
 
 type LoadImage = (id: string) => Promise<string | null | undefined>
 
@@ -41,7 +43,7 @@ async function createUserInputItem(options: BuildAgentApiInputOptions, round: Ag
     const ref = getAgentCurrentReferenceId(round, index)
     const dataUrl = await options.loadImage(id)
     if (!dataUrl) {
-      if (current) throw new Error(`第 ${index + 1} 张输入图片已不存在`)
+      if (current) throw new Error(t('runtimeErrors.inputImageAtIndexMissing', { imageNumber: index + 1 }))
       missing.add(ref)
       continue
     }
@@ -136,10 +138,13 @@ export async function buildAgentApiInput(options: BuildAgentApiInputOptions): Pr
     const assistantMessage = getAgentAssistantMessage(options.conversation, round)
     if (!assistantMessage && !round.outputTaskIds.length) continue
     const output = getAgentRoundResponseOutput(round, options.tasks)
+    let endedWithFunctionOutput = false
     if (output?.length) {
       const sanitizedOutput = sanitizeResponseOutputForInput(output)
       if (sanitizedOutput.length > 0) {
         input.push(...sanitizedOutput)
+        const lastItem = sanitizedOutput[sanitizedOutput.length - 1]
+        endedWithFunctionOutput = isRecord(lastItem) && lastItem.type === 'function_call_output'
       } else {
         input.push(createAssistantFallbackItem(assistantMessage?.content || '图像已生成。'))
       }
@@ -150,6 +155,9 @@ export async function buildAgentApiInput(options: BuildAgentApiInputOptions): Pr
     if (round.outputTaskIds.length > 0) {
       const images = await getGeneratedImageInputs(round, options.tasks, options.loadImage, missing)
       if (images.item) input.push(images.item)
+    }
+    if (endedWithFunctionOutput) {
+      input.push(createAssistantFallbackItem('已完成当前工具调用。'))
     }
   }
 

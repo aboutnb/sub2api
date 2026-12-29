@@ -55,6 +55,11 @@ func (s *LotteryService) RecordRechargeTx(ctx context.Context, uid int64, source
 	if s == nil || amount <= 0 {
 		return nil
 	}
+	// Real payment orders settle from the frozen quote after balance fulfillment.
+	if _, ok := ctx.Value(lotteryPaymentOrderIDContextKey{}).(int64); ok {
+		_, err := lotteryTxClient(ctx)
+		return err
+	}
 	units, err := lotteryUnits(amount)
 	if err != nil {
 		return err
@@ -73,7 +78,7 @@ func (s *LotteryService) RecordRechargeTx(ctx context.Context, uid int64, source
 	if err != nil || !enabled {
 		return err
 	}
-	pools, err := c.LotteryPool.Query().Where(lotterypool.DeletedAtIsNil(), lotterypool.GrantEnabledEQ(true)).Order(dbent.Asc(lotterypool.FieldID)).ForUpdate().All(ctx)
+	pools, err := c.LotteryPool.Query().Where(ordinaryLotteryPool, lotterypool.DeletedAtIsNil(), lotterypool.GrantEnabledEQ(true)).Order(dbent.Asc(lotterypool.FieldID)).ForUpdate().All(ctx)
 	if err != nil {
 		return err
 	}
@@ -85,28 +90,58 @@ func (s *LotteryService) RecordRechargeTx(ctx context.Context, uid int64, source
 		if exists {
 			continue
 		}
-		a, err := lotteryAccountForUpdate(ctx, c, p.ID, uid)
-		if err != nil {
-			return err
-		}
-		delta, err := lotteryTicketDelta(p.Mode, p.ThresholdUnits, a.TotalUnits, 0, units)
-		if err != nil {
-			return err
-		}
-		if _, err = c.LotteryContribution.Create().SetPoolID(p.ID).SetUserID(uid).SetSourceType(source).SetSourceID(sourceID).SetAmountUnits(units).SetNetUnits(units).Save(ctx); err != nil {
-			return err
-		}
-		if _, err = c.LotteryAccount.UpdateOneID(a.ID).AddTotalUnits(units).AddEarned(delta).Save(ctx); err != nil {
-			return err
-		}
-		if _, err = c.LotteryPool.UpdateOneID(p.ID).SetRuleLocked(true).Save(ctx); err != nil {
-			return err
-		}
-		if _, err = c.LotteryLedger.Create().SetPoolID(p.ID).SetUserID(uid).SetAction("recharge").SetSourceType(source).SetSourceID(sourceID).SetAmountUnits(units).SetTicketDelta(delta).Save(ctx); err != nil {
+		if _, err = s.creditPool(ctx, c, p, uid, source, sourceID, units); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (s *LotteryService) creditPool(ctx context.Context, c *dbent.Client, p *dbent.LotteryPool, uid int64, source, sourceID string, units int64) (string, error) {
+	prizes, err := s.prizeViews(ctx, c, p.ID, true)
+	if err != nil {
+		return "", err
+	}
+	inv, err := lotteryInventory(ctx, c, p.ID, prizes)
+	if err != nil {
+		return "", err
+	}
+	a, err := lotteryAccountForUpdate(ctx, c, p.ID, uid)
+	if err != nil {
+		return "", err
+	}
+	delta, err := lotteryTicketDelta(p.Mode, p.ThresholdUnits, a.TotalUnits, 0, units)
+	if err != nil {
+		return "", err
+	}
+	outcome := "recharge"
+	if inv.Free >= 0 {
+		limit := inv.Free
+		if a.Used > a.Earned {
+			limit += a.Used - a.Earned
+		}
+		if limit == 0 || delta > limit {
+			outcome = "stock_limit"
+			delta = limit
+			units = 0
+			if delta > 0 {
+				units = delta*p.ThresholdUnits - a.TotalUnits%p.ThresholdUnits
+			}
+		}
+	}
+	if units > 0 {
+		if _, err = c.LotteryContribution.Create().SetPoolID(p.ID).SetUserID(uid).SetSourceType(source).SetSourceID(sourceID).SetAmountUnits(units).SetNetUnits(units).Save(ctx); err != nil {
+			return "", err
+		}
+		if _, err = c.LotteryAccount.UpdateOneID(a.ID).AddTotalUnits(units).AddEarned(delta).Save(ctx); err != nil {
+			return "", err
+		}
+		if _, err = c.LotteryPool.UpdateOneID(p.ID).SetRuleLocked(true).Save(ctx); err != nil {
+			return "", err
+		}
+	}
+	_, err = c.LotteryLedger.Create().SetPoolID(p.ID).SetUserID(uid).SetAction(outcome).SetSourceType(source).SetSourceID(sourceID).SetAmountUnits(units).SetTicketDelta(delta).Save(ctx)
+	return outcome, err
 }
 
 // RefundPaymentTx accepts the cumulative refunded USD amount, making retries
@@ -127,7 +162,7 @@ func (s *LotteryService) RefundPaymentTx(ctx context.Context, uid, orderID int64
 		return err
 	}
 	sourceID := strconv.FormatInt(orderID, 10)
-	contributions, err := c.LotteryContribution.Query().Where(lotterycontribution.UserIDEQ(uid), lotterycontribution.SourceTypeEQ("payment"), lotterycontribution.SourceIDEQ(sourceID)).Order(dbent.Asc(lotterycontribution.FieldPoolID)).All(ctx)
+	contributions, err := c.LotteryContribution.Query().Where(lotterycontribution.UserIDEQ(uid), lotterycontribution.SourceTypeIn("payment", "paid_order"), lotterycontribution.SourceIDEQ(sourceID)).Order(dbent.Asc(lotterycontribution.FieldPoolID)).All(ctx)
 	if err != nil {
 		return err
 	}
@@ -137,6 +172,20 @@ func (s *LotteryService) RefundPaymentTx(ctx context.Context, uid, orderID int64
 			return err
 		}
 		net := contribution.AmountUnits - units
+		if contribution.SourceType == "paid_order" {
+			quote, e := readLotteryQuote(ctx, c, orderID)
+			if e != nil {
+				return e
+			}
+			if quote == nil {
+				return fmt.Errorf("missing binding for lottery contribution %d", contribution.ID)
+			}
+			order, e := c.PaymentOrder.Get(ctx, orderID)
+			if e != nil {
+				return e
+			}
+			net = min(contribution.AmountUnits, quote.remaining(order, refunded))
+		}
 		if net < 0 {
 			net = 0
 		}
@@ -158,7 +207,7 @@ func (s *LotteryService) RefundPaymentTx(ctx context.Context, uid, orderID int64
 		if _, err = c.LotteryAccount.UpdateOneID(a.ID).AddTotalUnits(amountDelta).AddEarned(delta).Save(ctx); err != nil {
 			return err
 		}
-		if _, err = c.LotteryLedger.Create().SetPoolID(p.ID).SetUserID(uid).SetAction("refund").SetSourceType("payment").SetSourceID(sourceID).SetAmountUnits(amountDelta).SetTicketDelta(delta).Save(ctx); err != nil {
+		if _, err = c.LotteryLedger.Create().SetPoolID(p.ID).SetUserID(uid).SetAction("refund").SetSourceType(contribution.SourceType).SetSourceID(sourceID).SetAmountUnits(amountDelta).SetTicketDelta(delta).Save(ctx); err != nil {
 			return err
 		}
 	}
@@ -207,21 +256,47 @@ func (s *LotteryService) Pools(ctx context.Context, uid int64, admin bool) ([]Lo
 		if !enabled {
 			return []LotteryPoolView{}, nil
 		}
+		if err = s.recoverOrders(ctx, uid); err != nil {
+			return nil, err
+		}
 	}
-	pools, err := s.client.LotteryPool.Query().Where(lotterypool.DeletedAtIsNil()).Order(dbent.Asc(lotterypool.FieldSortOrder), dbent.Asc(lotterypool.FieldID)).All(ctx)
+	query := s.client.LotteryPool.Query().Where(lotterypool.DeletedAtIsNil())
+	retired := make(map[int64]bool)
+	if admin {
+		query.Where(ordinaryLotteryPool)
+	} else {
+		ids, err := query.Clone().Where(lotterypool.Not(ordinaryLotteryPool)).IDs(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			retired[id] = true
+		}
+	}
+	pools, err := query.Order(dbent.Asc(lotterypool.FieldSortOrder), dbent.Asc(lotterypool.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
+	accounts := make(map[int64]*dbent.LotteryAccount)
+	if uid > 0 {
+		rows, err := s.client.LotteryAccount.Query().Where(lotteryaccount.UserIDEQ(uid)).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			accounts[row.PoolID] = row
+		}
+	}
 	result := make([]LotteryPoolView, 0, len(pools))
 	for _, p := range pools {
-		var account *dbent.LotteryAccount
-		if uid > 0 {
-			account, err = s.client.LotteryAccount.Query().Where(lotteryaccount.PoolIDEQ(p.ID), lotteryaccount.UserIDEQ(uid)).Only(ctx)
-			if err != nil && !dbent.IsNotFound(err) {
-				return nil, err
-			}
+		account := accounts[p.ID]
+		if retired[p.ID] && (account == nil || (account.Earned == 0 && account.Used == 0)) {
+			continue
 		}
-		if !admin && p.ActivatedAt == nil && account == nil {
+		// The lottery page is a discovery surface. Once the pool has been
+		// activated, keep its wheel visible even for users without tickets so
+		// cumulative recharge progress explains how to qualify.
+		if !admin && p.ActivatedAt == nil && account == nil && !p.DrawEnabled && !p.GrantEnabled {
 			continue
 		}
 		prizes, err := s.prizeViews(ctx, s.client, p.ID, admin)
@@ -229,6 +304,13 @@ func (s *LotteryService) Pools(ctx context.Context, uid int64, admin bool) ([]Lo
 			return nil, err
 		}
 		v := lotteryPoolView(p, account, prizes)
+		v.Inventory, err = lotteryInventory(ctx, s.client, p.ID, prizes)
+		if err != nil {
+			return nil, err
+		}
+		if !admin && (retired[p.ID] || v.Inventory.Free == 0) {
+			v.GrantEnabled = false
+		}
 		result = append(result, v)
 	}
 	return result, nil

@@ -33,7 +33,7 @@ export interface RechargeCoupon {
   id: number
   template_id: number
   user_id: number
-  snapshot: { name: string; kind: 'fixed' | 'percent' | 'bonus'; value: number; currency: string; min_amount: number }
+  snapshot: { name: string; kind: 'fixed' | 'percent' | 'bonus'; value: number; currency: string; min_amount: number; stackable: boolean }
   status: 'available' | 'reserved' | 'used' | 'revoked'
   expires_at: string
 }
@@ -51,7 +51,73 @@ export interface RechargeCouponQuote {
   coupon_bonus: number
 }
 
+export interface CryptoSharedOrder {
+  id: number
+  chain: string
+  address: string
+  asset: string
+  amount: string
+  rate: string
+  expires_at: string
+  status: string
+}
+
+export interface CryptoDepositInfo {
+  enabled: boolean
+  networks: {
+    chain: string
+    chain_id: number
+    address?: string
+    shared_enabled?: boolean
+    shared_history?: boolean
+    upgrade_available?: boolean
+    has_legacy_address?: boolean
+    forwarder_version?: number
+    confirmations: number
+    rate: string
+    available: boolean
+    rate_source?: string
+    rate_updated_at?: string
+    assets: { symbol: string; contract?: string; decimals: number; native: boolean; rate_cny: string; minimum: string; maximum?: string }[] | null
+    history: {
+      chain: string
+      tx_hash: string
+      log_index: number
+      asset: string
+      amount: string
+      status: string
+      provisional?: boolean
+      confirmations: number
+      created_at: string
+    }[]
+  }[]
+}
+
+export interface CryptoDepositVerifyResult {
+  status: 'pending' | 'provisional' | 'credited' | 'already_credited' | 'not_found' | 'review' | 'ignored' | 'reverted'
+  chain: string
+  tx_hash: string
+  asset?: string
+  amount?: string
+  provisional?: boolean
+  confirmations?: number
+  required_confirmations?: number
+}
+
 export const paymentAPI = {
+  sharedOrders() { return apiClient.get<CryptoSharedOrder[]>('/payment/crypto-deposit/shared') },
+  createShared(data: { chain: string; asset: string; amount: string }) {
+    return apiClient.post<CryptoSharedOrder>('/payment/crypto-deposit/shared', data)
+  },
+  cancelShared(id: number) { return apiClient.delete('/payment/crypto-deposit/shared/' + id) },
+  cryptoDeposit(claim = false, chain?: string) {
+    const path = '/payment/crypto-deposit'
+    const config = { params: chain ? { chain } : undefined }
+    return claim ? apiClient.post<CryptoDepositInfo>(path, undefined, config) : apiClient.get<CryptoDepositInfo>(path, config)
+  },
+  verifyCryptoDeposit(data: { chain: string; tx_hash: string }) {
+    return apiClient.post<CryptoDepositVerifyResult>('/payment/crypto-deposit/verify', data)
+  },
   getMyCoupons() {
     return apiClient.get<RechargeCoupon[]>('/payment/coupons')
   },

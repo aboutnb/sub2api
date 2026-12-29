@@ -1,5 +1,5 @@
 import type { AgentConversation, TaskRecord, StoredImage, StoredImageThumbnail } from '../types'
-import { dbTransaction, openDB, STORE_AGENT_CONVERSATIONS, STORE_IMAGES, STORE_TASKS, STORE_THUMBNAILS } from './idb'
+import { dbTransaction, openDB, STORE_AGENT_CONVERSATIONS, STORE_IMAGES, STORE_SYNC_STATE, STORE_TASKS, STORE_THUMBNAILS } from './idb'
 import { disableBlobStorage, fromImageRecord, fromThumbnailRecord, getStoredImageRecord, getStoredThumbnailRecord, toImageRecord, toThumbnailRecord, type StoredImageRecord } from './imageBlob'
 
 // 浏览器拒绝保存 Blob 时（旧版 Safari 报 UnknownError，部分隐私模式报 DataCloneError）改存原始字符串，之后本次会话都存字符串；
@@ -65,19 +65,34 @@ export function clearAgentConversations(): Promise<undefined> {
   return dbTransaction(STORE_AGENT_CONVERSATIONS, 'readwrite', (s) => s.clear())
 }
 
-export function replaceAgentConversations(conversations: AgentConversation[]): Promise<undefined> {
+function writeAgentConversations(conversations: AgentConversation[], deletedIds: string[] | null): Promise<undefined> {
   return openDB().then(
     (db) =>
       new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_AGENT_CONVERSATIONS, 'readwrite')
         const store = tx.objectStore(STORE_AGENT_CONVERSATIONS)
-        store.clear()
-        for (const conversation of conversations) store.put(conversation)
+        try {
+          if (deletedIds === null) store.clear()
+          else for (const id of deletedIds) store.delete(id)
+          for (const conversation of conversations) store.put(conversation)
+        } catch (err) {
+          tx.abort()
+          reject(err)
+          return
+        }
         tx.oncomplete = () => resolve(undefined)
         tx.onerror = () => reject(tx.error)
         tx.onabort = () => reject(tx.error)
       }),
   )
+}
+
+export function replaceAgentConversations(conversations: AgentConversation[]) {
+  return writeAgentConversations(conversations, null)
+}
+
+export function updateAgentConversations(conversations: AgentConversation[], deletedIds: string[]) {
+  return writeAgentConversations(conversations, deletedIds)
 }
 
 // ===== Images =====
@@ -164,4 +179,17 @@ export function clearImages(): Promise<undefined> {
         tx.onerror = () => reject(tx.error)
       }),
   )
+}
+
+// ===== Sync State =====
+
+const SYNC_STATE_RECORD_KEY = 'state'
+
+export async function getSyncStateRecord(): Promise<string | null> {
+  const value = await dbTransaction<unknown>(STORE_SYNC_STATE, 'readonly', (s) => s.get(SYNC_STATE_RECORD_KEY))
+  return typeof value === 'string' ? value : null
+}
+
+export async function putSyncStateRecord(value: string): Promise<void> {
+  await dbTransaction(STORE_SYNC_STATE, 'readwrite', (s) => s.put(value, SYNC_STATE_RECORD_KEY))
 }

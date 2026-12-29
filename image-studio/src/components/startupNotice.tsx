@@ -1,6 +1,7 @@
 import { useStore } from '../store'
 import { renderMessage } from './ConfirmDialog'
 import { PathBox } from './settings/saveDirMigration'
+import { t } from '../lib/i18n'
 
 /** 一项提示：标题、一句话结论，以及可选的路径和补充说明（原因等，每项一段） */
 export interface NoticeSection {
@@ -16,7 +17,7 @@ function SectionBody({ paths = [], details = [] }: Pick<NoticeSection, 'paths' |
     <>
       {paths.length > 0 && <PathBox rows={paths} />}
       {details.map((text, idx) => (
-        <p key={idx} data-selectable-text className="break-all text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+        <p key={idx} data-selectable-text className="break-all text-xs leading-relaxed text-fg-muted">
           {renderMessage(text)}
         </p>
       ))}
@@ -37,16 +38,16 @@ export function showStartupNotices(sections: NoticeSection[]) {
         <div className="space-y-3">
           <SectionBody paths={first.paths} details={first.details} />
           {rest.map((section, idx) => (
-            <div key={idx} className="space-y-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
-              <div className="text-sm font-medium text-gray-700 dark:text-gray-200">{section.title}</div>
-              <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">{section.message}</p>
+            <div key={idx} className="space-y-3 border-t border-line pt-3">
+              <div className="text-sm font-medium text-fg-body">{section.title}</div>
+              <p className="text-sm leading-relaxed text-fg-secondary">{renderMessage(section.message)}</p>
               <SectionBody paths={section.paths} details={section.details} />
             </div>
           ))}
         </div>
       )
       : undefined,
-    confirmText: '我知道了',
+    confirmText: t('common.gotIt'),
     showCancel: false,
     tone: 'warning',
   })

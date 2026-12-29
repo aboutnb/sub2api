@@ -66,6 +66,27 @@ html.dark {
   --studio-gray-950: var(--av-rgb-bg-canvas);
 }
 
+:root, html.dark {
+  --fg: var(--av-rgb-text-strong);
+  --fg-body: var(--av-rgb-text-default);
+  --fg-secondary: var(--av-rgb-text-default);
+  --fg-muted: var(--av-rgb-text-muted);
+  --fg-faint: var(--av-rgb-text-muted);
+  --fg-disabled: var(--av-rgb-border-control);
+  --surface: rgb(var(--av-rgb-bg-surface) / .96);
+  --popover: rgb(var(--av-rgb-bg-surface-elevated) / .98);
+  --card: rgb(var(--av-rgb-bg-surface));
+  --chrome: var(--av-rgb-bg-surface);
+  --sunken: rgb(var(--av-rgb-bg-surface-muted));
+  --line: rgb(var(--av-rgb-border-default));
+  --edge: rgb(var(--av-rgb-border-strong) / .5);
+  --focus-line: rgb(var(--av-rgb-focus));
+  --tone-blue: var(--av-rgb-brand-primary);
+  --tone-blue-strong: var(--av-rgb-action-hover);
+  --tint-blue: rgb(var(--av-rgb-brand-primary-soft));
+  --tint-blue-strong: rgb(var(--av-rgb-brand-primary) / .16);
+}
+
 html, body, #app-layer, #root {
   min-height: 100%;
   background: rgb(var(--av-rgb-bg-canvas));

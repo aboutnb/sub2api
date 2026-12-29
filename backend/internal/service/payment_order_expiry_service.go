@@ -58,6 +58,12 @@ func (s *PaymentOrderExpiryService) Start() {
 	if s == nil || s.paymentSvc == nil || s.interval <= 0 {
 		return
 	}
+	// Crypto deposit/sweep settings are encrypted admin-managed configuration,
+	// so a process restart must not be required to enable or disable them.
+	s.wg.Add(1)
+	go s.runCrypto()
+	s.wg.Add(1)
+	go s.runCryptoReplay()
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()

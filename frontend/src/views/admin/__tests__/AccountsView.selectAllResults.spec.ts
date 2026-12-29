@@ -164,6 +164,7 @@ describe('admin AccountsView select all filtered results', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -260,14 +261,16 @@ describe('admin AccountsView select all filtered results', () => {
     }))
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    listAccounts.mockResolvedValueOnce({ items: makeAccounts(1), total: 1, page: 1, page_size: 20, pages: 1 })
     await wrapper.get('[data-test="change-filter"]').trigger('click')
 
     expect(wrapper.get('[data-test="selected-count"]').text()).toBe('0')
     expect(wrapper.get('[data-test="all-results-selected"]').text()).toBe('false')
-    await vi.advanceTimersByTimeAsync(1000)
+
+    await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
+    expect(wrapper.get('[data-test="total-results"]').text()).toBe('1')
     wrapper.unmount()
-    vi.useRealTimers()
   })
 
   it('keeps the original page selection when loading all results fails', async () => {

@@ -41,14 +41,27 @@ func (s *LotteryService) Settings(ctx context.Context) (*LotterySettings, error)
 }
 
 func (s *LotteryService) SetEnabled(ctx context.Context, enabled bool) (*LotterySettings, error) {
-	err := s.client.Setting.Create().SetKey(SettingKeyLotteryEnabled).SetValue(strconv.FormatBool(enabled)).OnConflictColumns(setting.FieldKey).UpdateNewValues().Exec(ctx)
+	tx, err := s.client.Tx(ctx)
 	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	err = tx.Setting.Create().SetKey(SettingKeyLotteryEnabled).SetValue(strconv.FormatBool(enabled)).OnConflictColumns(setting.FieldKey).UpdateNewValues().Exec(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
+		if err = stopBindings(ctx, tx.Client(), 0); err != nil {
+			return nil, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
 	if s.settings != nil && s.settings.onUpdate != nil {
 		s.settings.onUpdate()
 	}
-	return &LotterySettings{Enabled: enabled}, nil
+	return s.Settings(ctx)
 }
 
 // Retain account/contribution rows and immutable award snapshots for refunds
@@ -60,7 +73,7 @@ func (s *LotteryService) DeletePool(ctx context.Context, id int64) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	c := tx.Client()
-	p, err := c.LotteryPool.Query().Where(lotterypool.IDEQ(id)).ForUpdate().Only(ctx)
+	p, err := c.LotteryPool.Query().Where(ordinaryLotteryPool, lotterypool.IDEQ(id)).ForUpdate().Only(ctx)
 	if dbent.IsNotFound(err) {
 		return infraerrors.NotFound("LOTTERY_POOL_NOT_FOUND", "pool not found")
 	}
@@ -68,6 +81,12 @@ func (s *LotteryService) DeletePool(ctx context.Context, id int64) error {
 		return err
 	}
 	if p.DeletedAt == nil {
+		if _, err = s.checkReservations(ctx, c, id, true); err != nil {
+			return err
+		}
+		if err = stopBindings(ctx, c, id); err != nil {
+			return err
+		}
 		if _, err = c.LotteryPool.UpdateOneID(id).SetDeletedAt(time.Now()).SetGrantEnabled(false).SetDrawEnabled(false).Save(ctx); err != nil {
 			return err
 		}
@@ -82,7 +101,7 @@ func (s *LotteryService) DeletePrize(ctx context.Context, poolID, prizeID int64)
 	}
 	defer func() { _ = tx.Rollback() }()
 	c := tx.Client()
-	if _, err = c.LotteryPool.Query().Where(lotterypool.IDEQ(poolID)).ForUpdate().Only(ctx); err != nil {
+	if _, err = c.LotteryPool.Query().Where(ordinaryLotteryPool, lotterypool.IDEQ(poolID)).ForUpdate().Only(ctx); err != nil {
 		if dbent.IsNotFound(err) {
 			return infraerrors.NotFound("LOTTERY_POOL_NOT_FOUND", "pool not found")
 		}
@@ -97,6 +116,9 @@ func (s *LotteryService) DeletePrize(ctx context.Context, poolID, prizeID int64)
 	}
 	if p.DeletedAt == nil {
 		if _, err = c.LotteryPrize.UpdateOneID(prizeID).SetDeletedAt(time.Now()).SetEnabled(false).Save(ctx); err != nil {
+			return err
+		}
+		if _, err = s.checkReservations(ctx, c, poolID, false); err != nil {
 			return err
 		}
 	}

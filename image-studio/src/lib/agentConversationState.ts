@@ -1,22 +1,49 @@
-import type { AgentConversation, AgentMessage, AgentRound, ResponsesOutputItem, TaskRecord } from '../types'
+import { DEFAULT_PARAMS, type AgentConversation, type AgentMessage, type AgentRound, type ApiProfile, type AppSettings, type TaskParams, type ResponsesOutputItem, type TaskRecord } from '../types'
+import { isPlainRecord } from './isRecord'
+import { normalizeStoredTaskParams, getImageSearchPreferences } from '../domain/image'
 import { getAgentRoundResponseOutput } from './agentResponseState'
 import { stripImageMentionMarkers } from './promptImageMentions'
 import { normalizeResponsesOutputItems } from './responsesOutputState'
+import { getLanguage, t } from '../i18n'
 
 const AGENT_ROUND_IMAGE_MENTION_RE = /@(?:第)?(\d+)轮图(\d+)/g
+
+export function createAgentRound(
+  input: Pick<AgentRound, 'id' | 'index' | 'parentRoundId' | 'userMessageId' | 'userBranchId' | 'prompt' | 'inputImageIds' | 'maskTargetImageId' | 'maskImageId'>,
+  mode: AppSettings['agentApiConfigMode'],
+  profile: ApiProfile,
+  params: TaskParams,
+  content = input.prompt,
+) {
+  const round: AgentRound = {
+    ...input,
+    userBranchId: input.userBranchId ?? input.userMessageId,
+    ...(mode === 'hybrid' ? { requestedParams: params, textProfile: { id: profile.id, model: profile.model } } : {}),
+    outputTaskIds: [],
+    status: 'running',
+    error: null,
+    createdAt: Date.now(),
+    finishedAt: null,
+  }
+  const userMessage: AgentMessage = {
+    id: round.userMessageId,
+    role: 'user',
+    content,
+    roundId: round.id,
+    inputImageIds: round.inputImageIds,
+    maskTargetImageId: round.maskTargetImageId,
+    maskImageId: round.maskImageId,
+    createdAt: round.createdAt,
+  }
+  return { round, userMessage }
+}
 
 function normalizeStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const proto = Object.getPrototypeOf(value)
-  return proto === Object.prototype || proto === null
-}
-
 function normalizeAgentRound(value: unknown, fallbackIndex: number): AgentRound | null {
-  if (!isRecord(value)) return null
+  if (!isPlainRecord(value)) return null
   const round = value as Partial<AgentRound>
   if (typeof round.id !== 'string' || !round.id) return null
   if (typeof round.userMessageId !== 'string' || !round.userMessageId) return null
@@ -27,11 +54,11 @@ function normalizeAgentRound(value: unknown, fallbackIndex: number): AgentRound 
     ? round.status
     : 'done'
   const outputTaskIds = normalizeStringArray(round.outputTaskIds)
-  const taskPrompts = isRecord(round.outputTaskPrompts)
+  const taskPrompts = isPlainRecord(round.outputTaskPrompts)
     ? Object.entries(round.outputTaskPrompts).filter(([id, prompt]) => typeof prompt === 'string' && outputTaskIds.includes(id))
     : []
   // 宽度用于分配回放数组，限制备份中异常计数的内存开销
-  const taskWidths = isRecord(round.deletedOutputTaskWidths)
+  const taskWidths = isPlainRecord(round.deletedOutputTaskWidths)
     ? Object.entries(round.deletedOutputTaskWidths).filter(([id, width]) =>
         outputTaskIds.includes(id) && Number.isSafeInteger(width) && width >= 0 && width <= 10000)
     : []
@@ -49,6 +76,11 @@ function normalizeAgentRound(value: unknown, fallbackIndex: number): AgentRound 
     maskTargetImageId: typeof round.maskTargetImageId === 'string' ? round.maskTargetImageId : null,
     maskImageId: typeof round.maskImageId === 'string' ? round.maskImageId : null,
     outputTaskIds,
+    ...(isPlainRecord(round.textProfile) && typeof round.textProfile.id === 'string' && typeof round.textProfile.model === 'string'
+      ? { textProfile: { id: round.textProfile.id, model: round.textProfile.model } } : {}),
+    ...(isPlainRecord(round.requestedParams) ? { requestedParams: normalizeStoredTaskParams(round.requestedParams, DEFAULT_PARAMS) } : {}),
+    ...(isPlainRecord(round.searchPreferences) && typeof round.searchPreferences.google_search === 'boolean' && typeof round.searchPreferences.image_search === 'boolean'
+      ? { searchPreferences: getImageSearchPreferences(round.searchPreferences) } : {}),
     ...(taskWidths.length ? { deletedOutputTaskWidths: Object.fromEntries(taskWidths) } : {}),
     ...(taskPrompts.length ? { outputTaskPrompts: Object.fromEntries(taskPrompts) } : {}),
     ...(typeof round.responseId === 'string' ? { responseId: round.responseId } : {}),
@@ -63,7 +95,7 @@ function normalizeAgentRound(value: unknown, fallbackIndex: number): AgentRound 
 }
 
 function normalizeAgentMessage(value: unknown): AgentMessage | null {
-  if (!isRecord(value)) return null
+  if (!isPlainRecord(value)) return null
   const message = value as Partial<AgentMessage>
   if (typeof message.id !== 'string' || !message.id) return null
   if (message.role !== 'user' && message.role !== 'assistant') return null
@@ -86,13 +118,23 @@ export function isEmptyAgentConversation(conversation: AgentConversation) {
   return conversation.rounds.length === 0 && conversation.messages.length === 0 && !conversation.activeRoundId
 }
 
+export function getAgentConversationDisplayTitle(conversation: AgentConversation) {
+  if (conversation.title !== '新对话') return conversation.title
+  const isNew = isEmptyAgentConversation(conversation) && conversation.updatedAt === conversation.createdAt
+  const firstRound = conversation.rounds[0]
+  const resetAfterFailure = conversation.rounds.length === 1 && firstRound.status === 'error'
+    && firstRound.finishedAt !== null && conversation.updatedAt <= firstRound.finishedAt
+    && getAgentAssistantMessage(conversation, firstRound)?.content.startsWith('请求失败：')
+  return isNew || resetAfterFailure ? t('common.newChat') : conversation.title
+}
+
 export function normalizeAgentConversations(value: unknown): AgentConversation[] {
   if (!Array.isArray(value)) return []
 
   const conversationIds = new Set<string>()
   return value
     .filter((item): item is Record<string, unknown> & { id: string } => {
-      if (!isRecord(item)) return false
+      if (!isPlainRecord(item)) return false
       const id = item.id
       if (typeof id !== 'string' || !id || conversationIds.has(id)) return false
       conversationIds.add(id)
@@ -254,7 +296,7 @@ export function remapAgentRoundMentionsForPathChange(content: string, oldPath: A
     const oldRound = oldPath[Number(roundNumber) - 1]
     if (!oldRound) return match
     const newRoundIndex = newIndexByRoundId.get(oldRound.id)
-    if (!newRoundIndex) return `@已删除轮次图${imageNumber}`
+    if (!newRoundIndex) return getLanguage() === 'en' ? `@Deleted turn Image ${imageNumber}` : `@已删除轮次图${imageNumber}`
     return `@第${newRoundIndex}轮图${imageNumber}`
   })
   // 工具参数和输出中也会保存 JSON 编码的引用标签

@@ -6,6 +6,7 @@ import zh from '@/i18n/locales/zh'
 import en from '@/i18n/locales/en'
 import QQBotSetupView from '../QQBotSetupView.vue'
 import QQBotDiagnostics from '@/components/admin/qqbot/QQBotDiagnostics.vue'
+import QQBotSiteAISettings from '@/components/admin/qqbot/QQBotSiteAISettings.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import QQBotActivityTemplates from '@/components/admin/qqbot/QQBotActivityTemplates.vue'
 import { configSections, pickSection, cloneConfig, type ConfigSection } from '@/components/admin/qqbot/configSections'
@@ -43,8 +44,8 @@ describe('QQ quick setup', () => {
   expect(router.currentRoute.value.path).toBe('/other')
   expect(window.confirm).not.toHaveBeenCalled()
  })
- it('saves credentials first, configures AI, then requires checks and review before activation', async () => {
-  const { wrapper: w } = await setup()
+ it('requires checks and review before handing off activation to bot settings', async () => {
+  const { wrapper: w, router } = await setup()
   await w.get('[data-testid="setup-app-id"]').setValue('app'); await w.get('[data-testid="setup-secret"]').setValue('secret'); await next(w)
   expect(api.saveSetup.mock.calls[0]![0].sections).toEqual(['connection']); expect(api.saveSetup.mock.calls[0]![0].config.enabled).toBe(false)
   expect(w.text()).not.toContain('secret')
@@ -59,7 +60,32 @@ describe('QQ quick setup', () => {
   await w.findComponent(QQBotDiagnostics).findAll('button')[0]!.trigger('click'); await flushPromises()
   expect(w.get('[data-testid="setup-enable"]').attributes('disabled')).toBeDefined()
   await w.get('input[type="checkbox"]').setValue(true); await w.get('[data-testid="setup-enable"]').trigger('click'); await flushPromises()
-  expect(api.saveSetup.mock.calls.at(-1)![0].sections).toEqual(['connection']); expect(server.enabled).toBe(true)
+  expect(router.currentRoute.value.fullPath).toBe('/admin/qqbot/config?tab=connection')
+  expect(api.saveSetup).toHaveBeenCalledTimes(2)
+  expect(server.enabled).toBe(false)
+ })
+ it('discards both pending key replacements and quotas after a save conflict', async () => {
+  Object.assign(server, {
+   app_id: 'app', app_secret_set: true, allowed_groups: ['group'],
+   ai_connection: 'site', site_group_id: 2, site_api_key_id: 101, chat_model: 'model',
+   image_enabled: true, image_ai_connection: 'site', image_site_group_id: 20, image_site_api_key_id: 102, image_model: 'image-model'
+  })
+  const { wrapper: w } = await setup()
+  await next(w)
+  await w.getComponent(QQBotSiteAISettings).get('input[type="checkbox"]').setValue(true)
+  await w.get('[data-testid="site-quota"]').setValue('25')
+  await next(w)
+  await w.get('[data-testid="image-regenerate-key"]').setValue(true)
+  await w.get('[data-testid="image-site-quota"]').setValue('45')
+  api.saveSetup.mockRejectedValueOnce(new Error('conflict'))
+  await next(w)
+  expect(api.saveSetup.mock.calls.at(-1)![0]).toMatchObject({ regenerate_site_key: true, regenerate_image_site_key: true })
+  await w.get('[role="alert"] button').trigger('click')
+  await flushPromises()
+  await next(w)
+  expect(api.saveSetup.mock.calls.at(-1)![0]).toMatchObject({
+   sections: ['connection'], regenerate_site_key: false, regenerate_image_site_key: false, site_quota: 0, image_site_quota: 0
+  })
  })
  it('saves a manually entered site model from the searchable dropdown', async () => {
   const { wrapper: w } = await setup()
@@ -119,6 +145,9 @@ describe('QQ quick setup', () => {
  it('never silently disables an already enabled installation', async () => {
   server.enabled = true; server.app_id = 'app'; server.app_secret_set = true; server.allowed_groups = ['group']; server.chat_model = 'model'; server.base_url = 'https://example.invalid/v1'; server.api_key_set = true
   const { wrapper: w } = await setup(); await next(w); expect(api.saveSetup.mock.calls[0]![0].config.enabled).toBe(true)
+  await next(w); await next(w)
+  expect(w.find('[data-testid="setup-enable"]').exists()).toBe(false)
+  expect(w.find('a[href="/admin/qqbot/config?tab=connection"]').exists()).toBe(true)
  })
 })
 describe('QQ diagnostics and presets', () => {

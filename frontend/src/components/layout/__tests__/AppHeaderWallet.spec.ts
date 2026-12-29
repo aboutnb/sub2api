@@ -258,20 +258,25 @@ describe('AppHeader wallet and recharge control', () => {
     expect(recharge.classes()).toContain('min-h-11')
   })
 
-  it('shows USDT only while the checkout offers the channel and balance top-ups', async () => {
+  it('prefers the HD deposit route while preserving the legacy USDT shortcut fallback', async () => {
     const mounted = mountHeader()
     const trigger = mounted.get('[data-testid="header-balance"]')
     const methods = { usdt_polygon: { available: true } }
-    for (const [data, visible] of [
-      [{ methods, balance_disabled: false }, true],
-      [{ methods, balance_disabled: true }, false],
-      [{ methods: { wxpay: {} }, balance_disabled: false }, false],
+    for (const [data, expectedRoute] of [
+      [{ methods: {}, balance_disabled: false, crypto_deposit_enabled: true }, '/usdt-deposit'],
+      [{ methods, balance_disabled: false }, '/purchase?method=usdt'],
+      [{ methods, balance_disabled: false, crypto_deposit_enabled: true }, '/usdt-deposit'],
+      [{ methods: { wxpay: {} }, balance_disabled: false }, null],
+      [{ methods, balance_disabled: true, crypto_deposit_enabled: true }, null],
+      [{ methods: { wxpay: {} }, balance_disabled: false }, null],
     ] as const) {
       getWalletCheckout.mockResolvedValueOnce({ data })
       await trigger.trigger('click')
       await flushPromises()
       const links = mounted.get('#header-balance-details').findAll('a').map(link => link.attributes('href'))
-      expect(links.includes('/purchase?method=usdt')).toBe(visible)
+      expect(links.filter(link => link?.includes('method=usdt') || link === '/usdt-deposit')).toEqual(
+        expectedRoute ? [expectedRoute] : [],
+      )
       expect(links).toEqual(expect.arrayContaining(['/redeem', '/orders']))
       await trigger.trigger('click')
     }

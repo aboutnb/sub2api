@@ -30,8 +30,10 @@ func TestQQBotDispatchPreservesLegacyUntilActivation(t *testing.T) {
 		botAppSecret   string
 		requestAppID   string
 		wantFullEngine bool
+		noActiveLegacy bool
 	}{
 		{name: "configured but not activated", botAppID: "app", botAppSecret: "test-secret", requestAppID: "app"},
+		{name: "draft without active legacy", botAppID: "app", botAppSecret: "test-secret", requestAppID: "app", noActiveLegacy: true},
 		{name: "configured and activated", botEnabled: true, botAppID: "app", botAppSecret: "test-secret", requestAppID: "app", wantFullEngine: true},
 		{name: "different app remains legacy", botAppID: "new-app", botAppSecret: "test-secret", requestAppID: "legacy-app"},
 		{name: "missing credentials remains legacy", botAppID: "app", requestAppID: "app"},
@@ -47,9 +49,12 @@ func TestQQBotDispatchPreservesLegacyUntilActivation(t *testing.T) {
 			raw, err := json.Marshal(cfg)
 			require.NoError(t, err)
 			mock.ExpectQuery("SELECT value FROM settings").WithArgs("qq_bot_config").WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow(string(raw)))
+			if !tc.botEnabled && tc.botAppID == tc.requestAppID && tc.botAppSecret != "" {
+				mock.ExpectQuery("SELECT EXISTS.*FROM qq_community_apps").WithArgs(tc.requestAppID).WillReturnRows(sqlmock.NewRows([]string{"active"}).AddRow(!tc.noActiveLegacy))
+			}
 			if tc.wantFullEngine {
 				mock.ExpectQuery("SELECT value FROM settings").WithArgs("qq_bot_config").WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow(string(raw)))
-			} else {
+			} else if !tc.noActiveLegacy {
 				mock.ExpectQuery("SELECT encrypted_app_secret,enabled FROM qq_community_apps").WithArgs(tc.requestAppID).WillReturnRows(sqlmock.NewRows([]string{"secret", "enabled"}).AddRow("test-secret", true))
 			}
 			full := NewQQBotHandler(qqbot.New(db, qqTestEncryptor{}, true, nil))
@@ -133,6 +138,56 @@ func TestQQBotDisabledPushCallbacksRemainAuthenticatedAndDurable(t *testing.T) {
 	}
 }
 
+func TestQQBotDraftOnlyDiscoversSignedGroups(t *testing.T) {
+	for _, mode := range []string{"accepted", "unsigned", "storage-failed", "ownership-failed"} {
+		t.Run(mode, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			defer func() { _ = db.Close() }()
+			cfg := qqbot.DefaultConfig()
+			cfg.AppID, cfg.AppSecret = "app", "test-secret"
+			raw, err := json.Marshal(cfg)
+			require.NoError(t, err)
+			mock.ExpectQuery("SELECT value FROM settings").WithArgs("qq_bot_config").WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow(string(raw)))
+			check := mock.ExpectQuery("SELECT EXISTS.*FROM qq_community_apps").WithArgs("app")
+			want := http.StatusOK
+			if mode == "ownership-failed" {
+				check.WillReturnError(errors.New("unavailable"))
+				want = http.StatusServiceUnavailable
+			} else {
+				check.WillReturnRows(sqlmock.NewRows([]string{"active"}).AddRow(false))
+				if mode == "unsigned" {
+					want = http.StatusUnauthorized
+				} else {
+					update := mock.ExpectExec("INSERT INTO qq_bot_groups").WithArgs("app", "group", "GROUP_MESSAGE_CREATE")
+					if mode == "storage-failed" {
+						update.WillReturnError(errors.New("unavailable"))
+						want = http.StatusServiceUnavailable
+					} else {
+						update.WillReturnResult(sqlmock.NewResult(0, 1))
+					}
+				}
+			}
+			payload := []byte(`{"op":0,"t":"GROUP_MESSAGE_CREATE","d":{"group_openid":"group","content":"hello"}}`)
+			req := httptest.NewRequest(http.MethodPost, "/webhook", bytes.NewReader(payload))
+			req.Header.Set("X-Bot-Appid", cfg.AppID)
+			if mode != "unsigned" {
+				timestamp := strconv.FormatInt(time.Now().Unix(), 10)
+				key := ed25519.NewKeyFromSeed([]byte(strings.Repeat(cfg.AppSecret, 4)[:ed25519.SeedSize]))
+				req.Header.Set("X-Signature-Timestamp", timestamp)
+				req.Header.Set("X-Signature-Ed25519", hex.EncodeToString(ed25519.Sign(key, append([]byte(timestamp), payload...))))
+			}
+			h := NewQQBotHandler(qqbot.New(db, qqTestEncryptor{}, true, nil))
+			r := gin.New()
+			r.POST("/webhook", h.DispatchWebhook(NewQQCommunityHandler(service.NewQQCommunityIngress(db, qqTestEncryptor{}))))
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			require.Equal(t, want, w.Code, w.Body.String())
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
 func TestQQBotSetupObservationRecordsSignedGroupAndReplaysBody(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
@@ -147,6 +202,7 @@ func TestQQBotSetupObservationRecordsSignedGroupAndReplaysBody(t *testing.T) {
 	}
 	privateKey := ed25519.NewKeyFromSeed([]byte(seed[:ed25519.SeedSize]))
 	signature := hex.EncodeToString(ed25519.Sign(privateKey, append([]byte(timestamp), payload...)))
+	mock.ExpectQuery("SELECT EXISTS.*FROM qq_community_apps").WithArgs("app").WillReturnRows(sqlmock.NewRows([]string{"active"}).AddRow(true))
 	mock.ExpectExec("INSERT INTO qq_bot_groups\\(app_id,group_id,last_event\\)").
 		WithArgs("app", "group-openid", "GROUP_AT_MESSAGE_CREATE").
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -157,7 +213,8 @@ func TestQQBotSetupObservationRecordsSignedGroupAndReplaysBody(t *testing.T) {
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/webhook", bytes.NewReader(payload))
 	ctx.Request.Header.Set("X-Signature-Timestamp", timestamp)
 	ctx.Request.Header.Set("X-Signature-Ed25519", signature)
-	h.observeSetupGroupEvent(ctx, cfg)
+	legacy := NewQQCommunityHandler(service.NewQQCommunityIngress(db, qqTestEncryptor{}))
+	require.False(t, h.observeSetupGroupEvent(ctx, cfg, legacy))
 
 	remaining, err := io.ReadAll(ctx.Request.Body)
 	require.NoError(t, err)
@@ -178,7 +235,8 @@ func TestQQBotSetupObservationReplaysOversizedBodyForLegacyHandler(t *testing.T)
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/webhook", bytes.NewReader(payload))
 
-	h.observeSetupGroupEvent(ctx, cfg)
+	legacy := NewQQCommunityHandler(service.NewQQCommunityIngress(db, qqTestEncryptor{}))
+	require.False(t, h.observeSetupGroupEvent(ctx, cfg, legacy))
 
 	remaining, err := io.ReadAll(ctx.Request.Body)
 	require.NoError(t, err)

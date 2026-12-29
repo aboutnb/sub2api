@@ -1,192 +1,128 @@
-# Sub2API Deployment Files
+# Deploying Aivoza
 
-This directory contains files for deploying Sub2API on Linux servers and Apple-silicon Macs.
+Use this guide for a new Docker Compose installation or for maintenance of an
+existing Compose stack. To run the application from source, see the
+[developer guide](../README.md#本地开发).
 
-## Deployment Methods
+| Scenario | Configuration |
+| --- | --- |
+| New instance | [Standard Compose](docker-compose.yml) with Docker-managed volumes |
+| Restore an existing directory-based installation | [Local Compose](docker-compose.local.yml) with the original data directories |
+| Isolated preview | [Preview Compose](docker-compose.preview.yml) with separate, persistent paths |
+| Apple silicon | [Apple container](APPLE_CONTAINER.md), only with a verified Linux ARM64 image |
 
-| Method | Best For | Setup Wizard |
-|--------|----------|--------------|
-| **Docker Compose** | Quick setup, all-in-one | Not needed (auto-setup) |
-| **Apple container** | Native local stack on macOS 26 | Not needed (auto-setup) |
-| **Binary Install** | Production servers, systemd | Web-based wizard |
+## New installation
 
-## Files
+Use Docker with Compose V2, Bash and a host supported by the selected image.
+The standard stack runs Aivoza, PostgreSQL, Redis and Mihomo. Keep the same
+Compose project name and directory between runs: switching projects may
+select different volumes. Do not run new installation steps on an existing instance.
 
-| File | Description |
-|------|-------------|
-| `docker-compose.yml` | Docker Compose configuration (named volumes) |
-| `docker-compose.local.yml` | Stateful restore compose file (local directories) |
-| `docker-compose.preview.yml` | Preview deployment compose file (pulls a prebuilt image) |
-| `docker-deploy.sh` | **One-click Docker deployment script (recommended)** |
-| `deploy-preview-image.sh` | Pull-and-restart script for preview servers |
-| `apple-container.sh` | Native Apple `container` lifecycle script |
-| `APPLE_CONTAINER.md` | Apple `container` deployment and operations guide |
-| `.env.example` | Container environment variables template |
-| `DOCKER.md` | Docker Hub documentation |
-| `install.sh` | One-click binary installation script |
-| `install-datamanagementd.sh` | datamanagementd 一键安装脚本 |
-| `sub2api.service` | Systemd service unit file |
-| `sub2api-datamanagementd.service` | datamanagementd systemd service unit file |
-| `DATAMANAGEMENTD_CN.md` | datamanagementd 部署与联动说明（中文） |
-| `config.example.yaml` | Example configuration file |
-| `EDGE_SECURITY.md` | Reverse proxy, CDN/WAF, trusted proxy, and ingress hardening guide |
+Use an immutable commit tag for every release to identify the source revision.
+For `SUB2API_IMAGE`, use the **image digest** from the GitHub build that passed
+CI and security checks for that revision. The value must be
+`ghcr.io/aboutnb/aivoza-sub2api@sha256:<digest>`, with the placeholder replaced
+by 64 lowercase hexadecimal characters. A Git commit SHA is not an image digest.
+Use the deployment files from the same revision. Upstream Sub2API binaries
+and images do not include Aivoza's changes.
 
----
+### Prepare the configuration
 
-## Apple container Deployment
+Choose **one** of the following methods.
 
-Apple-silicon Macs running macOS 26 can run the complete Sub2API, PostgreSQL, and Redis stack with Apple `container` 1.1.0 or newer:
+**From a checkout.** Follow the [configuration table](../README.md#1-准备配置)
+in the project README. Work in `deploy/`, copy [.env.example](.env.example)
+without overwriting an existing file, set its permissions to `0600` and
+replace all required placeholders. Keep the helper script next to the Compose file.
 
-```bash
-./apple-container.sh init
-./apple-container.sh up
-./apple-container.sh status
-./apple-container.sh logs app -f
-```
-
-The script uses Apple named volumes, starts dependencies in order, and performs live readiness checks. The application container supervises the Sub2API process so the Web UI's update-and-restart flow can relaunch an updated binary. It does not provide host-level automatic startup; run `./apple-container.sh up` after a host reboot. Docker Compose remains the recommended production deployment path.
-
-See [APPLE_CONTAINER.md](./APPLE_CONTAINER.md) for configuration, upgrades, persistence, networking behavior, and limitations.
-
----
-
-## Docker Deployment (Recommended)
-
-### Aivoza Production on Server 23
-
-Reuse `main` for development, reviewed upstream merges, and releases. Do not
-create a branch for each change or deployment. The historical `sub2api-flowai`
-branches are not release sources. Follow `docs/AIVOZA_RELEASE_CHECKLIST.md`.
-GitHub builds `ghcr.io/aboutnb/aivoza-sub2api` only after CI and Security Scan
-pass for the same main SHA. Use an immutable commit tag for every
-release and pin its digest on the server:
+**From an empty directory.** Requires OpenSSL and curl. Set `AIVOZA_REVISION`
+to the reviewed source commit and `AIVOZA_IMAGE` to the full verified image
+reference above. Download and inspect the script before executing it.
 
 ```bash
-cd /root/flowai/deploy
-python3 deploy-aivoza-bluegreen.py prepare \
-  --image ghcr.io/aboutnb/aivoza-sub2api@sha256:<tested-digest> \
-  --port <free-loopback-port> --state state/aivoza-<sha12>.json
-# Verify candidate health, version, migrations, and public health monitoring.
-python3 deploy-aivoza-bluegreen.py promote --state state/aivoza-<sha12>.json
+curl -fsSL "https://raw.githubusercontent.com/aboutnb/sub2api/${AIVOZA_REVISION:?Set the source commit}/deploy/docker-deploy.sh" -o docker-deploy.sh
 ```
-
-The script starts the candidate beside the serving app and reloads Caddy after
-validation. It does not build on the server or remove PostgreSQL,
-Redis, Mihomo, GM, or persistent application data. Keep only the current app
-and its immediate previous rollback version after validation and connection
-draining. Remove older app containers and unreferenced app images, never data
-volumes or backups. Preserve the rollback state file and both image digests.
-The remaining fresh-install examples are not an update procedure for server 23.
-
-### Method 1: One-Click Deployment (Recommended)
-
-Use the automated preparation script for a fresh server deployment:
 
 ```bash
-# Download and run the preparation script
-curl -sSL https://raw.githubusercontent.com/aboutnb/sub2api/main/deploy/docker-deploy.sh | bash
-
-# Or download first, then run
-curl -sSL https://raw.githubusercontent.com/aboutnb/sub2api/main/deploy/docker-deploy.sh -o docker-deploy.sh
-chmod +x docker-deploy.sh
-./docker-deploy.sh
+GITHUB_BRANCH="${AIVOZA_REVISION:?Set the source commit}" \
+  SUB2API_IMAGE="${AIVOZA_IMAGE:?Set the verified image reference}" \
+  bash docker-deploy.sh
 ```
 
-**What the script does:**
-- Downloads the `main` branch `docker-compose.yml` and `.env.example`
-- Automatically generates secure secrets (JWT_SECRET, TOTP_ENCRYPTION_KEY, POSTGRES_PASSWORD)
-- Creates a `.env` file with generated secrets
-- Uses new Docker-managed named volumes for application, PostgreSQL, and Redis state
-- **Displays generated credentials** (POSTGRES_PASSWORD, JWT_SECRET, etc.)
+The [preparation script](docker-deploy.sh) downloads the two templates, binds
+the application to `127.0.0.1` and generates independent database, Redis,
+JWT, TOTP and initial administrator credentials. It refuses to replace an
+existing `.env`, `.env.example` or `docker-compose.yml`. Review `.env`
+privately, including `ADMIN_EMAIL` and `ADMIN_PASSWORD`. These fields are for
+initialization, not for resetting an existing account.
 
-**After running the script:**
-```bash
-# Start services
-docker compose -f docker-compose.yml up -d
+### Validate and start
 
-# View logs
-docker compose -f docker-compose.yml logs -f sub2api
-
-# If admin email/password were auto-generated, find them in logs:
-docker compose -f docker-compose.yml logs sub2api | grep "Generated admin"
-
-# Access Web UI
-# http://localhost:8080
-```
-
-### Method 2: Manual Deployment
-
-If you prefer manual control:
+Run this from the directory containing the prepared files. The check only
+validates the image reference and resolved Compose configuration. It does
+not contact the registry, attest CI results or start services. Resolve any
+errors before continuing.
 
 ```bash
-# Clone repository
-git clone --branch main https://github.com/aboutnb/sub2api.git
-cd sub2api/deploy
-
-# Configure environment
-cp .env.example .env
-chmod 600 .env
-nano .env  # Set POSTGRES_PASSWORD and other required variables
-
-# Generate secure secrets (recommended)
-JWT_SECRET=$(openssl rand -hex 32)
-TOTP_ENCRYPTION_KEY=$(openssl rand -hex 32)
-echo "JWT_SECRET=${JWT_SECRET}" >> .env
-echo "TOTP_ENCRYPTION_KEY=${TOTP_ENCRYPTION_KEY}" >> .env
-
-# Start all services with fresh named volumes
-docker compose -f docker-compose.yml up -d
-
-# View logs (check for auto-generated admin email and password)
-docker compose -f docker-compose.yml logs -f sub2api
-
-# Access Web UI
-# http://localhost:8080
+bash docker-deploy.sh --check
 ```
 
-### Deployment Version Comparison
+For a new installation only, pull the images and start the stack:
 
-| Version | Data Storage | Migration | Best For |
-|---------|-------------|-----------|----------|
-| **docker-compose.local.yml** | Local directories (./data, ./postgres_data, ./redis_data) | ✅ Explicit state restore | Existing instance recovery and operator-managed backups |
-| **docker-compose.yml** | Named volumes (/var/lib/docker/volumes/) | ✅ Fresh on a new host | New server and normal production deployment |
+```bash
+docker compose --env-file .env -f docker-compose.yml pull &&
+  docker compose --env-file .env -f docker-compose.yml up -d --wait
+docker compose --env-file .env -f docker-compose.yml ps
+curl -fsS http://127.0.0.1:8080/health
+```
 
-**Recommendation:** Use `docker-compose.yml` for every new server. Keep
-`docker-compose.local.yml` only when deliberately restoring a known database.
-Do not copy `data/`, `postgres_data/`, or `redis_data/` from a local checkout to
-production; those directories contain application state and can reintroduce
-old USDT URLs, encrypted secrets, users, and orders.
+Compose enables automatic setup. Once the service is healthy, open
+[the application](http://127.0.0.1:8080) on the deployment host and sign in
+with the initial administrator credentials. Adjust the address if you changed
+the port. Configure [HTTPS and reverse proxy settings](EDGE_SECURITY.md)
+before allowing external access.
 
-### How Auto-Setup Works
+## Upgrade and recovery
 
-When using Docker Compose with `AUTO_SETUP=true`:
+The Compose workflow uses a prebuilt application image. It does not build on the server or remove PostgreSQL,
+Redis or application data. Keep the previous verified image and its matching
+configuration until the new deployment is healthy.
 
-1. On first run, the system automatically:
-   - Connects to PostgreSQL and Redis
-   - Applies database migrations (SQL files in `backend/migrations/*.sql`) and records them in `schema_migrations`
-   - Generates JWT secret (if not provided)
-   - Creates admin account (email and password auto-generated if not provided; a provided password must be 8-72 bytes)
-   - Writes config.yaml
+1. Record the current image digest, project name, volume mappings and service
+   versions. Back up PostgreSQL, Redis persistence, application data, Mihomo
+   state, `.env` and encryption keys. Verify restore procedures separately.
+2. Review [migration compatibility](../backend/migrations/README.md) and
+   compare the new templates against the existing configuration. Do not
+   regenerate secrets or replace the existing data directories.
+3. Set the new verified application digest in `.env`, run
+   `bash docker-deploy.sh --check` with the matching helper, and confirm
+   the intended project and volumes. For a standard single-host installation
+   with unchanged dependencies, update just the application during a maintenance window:
 
-2. No manual Setup Wizard needed - just configure `.env` and start
-
-3. If `ADMIN_EMAIL` / `ADMIN_PASSWORD` are not set, check logs for the generated admin email (login username) and password:
    ```bash
-   docker compose logs sub2api | grep "Generated admin"
+   docker compose --env-file .env -f docker-compose.yml pull sub2api &&
+     docker compose --env-file .env -f docker-compose.yml up -d --no-deps --wait sub2api
+   curl -fsS http://127.0.0.1:8080/health
    ```
 
-### Preview Deployment Data Root
+4. Verify sign-in and existing data. If the previous build is compatible
+   with the migrated schema, restore its image reference and configuration
+   and repeat the application update. Reverting an image does **not** reverse
+   database migrations. Never delete volumes to resolve a startup error.
 
-For preview or domain-bound deployments, set `POSTGRES_DATA_DIR`, `APP_DATA_DIR`,
-`REDIS_DATA_DIR`, `CADDY_DATA_DIR`, and `CADDY_CONFIG_DIR` to one fixed
-absolute host path, for example `/root/flowai-preview-data/...`.
-Do not rely on relative `./preview-data/...` paths across multiple clone
-directories, or you can accidentally start a second diverging database.
+### Directory-based restore
 
-The preview compose stack also expects a dedicated `mihomo` sidecar on the same
-Docker network. Keep `/app/data/mihomo` mounted for the app and the `mihomo`
-container together; otherwise Project Mihomo actions such as node testing will
-fail when the app reloads controller config.
+Only use `docker-compose.local.yml` with a known, consistent backup of the
+corresponding installation. Restore its configuration, keys, data directories
+and permissions together. Verify the database version and mount paths before
+starting. Changing from named volumes to local paths is not a data migration.
+
+### Preview deployments
+
+Use separate absolute paths for `POSTGRES_DATA_DIR`, `APP_DATA_DIR` and
+`REDIS_DATA_DIR`. Keep the same paths across deployments. The application and
+Mihomo sidecar must share the same Mihomo state directory. Never reuse the
+serving instance's data for a preview.
 
 ### Startup and Database Recovery
 
@@ -240,103 +176,29 @@ SELECT
 
 - 主进程固定探测 `/tmp/sub2api-datamanagement.sock`
 - Docker 场景下需把宿主机 Socket 挂载到容器内同路径
-- 详细步骤见：`deploy/DATAMANAGEMENTD_CN.md`
+- 详细步骤见：[数据管理部署指南](DATAMANAGEMENTD_CN.md)
 
-### Commands
+## Troubleshooting
 
-For **local directory version** (docker-compose.local.yml):
-
-```bash
-# Start services
-docker compose -f docker-compose.local.yml up -d
-
-# Stop services
-docker compose -f docker-compose.local.yml down
-
-# View logs
-docker compose -f docker-compose.local.yml logs -f sub2api
-
-# Restart Sub2API only
-docker compose -f docker-compose.local.yml restart sub2api
-
-# Update to latest version
-docker compose -f docker-compose.local.yml pull
-docker compose -f docker-compose.local.yml up -d
-
-# Remove all data (caution!)
-docker compose -f docker-compose.local.yml down
-rm -rf data/ postgres_data/ redis_data/
-```
-
-For **named volumes version** (docker-compose.yml):
+For the standard stack, inspect service state and recent application logs locally.
+For a directory-based restore, substitute `docker-compose.local.yml`.
+Redact credentials and user data before sharing any output.
 
 ```bash
-# Start services
-docker compose up -d
-
-# Stop services
-docker compose down
-
-# View logs
-docker compose logs -f sub2api
-
-# Restart Sub2API only
-docker compose restart sub2api
-
-# Update to latest version
-docker compose pull
-docker compose up -d
-
-# Remove all data (caution!)
-docker compose down -v
+docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml logs --tail=100 sub2api
+docker compose -f docker-compose.yml exec postgres pg_isready
+docker compose -f docker-compose.yml exec redis redis-cli ping
 ```
 
-### Environment Variables
+- **Port in use:** check `BIND_HOST` and `SERVER_PORT` against the listening services.
+- **Unexpected setup screen:** stop and confirm the project, mounted data and database.
+- **Authentication failed:** verify the credentials for the existing database and Redis.
+  Replacing `.env` with the example does not change existing accounts.
+- **Image error:** confirm the full GHCR digest, registry access and host architecture.
 
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `POSTGRES_PASSWORD` | **Yes** | - | PostgreSQL password |
-| `JWT_SECRET` | **Recommended** | *(auto-generated)* | JWT secret (fixed for persistent sessions) |
-| `TOTP_ENCRYPTION_KEY` | **Recommended** | *(auto-generated)* | TOTP encryption key (fixed for persistent 2FA) |
-| `SERVER_PORT` | No | `8080` | Server port |
-| `ADMIN_EMAIL` | No | *(auto-generated)* | Admin email (login username) |
-| `ADMIN_PASSWORD` | No | *(auto-generated)* | Admin password (8-72 bytes) |
-| `TZ` | No | `Asia/Shanghai` | Timezone |
-| `UPDATE_GITHUB_TOKEN` | No | *(empty)* | Token for `api.github.com` release checks only; asset downloads remain anonymous. |
-| `GEMINI_OAUTH_CLIENT_ID` | No | *(builtin)* | Google OAuth client ID (Gemini OAuth). Leave empty to use the built-in Gemini CLI client. |
-| `GEMINI_OAUTH_CLIENT_SECRET` | No | *(builtin)* | Google OAuth client secret (Gemini OAuth). Leave empty to use the built-in Gemini CLI client. |
-| `GEMINI_OAUTH_SCOPES` | No | *(default)* | OAuth scopes (Gemini OAuth) |
-| `GEMINI_QUOTA_POLICY` | No | *(empty)* | JSON overrides for Gemini local quota simulation (Code Assist only). |
-
-See `.env.example` for all available options.
-
-> **Note:** The `docker-deploy.sh` script automatically generates `JWT_SECRET`, `TOTP_ENCRYPTION_KEY`, and `POSTGRES_PASSWORD` for you.
-
-### Stateful Restore (Local Directory Version)
-
-When deliberately restoring an existing instance with `docker-compose.local.yml`,
-all data is stored in local directories. This is not the procedure for a new
-server and must never receive a copied development database by accident:
-
-```bash
-# On source server: Stop services and create archive
-cd /path/to/deployment
-docker compose -f docker-compose.local.yml down
-cd ..
-tar czf sub2api-complete.tar.gz deployment/
-
-# Transfer to new server
-scp sub2api-complete.tar.gz user@new-server:/path/to/destination/
-
-# On new server: Extract and start
-tar xzf sub2api-complete.tar.gz
-cd deployment/
-docker compose -f docker-compose.local.yml up -d
-```
-
-Your entire deployment (configuration + data) is migrated!
-
----
+For optional service settings, see the [configuration reference](config.example.yaml)
+and [data management guide](DATAMANAGEMENTD_CN.md).
 
 ## Gemini OAuth Configuration
 
@@ -432,217 +294,6 @@ GEMINI_OAUTH_CLIENT_SECRET=GOCSPX-your-client-secret
 | Custom OAuth Client | No (built-in) | Yes (required) | N/A |
 | Rate Limits | GCP quota | Standard | Standard |
 | Best For | GCP developers | Regular users needing OAuth | Quick testing |
-
----
-
-## Binary Installation
-
-For production servers using systemd.
-
-### One-Line Installation
-
-```bash
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash
-```
-
-### Manual Installation
-
-1. Download the latest release from [GitHub Releases](https://github.com/Wei-Shaw/sub2api/releases)
-2. Extract and copy the binary to `/opt/sub2api/`
-3. Copy `sub2api.service` to `/etc/systemd/system/`
-4. Run:
-   ```bash
-   sudo systemctl daemon-reload
-   sudo systemctl enable sub2api
-   sudo systemctl start sub2api
-   ```
-5. Open the Setup Wizard in your browser to complete configuration
-
-### Commands
-
-```bash
-# Install
-sudo ./install.sh
-
-# Upgrade
-sudo ./install.sh upgrade
-
-# Uninstall
-sudo ./install.sh uninstall
-```
-
-### Service Management
-
-```bash
-# Start the service
-sudo systemctl start sub2api
-
-# Stop the service
-sudo systemctl stop sub2api
-
-# Restart the service
-sudo systemctl restart sub2api
-
-# Check status
-sudo systemctl status sub2api
-
-# View logs
-sudo journalctl -u sub2api -f
-
-# Enable auto-start on boot
-sudo systemctl enable sub2api
-```
-
-### Configuration
-
-#### Server Address and Port
-
-During installation, you will be prompted to configure the server listen address and port. These settings are stored in the systemd service file as environment variables.
-
-To change after installation:
-
-1. Edit the systemd service:
-   ```bash
-   sudo systemctl edit sub2api
-   ```
-
-2. Add or modify:
-   ```ini
-   [Service]
-   Environment=SERVER_HOST=0.0.0.0
-   Environment=SERVER_PORT=3000
-   ```
-
-3. Reload and restart:
-   ```bash
-   sudo systemctl daemon-reload
-   sudo systemctl restart sub2api
-   ```
-
-#### Gemini OAuth Configuration
-
-If you need to use AI Studio OAuth for Gemini accounts, add the OAuth client credentials to the systemd service file:
-
-1. Edit the service file:
-   ```bash
-   sudo nano /etc/systemd/system/sub2api.service
-   ```
-
-2. Add your OAuth credentials in the `[Service]` section (after the existing `Environment=` lines):
-   ```ini
-   Environment=GEMINI_OAUTH_CLIENT_ID=your-client-id.apps.googleusercontent.com
-   Environment=GEMINI_OAUTH_CLIENT_SECRET=GOCSPX-your-client-secret
-   ```
-
-   如需使用“内置 Gemini CLI OAuth Client”（Code Assist / Google One），还需要注入：
-   ```ini
-   Environment=GEMINI_CLI_OAUTH_CLIENT_SECRET=GOCSPX-your-built-in-secret
-   ```
-
-3. Reload and restart:
-   ```bash
-   sudo systemctl daemon-reload
-   sudo systemctl restart sub2api
-   ```
-
-> **Note:** Code Assist OAuth does not require any configuration - it uses the built-in Gemini CLI client.
-> See the [Gemini OAuth Configuration](#gemini-oauth-configuration) section above for detailed setup instructions.
-
-#### Application Configuration
-
-The main config file is at `/etc/sub2api/config.yaml` (created by Setup Wizard).
-
-### Prerequisites
-
-- Linux server (Ubuntu 20.04+, Debian 11+, CentOS 8+, etc.)
-- PostgreSQL 14+
-- Redis 6+
-- systemd
-
-### Directory Structure
-
-```
-/opt/sub2api/
-├── sub2api              # Main binary
-├── sub2api.backup       # Backup (after upgrade)
-└── data/                # Runtime data
-
-/etc/sub2api/
-└── config.yaml          # Configuration file
-```
-
----
-
-## Troubleshooting
-
-### Docker
-
-For **local directory version**:
-
-```bash
-# Check container status
-docker compose -f docker-compose.local.yml ps
-
-# View detailed logs
-docker compose -f docker-compose.local.yml logs --tail=100 sub2api
-
-# Check database connection
-docker compose -f docker-compose.local.yml exec postgres pg_isready
-
-# Check Redis connection
-docker compose -f docker-compose.local.yml exec redis redis-cli ping
-
-# Restart all services
-docker compose -f docker-compose.local.yml restart
-
-# Check data directories
-ls -la data/ postgres_data/ redis_data/
-```
-
-For **named volumes version**:
-
-```bash
-# Check container status
-docker compose ps
-
-# View detailed logs
-docker compose logs --tail=100 sub2api
-
-# Check database connection
-docker compose exec postgres pg_isready
-
-# Check Redis connection
-docker compose exec redis redis-cli ping
-
-# Restart all services
-docker compose restart
-```
-
-### Binary Install
-
-```bash
-# Check service status
-sudo systemctl status sub2api
-
-# View recent logs
-sudo journalctl -u sub2api -n 50
-
-# Check config file
-sudo cat /etc/sub2api/config.yaml
-
-# Check PostgreSQL
-sudo systemctl status postgresql
-
-# Check Redis
-sudo systemctl status redis
-```
-
-### Common Issues
-
-1. **Port already in use**: Change `SERVER_PORT` in `.env` or systemd config
-2. **Database connection failed**: Check PostgreSQL is running and credentials are correct
-3. **Redis connection failed**: Check Redis is running and password is correct
-4. **Permission denied**: Ensure proper file ownership for binary install
 
 ---
 

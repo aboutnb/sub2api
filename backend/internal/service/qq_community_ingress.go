@@ -23,6 +23,8 @@ var (
 	ErrQQCommunityDisabled       = errors.New("QQ community integration is disabled")
 	ErrQQCommunityInvalidWebhook = errors.New("invalid QQ community webhook")
 	ErrQQCommunityDuplicateEvent = errors.New("duplicate QQ community event")
+	ErrQQCommunityManagedByBot   = errors.New("QQ application is managed by QQBot")
+	ErrQQCommunityLegacyOnly     = errors.New("QQ community management only supports existing applications")
 )
 
 type QQCommunityAppConfig struct {
@@ -37,6 +39,7 @@ type QQCommunityPublicConfig struct {
 	Enabled          bool     `json:"enabled"`
 	AllowedGroupIDs  []string `json:"allowed_group_ids"`
 	SecretConfigured bool     `json:"secret_configured"`
+	ManagedByBot     bool     `json:"managed_by_bot"`
 }
 
 type QQCommunityIngressResult struct {
@@ -117,53 +120,94 @@ func (s *QQCommunityIngress) SetBalanceCacheInvalidator(invalidator QQCommunityB
 	}
 }
 
-func (s *QQCommunityIngress) SaveAppConfig(ctx context.Context, cfg QQCommunityAppConfig) error {
+// Include live QQBot configurations even if no legacy row existed at activation.
+const managedQQApps = `WITH managed AS (
+	SELECT app_id FROM qq_bot_community_upgrades
+	UNION
+	SELECT cfg->>'app_id' FROM (SELECT (SELECT NULLIF(value,'') FROM settings WHERE key='qq_bot_config')::jsonb AS cfg) bot
+	WHERE cfg->>'enabled'='true'
+)`
+
+func lockLegacyQQApp(ctx context.Context, tx *sql.Tx, appID string) error {
+	// Acquire the same transaction lock as qqbot/config.go before reading ownership.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(71427101)`); err != nil {
+		return err
+	}
+	var managed, exists bool
+	if err := tx.QueryRowContext(ctx, managedQQApps+`
+		SELECT EXISTS(SELECT 1 FROM managed WHERE app_id=$1),
+		       EXISTS(SELECT 1 FROM qq_community_apps WHERE app_id=$1)`, appID).Scan(&managed, &exists); err != nil {
+		return err
+	}
+	if managed {
+		return ErrQQCommunityManagedByBot
+	}
+	if !exists {
+		return ErrQQCommunityLegacyOnly
+	}
+	return nil
+}
+
+func (s *QQCommunityIngress) UpdateExistingApp(ctx context.Context, cfg QQCommunityAppConfig) (QQCommunityPublicConfig, error) {
 	if s == nil || s.db == nil || s.encryptor == nil {
-		return errors.New("QQ community ingress unavailable")
+		return QQCommunityPublicConfig{}, errors.New("QQ community ingress unavailable")
 	}
 	cfg.AppID = strings.TrimSpace(cfg.AppID)
 	cfg.AppSecret = strings.TrimSpace(cfg.AppSecret)
 	if len(cfg.AppID) == 0 || len(cfg.AppID) > 128 || len(cfg.AppSecret) > 256 {
-		return errors.New("invalid QQ app configuration")
+		return QQCommunityPublicConfig{}, errors.New("invalid QQ app configuration")
 	}
 	groups := make([]string, 0, len(cfg.AllowedGroupIDs))
 	seen := make(map[string]struct{}, len(cfg.AllowedGroupIDs))
 	for _, groupID := range cfg.AllowedGroupIDs {
 		groupID = strings.TrimSpace(groupID)
 		if groupID == "" || len(groupID) > 128 {
-			return errors.New("invalid QQ group id")
+			return QQCommunityPublicConfig{}, errors.New("invalid QQ group id")
 		}
 		if _, ok := seen[groupID]; !ok {
 			groups = append(groups, groupID)
 			seen[groupID] = struct{}{}
 		}
 	}
-	if cfg.AppSecret == "" {
-		result, err := s.db.ExecContext(ctx, `UPDATE qq_community_apps SET enabled=$2, allowed_group_ids=$3, updated_at=NOW()
-			WHERE app_id=$1 AND encrypted_app_secret<>''`, cfg.AppID, cfg.Enabled, pq.Array(groups))
-		if err != nil {
-			return err
-		}
-		count, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if count == 0 {
-			return errors.New("QQ app secret is required for a new application")
-		}
-		return nil
-	}
-	encrypted, err := s.encryptor.Encrypt(cfg.AppSecret)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("encrypt QQ app secret: %w", err)
+		return QQCommunityPublicConfig{}, err
 	}
-	_, err = s.db.ExecContext(ctx, `
-		INSERT INTO qq_community_apps(app_id, encrypted_app_secret, enabled, allowed_group_ids, updated_at)
-		VALUES($1,$2,$3,$4,NOW())
-		ON CONFLICT(app_id) DO UPDATE SET encrypted_app_secret=EXCLUDED.encrypted_app_secret,
-		 enabled=EXCLUDED.enabled, allowed_group_ids=EXCLUDED.allowed_group_ids, updated_at=NOW()`,
+	defer tx.Rollback()
+	if err := lockLegacyQQApp(ctx, tx, cfg.AppID); err != nil {
+		return QQCommunityPublicConfig{}, err
+	}
+	var encrypted string
+	if cfg.AppSecret != "" {
+		encrypted, err = s.encryptor.Encrypt(cfg.AppSecret)
+		if err != nil {
+			return QQCommunityPublicConfig{}, fmt.Errorf("encrypt QQ app secret: %w", err)
+		}
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE qq_community_apps
+		SET encrypted_app_secret=COALESCE(NULLIF($2,''),encrypted_app_secret),
+		    enabled=$3, allowed_group_ids=$4, updated_at=NOW()
+		WHERE app_id=$1 AND ($2<>'' OR encrypted_app_secret<>'')`,
 		cfg.AppID, encrypted, cfg.Enabled, pq.Array(groups))
-	return err
+	if err != nil {
+		return QQCommunityPublicConfig{}, err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return QQCommunityPublicConfig{}, err
+	}
+	if count == 0 {
+		if encrypted == "" {
+			return QQCommunityPublicConfig{}, errors.New("QQ app secret is required")
+		}
+		return QQCommunityPublicConfig{}, ErrQQCommunityLegacyOnly
+	}
+	if err := tx.Commit(); err != nil {
+		return QQCommunityPublicConfig{}, err
+	}
+	return QQCommunityPublicConfig{
+		AppID: cfg.AppID, Enabled: cfg.Enabled, AllowedGroupIDs: groups, SecretConfigured: true,
+	}, nil
 }
 
 func (s *QQCommunityIngress) PublicAppConfig(ctx context.Context) (QQCommunityPublicConfig, error) {
@@ -172,7 +216,11 @@ func (s *QQCommunityIngress) PublicAppConfig(ctx context.Context) (QQCommunityPu
 	}
 	var cfg QQCommunityPublicConfig
 	var groups pq.StringArray
-	err := s.db.QueryRowContext(ctx, `SELECT app_id,enabled,allowed_group_ids FROM qq_community_apps ORDER BY app_id LIMIT 1`).Scan(&cfg.AppID, &cfg.Enabled, &groups)
+	err := s.db.QueryRowContext(ctx, managedQQApps+`
+		SELECT a.app_id,a.enabled,a.allowed_group_ids,m.app_id IS NOT NULL AS managed_by_bot
+		FROM qq_community_apps a LEFT JOIN managed m USING(app_id)
+		ORDER BY managed_by_bot, a.enabled DESC, a.app_id LIMIT 1`).
+		Scan(&cfg.AppID, &cfg.Enabled, &groups, &cfg.ManagedByBot)
 	if errors.Is(err, sql.ErrNoRows) {
 		return QQCommunityPublicConfig{AllowedGroupIDs: []string{}}, nil
 	}
@@ -182,6 +230,15 @@ func (s *QQCommunityIngress) PublicAppConfig(ctx context.Context) (QQCommunityPu
 	cfg.AllowedGroupIDs = []string(groups)
 	cfg.SecretConfigured = true
 	return cfg, nil
+}
+
+func (s *QQCommunityIngress) HasActiveApp(ctx context.Context, appID string) (bool, error) {
+	if s == nil || s.db == nil {
+		return false, errors.New("QQ community ingress unavailable")
+	}
+	var active bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM qq_community_apps WHERE app_id=$1 AND enabled)`, appID).Scan(&active)
+	return active, err
 }
 
 func (s *QQCommunityIngress) Challenge(ctx context.Context, appID string, data json.RawMessage) (map[string]string, error) {
@@ -391,15 +448,26 @@ func (s *QQCommunityIngress) SaveGroupSettings(ctx context.Context, settings QQC
 	if err != nil || amount > 1000 || (settings.CheckinEnabled && amount <= 0) {
 		return errors.New("invalid QQ community reward amount")
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := lockLegacyQQApp(ctx, tx, settings.AppID); err != nil {
+		return err
+	}
 	var allowed bool
-	if err := s.db.QueryRowContext(ctx, `SELECT enabled AND $2=ANY(allowed_group_ids) FROM qq_community_apps WHERE app_id=$1`, settings.AppID, settings.GroupID).Scan(&allowed); err != nil || !allowed {
+	if err := tx.QueryRowContext(ctx, `SELECT enabled AND $2=ANY(allowed_group_ids) FROM qq_community_apps WHERE app_id=$1`, settings.AppID, settings.GroupID).Scan(&allowed); err != nil || !allowed {
 		return errors.New("QQ community group is not enabled or allowed")
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO qq_community_group_settings(app_id,group_id,checkin_enabled,checkin_amount,activity_messages,activity_amount,updated_at)
+	_, err = tx.ExecContext(ctx, `INSERT INTO qq_community_group_settings(app_id,group_id,checkin_enabled,checkin_amount,activity_messages,activity_amount,updated_at)
 		VALUES($1,$2,$3,$4,$5,$6,NOW()) ON CONFLICT(app_id,group_id) DO UPDATE SET activity_messages=EXCLUDED.activity_messages,activity_amount=EXCLUDED.activity_amount,
 		checkin_enabled=EXCLUDED.checkin_enabled,checkin_amount=EXCLUDED.checkin_amount,updated_at=NOW()`,
 		settings.AppID, settings.GroupID, settings.CheckinEnabled, settings.CheckinAmount, settings.ActivityMessages, settings.ActivityAmount)
-	return err
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *QQCommunityIngress) grantDailyCheckin(ctx context.Context, tx *sql.Tx, appID, groupID, memberID string, now time.Time) (int64, error) {

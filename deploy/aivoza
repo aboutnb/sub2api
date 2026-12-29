@@ -1,0 +1,157 @@
+#!/usr/bin/python3 -I
+"""Host-side wallet access control. Never write to the application data volume."""
+
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+import syslog
+import tempfile
+
+
+MAX_BYTES = 16 * 1024
+MAX_ID = 2**63 - 1
+APP_GID = 1000
+
+
+def unique_object(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate policy field")
+    return obj
+
+
+def read_policy(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+            or info.st_mode & 0o027 or info.st_size > MAX_BYTES):
+        raise ValueError("expected a private regular policy file owned by the operator")
+    with path.open("rb") as f:
+        data = f.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise ValueError("policy exceeds 16 KiB")
+    try:
+        policy = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError("invalid wallet policy JSON") from exc
+    if (not isinstance(policy, dict) or policy.keys() != {"admin_ids", "enabled"}
+            or type(policy["enabled"]) is not bool):
+        raise ValueError("expected only enabled (boolean) and admin_ids (array)")
+    ids = policy["admin_ids"]
+    if (not isinstance(ids, list) or any(type(n) is not int or not 0 < n <= MAX_ID for n in ids)
+            or len(set(ids)) != len(ids)):
+        raise ValueError("admin_ids must contain distinct positive 64-bit integers")
+    return policy
+
+
+def write_policy(path, policy, directory_fd):
+    data = (json.dumps(policy, indent=2) + "\n").encode()
+    if len(data) > MAX_BYTES:
+        raise ValueError("policy exceeds 16 KiB")
+    fd, tmp = tempfile.mkstemp(prefix=".wallet-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            if os.geteuid() == 0:
+                os.fchown(fd, 0, APP_GID)
+                os.fchmod(fd, 0o640)
+            os.fsync(fd)
+        os.replace(tmp, path)
+        os.fsync(directory_fd)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+
+def update(directory, directory_fd, action, target):
+    path = directory / "wallet-admins.json"
+    policy = read_policy(path)
+    if policy is None:
+        if action == "list":
+            print("not configured (access denied)")
+            return
+        if action != "add":
+            raise ValueError("wallet policy not configured")
+        policy = {"enabled": True, "admin_ids": []}
+    if action == "list":
+        print(json.dumps(policy))
+        return
+
+    ids = set(policy["admin_ids"])
+    if action == "add":
+        ids.add(target)
+    elif action == "remove":
+        if target not in ids:
+            raise ValueError("ID is not in the wallet policy")
+        ids.remove(target)
+    elif action == "enable":
+        if not ids:
+            raise ValueError("cannot enable an empty policy")
+        policy["enabled"] = True
+    else:
+        policy["enabled"] = False
+    policy["admin_ids"] = sorted(ids)
+    if os.geteuid() == 0:
+        os.fchown(directory_fd, 0, APP_GID)
+        os.fchmod(directory_fd, 0o750)
+    write_policy(path, policy, directory_fd)
+    actor = os.environ.get("SUDO_UID", "")
+    if not re.fullmatch("[0-9]+", actor):
+        actor = os.geteuid()
+    syslog.openlog("aivoza-wallet", facility=syslog.LOG_AUTHPRIV)
+    syslog.syslog(syslog.LOG_NOTICE, f"uid={actor} action={action} target={target or '-'} count={len(ids)}")
+    status = "enabled" if policy["enabled"] and ids else "access denied"
+    print(f"{path}: {status}, {len(ids)} configured")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="aivoza")
+    parser.add_argument("command", choices=["wallet-admin"])
+    parser.add_argument("action", choices=["add", "remove", "list", "enable", "disable"])
+    parser.add_argument("id", nargs="?")
+    parser.add_argument("--deploy-dir", type=Path, default=Path(__file__).resolve().parent,
+                        help="deployment directory containing security/ (default: next to this script)")
+    args = parser.parse_args()
+    if args.action in ("add", "remove"):
+        if not re.fullmatch("[1-9][0-9]{0,18}", args.id or "") or int(args.id) > MAX_ID:
+            parser.error("expected one positive 64-bit site administrator ID")
+    elif args.id is not None:
+        parser.error("this action does not take an ID")
+
+    base = args.deploy_dir.absolute()
+    info = base.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022:
+        raise ValueError("deployment directory must belong to the operator and not be writable by others")
+    directory = base / "security"
+    if args.action == "add":
+        directory.mkdir(mode=0o700, exist_ok=True)
+    # Lock the stable directory, not the file inode replaced on each change.
+    try:
+        fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        if args.action != "list":
+            raise
+        print("not configured (access denied)")
+        return
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        info = os.fstat(fd)
+        if info.st_uid != os.geteuid() or info.st_mode & 0o022:
+            raise ValueError("unsafe security directory owner or permissions")
+        update(directory, fd, args.action, int(args.id) if args.id else None)
+    finally:
+        os.close(fd)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        sys.exit(f"wallet-admin: {error}")

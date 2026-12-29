@@ -15,7 +15,7 @@ describe('AppSidebar custom SVG styles', () => {
   it('gates the user transfer entry without hiding admin configuration', () => {
     const entry = componentSource.split('\n').find(line => line.includes("path: '/qq-community/transfer'"))
     expect(entry).toContain('makeSidebarFlag(FeatureFlags.qqTransfer)')
-    const admin = componentSource.split('\n').find(line => line.includes("path: '/admin/qq-community'"))
+    const admin = componentSource.split('\n').find(line => line.includes("path: '/admin/qqbot'"))
     expect(admin).not.toContain('FeatureFlags.qqTransfer')
   })
   it('does not override uploaded SVG fill or stroke colors', () => {
@@ -95,6 +95,18 @@ describe('AppSidebar user subscriptions feature flag', () => {
   })
 })
 
+describe('AppSidebar USDT deposit entry', () => {
+  it('places the separate route immediately after recharge at the same level and gates it on capability', () => {
+    const rechargeIndex = componentSource.indexOf("{ path: '/purchase', label: purchaseNavLabel.value")
+    const usdtIndex = componentSource.indexOf("{ path: '/usdt-deposit', label: t('nav.usdtRecharge')")
+    expect(rechargeIndex).toBeGreaterThan(-1)
+    expect(usdtIndex).toBeGreaterThan(rechargeIndex)
+    expect(componentSource).toContain('featureFlag: flagUsdtDeposit')
+    expect(componentSource).toContain('data.crypto_deposit_enabled === true')
+    expect(componentSource).toContain('data.balance_disabled !== true')
+  })
+})
+
 describe('AppSidebar personal entry locations', () => {
   it('leaves personal check-in and tickets in the header while preserving admin management', () => {
     expect(componentSource).not.toContain("path: '/checkin'")
@@ -171,7 +183,7 @@ describe('AppSidebar subscription feature flag', () => {
     expect(componentSource).toContain("import { resolveSiteBillingMode } from '@/utils/siteBillingMode'")
     expect(componentSource).toMatch(/case 'recharge_only':\s*return t\('nav\.recharge'\)/)
     expect(componentSource).toMatch(/case 'subscription_only':\s*return t\('nav\.subscribe'\)/)
-    expect(componentSource).toMatch(/path: '\/purchase'[^\n]*label: purchaseNavLabel\.value/)
+    expect(componentSource).toMatch(/path: '\/purchase',\s*label: purchaseNavLabel\.value/)
   })
 })
 

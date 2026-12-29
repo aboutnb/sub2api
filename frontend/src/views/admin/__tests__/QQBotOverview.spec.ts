@@ -34,6 +34,15 @@ describe('QQ operations overview', () => {
     expect(wrapper.text().indexOf('Needs configuration')).toBeLessThan(wrapper.text().indexOf('Ready'))
     wrapper.unmount()
   })
+  it('keeps actionable totals when runtime diagnostics are unavailable', async () => {
+    api.runtime.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = render()
+    await flushPromises()
+    for (const path of ['records?tab=tasks&status=today_failed', 'records?tab=tasks&status=active_queue', 'activities?tab=rewards&status=pending']) {
+      expect(wrapper.find(`a[href="/admin/qqbot/${path}"]`).exists()).toBe(true)
+    }
+    wrapper.unmount()
+  })
   it('shows initial failure and allows an explicit retry instead of displaying healthy metrics', async () => {
     api.overview.mockRejectedValueOnce(new Error('offline'))
     const wrapper = render()

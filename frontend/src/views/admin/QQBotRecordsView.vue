@@ -1,19 +1,18 @@
 <template>
-  <AppLayout>
-    <QQCommunityNav />
-    <div class="mx-auto max-w-7xl space-y-6">
+  <QQWorkspace>
+    <div class="mx-auto space-y-5">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div><h1 class="text-xl font-semibold">{{ t('qqbot.workspace.records') }}</h1><p class="mt-2 text-sm text-ink-muted">{{ t('qqbot.recordsHelp') }}</p></div>
-        <div class="flex flex-wrap items-center gap-2"><button v-if="recordMode !== 'activities'" type="button" class="btn btn-ghost" :disabled="appLoading" data-testid="qq-records-refresh-app" @click="loadApp"><Icon name="refresh" size="sm" />{{ t('common.refresh') }}</button><RouterLink class="btn btn-ghost" :to="{ path: '/admin/qqbot/activities', query: { tab: activeTab } }"><Icon name="gift" size="sm" />{{ t('qqbot.activitiesTitle') }}</RouterLink></div>
+        <div class="flex flex-wrap items-center gap-2"><button v-if="recordMode !== 'activities'" type="button" class="btn btn-ghost" :disabled="appLoading" data-testid="qq-records-refresh-app" @click="loadApp"><Icon name="refresh" size="sm" />{{ t('common.refresh') }}</button><RouterLink class="btn btn-ghost" :to="relatedSettings"><Icon name="cog" size="sm" />{{ t('qqbot.workbench.editRule') }}</RouterLink></div>
       </div>
-      <nav class="flex flex-wrap gap-1" :aria-label="t('qqbot.workspace.records')"><RouterLink v-for="mode in recordModes" :key="mode" :to="{ query: { tab: mode } }" :aria-current="recordMode === mode ? 'page' : undefined" class="btn btn-ghost">{{ t(`qqbot.workspace.${mode}`) }}</RouterLink></nav>
+      <nav class="qq-tabs" :aria-label="t('qqbot.workspace.records')"><RouterLink v-for="mode in recordModes" :key="mode" :to="{ query: { tab: mode } }" :aria-current="recordMode === mode ? 'page' : undefined" class="btn btn-ghost">{{ t(`qqbot.workspace.${mode}`) }}</RouterLink></nav>
       <p v-if="appError && recordMode !== 'activities'" role="alert" class="text-red-600">{{ appError }}</p>
       <QQBotDiagnostics v-if="recordMode === 'diagnostics'" />
       <QQBotConfigHistory v-else-if="recordMode === 'history'" />
-      <QQJobRecords v-else-if="recordMode === 'tasks' || recordMode === 'notifications'" :notifications="recordMode === 'notifications'" :app-id="appId" />
+      <QQJobRecords v-else-if="recordMode === 'tasks' || recordMode === 'notifications'" :initial-status="recordMode === 'tasks' && (route.query.status === 'today_failed' || route.query.status === 'active_queue') ? route.query.status : ''" :notifications="recordMode === 'notifications'" :app-id="appId" />
       <QQModerationRecords v-else-if="recordMode === 'moderation'" :app-id="appId" />
       <template v-else>
-      <nav role="tablist" :aria-label="t('qqbot.recordsTitle')" class="flex flex-wrap gap-2">
+      <nav role="tablist" :aria-label="t('qqbot.recordsTitle')" class="qq-tabs">
         <button v-for="tab in tabs" :id="`records-tab-${tab.key}`" :key="tab.key" type="button" role="tab"
           :aria-selected="activeTab === tab.key" :aria-controls="`records-panel-${tab.key}`" :tabindex="activeTab === tab.key ? 0 : -1"
           class="btn btn-ghost min-w-0"
@@ -96,15 +95,14 @@
       </section>
       </template>
     </div>
-  </AppLayout>
+  </QQWorkspace>
 </template>
 
 <script setup lang="ts">
-import QQCommunityNav from '@/components/admin/qqbot/QQCommunityNav.vue'
+import QQWorkspace from '@/components/admin/qqbot/QQWorkspace.vue'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import QQBotDiagnostics from '@/components/admin/qqbot/QQBotDiagnostics.vue'
 import QQBotConfigHistory from '@/components/admin/qqbot/QQBotConfigHistory.vue'
@@ -137,6 +135,14 @@ const tabs = [
   { key: 'invite', label: 'qqbot.inviteRecords' }
 ] as const
 const activeTab = computed<QQActivityKind>(() => tabs.find(tab => tab.key === route.query.tab)?.key ?? 'checkin')
+const relatedSettings = computed(() => {
+  switch (recordMode.value) {
+    case 'notifications': return '/admin/qqbot/config?tab=notifications'
+    case 'moderation': return '/admin/qqbot/groups?tab=moderation'
+    case 'activities': return { path: '/admin/qqbot/activities', query: { tab: activeTab.value } }
+    default: return '/admin/qqbot/config'
+  }
+})
 function emptyState() { return { search: '', appliedSearch: '', loading: false, loaded: false, error: '', data: { items: [], total: 0, page: 1, page_size: 20 } as QQActivityRecordsPage } }
 const states = reactive({ checkin: emptyState(), lottery: emptyState(), invite: emptyState() })
 const state = computed(() => states[activeTab.value])

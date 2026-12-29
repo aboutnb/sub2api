@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RouteRecordRaw } from 'vue-router'
 
 type NavigationGuard = (
   to: Record<string, any>,
@@ -8,6 +9,7 @@ type NavigationGuard = (
 
 const routerHarness = vi.hoisted(() => ({
   guard: null as NavigationGuard | null,
+  routes: [] as RouteRecordRaw[],
 }))
 
 const authStore = vi.hoisted(() => ({
@@ -36,9 +38,10 @@ const appStore = vi.hoisted(() => ({
 
 vi.mock('vue-router', () => ({
   createWebHistory: vi.fn(() => ({})),
-  createRouter: vi.fn(() => ({
+  createRouter: vi.fn(({ routes }) => ({
     beforeEach: vi.fn((guard: NavigationGuard) => {
       routerHarness.guard = guard
+      routerHarness.routes = routes
     }),
     afterEach: vi.fn(),
     onError: vi.fn(),
@@ -89,7 +92,7 @@ function createDeferred<T>() {
   return { promise, resolve }
 }
 
-function runGuard(meta: Record<string, unknown>, path: string) {
+function runGuard(meta: Record<string, unknown>, path: string, query = {}, hash = '') {
   if (!routerHarness.guard) {
     throw new Error('router guard was not registered')
   }
@@ -98,6 +101,8 @@ function runGuard(meta: Record<string, unknown>, path: string) {
   const navigation = routerHarness.guard(
     {
       path,
+      query,
+      hash,
       fullPath: path,
       name: 'FeatureRoute',
       params: {},
@@ -121,6 +126,51 @@ describe('feature route guard', () => {
     appStore.publicSettingsLoaded = false
     appStore.cachedPublicSettings = null
     appStore.fetchPublicSettings.mockReset()
+  })
+
+  it('keeps lottery routes without standalone activity management', () => {
+    const paths = routerHarness.routes.map(item => item.path)
+    expect(paths).toContain('/lottery')
+    expect(paths).toContain('/admin/lottery')
+    expect(paths).not.toContain('/lottery-activities')
+    expect(paths).not.toContain('/admin/lottery-activities')
+  })
+
+  it('keeps QQ coupon management admin-only and independent of checkout and QQ transfer flags', async () => {
+    const path = '/admin/qqbot/coupons'
+    const route = routerHarness.routes.find(item => item.path === path)
+    expect(route?.meta).toMatchObject({ requiresAuth: true, requiresAdmin: true, titleKey: 'coupon.adminTitle' })
+    expect(routerHarness.routes.find(item => item.path === '/admin/payment/coupons')?.redirect).toBe(path)
+    appStore.publicSettingsLoaded = true
+    appStore.cachedPublicSettings = { payment_enabled: false, qq_transfer_enabled: false }
+
+    authStore.isAuthenticated = false
+    const guest = runGuard(route!.meta!, path)
+    await guest.navigation
+    expect(guest.next).toHaveBeenCalledWith({ path: '/login', query: { redirect: path } })
+    authStore.isAuthenticated = true
+    const user = runGuard(route!.meta!, path)
+    await user.navigation
+    expect(user.next).toHaveBeenCalledWith('/dashboard')
+    authStore.isAdmin = true
+    authStore.isSimpleMode = true
+    const admin = runGuard(route!.meta!, path)
+    await admin.navigation
+    expect(admin.next).toHaveBeenCalledWith()
+  })
+
+  it.each([
+    [{ tab: 'coupons' }, '', true],
+    [{ tab: 'payment', section: 'coupons' }, '', true],
+    [{ tab: 'payment' }, '#coupon-enabled', true],
+    [{ tab: 'payment' }, '', false],
+    [{ tab: 'payment' }, '#providers', false],
+  ] as const)('only redirects explicit coupon bookmarks: %o %s', async (query, hash, redirects) => {
+    authStore.isAdmin = true
+    const { navigation, next } = runGuard({ requiresAdmin: true }, '/admin/settings', query, hash)
+    await navigation
+    if (redirects) expect(next).toHaveBeenCalledWith({ path: '/admin/qqbot/coupons', replace: true })
+    else expect(next).toHaveBeenCalledWith()
   })
 
   it.each([

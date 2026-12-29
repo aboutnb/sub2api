@@ -71,6 +71,7 @@ export interface MethodLimitsResponse {
 
 /** Response from /payment/checkout-info API — single call for the payment page */
 export interface CheckoutInfoResponse {
+  crypto_deposit_enabled?: boolean
   methods: Record<string, MethodLimit>
   global_min: number
   global_max: number

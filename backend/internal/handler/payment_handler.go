@@ -2,6 +2,7 @@ package handler
 
 import (
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -161,6 +162,7 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 		bonusNotice = ""
 	}
 	response.Success(c, checkoutInfoResponse{
+		CryptoDepositEnabled:          h.paymentService.CryptoDepositEnabled(c.Request.Context()),
 		Methods:                       limitsResp.Methods,
 		GlobalMin:                     limitsResp.GlobalMin,
 		GlobalMax:                     limitsResp.GlobalMax,
@@ -183,6 +185,7 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 }
 
 type checkoutInfoResponse struct {
+	CryptoDepositEnabled          bool                            `json:"crypto_deposit_enabled,omitempty"`
 	Methods                       map[string]service.MethodLimits `json:"methods"`
 	GlobalMin                     float64                         `json:"global_min"`
 	GlobalMax                     float64                         `json:"global_max"`
@@ -320,7 +323,7 @@ func (h *PaymentHandler) CreateOrder(c *gin.Context) {
 		Locale:          c.GetHeader("Accept-Language"),
 	})
 	if err != nil {
-		response.ErrorFrom(c, err)
+		response.ErrorFrom(c, checkoutCouponError(err))
 		return
 	}
 	response.Success(c, result)
@@ -393,6 +396,85 @@ func (h *PaymentHandler) GetMyOrders(c *gin.Context) {
 		}
 	}
 	response.Paginated(c, sanitizePaymentOrdersForResponse(orders, invoiceStatuses), int64(total), page, pageSize)
+}
+
+// CryptoDeposit serves the explicitly configured HD-derived multi-chain wallet.
+// Only POST can bind a new address; GET is read-only.
+func (h *PaymentHandler) CryptoDeposit(c *gin.Context) {
+	subject, ok := requireAuth(c)
+	if !ok {
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	info, err := h.paymentService.CryptoDeposit(c.Request.Context(), subject.UserID, c.Request.Method == http.MethodPost, c.Query("chain"))
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, info)
+}
+
+func (h *PaymentHandler) SharedCrypto(c *gin.Context) {
+	sub, ok := requireAuth(c)
+	if !ok {
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	switch c.Request.Method {
+	case http.MethodPost:
+		var req struct {
+			Chain  string `json:"chain"`
+			Asset  string `json:"asset"`
+			Amount string `json:"amount"`
+		}
+		if c.ShouldBindJSON(&req) != nil {
+			response.BadRequest(c, "Invalid shared order")
+			return
+		}
+		order, err := h.paymentService.CreateSharedOrder(c.Request.Context(), sub.UserID, req.Chain, req.Asset, req.Amount)
+		if err != nil {
+			response.Error(c, 409, "Shared order unavailable; check amount or active order")
+			return
+		}
+		response.Success(c, order)
+	case http.MethodDelete:
+		id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+		if err != nil || id <= 0 || h.paymentService.CancelSharedOrder(c.Request.Context(), sub.UserID, id) != nil {
+			response.Error(c, 409, "Order not cancellable")
+			return
+		}
+		response.Success(c, true)
+	default:
+		orders, err := h.paymentService.SharedOrders(c.Request.Context(), sub.UserID)
+		if err != nil {
+			response.Error(c, 503, "Shared orders unavailable")
+			return
+		}
+		response.Success(c, orders)
+	}
+}
+
+func (h *PaymentHandler) VerifyCryptoDeposit(c *gin.Context) {
+	subject, ok := requireAuth(c)
+	if !ok {
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	var request service.CryptoDepositVerifyRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		response.BadRequest(c, "Invalid transaction verification request")
+		return
+	}
+	if len(request.TxHash) > 128 || len(request.Chain) > 32 {
+		response.BadRequest(c, "Invalid transaction verification request")
+		return
+	}
+	result, err := h.paymentService.VerifyCryptoDeposit(c.Request.Context(), subject.UserID, request)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, result)
 }
 
 // GetOrder returns a single order for the authenticated user.
@@ -597,6 +679,7 @@ func buildPublicOrderVerifyResult(order *dbent.PaymentOrder) PublicOrderVerifyRe
 func publicOrderStatusPaid(status string) bool {
 	switch status {
 	case service.OrderStatusPaid,
+		service.OrderStatusRecharging,
 		service.OrderStatusCompleted,
 		service.OrderStatusRefundRequested,
 		service.OrderStatusRefunding,

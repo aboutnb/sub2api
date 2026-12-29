@@ -1,7 +1,6 @@
 <template>
-  <AppLayout>
-    <QQCommunityNav />
-    <div class="mx-auto max-w-5xl space-y-6">
+  <QQWorkspace>
+    <div class="mx-auto space-y-5">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div><h1 class="text-2xl font-semibold">{{ t('qqbot.activitiesTitle') }}</h1>
         <p class="mt-2 text-sm text-ink-muted">{{ t('qqbot.activitiesHelp') }}</p></div>
@@ -10,7 +9,7 @@
       <nav
         role="tablist"
         :aria-label="t('qqbot.activitiesTitle')"
-        class="flex flex-wrap gap-1"
+        class="qq-tabs"
       >
         <button
           v-for="tab in tabs"
@@ -30,23 +29,23 @@
       </nav>
       <div
         :id="`qqbot-panel-${activeTab.key}`"
+        class="qq-block"
         role="tabpanel"
         :aria-labelledby="`qqbot-tab-${activeTab.key}`"
       >
         <KeepAlive :key="activityRevision">
-          <component :is="activeTab.component" :key="activeTab.key" :before-apply="beforeApply" @applied="activityRevision++" />
+          <component :is="activeTab.component" :key="activeTab.key" v-bind="activeTab.key === 'rewards' ? { pendingOnly: route.query.status === 'pending' } : {}" :before-apply="beforeApply" @applied="activityRevision++" />
         </KeepAlive>
       </div>
     </div>
-  </AppLayout>
+  </QQWorkspace>
 </template>
 
 <script setup lang="ts">
-import QQCommunityNav from '@/components/admin/qqbot/QQCommunityNav.vue'
+import QQWorkspace from '@/components/admin/qqbot/QQWorkspace.vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import AppLayout from '@/components/layout/AppLayout.vue'
 import QQBotActivityTemplates from '@/components/admin/qqbot/QQBotActivityTemplates.vue'
 import { hasQQDrafts } from '@/components/admin/qqbot/useQQDraft'
 import QQBotCheckinSettings from '@/components/admin/qqbot/QQBotCheckinSettings.vue'
@@ -78,7 +77,7 @@ const activeTab = computed(() => tabs.find(tab => tab.key === (route.query.tab =
 
 async function selectTab(tab: ActivityTab) {
   if (activeTab.value.key !== tab) {
-    await router.push({ query: { ...route.query, tab } })
+    await router.push({ query: { ...route.query, status: undefined, tab } })
   }
 }
 async function handleKeydown(event: KeyboardEvent, tab: ActivityTab) {

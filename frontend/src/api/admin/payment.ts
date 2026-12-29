@@ -55,6 +55,124 @@ export interface UpdatePaymentConfigRequest {
   help_text?: string
 }
 
+export interface CryptoDepositAdminAsset {
+  symbol: string
+  contract: string
+  decimals: number
+  native: boolean
+  rate_cny: string
+}
+
+export interface CryptoDepositAdminNetwork {
+  shared_enabled?: boolean
+  shared_address?: string
+  confirm_shared?: string
+  credit_min_amount?: string
+  credit_max_amount?: string
+  chain: string
+  enabled: boolean
+  rpc_url?: string
+  rpc_url_configured: boolean
+  clear_rpc_url?: boolean
+  rpc_backups?: string[]
+  rpc_backup_count?: number
+  clear_rpc_backups?: boolean
+  rpc_dual?: boolean
+  rate_mode?: 'manual' | 'c2c'
+  chain_id?: number
+  confirmations: number
+  addresses: string[] | null
+  assets: CryptoDepositAdminAsset[] | null
+  rate_source: string
+  rate_updated_at: string
+  rate_max_age_seconds: number
+  max_head_age_seconds: number
+  canonical_recheck_seconds: number
+  provisional_credit: boolean
+}
+
+export interface CryptoDepositAdminConfig {
+  enabled: boolean
+  encryption_configured: boolean
+  networks: CryptoDepositAdminNetwork[] | null
+}
+
+export interface CryptoWalletAdminStatus {
+  /** Server policy for new EVM addresses, not an on-chain verification result. */
+  evm_address_policy?: {
+    mode: 'hd' | 'forwarder' | 'invalid'
+    hub_version?: 1 | 2
+    hub_address?: string
+    auto_rotate: boolean
+    historical_hub_count: number
+  }
+  configured: boolean
+  deposit_configured: boolean
+  hot_configured: boolean
+  hot_evm_address: string
+  operator_evm_address?: string
+  hot_solana_address: string
+  /** Response alias retained for clients from the first local HD-vault version. */
+  gas_configured: boolean
+  sweep_ready: boolean
+  derivation: string
+}
+
+export interface CryptoSweepAdminNetwork {
+  chain: 'bsc' | 'ethereum' | 'polygon' | 'plasma' | 'solana'
+  enabled: boolean
+  destination?: string
+  confirm_destination?: string
+  approved_target?: string
+  approved_at?: string
+  approved_by?: number
+  sweep_min_per_address?: string
+  max_gas_fee_wei: string
+  gas_top_up_wei: string
+  daily_gas_top_up_count: number
+  daily_gas_top_up_wei: string
+  max_fee_lamports: string
+  max_account_rent_lamports: string
+  retain_lamports: string
+  daily_fee_lamports: string
+  daily_account_rent_lamports: string
+  daily_sweep_count: number
+  daily_sweep_amount_cny: string
+}
+
+export interface CryptoSweepAdminConfig {
+  global_min_usd?: string
+  enabled: boolean
+  networks: CryptoSweepAdminNetwork[] | null
+}
+
+export interface CryptoRecoveryItem {
+  chain: string
+  kind: 'scan' | 'replay' | 'rpc' | 'backlog' | 'alert'
+  address: string
+  reason: string
+  from: number
+  through: number
+  count: number
+  updated_at: string
+}
+
+export interface CryptoSweepAdminJob {
+  id: number
+  chain: string
+  source_address: string
+  destination_address: string
+  asset: string
+  amount: string
+  status: string
+  gas_tx_hash?: string
+  sweep_tx_hash?: string
+  review_reason?: string
+  last_error?: string
+  created_at: string
+  updated_at: string
+}
+
 export interface RefundResult {
   success: boolean
   warning?: string
@@ -74,6 +192,46 @@ export const adminPaymentAPI = {
   /** Update payment configuration */
   updateConfig(data: UpdatePaymentConfigRequest) {
     return apiClient.put('/admin/payment/config', data)
+  },
+
+  getCryptoDepositConfig() {
+    return apiClient.get<CryptoDepositAdminConfig>('/admin/payment/crypto-deposit')
+  },
+
+  updateCryptoDepositConfig(data: CryptoDepositAdminConfig, totpCode: string) {
+    return apiClient.put<CryptoDepositAdminConfig>('/admin/payment/crypto-deposit', { ...data, totp_code: totpCode })
+  },
+
+  getCryptoWalletStatus() {
+    return apiClient.get<CryptoWalletAdminStatus>('/admin/payment/crypto-deposit/wallet')
+  },
+
+  initializeCryptoWallet(data: { deposit_mnemonic: string; hot_mnemonic: string; totp_code: string }) {
+    return apiClient.post<CryptoWalletAdminStatus>('/admin/payment/crypto-deposit/wallet/initialize', data)
+  },
+
+  getCryptoSweepConfig() {
+    return apiClient.get<CryptoSweepAdminConfig>('/admin/payment/crypto-deposit/sweep')
+  },
+
+  updateCryptoSweepConfig(config: CryptoSweepAdminConfig, totpCode: string, acknowledged = false) {
+    return apiClient.put<CryptoSweepAdminConfig>('/admin/payment/crypto-deposit/sweep', {
+      acknowledge_destination: acknowledged,
+      config,
+      totp_code: totpCode,
+    })
+  },
+
+  getCryptoRecovery() {
+    return apiClient.get<CryptoRecoveryItem[]>('/admin/payment/crypto-deposit/recovery')
+  },
+
+  resumeCryptoRecovery(data: { kind: 'sweep' | 'scan' | 'replay'; id?: number; address?: string; chain: string }, code: string) {
+    return apiClient.post('/admin/payment/crypto-deposit/recovery', { ...data, totp_code: code })
+  },
+
+  getCryptoSweepJobs(params?: { chain?: string; status?: string; limit?: number }) {
+    return apiClient.get<CryptoSweepAdminJob[]>('/admin/payment/crypto-deposit/sweeps', { params })
   },
 
   // ==================== Dashboard ====================

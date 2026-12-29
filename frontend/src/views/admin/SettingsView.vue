@@ -1626,6 +1626,29 @@
                 <p class="mt-1.5 text-xs text-ink-muted dark:text-ink-muted">
                   {{ t("admin.settings.registration.frontendUrlHint") }}
                 </p>
+                <div class="mt-4">
+                  <label
+                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {{ t("admin.settings.registration.frontendUrlAllowlist") }}
+                  </label>
+                  <textarea
+                    v-model="frontendUrlAllowlistInput"
+                    rows="3"
+                    class="input font-mono text-sm"
+                    data-testid="frontend-url-allowlist-input"
+                    :placeholder="
+                      t(
+                        'admin.settings.registration.frontendUrlAllowlistPlaceholder',
+                      )
+                    "
+                  />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{
+                      t("admin.settings.registration.frontendUrlAllowlistHint")
+                    }}
+                  </p>
+                </div>
               </div>
 
               <!-- TOTP 2FA -->
@@ -8122,104 +8145,54 @@
         </div><!-- /Tab: Features -->
 
         <!-- Tab: Payment -->
-        <div v-show="activeTab === 'payment'" class="space-y-6">
-          <!-- Payment System Settings -->
-          <div class="payment-settings min-w-0" data-testid="payment-settings">
-            <div
-              class="pb-5"
-            >
-              <h2 class="text-lg font-semibold text-ink-strong dark:text-white">
-                {{ t("admin.settings.payment.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-ink-muted dark:text-ink-muted">
-                {{ t("admin.settings.payment.description") }}
-                <a
-                  :href="paymentGuideHref"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="ml-2 inline-flex items-center text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-                >
-                  <svg
-                    class="mr-0.5 h-3.5 w-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                    />
-                  </svg>
-                  {{ t("admin.settings.payment.configGuide") }}
-                </a>
-              </p>
+        <div v-show="activeTab === 'payment'" class="payment-settings min-w-0" data-testid="payment-settings">
+          <header class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 class="text-lg font-semibold text-ink-strong">{{ t("admin.settings.payment.title") }}</h2>
+              <a
+                :href="paymentGuideHref"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 text-sm text-primary-600 hover:underline dark:text-primary-300"
+              >
+                {{ t("admin.settings.payment.configGuide") }}
+                <Icon name="externalLink" size="xs" aria-hidden="true" />
+              </a>
             </div>
-            <div class="space-y-5">
-              <!-- Enable toggle -->
-              <div class="flex items-center justify-between gap-4">
-                <div>
-                  <label class="font-medium text-ink-strong dark:text-white">{{
-                    t("admin.settings.payment.enabled")
-                  }}</label>
-                  <p class="text-sm text-ink-muted dark:text-ink-muted">
-                    {{ t("admin.settings.payment.enabledHint") }}
-                  </p>
-                </div>
-                <Toggle
-                  v-model="form.payment_enabled"
-                  :aria-label="t('admin.settings.payment.enabled')"
-                />
-              </div>
-              <template v-if="form.payment_enabled">
-                <div class="flex items-center gap-3 border-t border-line pt-5 dark:border-line">
-                  <span class="text-sm font-semibold text-ink-strong dark:text-white">{{ t("admin.settings.payment.sections.pricing") }}</span>
-                  <span class="h-px flex-1 bg-surface-muted dark:bg-surface-muted" />
-                </div>
-                <!-- Row 1: Product name -->
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label class="input-label">{{
-                      t("admin.settings.payment.productNamePrefix")
-                    }}</label
-                    ><input
-                      v-model="form.payment_product_name_prefix"
-                      :aria-label="t('admin.settings.payment.productNamePrefix')"
-                      type="text"
-                      class="input"
-                      placeholder="Sub2API"
-                    />
-                  </div>
-                  <div>
-                    <label class="input-label">{{
-                      t("admin.settings.payment.productNameSuffix")
-                    }}</label
-                    ><input
-                      v-model="form.payment_product_name_suffix"
-                      :aria-label="t('admin.settings.payment.productNameSuffix')"
-                      type="text"
-                      class="input"
-                      placeholder="CNY"
-                    />
-                  </div>
-                  <div>
-                    <label class="input-label">{{
-                      t("admin.settings.payment.preview")
-                    }}</label>
-                    <div
-                      class="min-h-11 py-2 text-sm text-ink [overflow-wrap:anywhere]"
-                    >
-                      {{
-                        (form.payment_product_name_prefix || "Sub2API") +
-                        " 100 " +
-                        (form.payment_product_name_suffix || "CNY")
-                      }}
-                    </div>
-                  </div>
-                </div>
-                <!-- Row 2: Balance toggle + amounts -->
-                <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div class="flex items-center gap-2 text-sm font-medium text-ink-strong sm:row-span-2">
+              {{ t("admin.settings.payment.enabled") }}
+              <Toggle v-model="form.payment_enabled" :aria-label="t('admin.settings.payment.enabled')" />
+            </div>
+            <p class="col-span-2 text-xs leading-relaxed text-ink-muted sm:col-span-1">
+              {{ t(form.payment_enabled ? "admin.settings.payment.description" : "admin.settings.payment.enabledHint") }}
+            </p>
+          </header>
+
+          <div
+            class="payment-sections mt-5 border-b border-line pb-2"
+            role="group"
+            :aria-label="t('admin.settings.payment.title')"
+          >
+            <button
+              v-for="section in visiblePaymentSections"
+              :key="section.key"
+              type="button"
+              class="btn btn-ghost"
+              :data-testid="`payment-section-${section.key}`"
+              :aria-pressed="paymentSection === section.key"
+              :aria-controls="`payment-panel-${section.key}`"
+              @click="selectedPaymentSection = section.key"
+            >
+              <Icon :name="section.icon" size="sm" class="hidden lg:block" aria-hidden="true" />
+              {{ t(`admin.settings.payment.sections.${section.key}`) }}
+            </button>
+          </div>
+
+          <template v-if="form.payment_enabled">
+            <section v-show="paymentSection === 'pricing'" id="payment-panel-pricing" class="space-y-6 pt-5">
+              <div>
+                <h3 class="payment-heading">{{ t("admin.settings.payment.amountLimits") }}</h3>
+                <div class="grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-4">
                   <div>
                     <label class="input-label">{{
                       t("admin.settings.payment.minAmount")
@@ -8238,26 +8211,6 @@
                       min="0"
                       class="input"
                       :placeholder="t('admin.settings.payment.noLimit')"
-                    />
-                  </div>
-                  <div>
-                    <label class="input-label">{{
-                      t("admin.settings.payment.usdtMinAmount")
-                    }}</label
-                    ><input
-                      :value="form.payment_usdt_min_amount ?? ''"
-                      :aria-label="t('admin.settings.payment.usdtMinAmount')"
-                      @input="
-                        form.payment_usdt_min_amount =
-                          parseFloat(
-                            ($event.target as HTMLInputElement).value,
-                          ) || 0
-                      "
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      class="input"
-                      placeholder="50"
                     />
                   </div>
                   <div>
@@ -8302,6 +8255,31 @@
                   </div>
                   <div>
                     <label class="input-label">{{
+                      t("admin.settings.payment.usdtMinAmount")
+                    }}</label
+                    ><input
+                      :value="form.payment_usdt_min_amount ?? ''"
+                      :aria-label="t('admin.settings.payment.usdtMinAmount')"
+                      @input="
+                        form.payment_usdt_min_amount =
+                          parseFloat(
+                            ($event.target as HTMLInputElement).value,
+                          ) || 0
+                      "
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      class="input"
+                      placeholder="50"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div class="border-t border-line pt-5">
+                <h3 class="payment-heading">{{ t("admin.settings.payment.ratesAndFees") }}</h3>
+                <div class="grid gap-5 md:grid-cols-3">
+                  <div>
+                    <label class="input-label">{{
                       t("admin.settings.payment.balanceRechargeMultiplier")
                     }}</label>
                     <input
@@ -8318,7 +8296,7 @@
                       min="0.000001"
                       class="input"
                     />
-                    <p class="mt-0.5 text-xs text-ink-muted">
+                    <p class="mt-2 text-xs leading-relaxed text-ink-muted">
                       {{
                         t(
                           "admin.settings.payment.balanceRechargeMultiplierHint",
@@ -8361,7 +8339,7 @@
                         )
                       "
                     />
-                    <p class="mt-0.5 text-xs text-ink-muted">
+                    <p class="mt-2 text-xs leading-relaxed text-ink-muted">
                       {{
                         t("admin.settings.payment.subscriptionUsdToCnyRateHint")
                       }}
@@ -8400,7 +8378,7 @@
                         >%</span
                       >
                     </div>
-                    <p class="mt-0.5 text-xs text-ink-muted">
+                    <p class="mt-2 text-xs leading-relaxed text-ink-muted">
                       {{ t("admin.settings.payment.rechargeFeeRateHint") }}
                     </p>
                     <p
@@ -8415,35 +8393,115 @@
                         })
                       }}
                     </p>
-                    <div class="mt-3 flex items-center justify-between gap-4 border-t border-line pt-3 dark:border-line-strong">
-                      <div>
-                        <label class="text-sm font-medium text-ink dark:text-ink-muted">
-                          {{ t("admin.settings.payment.rechargeFeeCredited") }}
-                        </label>
-                        <p class="mt-0.5 text-xs text-ink-muted">
-                          {{ t("admin.settings.payment.rechargeFeeCreditedHint") }}
-                        </p>
-                      </div>
-                      <Toggle
-                        v-model="form.payment_recharge_fee_credited"
-                        :aria-label="t('admin.settings.payment.rechargeFeeCredited')"
-                      />
-                    </div>
-                    <div class="mt-3 flex items-center justify-between gap-4 border-t border-line pt-3 dark:border-line-strong">
-                      <div>
-                        <label class="text-sm font-medium text-ink dark:text-ink-muted">
-                          {{ t("admin.settings.payment.subscriptionFeeEnabled") }}
-                        </label>
-                        <p class="mt-0.5 text-xs text-ink-muted">
-                          {{ t("admin.settings.payment.subscriptionFeeEnabledHint") }}
-                        </p>
-                      </div>
-                      <Toggle
-                        v-model="form.payment_subscription_fee_enabled"
-                        :aria-label="t('admin.settings.payment.subscriptionFeeEnabled')"
-                      />
-                    </div>
                   </div>
+                </div>
+                <div class="mt-5 grid gap-5 border-t border-line pt-5 md:grid-cols-2">
+                  <div class="flex items-center justify-between gap-4">
+                    <div>
+                      <label class="text-sm font-medium text-ink-strong">
+                        {{ t("admin.settings.payment.rechargeFeeCredited") }}
+                      </label>
+                      <p class="mt-1 text-xs leading-relaxed text-ink-muted">
+                        {{ t("admin.settings.payment.rechargeFeeCreditedHint") }}
+                      </p>
+                    </div>
+                    <Toggle
+                      v-model="form.payment_recharge_fee_credited"
+                      :aria-label="t('admin.settings.payment.rechargeFeeCredited')"
+                    />
+                  </div>
+                  <div class="flex items-center justify-between gap-4">
+                    <div>
+                      <label class="text-sm font-medium text-ink-strong">
+                        {{ t("admin.settings.payment.subscriptionFeeEnabled") }}
+                      </label>
+                      <p class="mt-1 text-xs leading-relaxed text-ink-muted">
+                        {{ t("admin.settings.payment.subscriptionFeeEnabledHint") }}
+                      </p>
+                    </div>
+                    <Toggle
+                      v-model="form.payment_subscription_fee_enabled"
+                      :aria-label="t('admin.settings.payment.subscriptionFeeEnabled')"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section v-show="paymentSection === 'methods'" id="payment-panel-methods" class="space-y-6 pt-5">
+              <div>
+                <h3 class="payment-heading">{{ t("admin.settings.payment.enabledPaymentTypes") }}</h3>
+                <div class="mt-1.5 flex flex-wrap gap-2" data-testid="payment-provider-options">
+                  <button
+                    v-for="pt in allPaymentTypes"
+                    :key="pt.value"
+                    type="button"
+                    @click="togglePaymentType(pt.value)"
+                    :aria-pressed="isPaymentTypeEnabled(pt.value)"
+                    class="btn btn-ghost"
+                  >
+                    <Icon v-if="isPaymentTypeEnabled(pt.value)" name="checkCircle" size="sm" aria-hidden="true" />
+                    {{ pt.label }}
+                  </button>
+                </div>
+                <p class="mt-2 text-xs text-ink-muted dark:text-ink-muted">
+                  {{ t("admin.settings.payment.enabledPaymentTypesHint") }}
+                  <a
+                    :href="paymentMethodsHref"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="ml-1 text-primary-500 hover:text-primary-600 dark:text-primary-400 dark:hover:text-primary-300"
+                  >
+                    {{ t("admin.settings.payment.findProvider") }}
+                    <Icon name="externalLink" size="xs" class="ml-1 inline" aria-hidden="true" />
+                  </a>
+                </p>
+              </div>
+              <PaymentProviderList
+                :providers="providers"
+                :loading="providersLoading"
+                :can-create="hasAnyPaymentTypeEnabled"
+                :enabled-payment-types="form.payment_enabled_types"
+                :all-payment-types="allPaymentTypes"
+                :redirect-label="t('admin.settings.payment.easypayRedirect')"
+                @refresh="loadProviders"
+                @create="openCreateProvider"
+                @edit="openEditProvider"
+                @delete="confirmDeleteProvider"
+                @toggle-field="handleToggleField"
+                @toggle-type="handleToggleType"
+                @reorder="handleReorderProviders"
+              />
+              <div class="grid gap-5 border-t border-line pt-5 md:grid-cols-2">
+                <div class="flex items-center justify-between gap-4">
+                  <div>
+                    <div class="text-sm font-medium text-ink-strong">{{ t("admin.settings.payment.alipayForceQRCode") }}</div>
+                    <p class="mt-1 text-xs leading-relaxed text-ink-muted">{{ t("admin.settings.payment.alipayForceQRCodeHint") }}</p>
+                  </div>
+                  <Toggle
+                    :model-value="!!form.payment_alipay_force_qrcode"
+                    @update:model-value="form.payment_alipay_force_qrcode = $event"
+                    :aria-label="t('admin.settings.payment.alipayForceQRCode')"
+                  />
+                </div>
+                <div class="flex items-center justify-between gap-4">
+                  <div>
+                    <div class="text-sm font-medium text-ink-strong">{{ t("admin.settings.payment.alipayMobilePrecreateDeepLink") }}</div>
+                    <p class="mt-1 text-xs leading-relaxed text-ink-muted">{{ t("admin.settings.payment.alipayMobilePrecreateDeepLinkHint") }}</p>
+                  </div>
+                  <Toggle
+                    :model-value="!!form.payment_alipay_mobile_precreate_deep_link"
+                    @update:model-value="form.payment_alipay_mobile_precreate_deep_link = $event"
+                    :aria-label="t('admin.settings.payment.alipayMobilePrecreateDeepLink')"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section v-show="paymentSection === 'orderRules'" id="payment-panel-orderRules" class="space-y-6 pt-5">
+              <div>
+                <h3 class="payment-heading">{{ t("admin.settings.payment.orderLimits") }}</h3>
+                <div class="grid gap-x-5 gap-y-4 sm:grid-cols-3">
                   <div>
                     <label class="input-label"
                       >{{ t("admin.settings.payment.orderTimeout") }}
@@ -8460,14 +8518,7 @@
                       {{ t("admin.settings.payment.orderTimeoutHint") }}
                     </p>
                   </div>
-                </div>
-                <!-- Row 3: Pending orders + load balance + cancel rate limit (all in one row) -->
-                <div class="flex items-center gap-3 border-t border-line pt-5 dark:border-line">
-                  <span class="text-sm font-semibold text-ink-strong dark:text-white">{{ t("admin.settings.payment.sections.orderRules") }}</span>
-                  <span class="h-px flex-1 bg-surface-muted dark:bg-surface-muted" />
-                </div>
-                <div class="flex flex-wrap items-end gap-4">
-                  <div class="w-28">
+                  <div class="min-w-0">
                     <label class="input-label">{{
                       t("admin.settings.payment.maxPendingOrders")
                     }}</label
@@ -8487,161 +8538,110 @@
                       v-model="form.payment_load_balance_strategy"
                       :aria-label="t('admin.settings.payment.loadBalanceStrategy')"
                       :options="loadBalanceOptions"
-                      class="w-40"
+                      class="w-full"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div class="border-t border-line pt-5" data-testid="payment-cancel-limit">
+                <div class="flex items-center justify-between gap-4">
+                  <div>
+                    <h3 class="text-sm font-semibold text-ink-strong">{{ t("admin.settings.payment.cancelRateLimit") }}</h3>
+                    <p class="mt-1 text-xs leading-relaxed text-ink-muted">{{ t("admin.settings.payment.cancelRateLimitHint") }}</p>
+                  </div>
+                  <Toggle
+                    v-model="form.payment_cancel_rate_limit_enabled"
+                    :aria-label="t('admin.settings.payment.cancelRateLimit')"
+                  />
+                </div>
+                <div class="mt-4 grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-4">
+                  <div>
+                    <label class="input-label">{{ t("admin.settings.payment.cancelRateLimitWindowMode") }}</label>
+                    <Select
+                      v-model="form.payment_cancel_rate_limit_window_mode"
+                      :aria-label="t('admin.settings.payment.cancelRateLimitWindowMode')"
+                      :options="cancelRateLimitModeOptions"
+                      :disabled="!form.payment_cancel_rate_limit_enabled"
+                    />
+                  </div>
+                  <div>
+                    <label class="input-label">{{ t("admin.settings.payment.cancelRateLimitWindow") }}</label>
+                    <input
+                      v-model.number="form.payment_cancel_rate_limit_window"
+                      :aria-label="t('admin.settings.payment.cancelRateLimitWindow')"
+                      type="number"
+                      min="1"
+                      required
+                      class="input"
+                      :disabled="!form.payment_cancel_rate_limit_enabled"
+                    />
+                  </div>
+                  <div>
+                    <label class="input-label">{{ t("admin.settings.payment.cancelRateLimitUnit") }}</label>
+                    <Select
+                      v-model="form.payment_cancel_rate_limit_unit"
+                      :aria-label="t('admin.settings.payment.cancelRateLimitUnit')"
+                      :options="cancelRateLimitUnitOptions"
+                      :disabled="!form.payment_cancel_rate_limit_enabled"
+                    />
+                  </div>
+                  <div>
+                    <label class="input-label">{{ t("admin.settings.payment.cancelRateLimitMax") }}</label>
+                    <input
+                      v-model.number="form.payment_cancel_rate_limit_max"
+                      :aria-label="t('admin.settings.payment.cancelRateLimitMax')"
+                      type="number"
+                      min="1"
+                      required
+                      class="input"
+                      :disabled="!form.payment_cancel_rate_limit_enabled"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div class="border-t border-line pt-5">
+                <h3 class="payment-heading">{{ t("admin.settings.payment.checkoutDisplay") }}</h3>
+                <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
+                  <div>
+                    <label class="input-label">{{
+                      t("admin.settings.payment.productNamePrefix")
+                    }}</label
+                    ><input
+                      v-model="form.payment_product_name_prefix"
+                      :aria-label="t('admin.settings.payment.productNamePrefix')"
+                      type="text"
+                      class="input"
+                      placeholder="Sub2API"
                     />
                   </div>
                   <div>
                     <label class="input-label">{{
-                      t("admin.settings.payment.cancelRateLimit")
-                    }}</label>
-                    <div class="flex flex-wrap items-center gap-2" data-testid="payment-cancel-limit">
-                      <Toggle
-                        v-model="form.payment_cancel_rate_limit_enabled"
-                        :aria-label="t('admin.settings.payment.cancelRateLimit')"
-                      />
-                      <Select
-                        v-model="form.payment_cancel_rate_limit_window_mode"
-                        :options="cancelRateLimitModeOptions"
-                        class="w-24"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <span
-                        :class="[
-                          'text-sm whitespace-nowrap',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'text-ink dark:text-ink-muted'
-                            : 'text-ink-muted dark:text-ink',
-                        ]"
-                        >{{
-                          t("admin.settings.payment.cancelRateLimitEvery")
-                        }}</span
-                      >
-                      <input
-                        v-model.number="form.payment_cancel_rate_limit_window"
-                        type="number"
-                        min="1"
-                        required
-                        class="input w-14 text-center"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <Select
-                        v-model="form.payment_cancel_rate_limit_unit"
-                        :options="cancelRateLimitUnitOptions"
-                        class="w-28"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <span
-                        :class="[
-                          'text-sm whitespace-nowrap',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'text-ink dark:text-ink-muted'
-                            : 'text-ink-muted dark:text-ink',
-                        ]"
-                        >{{
-                          t("admin.settings.payment.cancelRateLimitAllowMax")
-                        }}</span
-                      >
-                      <input
-                        v-model.number="form.payment_cancel_rate_limit_max"
-                        type="number"
-                        min="1"
-                        required
-                        class="input w-14 text-center"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <span
-                        :class="[
-                          'text-sm whitespace-nowrap',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'text-ink dark:text-ink-muted'
-                            : 'text-ink-muted dark:text-ink',
-                        ]"
-                        >{{
-                          t("admin.settings.payment.cancelRateLimitTimes")
-                        }}</span
-                      >
-                    </div>
+                      t("admin.settings.payment.productNameSuffix")
+                    }}</label
+                    ><input
+                      v-model="form.payment_product_name_suffix"
+                      :aria-label="t('admin.settings.payment.productNameSuffix')"
+                      type="text"
+                      class="input"
+                      placeholder="CNY"
+                    />
                   </div>
                   <div>
                     <label class="input-label">{{
-                      t("admin.settings.payment.alipayForceQRCode")
+                      t("admin.settings.payment.preview")
                     }}</label>
-                    <div class="flex items-center gap-4">
-                      <Toggle
-                        :model-value="!!form.payment_alipay_force_qrcode"
-                        @update:model-value="form.payment_alipay_force_qrcode = $event"
-                        :aria-label="t('admin.settings.payment.alipayForceQRCode')"
-                      />
-                      <span class="text-sm text-ink-muted dark:text-ink-muted">{{
-                        t("admin.settings.payment.alipayForceQRCodeHint")
-                      }}</span>
-                    </div>
-                  </div>
-                  <div>
-                    <label class="input-label">{{
-                      t("admin.settings.payment.alipayMobilePrecreateDeepLink")
-                    }}</label>
-                    <div class="flex items-center gap-4">
-                      <Toggle
-                        :model-value="!!form.payment_alipay_mobile_precreate_deep_link"
-                        @update:model-value="form.payment_alipay_mobile_precreate_deep_link = $event"
-                        :aria-label="t('admin.settings.payment.alipayMobilePrecreateDeepLink')"
-                      />
-                      <span class="text-sm text-ink-muted dark:text-ink-muted">{{
-                        t("admin.settings.payment.alipayMobilePrecreateDeepLinkHint")
-                      }}</span>
+                    <div
+                      class="min-h-11 py-2 text-sm text-ink [overflow-wrap:anywhere]"
+                    >
+                      {{
+                        (form.payment_product_name_prefix || "Sub2API") +
+                        " 100 " +
+                        (form.payment_product_name_suffix || "CNY")
+                      }}
                     </div>
                   </div>
                 </div>
-                <!-- Row 4: Enabled payment types (provider badges like sub2apipay) -->
-                <div class="flex items-center gap-3 border-t border-line pt-5 dark:border-line">
-                  <span class="text-sm font-semibold text-ink-strong dark:text-white">{{ t("admin.settings.payment.sections.methods") }}</span>
-                  <span class="h-px flex-1 bg-surface-muted dark:bg-surface-muted" />
-                </div>
-                <div>
-                  <label class="input-label">{{
-                    t("admin.settings.payment.enabledPaymentTypes")
-                  }}</label>
-                  <div class="mt-1.5 flex flex-wrap gap-2" data-testid="payment-provider-options">
-                    <button
-                      v-for="pt in allPaymentTypes"
-                      :key="pt.value"
-                      type="button"
-                      @click="togglePaymentType(pt.value)"
-                      :aria-pressed="isPaymentTypeEnabled(pt.value)"
-                      class="btn btn-ghost"
-                    >
-                      <Icon v-if="isPaymentTypeEnabled(pt.value)" name="checkCircle" size="sm" aria-hidden="true" />
-                      {{ pt.label }}
-                    </button>
-                  </div>
-                  <p class="mt-2 text-xs text-ink-muted dark:text-ink-muted">
-                    {{ t("admin.settings.payment.enabledPaymentTypesHint") }}
-                    <a
-                      :href="paymentMethodsHref"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="ml-1 text-primary-500 hover:text-primary-600 dark:text-primary-400 dark:hover:text-primary-300"
-                    >
-                      {{ t("admin.settings.payment.findProvider") }}
-                      <svg
-                        class="mb-0.5 ml-0.5 inline h-3 w-3"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                        />
-                      </svg>
-                    </a>
-                  </p>
-                </div>
-                <!-- Row 5: Help image + text -->
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="grid mt-4 grid-cols-1 gap-5 sm:grid-cols-2">
                   <div>
                     <label class="input-label">{{
                       t("admin.settings.payment.helpImage")
@@ -8670,207 +8670,188 @@
                     ></textarea>
                   </div>
                 </div>
-              </template>
-
-            </div>
-          </div>
-
-          <div class="min-w-0 border-t border-line pt-5">
-            <section
-              data-testid="invoice-settings"
-              class="min-w-0"
-            >
-                <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div class="flex min-w-0 items-start gap-3">
-                    <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center text-primary-600 dark:text-primary-300">
-                      <Icon name="document" size="sm" :stroke-width="1.8" />
-                    </div>
-                    <div class="min-w-0">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <h3 class="font-semibold text-ink-strong dark:text-white">
-                          {{ t("admin.settings.payment.invoice.title") }}
-                        </h3>
-                        <span
-                          v-if="form.invoice_enabled"
-                          :class="[
-                            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
-                            invoiceConfigurationReady
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                              : 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
-                          ]"
-                        >
-                          <Icon
-                            :name="invoiceConfigurationReady ? 'checkCircle' : 'exclamationCircle'"
-                            size="xs"
-                          />
-                          {{
-                            invoiceConfigurationReady
-                              ? t("admin.settings.payment.invoice.configured")
-                              : t("admin.settings.payment.invoice.incomplete")
-                          }}
-                        </span>
-                      </div>
-                      <p class="mt-1 text-sm text-ink-muted dark:text-ink-muted">
-                        {{ t("admin.settings.payment.invoice.description") }}
-                      </p>
-                    </div>
-                  </div>
-                  <div class="flex flex-shrink-0 items-center gap-3 sm:pt-1">
-                    <span class="text-sm font-medium text-ink dark:text-ink-muted">
-                      {{ t("admin.settings.payment.invoice.enabled") }}
-                    </span>
-                    <Toggle
-                      v-model="form.invoice_enabled"
-                      :aria-label="t('admin.settings.payment.invoice.enabled')"
-                    />
-                  </div>
-                </div>
-
-                <div
-                  v-if="form.invoice_enabled"
-                  class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6"
-                >
-                  <div class="sm:col-span-2 lg:col-span-6">
-                    <label class="input-label">
-                      {{ t("admin.settings.payment.invoice.feePayer") }}
-                    </label>
-                    <div
-                      data-testid="invoice-fee-payer"
-                      role="radiogroup"
-                      :aria-label="t('admin.settings.payment.invoice.feePayer')"
-                      class="mt-1 flex flex-wrap gap-x-6 gap-y-2"
-                    >
-                      <label
-                        v-for="option in invoiceFeePayerOptions"
-                        :key="option.value"
-                        class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-ink"
-                      >
-                        <input
-                          v-model="form.invoice_fee_payer"
-                          type="radio"
-                          name="invoice-fee-payer"
-                          :value="option.value"
-                          class="h-4 w-4 shrink-0 accent-primary-600"
-                        />
-                        {{ option.label }}
-                      </label>
-                    </div>
-                    <p class="mt-2 text-xs text-ink-muted dark:text-ink-muted">
-                      {{ invoiceFeePayerHint }}
-                    </p>
-                  </div>
-                  <div class="sm:col-span-2 lg:col-span-3">
-                    <label class="input-label">
-                      {{ t("admin.settings.payment.invoice.baseUrl") }}
-                    </label>
-                    <input
-                      v-model.trim="form.invoice_base_url"
-                      :aria-label="t('admin.settings.payment.invoice.baseUrl')"
-                      type="url"
-                      class="input"
-                      placeholder="https://oauth.xzncraft.cn"
-                      autocomplete="url"
-                    />
-                  </div>
-                  <div class="sm:col-span-2 lg:col-span-2">
-                    <label class="input-label">
-                      {{ t("admin.settings.payment.invoice.clientId") }}
-                    </label>
-                    <input
-                      v-model.trim="form.invoice_client_id"
-                      :aria-label="t('admin.settings.payment.invoice.clientId')"
-                      type="text"
-                      class="input"
-                      autocomplete="off"
-                    />
-                  </div>
-                  <div class="lg:col-span-1">
-                    <label class="input-label">
-                      {{ t("admin.settings.payment.invoice.timeout") }}
-                    </label>
-                    <div class="relative">
-                      <input
-                        v-model.number="form.invoice_timeout_seconds"
-                        :aria-label="t('admin.settings.payment.invoice.timeout')"
-                        type="number"
-                        min="1"
-                        max="120"
-                        step="1"
-                        class="input pr-10"
-                      />
-                      <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-ink-muted">
-                        {{ t("admin.settings.payment.invoice.seconds") }}
-                      </span>
-                    </div>
-                  </div>
-                  <div class="sm:col-span-2 lg:col-span-3">
-                    <label class="input-label">
-                      {{ t("admin.settings.payment.invoice.clientSecret") }}
-                    </label>
-                    <input
-                      v-model="form.invoice_client_secret"
-                      :aria-label="t('admin.settings.payment.invoice.clientSecret')"
-                      type="password"
-                      class="input"
-                      autocomplete="new-password"
-                      :placeholder="
-                        form.invoice_client_secret_configured
-                          ? t('admin.settings.payment.invoice.secretConfiguredPlaceholder')
-                          : t('admin.settings.payment.invoice.secretPlaceholder')
-                      "
-                    />
-                    <p
-                      v-if="!form.totp_encryption_key_configured"
-                      class="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300"
-                    >
-                      <Icon
-                        name="exclamationCircle"
-                        size="xs"
-                        class="mt-0.5 flex-shrink-0"
-                      />
-                      <span>{{
-                        t(
-                          "admin.settings.payment.invoice.secretEncryptionKeyRequired",
-                        )
-                      }}</span>
-                    </p>
-                  </div>
-                  <div class="sm:col-span-2 lg:col-span-3 lg:self-end">
-                    <div class="flex items-start gap-2 border-l-2 border-line-strong pl-3 text-xs text-ink-muted">
-                      <Icon name="infoCircle" size="xs" class="mt-0.5 flex-shrink-0 text-primary-600 dark:text-primary-300" />
-                      <p>{{ t("admin.settings.payment.invoice.requirement") }}</p>
-                    </div>
-                  </div>
               </div>
             </section>
+
+            <section v-show="paymentSection === 'bonus'" id="payment-panel-bonus" class="pt-5">
+              <RechargeBonusTierEditor
+                v-model="form.payment_recharge_bonus_tiers"
+                v-model:mode="form.payment_recharge_bonus_mode"
+                v-model:notice="form.payment_recharge_bonus_notice"
+              />
+            </section>
+          </template>
+
+          <section v-show="paymentSection === 'invoice'" id="payment-panel-invoice" data-testid="invoice-settings" class="min-w-0 pt-5">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div class="flex min-w-0 items-start gap-3">
+                <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center text-primary-600 dark:text-primary-300">
+                  <Icon name="document" size="sm" :stroke-width="1.8" />
+                </div>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="font-semibold text-ink-strong dark:text-white">
+                      {{ t("admin.settings.payment.invoice.title") }}
+                    </h3>
+                    <span
+                      v-if="form.invoice_enabled"
+                      :class="[
+                        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+                        invoiceConfigurationReady
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                          : 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+                      ]"
+                    >
+                      <Icon
+                        :name="invoiceConfigurationReady ? 'checkCircle' : 'exclamationCircle'"
+                        size="xs"
+                      />
+                      {{
+                        invoiceConfigurationReady
+                          ? t("admin.settings.payment.invoice.configured")
+                          : t("admin.settings.payment.invoice.incomplete")
+                      }}
+                    </span>
+                  </div>
+                  <p class="mt-1 text-sm text-ink-muted dark:text-ink-muted">
+                    {{ t("admin.settings.payment.invoice.description") }}
+                  </p>
+                </div>
+              </div>
+              <div class="flex flex-shrink-0 items-center gap-3 sm:pt-1">
+                <span class="text-sm font-medium text-ink dark:text-ink-muted">
+                  {{ t("admin.settings.payment.invoice.enabled") }}
+                </span>
+                <Toggle
+                  v-model="form.invoice_enabled"
+                  :aria-label="t('admin.settings.payment.invoice.enabled')"
+                />
+              </div>
+            </div>
+
+            <div
+              v-if="form.invoice_enabled"
+              class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6"
+            >
+              <div class="sm:col-span-2 lg:col-span-6">
+                <label class="input-label">
+                  {{ t("admin.settings.payment.invoice.feePayer") }}
+                </label>
+                <div
+                  data-testid="invoice-fee-payer"
+                  role="radiogroup"
+                  :aria-label="t('admin.settings.payment.invoice.feePayer')"
+                  class="mt-1 flex flex-wrap gap-x-6 gap-y-2"
+                >
+                  <label
+                    v-for="option in invoiceFeePayerOptions"
+                    :key="option.value"
+                    class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-ink"
+                  >
+                    <input
+                      v-model="form.invoice_fee_payer"
+                      type="radio"
+                      name="invoice-fee-payer"
+                      :value="option.value"
+                      class="h-4 w-4 shrink-0 accent-primary-600"
+                    />
+                    {{ option.label }}
+                  </label>
+                </div>
+                <p class="mt-2 text-xs text-ink-muted dark:text-ink-muted">
+                  {{ invoiceFeePayerHint }}
+                </p>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-3">
+                <label class="input-label">
+                  {{ t("admin.settings.payment.invoice.baseUrl") }}
+                </label>
+                <input
+                  v-model.trim="form.invoice_base_url"
+                  :aria-label="t('admin.settings.payment.invoice.baseUrl')"
+                  type="url"
+                  class="input"
+                  placeholder="https://oauth.xzncraft.cn"
+                  autocomplete="url"
+                />
+              </div>
+              <div class="sm:col-span-2 lg:col-span-2">
+                <label class="input-label">
+                  {{ t("admin.settings.payment.invoice.clientId") }}
+                </label>
+                <input
+                  v-model.trim="form.invoice_client_id"
+                  :aria-label="t('admin.settings.payment.invoice.clientId')"
+                  type="text"
+                  class="input"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="lg:col-span-1">
+                <label class="input-label">
+                  {{ t("admin.settings.payment.invoice.timeout") }}
+                </label>
+                <div class="relative">
+                  <input
+                    v-model.number="form.invoice_timeout_seconds"
+                    :aria-label="t('admin.settings.payment.invoice.timeout')"
+                    type="number"
+                    min="1"
+                    max="120"
+                    step="1"
+                    class="input pr-10"
+                  />
+                  <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-ink-muted">
+                    {{ t("admin.settings.payment.invoice.seconds") }}
+                  </span>
+                </div>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-3">
+                <label class="input-label">
+                  {{ t("admin.settings.payment.invoice.clientSecret") }}
+                </label>
+                <input
+                  v-model="form.invoice_client_secret"
+                  :aria-label="t('admin.settings.payment.invoice.clientSecret')"
+                  type="password"
+                  class="input"
+                  autocomplete="new-password"
+                  :placeholder="
+                    form.invoice_client_secret_configured
+                      ? t('admin.settings.payment.invoice.secretConfiguredPlaceholder')
+                      : t('admin.settings.payment.invoice.secretPlaceholder')
+                  "
+                />
+                <p
+                  v-if="!form.totp_encryption_key_configured"
+                  class="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300"
+                >
+                  <Icon
+                    name="exclamationCircle"
+                    size="xs"
+                    class="mt-0.5 flex-shrink-0"
+                  />
+                  <span>{{
+                    t(
+                      "admin.settings.payment.invoice.secretEncryptionKeyRequired",
+                    )
+                  }}</span>
+                </p>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-3 lg:self-end">
+                <div class="flex items-start gap-2 border-l-2 border-line-strong pl-3 text-xs text-ink-muted">
+                  <Icon name="infoCircle" size="xs" class="mt-0.5 flex-shrink-0 text-primary-600 dark:text-primary-300" />
+                  <p>{{ t("admin.settings.payment.invoice.requirement") }}</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div v-show="paymentSection === 'crypto'" id="payment-panel-crypto" class="pt-5">
+            <KeepAlive>
+              <CryptoDepositAdminSettings v-if="paymentSection === 'crypto'" />
+            </KeepAlive>
           </div>
-          <!-- 充值优惠阶梯（独立卡片，与服务商管理同级） -->
-          <RechargeBonusTierEditor
-            v-if="form.payment_enabled"
-            v-model="form.payment_recharge_bonus_tiers"
-            v-model:mode="form.payment_recharge_bonus_mode"
-            v-model:notice="form.payment_recharge_bonus_notice"
-          />
-
-          <PaymentCouponsPanel />
-
-          <!-- Provider Management -->
-          <PaymentProviderList
-            v-if="form.payment_enabled"
-            :providers="providers"
-            :loading="providersLoading"
-            :can-create="hasAnyPaymentTypeEnabled"
-            :enabled-payment-types="form.payment_enabled_types"
-            :all-payment-types="allPaymentTypes"
-            :redirect-label="t('admin.settings.payment.easypayRedirect')"
-            @refresh="loadProviders"
-            @create="openCreateProvider"
-            @edit="openEditProvider"
-            @delete="confirmDeleteProvider"
-            @toggle-field="handleToggleField"
-            @toggle-type="handleToggleType"
-            @reorder="handleReorderProviders"
-          />
         </div>
 
 
@@ -9409,6 +9390,7 @@ import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
 import PaymentProviderList from "@/components/payment/PaymentProviderList.vue";
 import PaymentProviderDialog from "@/components/payment/PaymentProviderDialog.vue";
+import CryptoDepositAdminSettings from "@/components/payment/CryptoDepositAdminSettings.vue";
 import GroupBadge from "@/components/common/GroupBadge.vue";
 import GroupOptionItem from "@/components/common/GroupOptionItem.vue";
 import Toggle from "@/components/common/Toggle.vue";
@@ -9418,7 +9400,6 @@ import ImageUpload from "@/components/common/ImageUpload.vue";
 import BackupSettings from "@/views/admin/BackupView.vue";
 import EmailTemplateEditor from "@/views/admin/settings/EmailTemplateEditor.vue";
 import RechargeBonusTierEditor from "@/components/admin/settings/RechargeBonusTierEditor.vue";
-import PaymentCouponsPanel from "@/components/admin/PaymentCouponsPanel.vue";
 import {
   normalizeRechargeBonusMode,
   normalizeRechargeBonusTiers,
@@ -9607,6 +9588,7 @@ const registrationEmailSuffixWhitelistTags = ref<string[]>([]);
 const registrationEmailSuffixWhitelistDraft = ref("");
 const forwardedClientIpHeaderDraft = ref("");
 const tablePageSizeOptionsInput = ref("10, 20, 50, 100");
+const frontendUrlAllowlistInput = ref("");
 
 // Admin API Key 状态
 const adminApiKeyLoading = ref(true);
@@ -10310,6 +10292,7 @@ const form = reactive<SettingsForm>({
     description: string;
   }>,
   frontend_url: "",
+  frontend_url_allowlist: [],
   smtp_host: "",
   smtp_port: 587,
   smtp_username: "",
@@ -11152,6 +11135,67 @@ function handleForwardedClientIpHeaderPaste(event: ClipboardEvent) {
   }
 }
 
+function formatFrontendUrlAllowlist(urls: string[] | null | undefined): string {
+  if (!Array.isArray(urls)) {
+    return "";
+  }
+  return urls
+    .map((entry) => String(entry || "").trim())
+    .filter((entry) => entry.length > 0)
+    .join("\n");
+}
+
+function parseFrontendUrlAllowlist(
+  raw: string,
+): { urls: string[]; invalidEntry: string | null } {
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      continue;
+    }
+    if (trimmed.includes("#") || trimmed.includes("?") || /\s/.test(trimmed)) {
+      return { urls: [], invalidEntry: trimmed };
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      return { urls: [], invalidEntry: trimmed };
+    }
+    if (
+      (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+      !parsed.hostname
+    ) {
+      return { urls: [], invalidEntry: trimmed };
+    }
+    const schemeSepIdx = trimmed.indexOf("://");
+    const afterScheme =
+      schemeSepIdx >= 0 ? trimmed.slice(schemeSepIdx + 3) : "";
+    const authority = afterScheme.split(/[/?#]/)[0] || "";
+    if (
+      !authority ||
+      authority.includes("@") ||
+      authority.includes("*") ||
+      authority.includes("%") ||
+      authority.endsWith(":") ||
+      parsed.username !== "" ||
+      parsed.password !== "" ||
+      parsed.search !== "" ||
+      parsed.hash !== ""
+    ) {
+      return { urls: [], invalidEntry: trimmed };
+    }
+    const normalized = trimmed.replace(/\/+$/, "");
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      urls.push(normalized);
+    }
+  }
+  return { urls, invalidEntry: null };
+}
+
 // Quota notify email helpers
 const addQuotaNotifyEmail = () => {
   if (!form.account_quota_notify_emails) {
@@ -11597,6 +11641,12 @@ async function loadSettings() {
       settings.forwarded_client_ip_headers,
     );
     forwardedClientIpHeaderDraft.value = "";
+    form.frontend_url_allowlist = Array.isArray(settings.frontend_url_allowlist)
+      ? [...settings.frontend_url_allowlist]
+      : [];
+    frontendUrlAllowlistInput.value = formatFrontendUrlAllowlist(
+      form.frontend_url_allowlist,
+    );
     tablePageSizeOptionsInput.value = formatTablePageSizeOptions(
       Array.isArray(settings.table_page_size_options)
         ? settings.table_page_size_options
@@ -11772,6 +11822,25 @@ function findDuplicateDefaultSubscription(
   });
 }
 
+const paymentSections = [
+  { key: "pricing", icon: "wallet" },
+  { key: "methods", icon: "creditCard" },
+  { key: "orderRules", icon: "clipboard" },
+  { key: "bonus", icon: "gift" },
+  { key: "invoice", icon: "document" },
+  { key: "crypto", icon: "server" },
+] as const;
+type PaymentSection = (typeof paymentSections)[number]["key"];
+const selectedPaymentSection = ref<PaymentSection>("pricing");
+const visiblePaymentSections = computed(() =>
+  paymentSections.filter(({ key }) => form.payment_enabled || key === "invoice" || key === "crypto"),
+);
+const paymentSection = computed(() =>
+  visiblePaymentSections.value.some(({ key }) => key === selectedPaymentSection.value)
+    ? selectedPaymentSection.value
+    : "invoice",
+);
+
 const invoiceConfigurationReady = computed(
   () =>
     form.invoice_base_url.trim() !== "" &&
@@ -11822,6 +11891,12 @@ const siteBillingMode = computed<SiteBillingMode>({
 const siteBillingModeHint = computed(() =>
   t(`admin.settings.features.siteBillingMode.hints.${SITE_BILLING_MODE_I18N_KEYS[siteBillingMode.value]}`),
 );
+function showInvoiceError(message: string) {
+  selectSettingsTab("payment");
+  selectedPaymentSection.value = "invoice";
+  appStore.showError(message);
+}
+
 async function saveSettings() {
   const contactError = validateSupportContacts(form.contact_info);
   if (contactError) {
@@ -11831,7 +11906,7 @@ async function saveSettings() {
   saving.value = true;
   try {
     if (form.invoice_enabled && !invoiceConfigurationReady.value) {
-      appStore.showError(t("admin.settings.payment.invoice.incompleteError"));
+      showInvoiceError(t("admin.settings.payment.invoice.incompleteError"));
       return;
     }
     if (
@@ -11840,7 +11915,7 @@ async function saveSettings() {
         Number(form.invoice_timeout_seconds) < 1 ||
         Number(form.invoice_timeout_seconds) > 120)
     ) {
-      appStore.showError(t("admin.settings.payment.invoice.timeoutError"));
+      showInvoiceError(t("admin.settings.payment.invoice.timeoutError"));
       return;
     }
     const normalizedTableDefaultPageSize = Math.floor(
@@ -11975,6 +12050,18 @@ async function saveSettings() {
     // Optional URL fields: auto-clear invalid values so they don't cause backend 400 errors
     if (!isValidHttpUrl(form.frontend_url)) form.frontend_url = "";
     if (!isValidHttpUrl(form.doc_url)) form.doc_url = "";
+    const parsedFrontendUrlAllowlist = parseFrontendUrlAllowlist(
+      frontendUrlAllowlistInput.value,
+    );
+    if (parsedFrontendUrlAllowlist.invalidEntry) {
+      appStore.showError(
+        t("admin.settings.registration.frontendUrlAllowlistInvalid", {
+          url: parsedFrontendUrlAllowlist.invalidEntry,
+        }),
+      );
+      return;
+    }
+    form.frontend_url_allowlist = parsedFrontendUrlAllowlist.urls;
     syncWeChatConnectMode();
     const wechatStoredMode = deriveWeChatConnectStoredMode(
       form.wechat_connect_open_enabled,
@@ -12049,6 +12136,7 @@ async function saveSettings() {
       custom_menu_items: form.custom_menu_items,
       custom_endpoints: form.custom_endpoints,
       frontend_url: form.frontend_url,
+      frontend_url_allowlist: form.frontend_url_allowlist,
       smtp_host: form.smtp_host,
       smtp_port: form.smtp_port,
       smtp_username: form.smtp_username,
@@ -12411,6 +12499,12 @@ async function saveSettings() {
       updated.forwarded_client_ip_headers,
     );
     forwardedClientIpHeaderDraft.value = "";
+    form.frontend_url_allowlist = Array.isArray(updated.frontend_url_allowlist)
+      ? [...updated.frontend_url_allowlist]
+      : [];
+    frontendUrlAllowlistInput.value = formatFrontendUrlAllowlist(
+      form.frontend_url_allowlist,
+    );
     tablePageSizeOptionsInput.value = formatTablePageSizeOptions(
       Array.isArray(updated.table_page_size_options)
         ? updated.table_page_size_options
@@ -13850,6 +13944,36 @@ watch(
 </script>
 
 <style scoped>
+.payment-settings {
+  container-type: inline-size;
+}
+
+.payment-sections {
+  @apply flex flex-wrap gap-1;
+}
+
+.payment-heading {
+  @apply mb-3 text-base font-semibold text-ink-strong;
+}
+
+.payment-settings .grid > div {
+  min-width: 0;
+}
+
+@container (max-width: 48rem) {
+  .payment-sections {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .payment-sections .btn {
+    min-height: 44px;
+    height: auto;
+    padding-inline: 4px;
+    white-space: normal;
+  }
+}
+
 .default-sub-group-select :deep(.select-trigger) {
   @apply h-[42px];
 }

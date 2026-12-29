@@ -137,6 +137,11 @@ func (h *PaymentWebhookHandler) handleNotify(c *gin.Context, providerKey string)
 			writeSuccessResponse(c, resolvedProviderKey)
 			return
 		}
+		if errors.Is(err, service.ErrPaymentFulfillmentPending) {
+			slog.Warn("[Payment Webhook] balance fulfillment pending", "provider", resolvedProviderKey, "outTradeNo", notification.OrderID)
+			c.String(http.StatusServiceUnavailable, "fulfillment pending")
+			return
+		}
 		if errors.Is(err, service.ErrPaymentNotificationUnconfirmed) {
 			slog.Warn("[Payment Webhook] upstream confirmation pending",
 				"provider", resolvedProviderKey,

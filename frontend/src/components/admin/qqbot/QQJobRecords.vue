@@ -14,7 +14,7 @@
     <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
     <p class="text-xs text-gray-500">{{ t('qqbot.workspace.recordsHelp') }}</p>
     <article v-for="job in data.items" :key="job.id" class="min-w-0 space-y-2 border-b border-line py-4 text-sm [overflow-wrap:anywhere]">
-      <p class="flex flex-wrap justify-between gap-2"><strong>{{ kindLabel(job.kind || 'event') }} · {{ job.status }}</strong><time :datetime="job.created_at" class="tabular-nums text-ink-muted">{{ new Date(job.created_at).toLocaleString() }}</time></p>
+      <p class="flex flex-wrap justify-between gap-2"><strong>{{ kindLabel(job.kind || 'event') }} · {{ statuses.includes(job.status) ? t('qqbot.workbench.status.' + job.status) : job.status }}</strong><time :datetime="job.created_at" class="tabular-nums text-ink-muted">{{ new Date(job.created_at).toLocaleString() }}</time></p>
       <p class="break-all text-xs text-gray-500">{{ job.group_id }} · {{ job.member_id }} · {{ job.id }}</p>
       <p v-if="job.trigger_reason || job.decision_reason">{{ job.trigger_reason }} → {{ job.decision_reason || job.status }}</p>
       <div v-if="job.image_decision?.tool" class="border-l-2 border-line pl-3 text-xs">
@@ -48,7 +48,7 @@ import Icon from '@/components/icons/Icon.vue'
 import Select from '@/components/common/Select.vue'
 import { qqbotAPI, type QQJobPage, type QQMemberOption, type QQSiteQueryKind } from '@/api/qqbot'
 import QQMemberPicker from './QQMemberPicker.vue'
-const props = defineProps<{ notifications?: boolean; appId?: string }>()
+const props = defineProps<{ notifications?: boolean; appId?: string; initialStatus?: '' | 'today_failed' | 'active_queue' }>()
 const { t, te } = useI18n()
 const filters = reactive({ group_id: '', member_id: '', kind: props.notifications ? 'notifications' : '', status: '', query_kind: '', query_status: '', from: '', to: '' })
 watch(() => filters.group_id, () => { filters.member_id = '' }, { flush: 'sync' })
@@ -62,7 +62,12 @@ const queryKinds: QQSiteQueryKind[] = ['model_price', 'channel_status', 'activit
 const queryStatuses = ['succeeded', 'not_found', 'unavailable', 'failed']
 const allOption = computed(() => ({ value: '', label: t('qqbot.workspace.all') }))
 const kindOptions = computed(() => [allOption.value, ...kinds.map(value => ({ value, label: kindLabel(value) }))])
-const statusOptions = computed(() => [allOption.value, ...statuses.map(value => ({ value, label: value }))])
+const statusOptions = computed(() => [
+  allOption.value,
+  { value: 'today_failed', label: t('qqbot.workspace.todayFailures') },
+  { value: 'active_queue', label: t('qqbot.workspace.queue') },
+  ...statuses.map(value => ({ value, label: t('qqbot.workbench.status.' + value) })),
+])
 const queryKindOptions = computed(() => [allOption.value, ...queryKinds.map(value => ({ value, label: queryLabel('kinds', value) }))])
 const queryStatusOptions = computed(() => [allOption.value, ...queryStatuses.map(value => ({ value, label: queryLabel('statuses', value) }))])
 function queryLabel(group: 'kinds' | 'statuses', value: string) { const key = `qqbot.siteQuery.${group}.${value}`; return te(key) ? t(key) : value }
@@ -80,10 +85,10 @@ async function load(page: number) {
   if (seq === request) data.value = result
  } catch (e) { if (seq === request) error.value = (e as Error).message } finally { if (seq === request) loading.value = false }
 }
-watch([() => props.appId, () => props.notifications], ([appId, notifications], [previousAppId]) => {
- if (appId !== previousAppId) {
+watch([() => props.appId, () => props.notifications, () => props.initialStatus], ([appId, notifications, initial], [previousAppId, previousNotifications, previousInitial]) => {
+ if (appId !== previousAppId || notifications !== previousNotifications || initial !== previousInitial) {
   ++request
-  Object.assign(filters, { group_id: '', member_id: '', status: '', query_kind: '', query_status: '', from: '', to: '' })
+  Object.assign(filters, { group_id: '', member_id: '', status: initial || '', query_kind: '', query_status: '', from: '', to: '' })
   data.value = { items: [], total: 0, page: 1, page_size: 20 }
  }
  filters.kind = notifications ? 'notifications' : ''

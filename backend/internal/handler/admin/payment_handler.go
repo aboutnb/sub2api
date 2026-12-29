@@ -2,10 +2,12 @@ package admin
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -15,6 +17,7 @@ import (
 type PaymentHandler struct {
 	paymentService *service.PaymentService
 	configService  *service.PaymentConfigService
+	totpService    *service.TotpService
 }
 
 // NewPaymentHandler creates a new admin PaymentHandler.
@@ -23,6 +26,239 @@ func NewPaymentHandler(paymentService *service.PaymentService, configService *se
 		paymentService: paymentService,
 		configService:  configService,
 	}
+}
+
+func (h *PaymentHandler) SetTotpService(totpService *service.TotpService) {
+	h.totpService = totpService
+}
+
+type cryptoWalletInitializeRequest struct {
+	DepositMnemonic string `json:"deposit_mnemonic"`
+	HotMnemonic     string `json:"hot_mnemonic"`
+	// GasMnemonic is accepted for compatibility with earlier local admin clients.
+	GasMnemonic string `json:"gas_mnemonic"`
+	TotpCode    string `json:"totp_code"`
+}
+
+type cryptoSweepConfigUpdateRequest struct {
+	Acknowledge bool                           `json:"acknowledge_destination"`
+	Config      service.CryptoSweepAdminConfig `json:"config"`
+	TotpCode    string                         `json:"totp_code"`
+}
+
+func (h *PaymentHandler) GetCryptoWalletStatus(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	status, err := h.paymentService.GetCryptoWalletAdminStatus(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, status)
+}
+
+func (h *PaymentHandler) InitializeCryptoWallet(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	if _, machine := middleware.MachineCredentialReason(c); machine {
+		response.ErrorWithDetails(c, 403, "A two-factor verified admin session is required", "STEP_UP_MACHINE_CREDENTIAL_FORBIDDEN", nil)
+		return
+	}
+	subject, ok := middleware.GetAuthSubjectFromContext(c)
+	if !ok || subject.UserID <= 0 {
+		response.Unauthorized(c, "Unauthorized")
+		return
+	}
+	if h.totpService == nil {
+		response.ErrorWithDetails(c, 503, "Wallet initialization is unavailable without TOTP verification", "TOTP_UNAVAILABLE", nil)
+		return
+	}
+	var request cryptoWalletInitializeRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		response.BadRequest(c, "Invalid crypto wallet initialization request")
+		return
+	}
+	if !h.verifyCryptoAdmin(c, request.TotpCode) {
+		return
+	}
+	hotMnemonic := request.HotMnemonic
+	if strings.TrimSpace(hotMnemonic) == "" {
+		hotMnemonic = request.GasMnemonic
+	}
+	if err := h.paymentService.InitializeCryptoWallet(c.Request.Context(), request.DepositMnemonic, hotMnemonic); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	status, err := h.paymentService.GetCryptoWalletAdminStatus(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, status)
+}
+
+func (h *PaymentHandler) GetCryptoDepositConfig(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	cfg, err := h.paymentService.GetCryptoDepositAdminConfig(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, cfg)
+}
+
+func (h *PaymentHandler) UpdateCryptoDepositConfig(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	var request struct {
+		service.CryptoDepositAdminConfig
+		TotpCode string `json:"totp_code"`
+	}
+	if err := c.ShouldBindJSON(&request); err != nil {
+		response.BadRequest(c, "Invalid crypto deposit configuration")
+		return
+	}
+	if !h.verifyCryptoAdmin(c, request.TotpCode) {
+		return
+	}
+	cfg, err := h.paymentService.UpdateCryptoDepositAdminConfig(c.Request.Context(), request.CryptoDepositAdminConfig)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.Success(c, cfg)
+}
+
+func (h *PaymentHandler) verifyCryptoAdmin(c *gin.Context, code string) bool {
+	if _, machine := middleware.MachineCredentialReason(c); machine {
+		response.ErrorWithDetails(c, 403, "A two-factor verified admin session is required", "STEP_UP_MACHINE_CREDENTIAL_FORBIDDEN", nil)
+		return false
+	}
+	subject, ok := middleware.GetAuthSubjectFromContext(c)
+	if !ok || subject.UserID <= 0 {
+		response.Unauthorized(c, "Unauthorized")
+		return false
+	}
+	if h.totpService == nil {
+		response.ErrorWithDetails(c, 503, "TOTP verification unavailable", "TOTP_UNAVAILABLE", nil)
+		return false
+	}
+	code = strings.TrimSpace(code)
+	if len(code) != 6 || strings.Trim(code, "0123456789") != "" {
+		response.BadRequest(c, "A six-digit TOTP code is required")
+		return false
+	}
+	if err := h.totpService.VerifyCode(c.Request.Context(), subject.UserID, code); err != nil {
+		response.ErrorFrom(c, err)
+		return false
+	}
+	consumed, err := h.paymentService.ConsumeCryptoStepUp(c.Request.Context(), subject.UserID, code)
+	if err != nil {
+		response.ErrorWithDetails(c, 503, "Wallet verification unavailable", "TOTP_UNAVAILABLE", nil)
+		return false
+	}
+	if !consumed {
+		response.ErrorWithDetails(c, 409, "Wait for a new verification code", "TOTP_ALREADY_USED", nil)
+		return false
+	}
+	return true
+}
+
+func (h *PaymentHandler) GetCryptoSweepConfig(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	config, err := h.paymentService.GetCryptoSweepAdminConfig(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, config)
+}
+
+func (h *PaymentHandler) UpdateCryptoSweepConfig(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	if _, machine := middleware.MachineCredentialReason(c); machine {
+		response.ErrorWithDetails(c, 403, "A two-factor verified admin session is required", "STEP_UP_MACHINE_CREDENTIAL_FORBIDDEN", nil)
+		return
+	}
+	subject, ok := middleware.GetAuthSubjectFromContext(c)
+	if !ok || subject.UserID <= 0 {
+		response.Unauthorized(c, "Unauthorized")
+		return
+	}
+	if h.totpService == nil {
+		response.ErrorWithDetails(c, 503, "Crypto sweep configuration is unavailable without TOTP verification", "TOTP_UNAVAILABLE", nil)
+		return
+	}
+	var request cryptoSweepConfigUpdateRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		response.BadRequest(c, "Invalid crypto sweep configuration")
+		return
+	}
+	if !h.verifyCryptoAdmin(c, request.TotpCode) {
+		return
+	}
+	for _, network := range request.Config.Networks {
+		if request.Config.Enabled && network.Enabled && network.Destination != "" && network.Destination != network.ApprovedTarget && !request.Acknowledge {
+			response.BadRequest(c, "Confirm the new treasury and acknowledge irreversible transfers")
+			return
+		}
+	}
+	config, err := h.paymentService.UpdateCryptoSweepAdminConfig(c.Request.Context(), subject.UserID, request.Config)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.Success(c, config)
+}
+
+func (h *PaymentHandler) ListCryptoSweepJobs(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
+	jobs, err := h.paymentService.GetCryptoSweepJobs(c.Request.Context(), c.Query("chain"), c.Query("status"), limit)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.Success(c, jobs)
+}
+
+func (h *PaymentHandler) CryptoRecovery(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	items, err := h.paymentService.CryptoRecovery(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, items)
+}
+
+func (h *PaymentHandler) ResumeCryptoRecovery(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	var req struct {
+		Kind     string `json:"kind"`
+		Chain    string `json:"chain"`
+		ID       int64  `json:"id"`
+		Address  string `json:"address"`
+		TotpCode string `json:"totp_code"`
+	}
+	if c.ShouldBindJSON(&req) != nil {
+		response.BadRequest(c, "Invalid recovery request")
+		return
+	}
+	if !h.verifyCryptoAdmin(c, req.TotpCode) {
+		return
+	}
+	var err error
+	switch req.Kind {
+	case "sweep":
+		err = h.paymentService.ReconcileCryptoSweep(c.Request.Context(), req.Chain, req.ID)
+	case "scan", "replay":
+		err = h.paymentService.ResumeSolanaBackfill(c.Request.Context(), req.Address, req.Kind == "replay")
+	default:
+		response.BadRequest(c, "Invalid recovery operation")
+		return
+	}
+	if err != nil {
+		response.ErrorWithDetails(c, 409, "Recovery incomplete. Refresh and check the original transaction or checkpoint.", "CRYPTO_RECOVERY_INCOMPLETE", nil)
+		return
+	}
+	response.Success(c, gin.H{"processed": true})
 }
 
 // --- Dashboard ---

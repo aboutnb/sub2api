@@ -37,7 +37,7 @@ const sharedOverlays = [...vueFiles(componentsRoot), ...featureSurfaces].filter(
 
 describe('Aivoza visual coverage', () => {
   it('keeps all current view-owned surfaces in the release ledger', () => {
-    expect(views).toHaveLength(125)
+    expect(views).toHaveLength(127)
 
     const undocumented = views
       .map((path) => `frontend/src/views/${relative(viewsRoot, path)}`)
@@ -86,6 +86,7 @@ describe('Aivoza visual coverage', () => {
       'admin/TicketsView.vue',
       'admin/QQBotActivitiesView.vue', // AppLayout, shared buttons and semantic text own theme colors.
       'admin/QQBotBindingsView.vue', // Shared navigation, bindings and semantic text own theme colors.
+      'admin/QQBotCouponsView.vue', // AppLayout, QQCommunityNav and PaymentCouponsPanel own the themed controls.
       'user/TicketsView.vue',
       'admin/ops/components/LogRetentionSelect.vue',
     ])

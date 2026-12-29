@@ -38,7 +38,7 @@ func (s *LotteryService) SavePool(ctx context.Context, id int64, input LotteryPo
 		}
 		pool, err = c.LotteryPool.Create().SetName(name).SetMode(input.Mode).SetThresholdUnits(threshold).SetSortOrder(input.SortOrder).Save(ctx)
 	} else {
-		pool, err = c.LotteryPool.Query().Where(lotterypool.IDEQ(id), lotterypool.DeletedAtIsNil()).ForUpdate().Only(ctx)
+		pool, err = c.LotteryPool.Query().Where(ordinaryLotteryPool, lotterypool.IDEQ(id), lotterypool.DeletedAtIsNil()).ForUpdate().Only(ctx)
 		if dbent.IsNotFound(err) {
 			return nil, infraerrors.NotFound("LOTTERY_POOL_NOT_FOUND", "pool not found")
 		}
@@ -48,8 +48,7 @@ func (s *LotteryService) SavePool(ctx context.Context, id int64, input LotteryPo
 		if pool.RuleLocked && (input.Mode != pool.Mode || threshold != pool.ThresholdUnits) {
 			return nil, infraerrors.Conflict("LOTTERY_RULE_LOCKED", "this pool has recharge history; create a new pool to change the rule")
 		}
-		// Exhausted pools can always be paused. Enabling either action requires
-		// a fulfillable prize, but later exhaustion never prevents recording credits.
+		// Exhaustion must never prevent pausing a pool.
 		if (input.GrantEnabled && !pool.GrantEnabled) || (input.DrawEnabled && !pool.DrawEnabled) {
 			prizes, e := s.prizeViews(ctx, c, id, true)
 			if e != nil {
@@ -72,7 +71,16 @@ func (s *LotteryService) SavePool(ctx context.Context, id int64, input LotteryPo
 	if err != nil {
 		return nil, err
 	}
+	if !pool.GrantEnabled {
+		if err = stopBindings(ctx, c, pool.ID); err != nil {
+			return nil, err
+		}
+	}
 	prizes, err := s.prizeViews(ctx, c, pool.ID, true)
+	if err != nil {
+		return nil, err
+	}
+	inv, err := lotteryInventory(ctx, c, pool.ID, prizes)
 	if err != nil {
 		return nil, err
 	}
@@ -80,6 +88,7 @@ func (s *LotteryService) SavePool(ctx context.Context, id int64, input LotteryPo
 		return nil, err
 	}
 	v := lotteryPoolView(pool, nil, prizes)
+	v.Inventory = inv
 	return &v, nil
 }
 
@@ -88,8 +97,8 @@ func (s *LotteryService) SavePrize(ctx context.Context, poolID, prizeID int64, i
 	if err != nil {
 		return nil, err
 	}
-	if input.Weight < 1 || input.Weight > 1000000 || input.Stock < -1 || input.Stock > 1000000000 {
-		return nil, infraerrors.BadRequest("LOTTERY_INVALID_PRIZE", "weight must be 1 to 1,000,000; stock must be -1 (unlimited) or 0 to 1,000,000,000")
+	if input.Weight < 1 || input.Weight > 1000000 {
+		return nil, infraerrors.BadRequest("LOTTERY_INVALID_PRIZE", "weight must be 1 to 1,000,000")
 	}
 	if input.Kind != "balance" && input.Kind != "subscription" && input.Kind != "text" {
 		return nil, infraerrors.BadRequest("LOTTERY_INVALID_PRIZE", "invalid prize kind")
@@ -117,7 +126,7 @@ func (s *LotteryService) SavePrize(ctx context.Context, poolID, prizeID int64, i
 	}
 	defer func() { _ = tx.Rollback() }()
 	c := tx.Client()
-	if _, err = c.LotteryPool.Query().Where(lotterypool.IDEQ(poolID), lotterypool.DeletedAtIsNil()).ForUpdate().Only(ctx); err != nil {
+	if _, err = c.LotteryPool.Query().Where(ordinaryLotteryPool, lotterypool.IDEQ(poolID), lotterypool.DeletedAtIsNil()).ForUpdate().Only(ctx); err != nil {
 		if dbent.IsNotFound(err) {
 			return nil, infraerrors.NotFound("LOTTERY_POOL_NOT_FOUND", "pool not found")
 		}
@@ -175,16 +184,24 @@ func (s *LotteryService) SavePrize(ctx context.Context, poolID, prizeID int64, i
 	}
 	var prize *dbent.LotteryPrize
 	if old == nil {
-		prize, err = c.LotteryPrize.Create().SetPoolID(poolID).SetName(name).SetKind(input.Kind).SetWeight(input.Weight).SetStock(input.Stock).SetEnabled(input.Enabled).SetSortOrder(input.SortOrder).SetAmountUnits(amount).SetPlanID(planID).SetPlanName(planName).SetGroupID(groupID).SetValidityDays(days).SetText(text).Save(ctx)
+		prize, err = c.LotteryPrize.Create().SetPoolID(poolID).SetName(name).SetKind(input.Kind).SetWeight(input.Weight).SetStock(-1).SetEnabled(input.Enabled).SetSortOrder(input.SortOrder).SetAmountUnits(amount).SetPlanID(planID).SetPlanName(planName).SetGroupID(groupID).SetValidityDays(days).SetText(text).Save(ctx)
 	} else {
-		prize, err = c.LotteryPrize.UpdateOneID(old.ID).SetName(name).SetKind(input.Kind).SetWeight(input.Weight).SetStock(input.Stock).SetEnabled(input.Enabled).SetSortOrder(input.SortOrder).SetAmountUnits(amount).SetPlanID(planID).SetPlanName(planName).SetGroupID(groupID).SetValidityDays(days).SetText(text).Save(ctx)
+		prize, err = c.LotteryPrize.UpdateOneID(old.ID).SetName(name).SetKind(input.Kind).SetWeight(input.Weight).SetStock(-1).SetEnabled(input.Enabled).SetSortOrder(input.SortOrder).SetAmountUnits(amount).SetPlanID(planID).SetPlanName(planName).SetGroupID(groupID).SetValidityDays(days).SetText(text).Save(ctx)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if err = tx.Commit(); err != nil {
+	prizes, err := s.checkReservations(ctx, c, poolID, false)
+	if err != nil {
 		return nil, err
 	}
-	v := lotteryPrizeView(prize)
-	return &v, nil
+	for i := range prizes {
+		if prizes[i].ID == prize.ID {
+			if err = tx.Commit(); err != nil {
+				return nil, err
+			}
+			return &prizes[i], nil
+		}
+	}
+	return nil, infraerrors.NotFound("LOTTERY_PRIZE_NOT_FOUND", "pool no longer contains prize")
 }

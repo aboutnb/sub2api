@@ -71,7 +71,7 @@ func (s *PaymentService) ReconcileRecoverableEasyPayOrders(ctx context.Context) 
 		if err != nil || prov == nil || payment.GetBasePaymentType(prov.ProviderKey()) != payment.TypeEasyPay {
 			continue
 		}
-		if s.reconcilePaid(ctx, order) == checkPaidResultAlreadyPaid {
+		if s.reconcilePaid(ctx, order) == checkPaidResultAlreadyPaid && s.recoveryCompleted(ctx, order.ID) {
 			recovered++
 		}
 	}

@@ -1,3 +1,10 @@
+import type { IMAGE_BACKGROUNDS, IMAGE_COMPLEXITIES, IMAGE_PARAMETER_VALUES, IMAGE_SAFETY_TOLERANCES, IMAGE_THINKING_LEVELS, OUTPUT_FORMATS } from './domain/image/parameterSchema'
+
+export {
+  GIF_FRAME_COUNT_RANGE, GIF_FRAME_DURATION_RANGE, IMAGE_BACKGROUNDS, IMAGE_COMPLEXITIES, IMAGE_PARAMETER_VALUES,
+  IMAGE_SAFETY_TOLERANCES, IMAGE_THINKING_LEVELS, OUTPUT_COMPRESSION_RANGE, OUTPUT_FORMATS, OUTPUT_IMAGE_COUNT_RANGE,
+} from './domain/image/parameterSchema'
+
 // ===== 设置 =====
 
 export type ApiMode = 'images' | 'responses'
@@ -15,7 +22,7 @@ export const ZIP_DOWNLOAD_ROUTE_VALUES = [
 ] as const
 export type ZipDownloadRoute = typeof ZIP_DOWNLOAD_ROUTE_VALUES[number]
 export const DEFAULT_ZIP_DOWNLOAD_ROUTES: ZipDownloadRoute[] = ['task-selection', 'favorite-collection-selection']
-export type BuiltInApiProvider = 'openai' | 'google' | 'xai' | 'bytedance' | 'sb2api-async' | 'fal'
+export type BuiltInApiProvider = 'openai' | 'google' | 'xai' | 'bytedance' | 'new-api' | 'sb2api-async' | 'fal'
 export type ApiProvider = BuiltInApiProvider | string
 export type CustomProviderTemplate = 'http-image'
 export const DEFAULT_STREAM_PARTIAL_IMAGES = 1
@@ -44,6 +51,7 @@ export interface CustomProviderSubmitMapping {
   contentType?: CustomProviderContentType
   query?: Record<string, string>
   body?: Record<string, unknown>
+  disabledParameterValues?: DisabledParameterValues
   omitValues?: Record<string, Array<string | number | boolean>>
   files?: CustomProviderFileMapping[]
   taskIdPath?: string
@@ -68,7 +76,31 @@ export type CustomProviderImageSize = { mode: 'pixels' } | {
   resolutions: string[]
 }
 
-export interface CustomProviderDefinition {
+export type ImageCapabilityValue = string | number | boolean
+export type ImageCapabilityParameter = keyof TaskParams | 'input_image_count' | 'mask'
+export type ImageCapabilityRange = { min?: number; max?: number }
+export interface ImageParameterLimit extends ImageCapabilityRange {
+  allowed?: readonly ImageCapabilityValue[]
+  excluded?: readonly ImageCapabilityValue[]
+  required?: true
+}
+
+export interface ImageCapabilityRule {
+  when?: Partial<Record<ImageCapabilityParameter | 'mode', ImageCapabilityValue | readonly ImageCapabilityValue[] | ImageCapabilityRange>>
+  params: Partial<Record<ImageCapabilityParameter, false | ImageParameterLimit>>
+  reason?: string
+}
+
+export interface CustomProviderModelMapping {
+  capabilityRules?: ImageCapabilityRule[]
+  imageSize?: CustomProviderImageSize
+  disabledParameterValues?: DisabledParameterValues
+  submit: CustomProviderSubmitMapping
+  editSubmit?: CustomProviderSubmitMapping
+  poll?: CustomProviderPollMapping
+}
+
+export interface CustomProviderDefinition extends CustomProviderModelMapping {
   id: string
   name: string
   modelList?: {
@@ -79,18 +111,8 @@ export interface CustomProviderDefinition {
     cursorParam?: string
   }
   template?: CustomProviderTemplate
-  imageSize?: CustomProviderImageSize
-  submit: CustomProviderSubmitMapping
-  editSubmit?: CustomProviderSubmitMapping
-  poll?: CustomProviderPollMapping
   /** 按顺序匹配模型 ID，支持 * 通配符；匹配后使用整套接口映射 */
-  modelOverrides?: Array<{
-    models: string[]
-    imageSize?: CustomProviderImageSize
-    submit: CustomProviderSubmitMapping
-    editSubmit?: CustomProviderSubmitMapping
-    poll?: CustomProviderPollMapping
-  }>
+  modelOverrides?: Array<CustomProviderModelMapping & { models: string[] }>
 }
 
 export interface ApiProfile {
@@ -149,6 +171,8 @@ export type RetryMode = 'new' | 'overwriteFailed' | 'overwriteAll'
 /** 字体选择：default 表示使用部署默认（VITE_DEFAULT_UI_FONT / VITE_DEFAULT_MONO_FONT）；builtin 为内置字体，加载来源由 VITE_BUILTIN_FONT_SOURCE 决定 */
 export type FontMode = 'default' | 'builtin' | 'system' | 'custom'
 export type ColorMode = 'system' | 'light' | 'dark'
+export type Language = 'zh-CN' | 'en'
+export type LanguageMode = 'auto' | Language
 
 /** 打开画板的请求：baseImageSrc 为空时是空白画板，replaceImageId 表示完成后替换该参考图 */
 export interface SketchBoardRequest {
@@ -183,6 +207,8 @@ export interface AppSettings {
   persistInputOnRestart: boolean
   reuseTaskApiProfileTemporarily: boolean
   alwaysShowRetryButton: boolean
+  /** 在任务详情和全屏预览底部显示跨任务切换条 */
+  showTaskNavigationBar: boolean
   /** 在收藏夹页新建的任务自动加入当前收藏夹 */
   saveTasksToActiveFavoriteCollection: boolean
   retryMode: RetryMode
@@ -197,12 +223,14 @@ export interface AppSettings {
   /** 切换隐私模式的快捷键，如 Ctrl+Shift+H；空字符串表示禁用 */
   privacyModeShortcut: string
   colorMode: ColorMode
+  language: LanguageMode
   uiFont: FontMode
   /** uiFont 为 custom 时使用的本机字体名称 */
   uiFontName: string
   monoFont: FontMode
   /** monoFont 为 custom 时使用的本机字体名称 */
   monoFontName: string
+  showAllProfilesInModelList: boolean
   /** 偏好设置：是否在首页提供多提示词批量提交 */
   showBatchPrompt: boolean
   /** 多提示词批量提交，提示词之间空两行分隔 */
@@ -228,39 +256,25 @@ export interface AppSettings {
 
 // ===== 任务参数 =====
 
-export const OUTPUT_FORMATS = ['png', 'jpeg', 'webp', 'svg', 'gif'] as const
-export const IMAGE_COMPLEXITIES = ['auto', 'low', 'medium', 'high'] as const
-export const GIF_FRAME_COUNT_RANGE = { min: 2, max: 16 }
-export const GIF_FRAME_DURATION_RANGE = { min: 20, max: 2000 }
-
-/** 参数面板中不可选的项及原因，undefined 表示可选 */
-export interface ParamDisabledReasons {
-  outputFormat?: string
-  moderation?: string
-  complexity?: string
-  gif?: string
-  svg?: string
-  autoQuality?: string
-  extendedQuality?: string
-  autoSize?: string
-}
-
+export type ImageChoiceParameter = keyof typeof IMAGE_PARAMETER_VALUES
+export type DisabledParameterValues = { [K in ImageChoiceParameter]?: Array<typeof IMAGE_PARAMETER_VALUES[K][number]> }
 export interface TaskParams {
   size: string
   aspect_ratio?: string
   resolution?: string
   google_search?: boolean
   image_search?: boolean
-  thinking_level?: 'auto' | 'minimal' | 'low' | 'medium' | 'high'
-  quality: 'auto' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+  thinking_level?: typeof IMAGE_THINKING_LEVELS[number]
+  quality: typeof IMAGE_PARAMETER_VALUES.quality[number]
   /** auto 表示不发送，由模型使用默认值 */
   complexity: typeof IMAGE_COMPLEXITIES[number]
   output_format: typeof OUTPUT_FORMATS[number]
   output_compression: number | null
-  moderation: 'auto' | 'low'
+  moderation: typeof IMAGE_PARAMETER_VALUES.moderation[number]
+  safety_tolerance?: typeof IMAGE_SAFETY_TOLERANCES[number]
   n: number
   transparent_output: boolean
-  background?: 'auto' | 'transparent' | 'opaque'
+  background?: typeof IMAGE_BACKGROUNDS[number]
   watermark?: boolean
   /** 仅 GIF 输出 */
   frame_count: number
@@ -274,6 +288,7 @@ export interface ImageParameterControl {
   options?: Array<{ label: string; value: string; disabledReason?: string }>
   min?: number
   max?: number
+  allowedValues?: number[]
   nullable?: boolean
   hint?: string
 }
@@ -288,6 +303,8 @@ export const DEFAULT_PARAMS: TaskParams = {
   n: 1,
   transparent_output: false,
   background: 'auto',
+  google_search: false,
+  image_search: false,
   frame_count: 9,
   frame_duration_ms: 200,
 }
@@ -333,6 +350,21 @@ export interface ImageSearchGrounding {
   sources: Array<{ uri: string; title: string; imageUri?: string; domain?: string }>
 }
 
+export interface RemoteImageOutput {
+  requestIndex: number
+  url: string
+  downloadError?: string
+  actualParams?: Partial<TaskParams>
+  revisedPrompt?: string
+}
+
+export interface TaskAsyncJob {
+  kind: 'fal' | 'custom'
+  jobId: string
+  endpoint?: string
+  recoverable: boolean
+}
+
 export interface TaskRecord {
   searchGrounding?: ImageSearchGrounding[]
   /** 请求中附加的图像生成和搜索提示词 */
@@ -342,15 +374,15 @@ export interface TaskRecord {
   /** 自动优化前的用户原始提示词 */
   originalPrompt?: string
   promptOptimized?: boolean
-  /** 改写提示词的文本模型 */
   promptOptimizerModel?: string
-  /** 改写提示词所用分组 */
   promptOptimizerGroup?: string
-  /** 正在请求提示词优化，只用于生成过程展示，不写入历史 */
+  /** 仅在优化期间展示，不写入历史 */
   promptOptimizing?: boolean
   params: TaskParams
+  /** 接口强制搜索开关时保留复用和重试所需的原始偏好。 */
+  searchPreferences?: Pick<TaskParams, 'google_search' | 'image_search'>
   /** 请求配置支持的可选参数，用于展示默认值 */
-  paramSupport?: { thinking: boolean; complexity: boolean }
+  paramSupport?: { thinking: boolean; complexity: boolean; disabled?: Array<keyof TaskParams> }
   /** 生成时使用的 Provider 类型 */
   apiProvider?: ApiProvider
   /** 生成时使用的 API 配置 ID */
@@ -361,7 +393,8 @@ export interface TaskRecord {
   apiMode?: ApiMode
   /** 生成时使用的模型 ID */
   apiModel?: string
-  /** fal.ai 队列请求 ID，用于连接断开后的结果恢复 */
+  asyncJob?: TaskAsyncJob
+  /** 旧版 fal.ai 队列请求 ID */
   falRequestId?: string
   /** fal.ai 队列 endpoint，用于连接断开后的状态和结果查询 */
   falEndpoint?: string
@@ -395,6 +428,10 @@ export interface TaskRecord {
   removedOutputImageIndices?: number[]
   /** 并发多图中失败的输出槽位，requestIndex 为从 0 开始的请求序号 */
   outputErrors?: Array<{ requestIndex: number; error: string }>
+  /** 已生成但未下载的输出，按结果序号排列 */
+  remoteOutputs?: RemoteImageOutput[]
+  /** 已下载结果对应的原始链接，与 outputImages 对齐 */
+  downloadedImageUrls?: (string | null)[]
   /** 流式生成的中间步骤图片 id 列表，仅失败时保留供排查/下载 */
   streamPartialImageIds?: string[]
   /** API 返回的原始图片 HTTP URL（非 base64 时记录） */
@@ -455,11 +492,18 @@ export interface AgentMessage {
   createdAt: number
 }
 
-export type LightboxContext = { type: 'input' } | {
-  type: 'history'
-  maskTargetImageId?: string | null
-  maskImageId?: string | null
-}
+export type DetailTaskSource =
+  | { type: 'gallery' }
+  | { type: 'agent-round'; conversationId: string; roundId: string }
+
+export type LightboxContext =
+  | { type: 'input' }
+  | { type: 'task-output'; taskId: string }
+  | {
+      type: 'history'
+      maskTargetImageId?: string | null
+      maskImageId?: string | null
+    }
 
 export interface AgentRound {
   id: string
@@ -474,6 +518,12 @@ export interface AgentRound {
   maskTargetImageId?: string | null
   maskImageId?: string | null
   outputTaskIds: string[]
+  /** 混合 Agent 恢复时沿用的文本配置，图像配置由对应任务记录。 */
+  textProfile?: { id: string; model: string }
+  /** 混合 Agent 按每个工具调用的实际输入计算图像参数。 */
+  requestedParams?: TaskParams
+  /** 仅保存了搜索偏好的回合使用此字段恢复。 */
+  searchPreferences?: { google_search: boolean; image_search: boolean }
   /** 共用任务在本轮历史中的提示词，图像引用按当前分支编号 */
   outputTaskPrompts?: Record<string, string>
   /** 已删除任务在本轮历史中占用的图号数量 */
@@ -571,6 +621,14 @@ export interface ResponsesOutputItem {
   arguments?: string
   /** function_call_output: JSON/text string or Responses input content */
   output?: string | ResponsesInputContentItem[]
+  /** Gemini 思维签名，回放工具调用及消息时透传 */
+  thoughtSignature?: string
+  /** Gemini 服务端内置工具类型（如 GOOGLE_SEARCH_WEB / URL_CONTEXT） */
+  toolType?: string
+  /** Gemini 服务端内置工具调用参数 */
+  toolArgs?: Record<string, unknown>
+  /** Gemini 服务端内置工具响应载荷 */
+  toolResponse?: Record<string, unknown>
   annotations?: Array<{
     type?: string
     start_index?: number
@@ -582,6 +640,7 @@ export interface ResponsesOutputItem {
     type?: string
     text?: string
     refusal?: string
+    thoughtSignature?: string
     annotations?: Array<{
       type?: string
       start_index?: number
@@ -591,6 +650,7 @@ export interface ResponsesOutputItem {
     }>
   }>
   result?: string | null | {
+    url?: string
     b64_json?: string
     base64?: string
     image?: string
@@ -633,8 +693,41 @@ export interface FalApiResponse {
   grounding_metadata?: unknown[]
   images?: FalImageFile[]
   image?: FalImageFile | string
+  svg?: FalImageFile | string
+  preview_image?: FalImageFile | null
   url?: string
   seed?: number
+}
+
+// ===== 云同步配置 =====
+
+export type SyncProtocol = 'webdav' | 's3'
+
+export interface WebDavSyncConfig {
+  url: string
+  username: string
+  password: string
+}
+
+export interface S3SyncConfig {
+  endpoint: string
+  region: string
+  bucket: string
+  accessKeyId: string
+  secretAccessKey: string
+  prefix: string
+  forcePathStyle: boolean
+}
+
+export interface SyncConfig {
+  enabled: boolean
+  protocol: SyncProtocol
+  autoSyncOnStartup: boolean
+  syncTasks: boolean
+  syncSettings: boolean
+  concurrency: number
+  webdav: WebDavSyncConfig
+  s3: S3SyncConfig
 }
 
 // ===== 导出数据 =====

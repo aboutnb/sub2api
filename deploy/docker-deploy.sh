@@ -1,182 +1,97 @@
-#!/bin/bash
-# =============================================================================
-# Sub2API Docker Deployment Preparation Script
-# =============================================================================
-# This script prepares deployment files for Sub2API:
-#   - Downloads the branch-pinned docker-compose.yml and .env.example
-#   - Generates secure secrets (JWT_SECRET, TOTP_ENCRYPTION_KEY, POSTGRES_PASSWORD)
-#   - Uses fresh Docker-managed PostgreSQL/Redis/application volumes on the target host
-#   - Generates a random admin login email (ADMIN_EMAIL)
-#
-# After running this script, you can start services with:
-#   docker compose -f docker-compose.yml up -d
-# =============================================================================
+#!/usr/bin/env bash
+# Prepare a fresh Aivoza Compose directory, or validate one without starting it.
+set -euo pipefail
+umask 077
 
-set -e
-
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m' # No Color
-
-# Release repository/branch used by this deployment helper. Override
-# deliberately when deploying another source: GITHUB_REPO=owner/repo
-# GITHUB_BRANCH=main ./docker-deploy.sh
-GITHUB_REPO="${GITHUB_REPO:-aboutnb/sub2api}"
-GITHUB_BRANCH="${GITHUB_BRANCH:-main}"
-GITHUB_RAW_URL="https://raw.githubusercontent.com/${GITHUB_REPO}/${GITHUB_BRANCH}/deploy"
-
-# Print colored message
-print_info() {
-    echo -e "${BLUE}[INFO]${NC} $1"
+fail() {
+    printf 'Error: %s\n' "$*" >&2
+    exit 1
 }
 
-print_success() {
-    echo -e "${GREEN}[SUCCESS]${NC} $1"
+validate_image() {
+    [[ "$1" =~ ^ghcr\.io/aboutnb/aivoza-sub2api@sha256:[0-9a-f]{64}$ ]] ||
+        fail "Set SUB2API_IMAGE to a verified ghcr.io/aboutnb/aivoza-sub2api@sha256:<64 lowercase hex digits>."
 }
 
-print_warning() {
-    echo -e "${YELLOW}[WARNING]${NC} $1"
-}
+check_config() {
+    local dir="$1" image images
+    local -a compose=(docker compose -p aivoza-preflight --env-file "$dir/.env" -f "$dir/docker-compose.yml")
+    [[ -f "$dir/.env" && -f "$dir/docker-compose.yml" ]] ||
+        fail "Run the check from the directory containing .env and docker-compose.yml."
 
-print_error() {
-    echo -e "${RED}[ERROR]${NC} $1"
-}
-
-# Generate random secret
-generate_secret() {
-    openssl rand -hex 32
-}
-
-# Generate a random admin login email so new installs never use a guessable default
-generate_admin_email() {
-    local suffix
-    suffix=$(openssl rand -hex 6) || return 1
-    [ -n "$suffix" ] || return 1
-    echo "admin-${suffix}@sub2api.local"
-}
-
-# Check if command exists
-command_exists() {
-    command -v "$1" >/dev/null 2>&1
-}
-
-# Main installation function
-main() {
-    echo ""
-    echo "=========================================="
-    echo "  Sub2API Deployment Preparation"
-    echo "=========================================="
-    echo ""
-
-    # Check if openssl is available
-    if ! command_exists openssl; then
-        print_error "openssl is not installed. Please install openssl first."
-        exit 1
+    # Do not source .env: it is Compose data, not shell code.
+    image=$(awk 'sub(/^SUB2API_IMAGE=/, "") { print; n++ } END { if (n != 1) exit 1 }' "$dir/.env") ||
+        fail "Expected one SUB2API_IMAGE= line in .env."
+    validate_image "$image"
+    [[ "${SUB2API_IMAGE-$image}" == "$image" ]] ||
+        fail "The exported SUB2API_IMAGE overrides .env. Unset it or use the same digest."
+    if grep -Eq '^POSTGRES_PASSWORD=change_this_secure_password[[:space:]]*$' "$dir/.env"; then
+        fail "Replace the example POSTGRES_PASSWORD before starting."
     fi
 
-    # Check if deployment already exists
-    if [ -f "docker-compose.yml" ] && [ -f ".env" ]; then
-        print_warning "Deployment files already exist in current directory."
-        read -p "Overwrite existing files? (y/N): " -r
-        echo
-        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-            print_info "Cancelled."
-            exit 0
-        fi
-    fi
+    "${compose[@]}" config --quiet
+    images=$("${compose[@]}" config --images sub2api)
+    grep -Fxq "$image" <<<"$images" || fail "Compose does not resolve to the configured Aivoza image."
+    echo "Compose configuration and image reference checked. No images pulled or services started."
+}
 
-    # Download the named-volume compose file. It does not carry local database
-    # directories into the target host.
-    print_info "Downloading docker-compose.yml (branch: ${GITHUB_BRANCH})..."
-    if command_exists curl; then
-        curl -sSL "${GITHUB_RAW_URL}/docker-compose.yml" -o docker-compose.yml
-    elif command_exists wget; then
-        wget -q "${GITHUB_RAW_URL}/docker-compose.yml" -O docker-compose.yml
+download() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "$1" -o "$2"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q "$1" -O "$2"
     else
-        print_error "Neither curl nor wget is installed. Please install one of them."
-        exit 1
+        fail "Install curl or wget."
     fi
-    print_success "Downloaded docker-compose.yml"
-
-    # Download .env.example
-    print_info "Downloading .env.example..."
-    if command_exists curl; then
-        curl -sSL "${GITHUB_RAW_URL}/.env.example" -o .env.example
-    else
-        wget -q "${GITHUB_RAW_URL}/.env.example" -O .env.example
-    fi
-    print_success "Downloaded .env.example"
-
-    # Generate .env file with auto-generated secrets
-    print_info "Generating secure secrets..."
-    echo ""
-
-    # Generate secrets
-    JWT_SECRET=$(generate_secret)
-    TOTP_ENCRYPTION_KEY=$(generate_secret)
-    POSTGRES_PASSWORD=$(generate_secret)
-    ADMIN_EMAIL=$(generate_admin_email)
-
-    # Create .env from .env.example
-    cp .env.example .env
-
-    # Update .env with generated secrets (cross-platform compatible)
-    if sed --version >/dev/null 2>&1; then
-        # GNU sed (Linux)
-        sed -i "s/^JWT_SECRET=.*/JWT_SECRET=${JWT_SECRET}/" .env
-        sed -i "s/^TOTP_ENCRYPTION_KEY=.*/TOTP_ENCRYPTION_KEY=${TOTP_ENCRYPTION_KEY}/" .env
-        sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=${POSTGRES_PASSWORD}/" .env
-        sed -i "s/^ADMIN_EMAIL=.*/ADMIN_EMAIL=${ADMIN_EMAIL}/" .env
-    else
-        # BSD sed (macOS)
-        sed -i '' "s/^JWT_SECRET=.*/JWT_SECRET=${JWT_SECRET}/" .env
-        sed -i '' "s/^TOTP_ENCRYPTION_KEY=.*/TOTP_ENCRYPTION_KEY=${TOTP_ENCRYPTION_KEY}/" .env
-        sed -i '' "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=${POSTGRES_PASSWORD}/" .env
-        sed -i '' "s/^ADMIN_EMAIL=.*/ADMIN_EMAIL=${ADMIN_EMAIL}/" .env
-    fi
-
-    # Set secure permissions for .env file (readable/writable only by owner)
-    chmod 600 .env
-    echo ""
-
-    # Display completion message
-    echo "=========================================="
-    echo "  Preparation Complete!"
-    echo "=========================================="
-    echo ""
-    echo "Generated secure credentials:"
-    echo "  POSTGRES_PASSWORD:     ${POSTGRES_PASSWORD}"
-    echo "  JWT_SECRET:            ${JWT_SECRET}"
-    echo "  TOTP_ENCRYPTION_KEY:   ${TOTP_ENCRYPTION_KEY}"
-    echo "  ADMIN_EMAIL:           ${ADMIN_EMAIL}  (admin login username)"
-    echo ""
-    print_warning "These credentials have been saved to .env file."
-    print_warning "Please keep them secure and do not share publicly!"
-    echo ""
-    echo "Directory structure:"
-    echo "  docker-compose.yml        - Docker Compose configuration"
-    echo "  .env                      - Environment variables (generated secrets)"
-    echo "  .env.example              - Example template (for reference)"
-    echo "  Docker named volumes       - Fresh application/PostgreSQL/Redis data"
-    echo ""
-    echo "Next steps:"
-    echo "  1. (Optional) Edit .env to customize configuration"
-    echo "  2. Start services:"
-    echo "     docker compose -f docker-compose.yml up -d"
-    echo ""
-    echo "  3. View logs:"
-    echo "     docker compose -f docker-compose.yml logs -f sub2api"
-    echo ""
-    echo "  4. Access Web UI:"
-    echo "     http://localhost:8080"
-    echo ""
-    print_info "If admin password is not set in .env, it will be auto-generated."
-    print_info "Check logs for the generated admin password on first startup."
-    echo ""
+    [[ -s "$2" ]] || fail "Empty deployment template: $1"
 }
 
-# Run main function
-main "$@"
+generate_env() (
+    # Pass generated values to the renderer without printing them or putting
+    # them on the command line. Reject missing or duplicate template entries.
+    local dir="$1" key value
+    for key in POSTGRES_PASSWORD REDIS_PASSWORD JWT_SECRET TOTP_ENCRYPTION_KEY ADMIN_PASSWORD; do
+        value=$(openssl rand -hex 32)
+        [[ "$value" =~ ^[0-9a-f]{64}$ ]] || fail "Failed to generate $key."
+        export "$key=$value"
+    done
+    value=$(openssl rand -hex 6)
+    [[ "$value" =~ ^[0-9a-f]{12}$ ]] || fail "Failed to generate admin email."
+    export ADMIN_EMAIL="admin-${value}@sub2api.local" BIND_HOST=127.0.0.1 SUB2API_IMAGE
+    awk -F= '
+        BEGIN {
+            split("SUB2API_IMAGE BIND_HOST POSTGRES_PASSWORD REDIS_PASSWORD JWT_SECRET TOTP_ENCRYPTION_KEY ADMIN_EMAIL ADMIN_PASSWORD", keys, " ")
+            for (i in keys) count[keys[i]] = 0
+        }
+        $1 in count { count[$1]++; print $1 "=" ENVIRON[$1]; next }
+        { print }
+        END { for (key in count) if (count[key] != 1) exit 1 }
+    ' "$dir/.env.example" > "$dir/.env" || fail "Incompatible .env.example; check the template version."
+    chmod 600 "$dir/.env"
+)
+
+if [[ $# == 1 && "$1" == --check ]]; then
+    check_config .
+    exit 0
+fi
+[[ $# == 0 ]] || fail "Usage: SUB2API_IMAGE=<verified image digest> bash docker-deploy.sh | bash docker-deploy.sh --check"
+validate_image "${SUB2API_IMAGE:-}"
+command -v openssl >/dev/null 2>&1 || fail "Install openssl."
+for file in .env .env.example docker-compose.yml; do
+    [[ ! -e "$file" && ! -L "$file" ]] || fail "$file already exists. Use an empty directory for a new installation."
+done
+
+base="https://raw.githubusercontent.com/${GITHUB_REPO:-aboutnb/sub2api}/${GITHUB_BRANCH:-main}/deploy"
+stage=$(mktemp -d ./aivoza-prepare.XXXXXXXX)
+trap 'rm -f "$stage/.env" "$stage/.env.example" "$stage/docker-compose.yml"; rmdir "$stage"' EXIT
+download "$base/docker-compose.yml" "$stage/docker-compose.yml"
+download "$base/.env.example" "$stage/.env.example"
+generate_env "$stage"
+check_config "$stage"
+
+# Hard links publish the validated files without replacing any existing file.
+for file in docker-compose.yml .env.example .env; do
+    ln "$stage/$file" "$file"
+done
+echo "Prepared a new deployment. Review .env privately; it contains the initial admin credentials."
+echo "After review, run: docker compose --env-file .env -f docker-compose.yml up -d --wait"

@@ -19,6 +19,8 @@ export interface LotteryPrize {
 }
 
 export interface LotteryPool {
+  inventory?: { stock: number; reserved: number; free: number }
+  rule_locked: boolean
   id: number
   name: string
   mode: 'single' | 'cumulative'
@@ -61,7 +63,6 @@ export interface LotteryPrizeInput {
   name: string
   kind: 'balance' | 'subscription' | 'text'
   weight: number
-  stock: number
   enabled: boolean
   sort_order: number
   amount: number

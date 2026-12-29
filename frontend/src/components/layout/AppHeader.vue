@@ -444,9 +444,9 @@ const showRechargeShortcut = computed(() => Boolean(
   && paymentStore.config?.enabled === true
   && paymentStore.config.balance_disabled === false,
 ))
-const usdtAvailable = ref(false)
+const usdtEntryRoute = ref<string | null>(null)
 watch([balanceDetailsOpen, showRechargeShortcut], async ([open, canRecharge], _, onCleanup) => {
-  usdtAvailable.value = false
+  usdtEntryRoute.value = null
   if (!open || !canRecharge || appStore.backendModeEnabled) return
   let stale = false
   onCleanup(() => { stale = true })
@@ -454,7 +454,12 @@ watch([balanceDetailsOpen, showRechargeShortcut], async ([open, canRecharge], _,
     const { data } = await paymentAPI.getCheckoutInfo()
     if (!stale && !data.balance_disabled) {
       const methods = getVisibleMethods(data.methods)
-      usdtAvailable.value = Object.keys(methods).some(key => isUSDTPaymentMethod(key) && methods[key].available !== false)
+      const legacyUsdtAvailable = Object.keys(methods).some(key =>
+        isUSDTPaymentMethod(key) && methods[key].available !== false,
+      )
+      usdtEntryRoute.value = data.crypto_deposit_enabled === true
+        ? '/usdt-deposit'
+        : legacyUsdtAvailable ? '/purchase?method=usdt' : null
     }
   } catch {
     // Keep the other shortcuts available when checkout is offline.
@@ -463,7 +468,7 @@ watch([balanceDetailsOpen, showRechargeShortcut], async ([open, canRecharge], _,
 
 const walletLinks = computed(() => ([
   { to: '/purchase', icon: 'creditCard', color: 'text-primary-600', label: rechargeLabel.value, visible: showRechargeShortcut.value },
-  { to: '/purchase?method=usdt', icon: 'wallet', color: 'text-emerald-500', label: t('nav.usdtRecharge'), visible: showRechargeShortcut.value && usdtAvailable.value },
+  { to: usdtEntryRoute.value || '/purchase?method=usdt', icon: 'wallet', color: 'text-emerald-500', label: t('nav.usdtRecharge'), visible: showRechargeShortcut.value && usdtEntryRoute.value !== null },
   { to: '/redeem', icon: 'gift', color: 'text-violet-500', label: t('nav.redeem'), visible: true },
   { to: '/orders', icon: 'document', color: 'text-ink-muted', label: t('nav.myOrders'), visible: paymentEnabled.value },
 ] as const).filter(item => item.visible))

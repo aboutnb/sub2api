@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import tempfile
 import time
@@ -34,6 +35,56 @@ class Layout(NamedTuple):
 LEGACY = Layout('flowai', Path('/root/flowai/deploy'), Path('/root/flowai/deploy/Caddyfile.flowai'))
 AIVOZA = Layout('aivoza', Path('/root/aivoza-deploy'), Path('/root/aivoza-deploy/caddy/etc/Caddyfile'))
 LAYOUTS = {layout.prefix: layout for layout in (LEGACY, AIVOZA)}
+WALLET_DIR = Path('/run/aivoza/security')
+WALLET_FILE = str(WALLET_DIR / 'wallet-admins.json')
+WALLET_OWNER = (0, 1000)  # root:sub2api
+
+
+def prepare_wallet_dir(layout):
+    directory = layout.directory / 'security'
+    try:
+        directory.mkdir(mode=0o700)
+    except FileExistsError:
+        pass
+    else:
+        os.chown(directory, *WALLET_OWNER)
+        directory.chmod(0o750)
+    info = directory.lstat()
+    if (not stat.S_ISDIR(info.st_mode) or (info.st_uid, info.st_gid) != WALLET_OWNER
+            or stat.S_IMODE(info.st_mode) != 0o750):
+        raise RuntimeError('Expected a dedicated security directory owned by root:1000, mode 0750')
+
+
+def wallet_environment(layout, container, *, candidate=False):
+    """Require a single shared read-only policy directory, including after rollback."""
+    directory = layout.directory / 'security'
+    resolved = directory.resolve()
+    mounted = False
+    for mount in container['Mounts']:
+        if mount['Type'] != 'bind':
+            raise RuntimeError('Unexpected non-bind app mount; manual review required')
+        source = Path(mount['Source'])
+        target = Path(mount['Destination'])
+        if target == WALLET_DIR:
+            if mounted or source != directory or mount['RW']:
+                raise RuntimeError('Expected one read-only wallet policy mount from the deployment directory')
+            mounted = True
+        else:
+            source = source.resolve()
+            if (WALLET_DIR in target.parents or target in WALLET_DIR.parents or
+                    resolved in source.parents or source in resolved.parents or source == resolved):
+                raise RuntimeError('App mount overlaps the wallet policy directory; manual review required')
+    env = dict(item.split('=', 1) for item in container['Config']['Env'] if '=' in item)
+    if candidate and (not mounted or env.get('CRYPTO_ADMIN_FILE') != WALLET_FILE or 'CRYPTO_ADMIN_USER_IDS' in env):
+        raise RuntimeError('Candidate must use only the shared wallet policy directory')
+    # A mounted directory alone does not prove the rollback binary reads it.
+    if env.get('CRYPTO_ADMIN_USER_IDS', '').strip():
+        raise RuntimeError('Unsafe rollback: first stage a legacy container without wallet grants')
+    if env.get('CRYPTO_ADMIN_FILE') not in (None, '', WALLET_FILE):
+        raise RuntimeError('Unexpected wallet policy path; manual review required')
+    env.pop('CRYPTO_ADMIN_USER_IDS', None)
+    env['CRYPTO_ADMIN_FILE'] = WALLET_FILE
+    return env
 
 
 def read_state(args):
@@ -122,6 +173,7 @@ def prepare(args):
     networks = old['NetworkSettings']['Networks']
     if list(networks) != [layout.network]:
         raise RuntimeError('Unexpected app networks; manual review required')
+    env = wallet_environment(layout, old)
     caddy = layout.caddy
     before = caddy.read_text()
     upstreams = app_upstreams(before)
@@ -141,7 +193,7 @@ def prepare(args):
     if alias == upstreams[0]:
         raise RuntimeError('Candidate alias is already serving traffic')
     after = replace_upstreams(before, upstreams[0], alias)
-    env = dict(item.split('=', 1) for item in old['Config']['Env'] if '=' in item)
+    prepare_wallet_dir(layout)
     env['AIVOZA_ROLLING_DEPLOY'] = 'true'
     env['SERVER_PORT'] = '8080'
     args.state.parent.mkdir(parents=True, exist_ok=True)
@@ -157,10 +209,11 @@ def prepare(args):
                '--network', layout.network, '--network-alias', alias,
                '--publish', f'127.0.0.1:{args.port}:8080']
     for mount in old['Mounts']:
-        if mount['Type'] != 'bind':
-            raise RuntimeError('Unexpected non-bind app mount; manual review required')
+        if Path(mount['Destination']) == WALLET_DIR:
+            continue
         command += ['--mount', f'type=bind,src={mount["Source"]},dst={mount["Destination"]}' +
                     (',readonly' if not mount['RW'] else '')]
+    command += ['--mount', f'type=bind,src={layout.directory}/security,dst={WALLET_DIR},readonly']
     host = old['HostConfig']
     for extra in host.get('ExtraHosts') or []:
         command += ['--add-host', extra]
@@ -182,8 +235,10 @@ def prepare(args):
         stream.flush()
         command += ['--env-file', stream.name, args.image]
         run(*command)
+    candidate = inspect(name)
+    wallet_environment(layout, candidate, candidate=True)
     run('docker', 'start', name)
-    state['new_id'] = inspect(name)['Id']
+    state['new_id'] = candidate['Id']
     private_write(args.state, json.dumps(state, indent=2))
     wait_healthy(args.port)
     state['phase'] = 'ready'
@@ -212,8 +267,10 @@ def promote(args):
         raise RuntimeError('Candidate must be ready; never rerun an incomplete promotion blindly')
     if inspect(layout.app)['Id'] != state['old_id']:
         raise RuntimeError('Active app changed since preparation')
-    if inspect(state['candidate'])['Id'] != state['new_id']:
+    candidate = inspect(state['candidate'])
+    if candidate['Id'] != state['new_id']:
         raise RuntimeError('Candidate changed since preparation')
+    wallet_environment(layout, candidate, candidate=True)
     if dependency_state(layout) != state['dependencies']:
         raise RuntimeError('Dependencies changed since preparation')
     path = Path(state['caddy_path'])

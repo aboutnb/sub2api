@@ -100,6 +100,9 @@ func TestRepairF3RunningGenerationCannotSendAfterRevocation(t *testing.T) {
 				}
 				beforeMessages, beforeFiles := messages.Load(), files.Load()
 				repairF3Revoke(&c, change)
+				if change == "appid" {
+					seedReadyProbes(t, db, c)
+				}
 				_, err = writer.SaveConfig(ctx, c)
 				require.NoError(t, err, "F3 revocation must commit before model completion")
 				unblock.Do(func() { close(release) })

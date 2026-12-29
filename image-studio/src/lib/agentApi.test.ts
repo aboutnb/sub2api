@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PARAMS } from '../types'
-import { createDefaultOpenAIProfile, DEFAULT_SETTINGS } from './apiProfiles'
-import { callAgentConversationTitleApi, callAgentResponsesApi, callBatchImageSingle, parseBatchImageCallArguments } from './agentApi'
+import { createDefaultOpenAIProfile } from '../providers/profileConfig'
+import { getActiveApiProfile, getAgentImageApiProfile, getAgentTextApiProfile, normalizeSettings, DEFAULT_SETTINGS } from '../store/settingsSchema'
+import { callImageApi } from '../providers/registry'
+import { PROMPT_REWRITE_GUARD_PREFIX } from '../providers/imagePipeline'
+import { prepareAgentImageRequest, prepareImageRequest } from '../domain/image'
+import { callAgentConversationTitleApi, callAgentResponsesApi, callBatchImageSingle, parseBatchImageCallArguments, parseSingleImageCallArguments } from './agentApi'
 
 describe('parseBatchImageCallArguments', () => {
   it('trims ids and prompts, fills missing ids, and skips empty prompts', () => {
@@ -35,8 +39,28 @@ describe('parseBatchImageCallArguments', () => {
   })
 })
 
+describe('parseSingleImageCallArguments', () => {
+  it('trims id and prompt, defaults blank id, and allows optional prompt when requested', () => {
+    expect(parseSingleImageCallArguments(JSON.stringify({ id: ' cover ', prompt: ' hero shot ' }))).toEqual({
+      id: 'cover',
+      prompt: 'hero shot',
+    })
+    expect(parseSingleImageCallArguments(JSON.stringify({ id: '   ', prompt: 'hero shot' }))).toEqual({
+      id: 'image',
+      prompt: 'hero shot',
+    })
+    expect(parseSingleImageCallArguments(JSON.stringify({ id: ' only-id ' }))).toBeNull()
+    expect(parseSingleImageCallArguments(JSON.stringify({ id: ' only-id ' }), { requirePrompt: false })).toEqual({
+      id: 'only-id',
+      prompt: '',
+    })
+    expect(parseSingleImageCallArguments('{bad json')).toBeNull()
+  })
+})
+
 describe('callBatchImageSingle', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -52,9 +76,27 @@ describe('callBatchImageSingle', () => {
       referenceImageDataUrls: [],
     })
     const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))
+    expect(body.input).toBe(`${PROMPT_REWRITE_GUARD_PREFIX}\nprompt`)
     expect(body.tool_choice).toBe(codexCli ? 'auto' : 'required')
     expect(body.reasoning).toEqual({ effort: 'high' })
     expect(result.image).not.toBeNull()
+  })
+
+  it.each([false, true])('批量 Agent 保留下载失败的结果链接，流式 %s', async (streamImages) => {
+    const url = 'https://images.example.com/generated'
+    const item = { type: 'image_generation_call', id: 'ig_1', result: { url }, quality: 'high', revised_prompt: '改写' }
+    const response = streamImages
+      ? new Response('data: ' + JSON.stringify({ type: 'response.output_item.done', item }) + '\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
+      : Response.json({ output: [item] })
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(response).mockResolvedValueOnce(new Response(null, { status: 404 }))
+    const onImageToolCompleted = vi.fn()
+    const result = await callBatchImageSingle({
+      profile: createDefaultOpenAIProfile({ apiKey: 'example', apiMode: 'responses', streamImages }),
+      params: DEFAULT_PARAMS, prompt: '原文', batchItemId: 'item', referenceImageDataUrls: [], onImageToolCompleted,
+    })
+    expect(result).toMatchObject({ error: null, image: { url, actualParams: { quality: 'high' }, revisedPrompt: '改写', downloadError: expect.stringContaining('HTTP 404') } })
+    expect(onImageToolCompleted).toHaveBeenCalledExactlyOnceWith(result.image)
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 
   it('attaches the batch item mask to the image generation tool', async () => {
@@ -89,10 +131,150 @@ describe('callBatchImageSingle', () => {
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it('disables streaming when output_format is svg', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+      output: [{ type: 'image_generation_call', id: 'ig_svg', result: 'PHN2Zz48L3N2Zz4=' }],
+    }))
+    const profile = createDefaultOpenAIProfile({
+      apiKey: 'test-key',
+      apiMode: 'responses',
+      imageGenerationModel: 'gpt-image-2.6-sunburst',
+      streamImages: true,
+      streamPartialImages: 2,
+    })
+    const params = { ...DEFAULT_PARAMS, output_format: 'svg' as const }
+    const prepared = prepareImageRequest(DEFAULT_SETTINGS, profile, params, 0)
+
+    const result = await callBatchImageSingle({
+      settings: DEFAULT_SETTINGS,
+      profile,
+      params,
+      prepared,
+      batchItemId: 'svg_item',
+      prompt: 'vector icon',
+      referenceImageDataUrls: [],
+    })
+
+    const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))
+    expect(body.stream).toBeUndefined()
+    expect(body.tools[0].partial_images).toBeUndefined()
+    expect(result).toMatchObject({
+      batchItemId: 'svg_item',
+      error: null,
+      image: { toolCallId: 'ig_svg', dataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' },
+    })
+  })
+
+  it('rejects oversized mask and total input payload before sending fetch', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+    const profile = createDefaultOpenAIProfile({ apiKey: 'test-key', apiMode: 'responses' })
+    const oversizedMask = `data:image/png;base64,${'A'.repeat(68 * 1024 * 1024)}`
+
+    const maskResult = await callBatchImageSingle({
+      profile,
+      params: DEFAULT_PARAMS,
+      batchItemId: 'oversized_mask',
+      prompt: 'edit',
+      referenceImageDataUrls: ['data:image/png;base64,YQ=='],
+      maskDataUrl: oversizedMask,
+    })
+
+    expect(maskResult).toMatchObject({
+      batchItemId: 'oversized_mask',
+      image: null,
+      error: expect.stringContaining('遮罩文件过大'),
+    })
+
+    const largeRef = `data:image/png;base64,${'A'.repeat(50 * 1024 * 1024)}`
+    const payloadResult = await callBatchImageSingle({
+      profile,
+      params: DEFAULT_PARAMS,
+      batchItemId: 'oversized_payload',
+      prompt: 'edit',
+      referenceImageDataUrls: Array.from({ length: 11 }, () => largeRef),
+    })
+
+    expect(payloadResult).toMatchObject({
+      batchItemId: 'oversized_payload',
+      image: null,
+      error: expect.stringContaining('图像输入有效负载总大小过大'),
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('clears the outer request timeout after non-streaming JSON before downloading image URLs', async () => {
+    vi.useFakeTimers()
+    const url = 'https://images.example.com/slow.png'
+    vi.spyOn(globalThis, 'fetch')
+      .mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 600))
+        return Response.json({ output: [{ type: 'image_generation_call', id: 'ig_slow', result: url }] })
+      })
+      .mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 700))
+        return new Response(new Blob(['image'], { type: 'image/png' }))
+      })
+
+    const pending = callBatchImageSingle({
+      profile: createDefaultOpenAIProfile({ apiKey: 'test-key', apiMode: 'responses', streamImages: false, timeout: 1 }),
+      params: DEFAULT_PARAMS,
+      batchItemId: 'slow_download',
+      prompt: 'prompt',
+      referenceImageDataUrls: [],
+    })
+
+    await vi.advanceTimersByTimeAsync(1400)
+    const result = await pending
+    expect(result).toMatchObject({
+      batchItemId: 'slow_download',
+      error: null,
+      image: { toolCallId: 'ig_slow', sourceUrl: url, dataUrl: 'data:image/png;base64,aW1hZ2U=' },
+    })
+  })
+
+  it('reports timeout message on request timeout and cancelled message on caller abort', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+      const signal = (init as RequestInit).signal!
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    }))
+
+    const timedOut = callBatchImageSingle({
+      profile: createDefaultOpenAIProfile({ apiKey: 'test-key', apiMode: 'responses', streamImages: false, timeout: 1 }),
+      params: DEFAULT_PARAMS,
+      batchItemId: 'timeout_item',
+      prompt: 'prompt',
+      referenceImageDataUrls: [],
+    })
+    await vi.advanceTimersByTimeAsync(1100)
+    await expect(timedOut).resolves.toMatchObject({
+      batchItemId: 'timeout_item',
+      image: null,
+      error: '请求超时：超过 1 秒仍未完成，请稍后重试或提高超时时间。',
+    })
+
+    const caller = new AbortController()
+    const cancelled = callBatchImageSingle({
+      profile: createDefaultOpenAIProfile({ apiKey: 'test-key', apiMode: 'responses', streamImages: false, timeout: 10 }),
+      params: DEFAULT_PARAMS,
+      batchItemId: 'cancelled_item',
+      prompt: 'prompt',
+      referenceImageDataUrls: [],
+      signal: caller.signal,
+    })
+    caller.abort()
+    await expect(cancelled).resolves.toMatchObject({
+      batchItemId: 'cancelled_item',
+      image: null,
+      error: '请求已取消',
+    })
+  })
 })
 
 describe('callAgentResponsesApi', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -266,6 +448,56 @@ describe('callAgentResponsesApi', () => {
     expect(body.instructions).toContain('Start every image prompt with exactly "Generate at 1024x1024 resolution." followed by a space.')
   })
 
+  it('混合 Agent 共用一个 Responses 配置时，按文本和图像模型分别发送请求', async () => {
+    const imageModel = 'gpt-image-2.6-sunburst'
+    const textModel = 'gpt-6.1-sol'
+    const config = normalizeSettings({ agentApiConfigMode: 'hybrid', agentTextProfileId: 'mixed', agentImageProfileId: 'mixed',
+      profiles: [{ id: 'mixed', provider: 'new-api', apiMode: 'responses', model: [textModel, imageModel].join(', '),
+        selectedModel: imageModel, baseUrl: 'https://example.test', apiKey: 'example', streamImages: false }],
+    })
+    expect(config.profiles[0].apiMode).toBe('responses')
+    expect(getActiveApiProfile(config)).toMatchObject({ apiMode: 'images', model: imageModel })
+    const fetch = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ output: [{ type: 'function_call', name: 'generate_image', call_id: 'image', arguments: '{"prompt":"画猫"}' }] }))
+      .mockResolvedValueOnce(Response.json({ data: [{ b64_json: 'YQ==' }] }))
+    const response = await callAgentResponsesApi({ settings: config, profile: getAgentTextApiProfile(config)!, params: DEFAULT_PARAMS, input: '画猫' })
+    const prepared = prepareAgentImageRequest(config, getAgentImageApiProfile(config)!, DEFAULT_PARAMS, 0, false)
+    const prompt = JSON.parse(String(response.outputItems?.[0].arguments)).prompt
+    await callImageApi({ settings: config, prepared, params: DEFAULT_PARAMS, agent: true, prompt, inputImageDataUrls: [] })
+    expect(fetch.mock.calls.map(([url, init]) => [url, JSON.parse(String(init?.body)).model])).toEqual([
+      ['https://example.test/v1/responses', textModel],
+      ['https://example.test/v1/images/generations', imageModel],
+    ])
+  })
+
+  it.each(['openai', 'custom-example'])('混合 Agent 按 %s 图像请求的尺寸注入一次提示词', async (provider) => {
+    const fetch = vi.spyOn(globalThis, 'fetch')
+    const config = normalizeSettings({
+      activeProfileId: 'image', agentApiConfigMode: 'hybrid', allowPromptRewrite: true,
+      profiles: [{ id: 'image', provider, model: 'gpt-image-2.6-example', apiMode: 'images', codexCli: true, baseUrl: 'https://example.com', apiKey: 'example' }],
+      customProviders: [{ id: 'custom-example', name: 'Example',
+        capabilityRules: [{ when: { mode: 'edit' }, params: { size: false } }],
+        submit: { path: 'image', body: { prompt: '$prompt', images: '$inputImages.dataUrls' }, result: { b64JsonPaths: ['data.0.b64_json'] } },
+      }],
+    })
+    const profile = getActiveApiProfile(config)
+    const params = { ...DEFAULT_PARAMS, size: '2048x2048' }
+    const text = createDefaultOpenAIProfile({ apiMode: 'responses', baseUrl: 'https://example.com', apiKey: 'example' })
+    fetch.mockResolvedValueOnce(Response.json({ output: [{ type: 'function_call', name: 'generate_image', arguments: JSON.stringify({ prompt: 'example' }), call_id: 'call-example' }] }))
+    const response = await callAgentResponsesApi({ settings: config, profile: text, params, input: 'example' })
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body)).instructions).not.toContain('Generate at')
+    const prompt = JSON.parse(String(response.outputItems?.[0].arguments)).prompt
+    const requests = provider === 'openai' ? [[], []] : [[], [], ['data:image/png;base64,YQ==']]
+    for (const [idx, inputImageDataUrls] of requests.entries()) {
+      fetch.mockResolvedValueOnce(Response.json({ data: [{ b64_json: 'YQ==' }] }))
+      const prepared = prepareAgentImageRequest(config, profile, params, inputImageDataUrls.length, false)
+      await callImageApi({ settings: config, prepared, params, agent: true, prompt: idx === 1 ? 'Generate at 1024x1024 resolution. example' : prompt, inputImageDataUrls })
+      const body = JSON.parse(String(fetch.mock.lastCall?.[1]?.body))
+      expect(body.prompt).toBe(idx === 2 ? 'example' : 'Generate at 1024x1024 resolution. example')
+      expect(prepared.params.size).toBe(idx === 2 ? 'auto' : '1024x1024')
+    }
+  })
+
   it('extracts image_generation results from base64 object fields', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
       output: [{
@@ -294,6 +526,101 @@ describe('callAgentResponsesApi', () => {
       dataUrl: 'data:image/png;base64,ZmlsZQ==',
       actualParams: {},
     }])
+  })
+
+  it('按工具调用保存链接和 Base64 混合结果', async () => {
+    const url = 'https://images.example.com/generated'
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ output: [
+        { type: 'image_generation_call', id: 'link', result: url },
+        { type: 'image_generation_call', id: 'inline', result: { base64: 'ZmlsZQ==' } },
+      ] }))
+      .mockResolvedValueOnce(new Response(new Blob(['image'], { type: 'image/png' })))
+    const result = await callAgentResponsesApi({
+      settings: DEFAULT_SETTINGS, profile: createDefaultOpenAIProfile({ apiKey: 'example', apiMode: 'responses' }), params: DEFAULT_PARAMS, input: '原文',
+    })
+    expect(result.images).toMatchObject([
+      { toolCallId: 'link', sourceUrl: url, dataUrl: 'data:image/png;base64,aW1hZ2U=' },
+      { toolCallId: 'inline', dataUrl: 'data:image/png;base64,ZmlsZQ==' },
+    ])
+  })
+
+  it('工具完成事件和最终响应中的同一张图片只下载一次', async () => {
+    const url = 'https://images.example.com/expired'
+    const item = { id: 'link', type: 'image_generation_call', result: { url } }
+    const events = [
+      { type: 'response.output_item.done', item },
+      { type: 'response.completed', response: { output: [{ ...item, id: undefined }] } },
+    ]
+    const stream = events.map((event) => 'data: ' + JSON.stringify(event) + '\n\n').join('')
+    const fetch = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    const onImageToolCompleted = vi.fn()
+    const result = await callAgentResponsesApi({
+      settings: DEFAULT_SETTINGS, profile: createDefaultOpenAIProfile({ apiKey: 'example', apiMode: 'responses', streamImages: true }),
+      params: DEFAULT_PARAMS, input: '原文', onImageToolCompleted,
+    })
+    expect(result.images).toMatchObject([{ toolCallId: 'link', url, downloadError: expect.stringContaining('HTTP 403') }])
+    expect(onImageToolCompleted).toHaveBeenCalledExactlyOnceWith(result.images[0])
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('完成快照中没有工具 ID 的多张图片各自保留下载结果', async () => {
+    const urls = ['https://images.example.com/first', 'https://images.example.com/second']
+    const output = urls.map((url) => ({ type: 'image_generation_call', result: { url } }))
+    const event = { type: 'response.completed', response: { output } }
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('data: ' + JSON.stringify(event) + '\n\n', { headers: { 'Content-Type': 'text/event-stream' } }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(new Blob(['image'], { type: 'image/png' })))
+    const result = await callAgentResponsesApi({
+      settings: DEFAULT_SETTINGS, profile: createDefaultOpenAIProfile({ apiKey: 'example', apiMode: 'responses', streamImages: true }),
+      params: DEFAULT_PARAMS, input: '原文',
+    })
+    expect(result.images).toMatchObject([
+      { url: urls[0], downloadError: expect.stringContaining('HTTP 404') },
+      { sourceUrl: urls[1], dataUrl: 'data:image/png;base64,aW1hZ2U=' },
+    ])
+  })
+
+  it('已收到结果链接时保留流尾断连前完成的工具结果', async () => {
+    const url = 'https://images.example.com/generated'
+    const item = { id: 'ig_1', type: 'image_generation_call', result: url }
+    const chunks = [
+      { type: 'response.created', response: { id: 'resp_1', output: [] } },
+      { type: 'response.output_item.done', item },
+    ]
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const event = chunks.shift()
+        if (event) controller.enqueue(new TextEncoder().encode('data: ' + JSON.stringify(event) + '\n\n'))
+        else controller.error(new TypeError('connection reset'))
+      },
+    })
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    const result = await callAgentResponsesApi({
+      settings: DEFAULT_SETTINGS, profile: createDefaultOpenAIProfile({ apiKey: 'example', apiMode: 'responses', streamImages: true }),
+      params: DEFAULT_PARAMS, input: '原文',
+    })
+    expect(result.images).toMatchObject([{ toolCallId: 'ig_1', url, downloadError: expect.stringContaining('HTTP 404') }])
+  })
+
+  it('主动停止 Agent 图片下载时取消任务', async () => {
+    const controller = new AbortController()
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ output: [{ type: 'image_generation_call', result: 'https://images.example.com/image' }] }))
+      .mockImplementationOnce(async (_url, init) => {
+        controller.abort()
+        throw init?.signal?.reason
+      })
+    const request = callAgentResponsesApi({
+      settings: DEFAULT_SETTINGS, profile: createDefaultOpenAIProfile({ apiKey: 'example', apiMode: 'responses' }),
+      params: DEFAULT_PARAMS, input: '原文', signal: controller.signal,
+    })
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' })
   })
 
   it('stops reading a stream when the caller aborts after output starts', async () => {
@@ -496,5 +823,96 @@ describe('callAgentResponsesApi', () => {
     expect(messageItems).toHaveLength(1)
     expect(result.text).toBe("hi!")
     expect(outputItemSnapshots[outputItemSnapshots.length - 1]).toBe(1)
+  })
+
+  it('clears the outer request timeout after non-streaming JSON before downloading images', async () => {
+    vi.useFakeTimers()
+    const url = 'https://images.example.com/agent-slow.png'
+    vi.spyOn(globalThis, 'fetch')
+      .mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 600))
+        return Response.json({
+          id: 'resp_slow',
+          output: [{ type: 'image_generation_call', id: 'ig_slow', result: url }],
+        })
+      })
+      .mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 700))
+        return new Response(new Blob(['image'], { type: 'image/png' }))
+      })
+
+    const pending = callAgentResponsesApi({
+      settings: DEFAULT_SETTINGS,
+      profile: createDefaultOpenAIProfile({ apiKey: 'test-key', apiMode: 'responses', streamImages: false, timeout: 1 }),
+      params: DEFAULT_PARAMS,
+      input: 'prompt',
+    })
+
+    await vi.advanceTimersByTimeAsync(1400)
+    const result = await pending
+    expect(result.images).toMatchObject([
+      { toolCallId: 'ig_slow', sourceUrl: url, dataUrl: 'data:image/png;base64,aW1hZ2U=' },
+    ])
+  })
+
+  it('clamps agentMaxToolRounds in Agent instructions to the shared upper bound', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+      output: [{ type: 'message', content: [{ type: 'output_text', text: 'OK' }] }],
+    }))
+
+    await callAgentResponsesApi({
+      settings: { ...DEFAULT_SETTINGS, agentMaxToolRounds: 999 },
+      profile: createDefaultOpenAIProfile({ apiKey: 'test-key', apiMode: 'responses' }),
+      params: DEFAULT_PARAMS,
+      input: 'prompt',
+    })
+
+    const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))
+    expect(body.instructions).toContain('Current maximum tool-use rounds for this Agent turn: 50.')
+  })
+
+  it('strips Gemini-only tool items and thoughtSignature fields before sending input to OpenAI Responses API', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+      output: [{ type: 'message', content: [{ type: 'output_text', text: 'OK' }] }],
+    }))
+
+    await callAgentResponsesApi({
+      settings: { ...DEFAULT_SETTINGS, agentApiConfigMode: 'hybrid' },
+      profile: createDefaultOpenAIProfile({ apiKey: 'test-key', apiMode: 'responses' }),
+      params: DEFAULT_PARAMS,
+      input: [
+        { role: 'user', content: [{ type: 'input_text', text: '第一轮' }] },
+        { type: 'gemini_tool_call', call_id: 'tc_1', toolType: 'GOOGLE_SEARCH_WEB', toolArgs: { queries: ['cat'] }, thoughtSignature: 'sig-tc' },
+        { type: 'gemini_tool_response', call_id: 'tc_1', toolType: 'GOOGLE_SEARCH_WEB', toolResponse: { ok: true } },
+        {
+          role: 'assistant',
+          thoughtSignature: 'sig-msg',
+          content: [
+            { type: 'output_text', text: '已搜索完成', thoughtSignature: 'sig-text' },
+            { type: 'output_text', text: '', thoughtSignature: 'sig-tail' },
+          ],
+        },
+        {
+          role: 'assistant',
+          content: [{ type: 'output_text', text: '', thoughtSignature: 'sig-only' }],
+        },
+        { type: 'function_call', id: 'gemini_turn_1_fc_1', call_id: 'fc_1', name: 'generate_image', arguments: '{"id":"cat","prompt":"cat"}', thoughtSignature: 'sig-fc' },
+        { type: 'function_call_output', call_id: 'fc_1', output: '{"id":"cat","status":"done"}' },
+        { type: 'function_call', id: 'fc_openai_1', call_id: 'call_openai_1', name: 'continue_generation', arguments: '{"reason":"next"}' },
+        { type: 'function_call_output', call_id: 'call_openai_1', output: '{"status":"continued"}' },
+      ],
+    })
+
+    const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))
+    expect(body.input).toEqual([
+      { role: 'user', content: [{ type: 'input_text', text: '第一轮' }] },
+      { role: 'assistant', content: [{ type: 'output_text', text: '已搜索完成' }] },
+      { type: 'function_call', call_id: 'fc_1', name: 'generate_image', arguments: '{"id":"cat","prompt":"cat"}' },
+      { type: 'function_call_output', call_id: 'fc_1', output: '{"id":"cat","status":"done"}' },
+      { type: 'function_call', id: 'fc_openai_1', call_id: 'call_openai_1', name: 'continue_generation', arguments: '{"reason":"next"}' },
+      { type: 'function_call_output', call_id: 'call_openai_1', output: '{"status":"continued"}' },
+    ])
+    expect(JSON.stringify(body.input)).not.toContain('thoughtSignature')
+    expect(JSON.stringify(body.input)).not.toContain('gemini_tool_')
   })
 })

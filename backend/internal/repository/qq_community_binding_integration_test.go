@@ -34,6 +34,18 @@ func signQQCommunityIntegrationEvent(secret, timestamp string, body []byte) stri
 	return hex.EncodeToString(ed25519.Sign(privateKey, message))
 }
 
+func seedLegacyQQApp(t *testing.T, ctx context.Context, appID string) *service.QQCommunityIngress {
+	t.Helper()
+	_, err := integrationDB.ExecContext(ctx, `INSERT INTO qq_community_apps(app_id, encrypted_app_secret) VALUES($1, 'test:previous')`, appID)
+	require.NoError(t, err)
+	ingress := service.NewQQCommunityIngress(integrationDB, qqCommunityIntegrationEncryptor{})
+	_, err = ingress.UpdateExistingApp(ctx, service.QQCommunityAppConfig{
+		AppID: appID, AppSecret: "integration-secret", Enabled: true, AllowedGroupIDs: []string{"group-1"},
+	})
+	require.NoError(t, err)
+	return ingress
+}
+
 func TestQQCommunitySignedBindingHandshake(t *testing.T) {
 	ctx := context.Background()
 	client := testEntClient(t)
@@ -48,10 +60,7 @@ func TestQQCommunitySignedBindingHandshake(t *testing.T) {
 		_, _ = integrationDB.ExecContext(ctx, `DELETE FROM users WHERE id=$1`, user.ID)
 		_, _ = integrationDB.ExecContext(ctx, `DELETE FROM qq_community_apps WHERE app_id=$1`, appID)
 	})
-	ingress := service.NewQQCommunityIngress(integrationDB, qqCommunityIntegrationEncryptor{})
-	require.NoError(t, ingress.SaveAppConfig(ctx, service.QQCommunityAppConfig{
-		AppID: appID, AppSecret: "integration-secret", Enabled: true, AllowedGroupIDs: []string{"group-1"},
-	}))
+	ingress := seedLegacyQQApp(t, ctx, appID)
 	bindCode, err := ingress.CreateBindCode(ctx, int64(user.ID))
 	require.NoError(t, err)
 	var storedHash string

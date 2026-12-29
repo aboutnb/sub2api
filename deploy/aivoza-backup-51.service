@@ -1,0 +1,10 @@
+[Unit]
+Description=Aivoza 51 weekly PostgreSQL backup and checked rotation
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+WorkingDirectory=/root/aivoza-deploy
+ExecStart=/usr/bin/flock -n state/release-51.lock /usr/local/sbin/aivoza-backup-51 weekly

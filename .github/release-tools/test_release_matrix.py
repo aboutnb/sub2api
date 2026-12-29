@@ -21,6 +21,25 @@ spec.loader.exec_module(release)
 
 
 class ReleaseMatrixTest(unittest.TestCase):
+    def test_ci_reuses_the_checked_web_build(self):
+        workflows = ROOT / '.github/workflows'
+        ci = yaml.safe_load((workflows / 'backend-ci.yml').read_text())['jobs']
+        self.assertCountEqual(ci['test']['strategy']['matrix']['target'], ['test-unit', 'test-integration'])
+        steps = ci['frontend']['steps']
+        upload = next(s for s in steps if s.get('uses', '').startswith('actions/upload-artifact@'))
+        self.assertIn('refs/heads/main', upload['if'])
+        self.assertEqual(upload['with']['name'], 'web-${{ github.sha }}')
+        self.assertEqual(upload['with']['path'], 'backend/internal/web/dist/')
+        image = yaml.safe_load((workflows / 'preview-image.yml').read_text())['jobs']['build']['steps']
+        download = next(s for s in image if s.get('uses', '').startswith('actions/download-artifact@'))
+        self.assertEqual(download['with']['run-id'], '${{ steps.checks.outputs.ci_id }}')
+        self.assertEqual(download['with']['digest-mismatch'], 'error')
+        self.assertIn('workflow_run.head_sha', download['with']['name'])
+        build = next(s for s in image if s.get('id') == 'build')
+        self.assertLess(image.index(download), image.index(build))
+        self.assertIn('WEB_SOURCE=ci-web', build['with']['build-args'])
+        self.assertIn('ci-web=${{ runner.temp }}/web', build['with']['build-contexts'])
+
     def test_github_source_image_uses_official_go_proxy(self):
         workflow = yaml.safe_load((ROOT / '.github/workflows/preview-image.yml').read_text())
         build = next(step for step in workflow['jobs']['build']['steps']
@@ -40,7 +59,7 @@ failures=0
 CHANGELOG=ledger.txt
 fail() { failures=$((failures + 1)); printf '%s\n' "$1"; }
 pass() { :; }
-extract_marker_section() { cat "$CHANGELOG"; }
+read_ledger() { [[ "$1" == migration ]] && cat "$CHANGELOG"; }
 git() {
   case "$1" in
     diff) printf '%s\n' 'backend/migrations/001_test.sql';;

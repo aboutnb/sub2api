@@ -140,6 +140,37 @@ func TestDomesticBalancePricingExplicitZeroAlias(t *testing.T) {
 	require.False(t, bs.HasIdentifiedPositiveTokenPricing("k3.1-pro"))
 }
 
+func TestDomesticBalancePricingCatalogAliasOverrides(t *testing.T) {
+	catalog := newPricingServiceWithOverride(t, `{
+		"glm-5.1":{"input_cost_per_token":0,"cache_read_input_token_cost":0.000009},
+		"alias-a":{"output_cost_per_token":0,"cache_read_input_token_cost":null}
+	}`)
+	data, err := catalog.parsePricingData([]byte(`{
+		"glm-5.1":{"input_cost_per_token":0.0000014,"output_cost_per_token":0.0000044},
+		"alias-a":{"alias_of":"glm-5.1"},
+		"alias-b":{"alias_of":"glm-5.1"},
+		"alias-c":{"alias_of":"alias-a"}
+	}`))
+	require.NoError(t, err)
+	catalog.pricingData = data
+	bs := NewBillingService(&config.Config{}, catalog)
+	for _, name := range []string{"glm-5.1", "alias-b", "alias-a", "alias-c"} {
+		wantOutput, wantCache := 24e-6, 9e-6
+		if name == "alias-a" || name == "alias-c" {
+			wantOutput, wantCache = 0, 1.3e-6
+		}
+		p, err := bs.GetModelPricing(name)
+		require.NoError(t, err)
+		require.Zero(t, p.InputPricePerToken, name)
+		require.InDelta(t, wantOutput, p.OutputPricePerToken, 1e-15, name)
+		require.InDelta(t, wantCache, p.CacheReadPricePerToken, 1e-15, name)
+		models := []SupportedModel{{Name: name}}
+		fillGlobalPricingFallback(catalog, models)
+		require.NotNil(t, models[0].Pricing)
+		require.InDelta(t, wantCache, *models[0].Pricing.CacheReadPrice, 1e-15, name)
+	}
+}
+
 func TestDomesticBalancePricingPlazaScheduleMatchesBilling(t *testing.T) {
 	bs := newTestBillingService()
 	r := NewModelPricingResolver(nil, bs)

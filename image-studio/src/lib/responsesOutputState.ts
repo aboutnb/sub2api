@@ -1,10 +1,5 @@
 import type { ResponsesInputContentItem, ResponsesOutputItem } from '../types'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const proto = Object.getPrototypeOf(value)
-  return proto === Object.prototype || proto === null
-}
+import { isPlainRecord } from './isRecord'
 
 function deleteInvalidString(record: Record<string, unknown>, key: string) {
   if (record[key] !== undefined && typeof record[key] !== 'string') delete record[key]
@@ -17,10 +12,48 @@ function normalizeCommon(item: Record<string, unknown>, type: string): Record<st
   return normalized
 }
 
+export type ResponseTextAnnotation = NonNullable<NonNullable<ResponsesOutputItem['content']>[number]['annotations']>[number]
+
+export function escapeMarkdownLinkLabel(text: string) {
+  return text.replace(/\\/g, '\\\\').replace(/\]/g, '\\]')
+}
+
+export function applyUrlCitations(text: string, annotations: ResponseTextAnnotation[] | undefined) {
+  const citations = (annotations ?? [])
+    .filter((annotation) =>
+      annotation.type === 'url_citation'
+      && typeof annotation.url === 'string'
+      && annotation.url.trim()
+      && typeof annotation.start_index === 'number'
+      && typeof annotation.end_index === 'number'
+      && annotation.start_index >= 0
+      && annotation.end_index > annotation.start_index
+      && annotation.end_index <= text.length,
+    )
+    .sort((a, b) => (a.start_index ?? 0) - (b.start_index ?? 0))
+
+  if (citations.length === 0) return text
+
+  let cursor = 0
+  let output = ''
+  for (const citation of citations) {
+    const start = citation.start_index ?? 0
+    const end = citation.end_index ?? start
+    if (start < cursor) continue
+
+    output += text.slice(cursor, start)
+    const label = text.slice(start, end) || citation.title || citation.url || 'source'
+    output += `[${escapeMarkdownLinkLabel(label)}](${citation.url})`
+    cursor = end
+  }
+  output += text.slice(cursor)
+  return output
+}
+
 function normalizeAnnotations(value: unknown) {
   if (!Array.isArray(value)) return undefined
   return value
-    .filter(isRecord)
+    .filter(isPlainRecord)
     .map((annotation) => {
       const normalized: Record<string, unknown> = { ...annotation }
       deleteInvalidString(normalized, 'type')
@@ -36,7 +69,7 @@ function normalizeMessageContent(value: unknown) {
   if (!Array.isArray(value)) return null
   const content: NonNullable<ResponsesOutputItem['content']> = []
   for (const part of value) {
-    if (!isRecord(part) || typeof part.type !== 'string' || !part.type.trim()) continue
+    if (!isPlainRecord(part) || typeof part.type !== 'string' || !part.type.trim()) continue
     if (part.type === 'output_text' || part.type === 'text') {
       if (typeof part.text !== 'string') continue
       const annotations = normalizeAnnotations(part.annotations)
@@ -58,13 +91,13 @@ function normalizeMessageContent(value: unknown) {
 
 function normalizeAction(value: unknown) {
   if (typeof value === 'string') return value
-  return isRecord(value) ? { ...value } : undefined
+  return isPlainRecord(value) ? { ...value } : undefined
 }
 
 function normalizeImageResult(value: unknown) {
   if (value === null) return null
   if (typeof value === 'string') return value
-  if (!isRecord(value)) return undefined
+  if (!isPlainRecord(value)) return undefined
   const result: Record<string, unknown> = { ...value }
   deleteInvalidString(result, 'b64_json')
   deleteInvalidString(result, 'base64')
@@ -77,7 +110,7 @@ function normalizeFunctionOutputContent(value: unknown): ResponsesInputContentIt
   if (!Array.isArray(value)) return null
   const content: ResponsesInputContentItem[] = []
   for (const part of value) {
-    if (!isRecord(part) || typeof part.type !== 'string' || !part.type.trim()) continue
+    if (!isPlainRecord(part) || typeof part.type !== 'string' || !part.type.trim()) continue
     if (part.type === 'input_text') {
       if (typeof part.text !== 'string') continue
       content.push({ ...part, type: part.type, text: part.text })
@@ -114,7 +147,7 @@ export function normalizeResponsesOutputItems(value: unknown): ResponsesOutputIt
   const normalized: ResponsesOutputItem[] = []
 
   for (const item of value) {
-    if (!isRecord(item) || typeof item.type !== 'string' || !item.type.trim()) continue
+    if (!isPlainRecord(item) || typeof item.type !== 'string' || !item.type.trim()) continue
     const type = item.type
     const common = normalizeCommon(item, type)
 

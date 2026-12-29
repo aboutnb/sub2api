@@ -4,6 +4,8 @@ import type { StudioBootstrap, StudioCapabilities, StudioRequest } from '../../.
 import { parseStudioPromptOptimization } from './promptOptimization'
 import { dataUrlToBlob, imageDataUrlToPngBlob, maskDataUrlToPngBlob, validateMaskMatchesImage } from './canvasImage'
 import { setStudioLocale } from './studioLocale'
+import { apiFetch } from './platform'
+import { i18n } from '../i18n'
 import { STUDIO_THEME_ROLES, validStudioColor, type StudioThemeTokens } from '../../../shared/image-studio-theme'
 
 type Bootstrap = StudioBootstrap & { theme: string; lang: string; tokens?: StudioThemeTokens }
@@ -15,6 +17,8 @@ function appearance(theme: string, lang: string, tokens?: StudioThemeTokens) {
   document.documentElement.style.colorScheme = theme === 'dark' ? 'dark' : 'light'
   document.documentElement.lang = lang
   setStudioLocale(lang)
+  const language = lang?.startsWith('en') ? 'en' : 'zh-CN'
+  if (i18n.language !== language) void i18n.changeLanguage(language)
   for (const role of STUDIO_THEME_ROLES) {
     const value = tokens?.[role]
     if (validStudioColor(value)) document.documentElement.style.setProperty(`--av-rgb-${role}`, value)
@@ -175,9 +179,9 @@ export async function optimizeStudioPrompt(profileID: string, prompt: string, si
 }
 
 // API 请求只通过父页面；不会转发自定义域名或客户端凭证。
-export async function studioFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
-  if (!bootstrap) return globalThis.fetch(input, init)
-  const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, window.location.origin)
+export async function studioFetch(input: string | URL, init?: RequestInit): Promise<Response> {
+  if (!bootstrap) return apiFetch(input, init)
+  const url = new URL(input, window.location.origin)
   if (url.origin !== window.location.origin || url.search || url.hash) throw new Error('Unsupported image endpoint')
   const body = init?.body instanceof FormData ? [...init.body.entries()] : init?.body
   const request = { channel: STUDIO_CHANNEL, id: 'validation', operation: 'request', path: url.pathname, method: init?.method || 'GET', body }

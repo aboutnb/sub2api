@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PARAMS, type CustomProviderDefinition } from '../types'
-import { callImageApi } from './api'
-import { createDefaultOpenAIProfile, DEFAULT_SETTINGS, getActiveApiProfile, normalizeSettings, switchApiProfileProvider } from './apiProfiles'
-import { getImageModelFamily } from './imageModels'
-import { getImageModelOptions, getSeedreamSize } from './imageModelParams'
-import { normalizeParamsForSettings } from './paramCompatibility'
+import { callImageApi } from '../providers/registry'
+import { createDefaultOpenAIProfile, switchApiProfileProvider } from '../providers/profileConfig'
+import { DEFAULT_SETTINGS, getActiveApiProfile, normalizeSettings } from '../store/settingsSchema'
+import { getImageModelFamily, getImageModelOptions, getSeedreamSize, isSeedream55Plus, normalizeParamsForSettings } from '../domain/image'
 import { prepareSettingsForCommit } from './settingsActions'
 import { normalizeSeedreamImageSize, getSeedreamRatioSize } from './size'
 
@@ -117,21 +116,16 @@ describe('Seedream 5.5', () => {
     expect(params).toMatchObject({ background: 'transparent', transparent_output: true })
   })
 
-  it('uses explicit pixel dimensions for 4K', () => {
-    expect(getSeedreamRatioSize('4K', '16:9')).toBe('3840x2160')
-    expect(getSeedreamRatioSize('4K', '9:16')).toBe('2160x3840')
-  })
-
-  it.each(['3840x2160', '1281x721', '8192x512', '512x8192', '2100x2100'])('preserves valid custom dimensions %s', (size) => {
+  it.each(['1281x721', '8192x512', '512x8192', '2100x2100', '2880x2880', '3840x2160', '11520x720', '720x11520'])('preserves valid custom dimensions %s', (size) => {
     expect(normalizeSeedreamImageSize(size)).toBe(size)
     const profile = switchApiProfileProvider(createDefaultOpenAIProfile(), 'bytedance')
     const settings = normalizeSettings({ profiles: [profile], activeProfileId: profile.id })
     const params = normalizeParamsForSettings({ ...DEFAULT_PARAMS, size, aspect_ratio: 'custom', resolution: '4K' }, settings)
     expect(params).toMatchObject({ size, aspect_ratio: 'custom', resolution: undefined })
-    expect(getSeedreamSize(profile, params)).toBe(size)
+    expect(getSeedreamSize(params)).toBe(size)
   })
 
-  it.each(['1x1', '1x100000', '100000x1', '10000x10000', '100x100', '999999999999x999999999999'])('normalizes out-of-range custom dimensions %s', (size) => {
+  it.each(['1x1', '1x100000', '100000x1', '10000x10000', '3841x2160', '2880x2881', '100x100', '999999999999x999999999999'])('normalizes out-of-range custom dimensions %s', (size) => {
     const [w, h] = normalizeSeedreamImageSize(size).split('x').map(Number)
     expect(w * h).toBeGreaterThanOrEqual(921600)
     expect(w * h).toBeLessThanOrEqual(8294400)
@@ -155,16 +149,21 @@ describe('Seedream 5.5', () => {
     expect(body).not.toHaveProperty('resolution')
   })
 
-  it.each(['doubao-seedream-5-5-261028', 'seedream-5.5', 'bytedance/seedream-5.5', 'seedream-5-5', 'seedream-v5.5', 'seedream_v5_5', 'seedreamv5.5', 'seedream5.5', ' Seedream 5.5 ', 'bytedance/seedream-v5.5', 'doubao-seedream-v5.5-261028'])('recognizes %s through compatible and custom providers', (model) => {
+  it.each([
+    'doubao-seedream-5-5-261028', 'dola-seedream-5-5-261028', 'bytedance/dola-seedream-5-5-261028',
+    'seedream-5.5', 'bytedance/seedream-5.5', 'seedream-5-5', 'seedream-v5.5', 'seedream_v5_5', 'seedreamv5.5', 'seedream5.5',
+    ' Seedream 5.5 ', 'bytedance/seedream-v5.5', 'doubao-seedream-v5.5-261028', 'seedream-5.10', 'seedream-6', 'seedream-10',
+  ])('recognizes %s through compatible and custom providers', (model) => {
     for (const provider of ['openai', 'custom-json']) {
       expect(getImageModelFamily({ provider, apiMode: 'images', model })).toBe('seedream')
     }
     expect(getImageModelFamily({ provider: 'openai', apiMode: 'responses', model })).toBeNull()
   })
 
-  it.each(['seedream-v5.50', 'seedream-v5.0', 'seedream-v4.5', 'seedream-v15.5', 'seedream-v5.5foo', 'notseedream-v5.5'])('does not recognize %s as Seedream 5.5', (model) => {
+  it.each(['dola-seedream-4-5-251128', 'seedream-v5.4', 'seedream-v5.0', 'seedream-v4.5', 'seedream-v5.5foo', 'notseedream-v5.5'])('does not recognize %s as Seedream 5.5+', (model) => {
+    expect(isSeedream55Plus(model)).toBe(false)
     for (const provider of ['openai', 'custom-json']) {
-      expect(getImageModelFamily({ provider, apiMode: 'images', model })).toBeNull()
+      expect(getImageModelFamily({ provider, apiMode: 'images', model })).toBe(model.startsWith('not') ? null : 'seedream')
     }
   })
 
@@ -177,12 +176,13 @@ describe('Seedream 5.5', () => {
 
   it('keeps all resolution and ratio combinations within the documented pixel limits', () => {
     const profile = switchApiProfileProvider(createDefaultOpenAIProfile(), 'bytedance')
+    const settings = normalizeSettings({ profiles: [profile], activeProfileId: profile.id })
     const options = getImageModelOptions(profile)
     for (const resolution of options.resolutions) {
       for (const aspect_ratio of options.ratios) {
-        const size = getSeedreamSize(profile, { ...DEFAULT_PARAMS, resolution, aspect_ratio })
+        const { size } = normalizeParamsForSettings({ ...DEFAULT_PARAMS, resolution, aspect_ratio }, settings)
         if (aspect_ratio === 'auto') {
-          expect(size).toBe(resolution)
+          expect(size).toBe(resolution === '4K' ? '2K' : resolution)
           continue
         }
         const [w, h] = size.split('x').map(Number)
@@ -192,6 +192,14 @@ describe('Seedream 5.5', () => {
         expect(w / h).toBeLessThanOrEqual(16)
       }
     }
+  })
+
+  it('向火山方舟发送 4K 的具体宽高', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: [{ b64_json: 'aW1hZ2U=' }] })))
+    const profile = switchApiProfileProvider(createDefaultOpenAIProfile({ apiKey: 'example' }), 'bytedance')
+    const settings = normalizeSettings({ profiles: [profile], activeProfileId: profile.id })
+    await callImageApi({ settings, prompt: '测试', params: { ...DEFAULT_PARAMS, aspect_ratio: '16:9', resolution: '4K' }, inputImageDataUrls: [] })
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).size).toBe('3840x2160')
   })
 
   it.each(['32:1', '1:32', '100:1'])('normalizes out-of-range custom ratios %s', (ratio) => {
@@ -206,13 +214,15 @@ describe('Seedream 5.5', () => {
     expect(getSeedreamRatioSize('2K', ratio)).toBe('2730x1536')
   })
 
-  it.each(['bytedance', 'openai'])('sends only supported fields with %s for generation and reference editing', async (provider) => {
+  it.each(['bytedance', 'openai', 'new-api'])('sends only supported fields with %s for generation and reference editing', async (provider) => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ data: [{ b64_json: 'aW1hZ2U=' }] })))
     const profile = createDefaultOpenAIProfile({ provider, apiKey: 'test-key', baseUrl: provider === 'bytedance' ? 'https://ark.cn-beijing.volces.com/api/v3' : 'https://example.com/v1', model: 'doubao-seedream-5-5-261028', responseFormatB64Json: true })
     const settings = normalizeSettings({ ...DEFAULT_SETTINGS, profiles: [profile], activeProfileId: profile.id })
     for (const inputImageDataUrls of [[], ['data:image/png;base64,aW1hZ2U=']]) {
       await callImageApi({ settings, prompt: '贴纸', params: { ...DEFAULT_PARAMS, n: 4, quality: 'high', moderation: 'low', output_compression: 70, output_format: 'jpeg', background: 'transparent' }, inputImageDataUrls, nativeTransparentBackground: true })
+      expect(fetchMock).toHaveBeenCalledTimes(provider === 'openai' ? 1 : 4)
       const [url, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1]
+      fetchMock.mockClear()
       expect(url).toBe(`${profile.baseUrl}/images/generations`)
       expect(JSON.parse(String(init?.body))).toEqual({ model: profile.model, prompt: '贴纸', size: '2K', output_format: 'png', background: 'transparent', watermark: false, response_format: 'b64_json', ...(provider === 'openai' ? { n: 4 } : {}), ...(inputImageDataUrls.length ? { image: inputImageDataUrls } : {}) })
     }

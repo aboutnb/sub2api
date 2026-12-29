@@ -227,8 +227,6 @@ export interface QQLotteryConfig {
   guarantee_enabled: boolean; guarantee_every: number; guarantee_prizes: QQLotteryPrize[]
 }
 export interface QQLotteryState { uses_site_rules?: boolean; user_id: number; recharge_total: number; earned: number; bonus_chances?: number; used: number; remaining: number; next_recharge: number; guarantee_every: number; draws_until_guarantee: number }
-export interface QQLotteryDraw { coupon_template_id?: number; coupon_quantity?: number; id: number; user_id: number; email: string; member_id: string; prize_name: string; amount: number; chances?: number; remaining: number; created_at: string; is_guaranteed: boolean }
-export interface QQLotteryDrawsPage { items: QQLotteryDraw[]; total: number; page: number; page_size: number }
 export type QQActivityKind = 'checkin' | 'lottery' | 'invite'
 export interface QQActivityParticipant {
   member_id: string; user_id: number; email: string; nickname: string
@@ -315,7 +313,6 @@ export const qqbotAPI = {
   lotteryConfig: async () => versionedGet<QQLotteryConfig>('/admin/qqbot/lottery'),
   saveLottery: async (config: QQLotteryConfig) => versionedPut('/admin/qqbot/lottery', config),
   lotteryState: async (userID: number) => (await apiClient.get<QQLotteryState>(`/admin/qqbot/lottery/users/${userID}`)).data,
-  lotteryDraws: async (search: string, page: number) => (await apiClient.get<QQLotteryDrawsPage>('/admin/qqbot/lottery/draws', { params: { search, page } })).data,
   config: async () => versionedGet<QQBotConfig>('/admin/qqbot/config'),
   save: async (config: QQBotConfig) => refreshCommunityVisibility(versionedPut('/admin/qqbot/config', config)),
   runtime: async () => (await apiClient.get<QQBotRuntime>('/admin/qqbot/runtime')).data,

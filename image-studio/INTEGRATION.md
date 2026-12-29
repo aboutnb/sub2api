@@ -2,7 +2,8 @@
 
 ## Architecture
 
-- Upstream: aboutnb/gpt_image_playground at `a37198e5be7680913707e2120f8fc943dda68b98`, merging CookSleep v0.9.8 at `d1ecdaea88c9597687ca9a347e26987cc74e6720` (see UPSTREAM.md). MIT and bundled font/dependency licenses are retained. Browser functionality and tests are synchronized; desktop packaging and standalone entry points are excluded from the embedded build.
+- Web baseline: CookSleep/gpt_image_playground v0.10.9 (see UPSTREAM.md). MIT and bundled font/dependency licenses are retained. Desktop packaging and standalone entry points are excluded from the embedded build.
+- The site catalog is authoritative for mapped model names. The synchronous, compatible-model and asynchronous provider paths all use the host bridge. Only the current group's authorized models may start a new task. Completed tasks and pending IDs remain in the user's existing browser namespace. IndexedDB v5 adds a metadata store without resetting v4 data; this does not enable cloud sync.
 - Vue owns `/image-studio`, site authentication and the fixed sidebar item. React is built separately under `/image-studio-app/`; it does not register a service worker.
 - `shared/image-studio.ts` defines the versioned, same-origin postMessage protocol. Only bootstrap, fixed Images operations, prompt optimization and request cancellation are supported. No credentials, arbitrary URLs or headers are passed into React. The parent checks account continuity before sending requests and delivering responses, including account changes in another tab.
 - The iframe is trusted same-origin application code, not a sandbox boundary against compromised scripts. JWT never crosses the bridge; normal site XSS protections still matter.
@@ -36,7 +37,16 @@ cd ../backend
 CGO_ENABLED=0 go build -tags embed ./cmd/server
 ```
 
-The root Dockerfile, deploy/Dockerfile, Makefile and release workflow include both builds. No additional production service is needed. For development run the normal backend, Vue on port 5173 and React on port 5174; Vue proxies `/image-studio-app/` to React. Do not use the standalone React URL as the user entry point.
+The root Dockerfile, deploy/Dockerfile, Makefile and release workflow include both builds. No additional production service is needed.
+
+For local development, start the [backend and Vue frontend](../README.md#本地开发), then run these commands in a separate terminal from the repository root:
+
+```sh
+npm --prefix image-studio ci --ignore-scripts
+npm --prefix image-studio run dev -- --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Sign in at [the host application](http://localhost:3000/image-studio). Vue proxies `/image-studio-app/` to React on port 5174 by default. Do not open the React URL directly.
 
 ## Rollout and Rollback
 

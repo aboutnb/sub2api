@@ -1,10 +1,9 @@
 import type { AgentConversation, AgentRound, ResponsesApiResponse, ResponsesOutputItem, TaskRecord } from '../types'
-import { parseBatchImageCallArguments } from './agentApi'
+import { isRecord } from './isRecord'
+import { t } from '../i18n'
+import { parseBatchImageCallArguments, parseSingleImageCallArguments } from './agentApi'
 import { normalizeResponsesOutputItems } from './responsesOutputState'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
+import { getGeneratedImageCount, getTaskLifecycle, isTaskActive } from './taskState'
 
 function getPersistableResponseOutputItem(item: ResponsesOutputItem): ResponsesOutputItem {
   if (item.type !== 'image_generation_call' || item.result == null) return item
@@ -54,13 +53,46 @@ export function stripPersistedAgentConversations(value: unknown): unknown {
   })
 }
 
+export function stripGeminiInlineData(value: unknown): unknown {
+  if (!isRecord(value)) return value
+  if (Array.isArray(value.chunks)) {
+    return { ...value, chunks: value.chunks.map(stripGeminiInlineData) }
+  }
+  if (!Array.isArray(value.candidates)) return value
+  return {
+    ...value,
+    candidates: value.candidates.map((candidate) => {
+      if (!isRecord(candidate) || !isRecord(candidate.content) || !Array.isArray(candidate.content.parts)) return candidate
+      return {
+        ...candidate,
+        content: {
+          ...candidate.content,
+          parts: candidate.content.parts.map((part) => {
+            if (!isRecord(part)) return part
+            const rawInline = part.inlineData ?? part.inline_data
+            if (!isRecord(rawInline)) return part
+            const mimeType = rawInline.mimeType ?? rawInline.mime_type
+            const { inlineData: _inlineData, inline_data: _inlineSnake, ...rest } = part
+            return { ...rest, inlineData: { mimeType, omitted: true } }
+          }),
+        },
+      }
+    }),
+  }
+}
+
 export function getPersistableRawResponsePayload(rawResponsePayload?: string) {
   if (!rawResponsePayload) return rawResponsePayload
   try {
-    const payload = JSON.parse(rawResponsePayload) as { output?: unknown }
-    if (!Array.isArray(payload.output)) return rawResponsePayload
-    const output = normalizeResponsesOutputItems(payload.output).map(getPersistableResponseOutputItem)
-    return JSON.stringify({ ...payload, output }, null, 2)
+    const payload = JSON.parse(rawResponsePayload) as { output?: unknown; candidates?: unknown; chunks?: unknown }
+    if (Array.isArray(payload.output)) {
+      const output = normalizeResponsesOutputItems(payload.output).map(getPersistableResponseOutputItem)
+      return JSON.stringify({ ...payload, output }, null, 2)
+    }
+    if (Array.isArray(payload.candidates) || Array.isArray(payload.chunks)) {
+      return JSON.stringify(stripGeminiInlineData(payload), null, 2)
+    }
+    return rawResponsePayload
   } catch {
     return rawResponsePayload
   }
@@ -84,16 +116,29 @@ function sanitizeResponseOutputItemForInput(item: ResponsesOutputItem): unknown 
     const content = (item.content ?? [])
       .map((part) => {
         if ((part.type === 'output_text' || part.type === 'text') && typeof part.text === 'string') {
-          return { type: 'output_text', text: part.text }
+          return {
+            type: 'output_text',
+            text: part.text,
+            ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
+          }
         }
         if (part.type === 'refusal' && typeof part.refusal === 'string') {
-          return { type: 'output_text', text: part.refusal }
+          return {
+            type: 'output_text',
+            text: part.refusal,
+            ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
+          }
         }
         return null
       })
-      .filter((part): part is { type: string; text: string } => Boolean(part))
+      .filter((part): part is { type: string; text: string; thoughtSignature?: string } => Boolean(part))
 
-    return content.length > 0 ? { role: 'assistant', content } : null
+    if (content.length === 0) return null
+    return {
+      role: 'assistant',
+      content,
+      ...(item.thoughtSignature ? { thoughtSignature: item.thoughtSignature } : {}),
+    }
   }
 
   return item
@@ -107,19 +152,41 @@ export function sanitizeResponseOutputForInput(output: ResponsesOutputItem[], op
 
   const functionCallIds = new Set<string>()
   const functionOutputCallIds = new Set<string>()
-  for (const item of items) {
+  const geminiToolCallIds = new Set<string>()
+  const geminiToolResponseIds = new Set<string>()
+  const unpairedAnonymousGeminiCalls: number[] = []
+  const pairedAnonymousGeminiIndices = new Set<number>()
+
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index]
     if (!isRecord(item)) continue
     const callId = typeof item.call_id === 'string' ? item.call_id : ''
-    if (!callId) continue
-    if (item.type === 'function_call') functionCallIds.add(callId)
-    if (item.type === 'function_call_output') functionOutputCallIds.add(callId)
+    if (item.type === 'function_call' && callId) functionCallIds.add(callId)
+    else if (item.type === 'function_call_output' && callId) functionOutputCallIds.add(callId)
+    else if (item.type === 'gemini_tool_call') {
+      if (callId) geminiToolCallIds.add(callId)
+      else unpairedAnonymousGeminiCalls.push(index)
+    } else if (item.type === 'gemini_tool_response') {
+      if (callId) geminiToolResponseIds.add(callId)
+      else if (unpairedAnonymousGeminiCalls.length > 0) {
+        const callIndex = unpairedAnonymousGeminiCalls.shift()!
+        pairedAnonymousGeminiIndices.add(callIndex)
+        pairedAnonymousGeminiIndices.add(index)
+      }
+    }
   }
 
-  return items.filter((item) => {
+  return items.filter((item, index) => {
     if (!isRecord(item)) return true
     const callId = typeof item.call_id === 'string' ? item.call_id : ''
-    if (item.type === 'function_call') return callId && functionOutputCallIds.has(callId)
-    if (item.type === 'function_call_output') return callId && functionCallIds.has(callId)
+    if (item.type === 'function_call') return Boolean(callId && functionOutputCallIds.has(callId))
+    if (item.type === 'function_call_output') return Boolean(callId && functionCallIds.has(callId))
+    if (item.type === 'gemini_tool_call') {
+      return callId ? geminiToolResponseIds.has(callId) : pairedAnonymousGeminiIndices.has(index)
+    }
+    if (item.type === 'gemini_tool_response') {
+      return callId ? geminiToolCallIds.has(callId) : pairedAnonymousGeminiIndices.has(index)
+    }
     return true
   })
 }
@@ -294,7 +361,8 @@ export function countResponseToolCalls(output: ResponsesOutputItem[]) {
   return output.filter((item) => item.type === 'image_generation_call').length
 }
 
-export function getAgentRoundResponseOutput(round: AgentRound, tasks: TaskRecord[]): ResponsesOutputItem[] | null {
+export function getAgentRoundResponseOutput(round: AgentRound | null, tasks: TaskRecord[]): ResponsesOutputItem[] | null {
+  if (!round) return null
   if (round.responseOutput?.length) return round.responseOutput
 
   for (const taskId of round.outputTaskIds) {
@@ -319,6 +387,7 @@ function createAgentRecoveredToolOutputs(round: AgentRound, tasks: TaskRecord[])
   const existingOutputCallIds = getAgentFunctionOutputCallIds(output)
   const additions: ResponsesOutputItem[] = []
   const recoveredTaskIds: string[] = []
+  const invalidCallAdditions: ResponsesOutputItem[] = []
   let hasPendingRecoverableCall = false
   let allSuccessful = true
 
@@ -326,22 +395,24 @@ function createAgentRecoveredToolOutputs(round: AgentRound, tasks: TaskRecord[])
     if (item.type !== 'function_call' || !item.call_id || existingOutputCallIds.has(item.call_id)) continue
 
     if (item.name === 'generate_image') {
-      const imageId = (() => {
-        try {
-          const value = JSON.parse(item.arguments ?? '{}') as Record<string, unknown>
-          return typeof value.id === 'string' && value.id.trim() ? value.id.trim() : 'image'
-        } catch {
-          return 'image'
-        }
-      })()
+      const parsed = parseSingleImageCallArguments(item.arguments ?? '', { requirePrompt: false })
+      const imageId = parsed?.id ?? 'image'
       const task = tasks.find((task) => task.agentRoundId === round.id && task.agentToolCallId === item.call_id)
-      if (!task || task.status === 'running' || task.falRecoverable || task.customRecoverable) {
+      if (!task && !parseSingleImageCallArguments(item.arguments ?? '')) {
+        invalidCallAdditions.push({
+          type: 'function_call_output',
+          call_id: item.call_id,
+          output: JSON.stringify({ id: imageId, status: 'error', error: 'Invalid or empty image arguments' }),
+        })
+        continue
+      }
+      if (!task || isTaskActive(task)) {
         hasPendingRecoverableCall = true
         continue
       }
 
       recoveredTaskIds.push(task.id)
-      const ok = task.status === 'done' && task.outputImages.length > 0
+      const ok = task.status === 'done' && getGeneratedImageCount(task) > 0
       if (!ok) allSuccessful = false
       additions.push({
         type: 'function_call_output',
@@ -357,12 +428,19 @@ function createAgentRecoveredToolOutputs(round: AgentRound, tasks: TaskRecord[])
 
     if (item.name === 'generate_image_batch') {
       const batchItems = parseBatchImageCallArguments(item.arguments ?? '')
-      if (!batchItems?.length) continue
+      if (!batchItems?.length) {
+        invalidCallAdditions.push({
+          type: 'function_call_output',
+          call_id: item.call_id,
+          output: JSON.stringify({ error: 'Invalid or empty batch arguments' }),
+        })
+        continue
+      }
 
       const batchTasks = round.outputTaskIds
         .map((taskId) => tasks.find((task) => task.id === taskId))
         .filter((task): task is TaskRecord => Boolean(task && task.agentBatchCallId === item.call_id))
-      if (batchTasks.length < batchItems.length || batchTasks.some((task) => task.status === 'running' || task.falRecoverable || task.customRecoverable)) {
+      if (batchTasks.length < batchItems.length || batchTasks.some(isTaskActive)) {
         hasPendingRecoverableCall = true
         continue
       }
@@ -370,7 +448,7 @@ function createAgentRecoveredToolOutputs(round: AgentRound, tasks: TaskRecord[])
       recoveredTaskIds.push(...batchTasks.map((task) => task.id))
       const images = batchItems.map((batchItem, index) => {
         const task = batchTasks[index]
-        const ok = task?.status === 'done' && task.outputImages.length > 0
+        const ok = task?.status === 'done' && getGeneratedImageCount(task) > 0
         if (!ok) allSuccessful = false
         return {
           id: batchItem.id,
@@ -387,6 +465,22 @@ function createAgentRecoveredToolOutputs(round: AgentRound, tasks: TaskRecord[])
   }
 
   if (hasPendingRecoverableCall || additions.length === 0) return null
+
+  additions.push(...invalidCallAdditions)
+  const addedCallIds = new Set(additions.map((item) => item.call_id).filter(Boolean))
+  for (const item of output) {
+    if (item.type !== 'function_call' || !item.call_id || existingOutputCallIds.has(item.call_id) || addedCallIds.has(item.call_id)) continue
+    if (item.name === 'generate_image' || item.name === 'generate_image_batch') continue
+    additions.push({
+      type: 'function_call_output',
+      call_id: item.call_id,
+      output: item.name === 'continue_generation'
+        ? JSON.stringify({ status: 'continued' })
+        : JSON.stringify({ error: `Unsupported tool: ${item.name || 'unknown'}` }),
+    })
+    addedCallIds.add(item.call_id)
+  }
+
   return { additions, recoveredTaskIds, allSuccessful }
 }
 
@@ -407,12 +501,12 @@ export function createReadyAgentRecoveredToolState(round: AgentRound, tasks: Tas
   const roundTasks = round.outputTaskIds
     .map((taskId) => tasks.find((task) => task.id === taskId))
     .filter((task): task is TaskRecord => Boolean(task))
-  if (roundTasks.length === 0 || roundTasks.some((task) => task.status === 'running' || task.falRecoverable || task.customRecoverable)) return null
+  if (roundTasks.length === 0 || roundTasks.some(isTaskActive)) return null
 
   return {
     additions: [] as ResponsesOutputItem[],
     recoveredTaskIds: roundTasks.map((task) => task.id),
-    allSuccessful: roundTasks.every((task) => task.status === 'done' && task.outputImages.length > 0),
+    allSuccessful: roundTasks.every((task) => task.status === 'done' && getGeneratedImageCount(task) > 0),
   }
 }
 
@@ -436,9 +530,9 @@ export function getAgentRecoveredToolCallCount(output: ResponsesOutputItem[], ta
 export function getAgentRecoveredFailureError(round: AgentRound, tasks: TaskRecord[]) {
   const failedTasks = round.outputTaskIds
     .map((taskId) => tasks.find((item) => item.id === taskId))
-    .filter((task): task is TaskRecord => Boolean(task && task.status === 'error' && !task.falRecoverable && !task.customRecoverable))
+    .filter((task): task is TaskRecord => Boolean(task && getTaskLifecycle(task) === 'error'))
 
-  if (failedTasks.length === 0) return '图像生成失败'
-  if (failedTasks.length === 1) return failedTasks[0].error || '图像生成失败'
-  return '部分图像生成任务失败。'
+  if (failedTasks.length === 0) return t('helpers.imageGenerationFailed')
+  if (failedTasks.length === 1) return failedTasks[0].error || t('helpers.imageGenerationFailed')
+  return t('runtimeErrors.someImageGenerationTasksFailed')
 }

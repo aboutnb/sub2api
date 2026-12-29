@@ -12,6 +12,7 @@ ARG ALPINE_IMAGE=alpine:3.20
 ARG POSTGRES_IMAGE=postgres:18-alpine
 ARG GOPROXY=https://goproxy.cn,direct
 ARG GOSUMDB=sum.golang.google.cn
+ARG WEB_SOURCE=frontend-builder
 
 # -----------------------------------------------------------------------------
 # Stage 1: Frontend Builder
@@ -51,16 +52,14 @@ COPY infinite-canvas/ ./
 RUN npm install --global pnpm@12.6.0 --force && \
     pnpm install --frozen-lockfile --filter @infinite-canvas/web... && pnpm build:web
 
+# CI provides the verified dist as a named context. Local builds use the stage above.
+FROM ${WEB_SOURCE} AS web-assets
+
 # -----------------------------------------------------------------------------
 # Stage 2: Backend Builder
 # -----------------------------------------------------------------------------
 FROM ${GOLANG_IMAGE} AS backend-builder
 
-# Build arguments for version info (set by CI)
-ARG VERSION=
-ARG COMMIT=docker
-ARG DATE
-ARG BUILD_TYPE=release
 ARG GOPROXY
 ARG GOSUMDB
 
@@ -80,11 +79,18 @@ RUN go mod download
 COPY backend/ ./
 
 # Copy frontend dist from previous stage (must be after backend copy to avoid being overwritten)
-COPY --from=frontend-builder /app/backend/internal/web/dist ./internal/web/dist
+COPY --from=web-assets /app/backend/internal/web/dist ./internal/web/dist
+
+# Volatile metadata must not invalidate the dependency layers.
+ARG VERSION=
+ARG AIVOZA_VERSION=
+ARG COMMIT=docker
+ARG DATE
+ARG BUILD_TYPE=release
 
 # Build the binary (BuildType defaults to release for CI builds, embed frontend)
-# Version precedence: build arg VERSION > exact git tag > cmd/server/VERSION
-RUN VERSION_VALUE="${VERSION}" && \
+# Version precedence: Aivoza revision > upstream VERSION > exact git tag.
+RUN VERSION_VALUE="${AIVOZA_VERSION:-${VERSION}}" && \
     if [ -z "${VERSION_VALUE}" ]; then VERSION_VALUE="$(./scripts/resolve-version.sh)"; fi && \
     DATE_VALUE="${DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" && \
     CGO_ENABLED=0 GOOS=linux go build \

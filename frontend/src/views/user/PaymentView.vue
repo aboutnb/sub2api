@@ -166,7 +166,7 @@
                       </div>
                       <div v-if="rechargeBonusMode === 'bonus' && activeRechargeBonusPercent > 0" class="flex justify-between gap-4">
                         <dt class="text-ink-muted dark:text-ink-muted">{{ t('payment.rechargeBonus.amountLabelWithPercent', { percent: formatRechargeBonusPercent(activeRechargeBonusPercent) }) }}</dt>
-                        <dd class="font-medium tabular-nums text-emerald-600 dark:text-emerald-400">+${{ bonusCreditedAmount.toFixed(2) }}</dd>
+                        <dd class="font-medium tabular-nums text-emerald-600 dark:text-emerald-400">+${{ bonusQuote.bonus.toFixed(2) }}</dd>
                       </div>
                       <div v-if="showCreditedAmount" class="flex items-center justify-between gap-4 border-t border-line pt-3 dark:border-line">
                         <dt class="font-medium text-ink dark:text-ink-muted">{{ t('payment.creditedBalance') }}</dt>
@@ -447,7 +447,8 @@ const loading = ref(true)
 const submitting = ref(false)
 const errorMessage = ref('')
 const errorHintMessage = ref('')
-const activeTab = ref<'recharge' | 'subscription'>('recharge')
+type PaymentTab = 'recharge' | 'subscription'
+const activeTab = ref<PaymentTab>('recharge')
 const amount = ref<number | null>(null)
 const selectedMethod = ref('')
 const selectedPlan = ref<SubscriptionPlan | null>(null)
@@ -660,7 +661,7 @@ const renderedBonusNotice = computed(() => {
 const subscriptionEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
 
 const tabs = computed(() => {
-  const result: { key: 'recharge' | 'subscription'; label: string }[] = []
+  const result: { key: PaymentTab; label: string }[] = []
   if (!checkout.value.balance_disabled) result.push({ key: 'recharge', label: t('payment.tabTopUp') })
   if (subscriptionEnabled.value) result.push({ key: 'subscription', label: t('payment.tabSubscribe') })
   return result
@@ -679,8 +680,8 @@ const visibleMethods = computed(() => getVisibleMethods(checkout.value.methods))
 const enabledMethods = computed(() => Object.keys(visibleMethods.value))
 
 function selectWalletMethod() {
-  if (route.query.method !== 'usdt' || route.query.tab === 'subscription' || hasWechatResumeQuery(route.query)
-    || paymentPhase.value !== 'select' || !tabs.value.some(tab => tab.key === 'recharge')) return
+  if (hasWechatResumeQuery(route.query) || paymentPhase.value !== 'select') return
+  if (route.query.method !== 'usdt' || route.query.tab === 'subscription' || !tabs.value.some(tab => tab.key === 'recharge')) return
   const methods = visibleMethods.value
   const method = enabledMethods.value.find(key => isUSDTPaymentMethod(key) && methods[key].available !== false)
   if (!method) return
@@ -689,7 +690,7 @@ function selectWalletMethod() {
   selectedMethod.value = method
 }
 
-watch(() => route.query.method, () => {
+watch(() => [route.query.method, route.query.tab], () => {
   if (!loading.value) selectWalletMethod()
 })
 const validAmount = computed(() => amount.value ?? 0)
@@ -698,7 +699,10 @@ const balanceRechargeMultiplier = computed(() => {
   return Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1
 })
 const rechargeFeeCredited = computed(() => checkout.value.recharge_fee_credited === true)
-const rechargeBonusTiers = computed(() => normalizeRechargeBonusTiers(checkout.value.recharge_bonus_tiers))
+const rechargeBonusTiers = computed(() => {
+  const selected = rechargeCoupons.value.find(item => item.id === selectedCouponId.value)
+  return selected && !selected.snapshot.stackable ? [] : normalizeRechargeBonusTiers(checkout.value.recharge_bonus_tiers)
+})
 const activeRechargeBonusPercent = computed(() => resolveRechargeBonusPercent(validAmount.value, rechargeBonusTiers.value))
 const quickAmountBadges = computed<Record<number, string>>(() => {
   const badges: Record<number, string> = {}
@@ -837,9 +841,9 @@ const totalAmount = computed(() =>
     : payBaseAmount.value
 )
 const creditedAmount = computed(() => couponQuote.value?.coupon_id === selectedCouponId.value ? couponQuote.value.credited : Math.round((bonusQuote.value.credited + (rechargeFeeCredited.value ? feeAmount.value * balanceRechargeMultiplier.value : 0)) * 100) / 100)
-const bonusCreditedAmount = computed(() => couponQuote.value?.coupon_id === selectedCouponId.value ? Math.max(0, couponQuote.value.bonus_amount - couponQuote.value.coupon_bonus) : bonusQuote.value.bonus)
 const showCreditedAmount = computed(() =>
-  balanceRechargeMultiplier.value !== 1
+  couponQuote.value !== null
+    || balanceRechargeMultiplier.value !== 1
     || (rechargeFeeCredited.value && feeRate.value > 0)
     || activeRechargeBonusPercent.value > 0
 )
@@ -867,6 +871,11 @@ const canSubmit = computed(() =>
     && selectedLimit.value?.available !== false
 )
 
+function isCouponRejection(err: unknown) {
+  const reason = (err as { reason?: string } | null)?.reason
+  return reason === 'COUPON_UNAVAILABLE' || reason === 'COUPON_NOT_APPLICABLE'
+}
+
 async function refreshCouponQuote() {
   const revision = ++couponQuoteRevision
   couponQuote.value = null
@@ -876,7 +885,10 @@ async function refreshCouponQuote() {
     const result = await paymentAPI.quoteCoupon({ coupon_id: selectedCouponId.value, amount: validAmount.value, payment_type: selectedMethod.value })
     if (revision === couponQuoteRevision && result.data.coupon_id === selectedCouponId.value) couponQuote.value = result.data
   } catch (error) {
-    if (revision === couponQuoteRevision) couponQuoteError.value = extractApiErrorMessage(error) || t('payment.coupon.invalid')
+    if (revision !== couponQuoteRevision) return
+    couponQuoteError.value = isCouponRejection(error)
+      ? t('payment.coupon.invalid')
+      : extractApiErrorMessage(error) || t('payment.coupon.invalid')
   }
 }
 
@@ -1194,7 +1206,12 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
     }
   } catch (err: unknown) {
     const apiErr = err as Record<string, unknown>
-    if (apiErr.reason === 'TOO_MANY_PENDING') {
+    if (isCouponRejection(err)) {
+      couponQuote.value = null
+      couponQuoteError.value = t('payment.coupon.invalid')
+      errorMessage.value = couponQuoteError.value
+      errorHintMessage.value = ''
+    } else if (apiErr.reason === 'TOO_MANY_PENDING') {
       const metadata = apiErr.metadata as Record<string, unknown> | undefined
       errorMessage.value = t('payment.errors.tooManyPending', { max: metadata?.max || '' })
       errorHintMessage.value = ''
@@ -1289,6 +1306,9 @@ async function attemptMobileQrFallback(err: unknown, context: MobileQrFallbackCo
       isMobile: false,
       isWechatBrowser: false,
     })
+    if (context.orderType === 'balance') {
+      if (selectedCouponId.value) payload.coupon_id = selectedCouponId.value
+    }
     const result = await paymentStore.createOrder(payload) as CreateOrderResult & { resume_token?: string }
     const stripeMethod = visibleMethod === 'wxpay' ? 'wechat_pay' : 'alipay'
     const stripeRouteUrl = result.client_secret
@@ -1394,8 +1414,8 @@ onMounted(async () => {
         return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi)
       })
       selectedMethod.value = sorted[0]
-      selectWalletMethod()
     }
+    selectWalletMethod()
     if (typeof window !== 'undefined') {
       if (hasWechatResumeQuery(route.query)) {
         removeRecoverySnapshot()

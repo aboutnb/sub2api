@@ -1,4 +1,5 @@
 import type { FavoriteCollection, TaskRecord } from '../types'
+import { t } from './i18n'
 
 export const ALL_FAVORITES_COLLECTION_ID = '__all_favorites__'
 export const DEFAULT_FAVORITE_COLLECTION_ID = '__default_favorites__'
@@ -15,6 +16,15 @@ export function createDefaultFavoriteCollection(now = Date.now()): FavoriteColle
     createdAt: now,
     updatedAt: now,
   }
+}
+
+function isGeneratedDefaultFavoriteCollection(collection: FavoriteCollection) {
+  return collection.id === DEFAULT_FAVORITE_COLLECTION_ID && collection.name === DEFAULT_FAVORITE_COLLECTION_NAME
+    && collection.createdAt === collection.updatedAt
+}
+
+export function getFavoriteCollectionDisplayName(collection: FavoriteCollection) {
+  return isGeneratedDefaultFavoriteCollection(collection) ? t('common.default') : collection.name
 }
 
 export function normalizeFavoriteCollections(value: unknown, now = Date.now()): FavoriteCollection[] {
@@ -142,7 +152,10 @@ export function normalizeLoadedFavoriteState(tasks: TaskRecord[], collections: u
 export function mergeFavoriteCollections(current: FavoriteCollection[], imported: unknown, now = Date.now()) {
   const importedCollections = normalizeFavoriteCollections(imported, now)
   if (!importedCollections.length) return { collections: current, importedCollections }
-  const collections = ensureDefaultFavoriteCollection(normalizeFavoriteCollections([...current, ...importedCollections], now), now)
+  const importedDefault = importedCollections.find((item) => item.id === DEFAULT_FAVORITE_COLLECTION_ID)
+  const local = current.map((item) => importedDefault && item.id === importedDefault.id
+    && item.name === DEFAULT_FAVORITE_COLLECTION_NAME && item.createdAt === item.updatedAt ? importedDefault : item)
+  const collections = ensureDefaultFavoriteCollection(normalizeFavoriteCollections([...local, ...importedCollections], now), now)
   return { collections, importedCollections }
 }
 

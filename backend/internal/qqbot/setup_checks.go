@@ -19,6 +19,15 @@ type SetupReadiness struct {
 	Ready   bool         `json:"ready"`
 }
 
+func chatConfigured(c Config) bool {
+	return c.BaseURL != "" && c.APIKey != "" && c.ChatModel != "" && c.DailyChatLimit > 0 && c.TotalDailyChatLimit > 0
+}
+
+func imagesConfigured(c Config) bool {
+	base, key := imageConnection(c)
+	return base != "" && key != "" && c.ImageModel != "" && c.DailyImageLimit > 0 && c.TotalDailyImageLimit > 0
+}
+
 func (s *Service) SetupChecks(ctx context.Context, owner int64) (SetupReadiness, error) {
 	c, err := s.Config(ctx)
 	if err != nil {
@@ -41,11 +50,10 @@ func (s *Service) SetupChecks(ctx context.Context, owner int64) (SetupReadiness,
 	add("credentials", status(c.AppID != "" && c.AppSecret != ""), "QQ 凭据已填写；凭据测试另行验证", "/admin/qqbot/config?tab=connection")
 	add("groups", status(len(c.AllowedGroups) > 0), "至少选择一个允许群", "/admin/qqbot/groups")
 	if !c.ChatDisabled {
-		add("chat", status(c.BaseURL != "" && c.APIKey != "" && c.ChatModel != "" && c.DailyChatLimit > 0 && c.TotalDailyChatLimit > 0), "聊天连接、模型与次数额度", "/admin/qqbot/config?tab=chat")
+		add("chat", status(chatConfigured(c)), "聊天连接、模型与次数额度", "/admin/qqbot/config?tab=chat")
 	}
 	if c.ImageEnabled {
-		base, key := imageConnection(c)
-		add("images", status(base != "" && key != "" && c.ImageModel != "" && c.DailyImageLimit > 0 && c.TotalDailyImageLimit > 0), "图片连接、模型与次数额度", "/admin/qqbot/config?tab=images")
+		add("images", status(imagesConfigured(c)), "图片连接、模型与次数额度", "/admin/qqbot/config?tab=images")
 	}
 	var last sql.NullTime
 	if err = s.db.QueryRowContext(ctx, `SELECT MAX(last_seen_at) FROM qq_bot_groups WHERE app_id=$1`, c.AppID).Scan(&last); err != nil {

@@ -19,6 +19,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/servertiming"
+	"github.com/shopspring/decimal"
 )
 
 // ErrOrderNotFound is returned by HandlePaymentNotification when the webhook
@@ -33,6 +34,12 @@ var ErrOrderNotFound = errors.New("payment order not found")
 // webhook handlers to return a retryable response when active upstream
 // verification could not prove the payment.
 var ErrPaymentNotificationUnconfirmed = errors.New("payment notification not confirmed by upstream")
+
+// ErrPaymentFulfillmentPending indicates that another request still holds the
+// balance fulfillment lease. The provider must retry, not acknowledge success.
+var ErrPaymentFulfillmentPending = errors.New("balance fulfillment still pending")
+
+var errPaymentLeaseBusy = errors.New("payment fulfillment lease held by another request")
 
 const paymentFulfillmentLeaseDuration = 5 * time.Minute
 
@@ -136,8 +143,7 @@ func parseLegacyPaymentOrderID(orderID string, lookupErr error) (int64, bool) {
 func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo string, paid float64, pk string, metadata map[string]string) error {
 	o, err := s.entClient.PaymentOrder.Get(ctx, oid)
 	if err != nil {
-		slog.Error("order not found", "orderID", oid)
-		return nil
+		return fmt.Errorf("reload payment order for confirmation: %w", err)
 	}
 	instanceProviderKey := ""
 	if inst, instErr := s.getOrderProviderInstance(ctx, o); instErr == nil && inst != nil {
@@ -167,19 +173,71 @@ func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo 
 		})
 		return fmt.Errorf("invalid paid amount from provider: %v", paid)
 	}
-	if math.Abs(paid-o.PayAmount) > paymentAmountToleranceForCurrency(PaymentOrderCurrency(o)) {
+	if paymentAmountDiffExceedsTolerance(paid, o.PayAmount, PaymentOrderCurrency(o)) {
 		s.writeAuditLog(ctx, o.ID, "PAYMENT_AMOUNT_MISMATCH", pk, map[string]any{"expected": o.PayAmount, "paid": paid, "tradeNo": tradeNo})
 		return fmt.Errorf("amount mismatch: expected %s, got %s", strconv.FormatFloat(o.PayAmount, 'f', -1, 64), strconv.FormatFloat(paid, 'f', -1, 64))
 	}
-	return s.toPaid(ctx, o, tradeNo, paid, pk)
+	err = s.toPaid(ctx, o, tradeNo, paid, pk)
+	if o.OrderType == payment.OrderTypeBalance && errors.Is(err, errPaymentLeaseBusy) {
+		return s.waitForBalanceFulfillment(ctx, oid)
+	}
+	return err
 }
 
-func paymentAmountToleranceForCurrency(currency string) float64 {
+// Query and webhook may hit different servers. Observe the database owner;
+// never run a second fulfillment or acknowledge a merely PAID order.
+func (s *PaymentService) waitForBalanceFulfillment(ctx context.Context, oid int64) error {
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	for delay := 10 * time.Millisecond; ; delay = min(2*delay, 160*time.Millisecond) {
+		select {
+		case <-ctx.Done():
+			return ErrPaymentFulfillmentPending
+		case <-time.After(delay):
+		}
+		status, err := s.entClient.PaymentOrder.Query().Where(paymentorder.IDEQ(oid)).Select(paymentorder.FieldStatus).String(ctx)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ErrPaymentFulfillmentPending
+			}
+			return fmt.Errorf("observe balance fulfillment: %w", err)
+		}
+		switch status {
+		case OrderStatusCompleted, OrderStatusRefunded:
+			return nil
+		case OrderStatusRecharging:
+			continue
+		default:
+			return fmt.Errorf("concurrent balance fulfillment did not complete: %s", status)
+		}
+	}
+}
+
+func paymentAmountToleranceDecimalForCurrency(currency string) decimal.Decimal {
 	minorUnit := payment.CurrencyMinorUnit(currency)
 	if minorUnit <= 2 {
-		return amountToleranceCNY
+		return decimal.NewFromFloat(amountToleranceCNY)
 	}
-	return math.Pow10(-minorUnit) / 2
+	return decimal.New(5, -int32(minorUnit+1))
+}
+
+func paymentAmountDiffExceedsTolerance(actual, expected float64, currency string) bool {
+	if math.IsNaN(actual) || math.IsInf(actual, 0) || math.IsNaN(expected) || math.IsInf(expected, 0) {
+		return true
+	}
+	return decimal.NewFromFloat(actual).
+		Sub(decimal.NewFromFloat(expected)).
+		Abs().
+		GreaterThan(paymentAmountToleranceDecimalForCurrency(currency))
+}
+
+func paymentAmountExceedsByMoreThanTolerance(amount, limit float64, currency string) bool {
+	if math.IsNaN(amount) || math.IsInf(amount, 0) || math.IsNaN(limit) || math.IsInf(limit, 0) {
+		return true
+	}
+	return decimal.NewFromFloat(amount).
+		Sub(decimal.NewFromFloat(limit)).
+		GreaterThan(paymentAmountToleranceDecimalForCurrency(currency))
 }
 
 func isValidProviderAmount(amount float64) bool {
@@ -246,13 +304,14 @@ func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, trad
 func (s *PaymentService) alreadyProcessed(ctx context.Context, o *dbent.PaymentOrder) error {
 	cur, err := s.entClient.PaymentOrder.Get(ctx, o.ID)
 	if err != nil {
-		return nil
+		return fmt.Errorf("reload processed payment order: %w", err)
 	}
 	if review, _ := cur.ProviderSnapshot["coupon_review_required"].(bool); review {
 		return nil
 	}
 	switch cur.Status {
 	case OrderStatusCompleted, OrderStatusRefunded:
+		s.lotteryService.settleCompleted(ctx, cur)
 		return nil
 	case OrderStatusFailed, OrderStatusPaid, OrderStatusRecharging:
 		return s.executeFulfillment(ctx, o.ID)
@@ -276,6 +335,14 @@ func (s *PaymentService) executeFulfillment(ctx context.Context, oid int64) erro
 		s.rejectUnsupportedOrderType(ctx, o)
 		return nil
 	}
+}
+
+func cryptoOrderIsProvisional(o *dbent.PaymentOrder) bool {
+	if o == nil || o.ProviderKey == nil || *o.ProviderKey != cryptoDepositMethod {
+		return false
+	}
+	value, ok := o.ProviderSnapshot["provisional"].(bool)
+	return ok && value
 }
 
 func isSupportedPaymentOrderType(orderType string) bool {
@@ -366,7 +433,7 @@ func (s *PaymentService) acquirePaymentFulfillmentLease(ctx context.Context, o *
 			return nil, nil
 		}
 		if current.Status == OrderStatusRecharging {
-			return nil, infraerrors.Conflict("CONFLICT", "order is being processed")
+			return nil, infraerrors.Conflict("CONFLICT", "order is being processed").WithCause(errPaymentLeaseBusy)
 		}
 		return nil, infraerrors.Conflict("CONFLICT", "order status changed while acquiring fulfillment lease")
 	}
@@ -455,8 +522,10 @@ func (s *PaymentService) doBalance(ctx context.Context, o *dbent.PaymentOrder, l
 
 	switch action {
 	case redeemActionSkipCompleted:
-		if err := s.applyAffiliateRebateForOrder(ctx, o); err != nil {
-			return err
+		if !cryptoOrderIsProvisional(o) {
+			if err := s.applyAffiliateRebateForOrder(ctx, o); err != nil {
+				return err
+			}
 		}
 		// Code already created and redeemed — just mark completed
 		return s.markCompleted(ctx, o, lease, "RECHARGE_SUCCESS")
@@ -475,8 +544,10 @@ func (s *PaymentService) doBalance(ctx context.Context, o *dbent.PaymentOrder, l
 	if _, err := s.redeemService.redeemForPaymentFulfillment(ctx, o.UserID, o.RechargeCode); err != nil {
 		return fmt.Errorf("redeem balance: %w", err)
 	}
-	if err := s.applyAffiliateRebateForOrder(ctx, o); err != nil {
-		return err
+	if !cryptoOrderIsProvisional(o) {
+		if err := s.applyAffiliateRebateForOrder(ctx, o); err != nil {
+			return err
+		}
 	}
 	return s.markCompleted(ctx, o, lease, "RECHARGE_SUCCESS")
 }
@@ -501,6 +572,7 @@ func (s *PaymentService) markCompleted(ctx context.Context, o *dbent.PaymentOrde
 		}
 		return infraerrors.Conflict("CONFLICT", "fulfillment lease was lost before completion")
 	}
+	s.lotteryService.settleCompleted(ctx, o)
 	if !s.hasAuditLog(ctx, o.ID, auditAction) {
 		s.writeAuditLog(ctx, o.ID, auditAction, "system", map[string]any{
 			"rechargeCode":   o.RechargeCode,

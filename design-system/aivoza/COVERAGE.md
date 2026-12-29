@@ -1,7 +1,23 @@
 # Aivoza visual coverage ledger
 
+- Payment settings: checked the six sections in local Chromium with simulated
+  settings and provider responses at 360, 390, 768, 1024 and 1440 px. Verified
+  single-panel visibility, retained drafts, keyboard activation, invoice error
+  navigation and the empty provider list. No merchant or wallet changes.
+
+- Current inventory: 127 views after retiring the separate recharge activity center.
+  QQ administration now shares QQWorkspace, a responsive four-section directory,
+  task search, scoped tabs and an actionable overview across nine route entries.
+
+- 2026-12-24: added the independent `frontend/src/views/user/UsdtDepositView.vue`
+  route to the commerce inventory. Its loading/unavailable/available states stay
+  inside AppLayout, respect backend capability and balance-disabled flags, and
+  do not change the legacy checkout route. With QQ coupons and the activity
+  center, the combined view inventory is 128; the
+  view's source-level route coverage is not a browser visual acceptance claim.
+
 - 2026-12-06: retired the BEpusdt CryptoPaymentView and EmbeddedUSDTView.
-  Current view inventory is 125; shared overlay inventory remains 90.
+  Historical inventory at that point was 125; shared overlay inventory remains 90.
   Recharge amount range stays inside the input and preset amounts use compact
   cards. Earlier BEpusdt entries below document retired surfaces.
 
@@ -3393,6 +3409,7 @@ remain usable.
 - `frontend/src/views/user/StripePaymentView.vue`
 - `frontend/src/views/user/StripePopupView.vue`
 - `frontend/src/views/user/SubscriptionsView.vue`
+- `frontend/src/views/user/UsdtDepositView.vue`
 - `frontend/src/views/user/UserOrdersView.vue`
 
 ## Wave 5 — administrative resources
@@ -3616,6 +3633,7 @@ other entries must be checked against the router before release.
 - `frontend/src/views/admin/ProfitOperationsView.vue`
 - `frontend/src/views/admin/QQBotActivitiesView.vue`
 - `frontend/src/views/admin/QQBotBindingsView.vue`
+- `frontend/src/views/admin/QQBotCouponsView.vue`: shared QQ navigation and coupon management panel.
 - `frontend/src/views/admin/QQBotOverviewView.vue`
 - `frontend/src/views/admin/QQBotRecordsView.vue`
 - `frontend/src/views/admin/QQBotSetupView.vue`

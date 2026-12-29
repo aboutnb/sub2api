@@ -1,0 +1,8 @@
+# 51 only: keep the exact PostgreSQL base and the original entrypoint.
+FROM postgres@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+RUN apk add --no-cache pgbackrest \
+    && postgres --version \
+    && pgbackrest version \
+    && pgbackrest help verify set >/dev/null
+COPY pgbackrest-51.conf /etc/pgbackrest/pgbackrest.conf
+USER 70:70

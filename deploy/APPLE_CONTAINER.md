@@ -1,6 +1,8 @@
-# Apple container Deployment
+# Aivoza with Apple container
 
-Sub2API can run as a native three-service stack with Apple's `container` CLI. This workflow runs the published Sub2API, PostgreSQL, and Redis OCI images without Docker Desktop or a Docker-compatible daemon.
+Apple's `container` CLI can run Aivoza, PostgreSQL and Redis without a Docker daemon.
+
+**Check the image architecture first.** The current [Aivoza image workflow](../.github/workflows/preview-image.yml) builds `linux/amd64` only. The Apple helper requires `linux/arm64`. Use this guide only if you have a verified Aivoza image digest that includes `linux/arm64`. Otherwise use [Docker Compose](DOCKER.md) on a supported AMD64 host. Do not substitute the upstream application image.
 
 ## Support Level
 
@@ -25,16 +27,17 @@ container --version
 ## Quick Start
 
 ```bash
-git clone https://github.com/Wei-Shaw/sub2api.git
+git clone https://github.com/aboutnb/sub2api.git
 cd sub2api/deploy
 
 # Creates .env with random PostgreSQL, JWT, and TOTP secrets.
 ./apple-container.sh init
+```
 
-# Review optional settings before startup.
-nano .env
+Before starting, set `APPLE_CONTAINER_SUB2API_IMAGE` in `.env` to the full GHCR reference described in [Configuration](#configuration). Neither the template placeholder nor the script fallback is a usable Aivoza image. For local access, set `BIND_HOST=127.0.0.1` and `SERVER_PORT=8080`.
 
-# Creates volumes/network/containers, waits for dependencies, and starts Sub2API.
+```bash
+# Creates volumes/network/containers, waits for dependencies, and starts Aivoza.
 ./apple-container.sh up
 
 # Verifies PostgreSQL, Redis, and the application endpoint.
@@ -94,13 +97,12 @@ The script uses `deploy/.env`, the same source file used by Docker Compose. Expo
 ```bash
 export SUB2API_ENV_FILE=/absolute/path/to/sub2api.env
 ./apple-container.sh init
-./apple-container.sh up
 ```
 
-Apple-specific image overrides are available:
+Set `APPLE_CONTAINER_SUB2API_IMAGE` explicitly in the selected file before running `pull` or `up`. The Compose variable `SUB2API_IMAGE` does not set the Apple image. Replace the entire `<verified-digest>` placeholder with the 64 lowercase hexadecimal digits of an Aivoza image that passed CI and security checks and supports `linux/arm64`. The PostgreSQL and Redis overrides are optional.
 
 ```dotenv
-APPLE_CONTAINER_SUB2API_IMAGE=weishaw/sub2api:latest
+APPLE_CONTAINER_SUB2API_IMAGE=ghcr.io/aboutnb/aivoza-sub2api@sha256:<verified-digest>
 APPLE_CONTAINER_POSTGRES_IMAGE=postgres:18-alpine
 APPLE_CONTAINER_REDIS_IMAGE=redis:8-alpine
 ```
@@ -158,17 +160,15 @@ The application container is intentionally recreated by every `up` and `restart`
 
 The script checks the published `/health` endpoint from macOS before reporting success. Approve the Local Network prompt on first startup. If the internal probe succeeds but the host-port probe fails with a connection reset, enable Local Network access for `container-runtime-linux`, run `container system stop` followed by `container system start`, and then run `up` again. Runtime upgrades may prompt for permission again.
 
-## Web UI Updates
+## Application image and runtime
 
-The Web UI uses the same update flow as the Docker deployment: it downloads a release over GitHub, atomically replaces the active executable, and asks the application to restart. Docker supplies the restart policy in a Compose deployment; `apple-container.sh` supplies an equivalent process supervisor inside the Apple application container.
+Upgrade Aivoza by changing the verified image digest, not by installing an upstream binary through the Web UI.
 
 The active executable lives in `sub2api-apple-data` so a later `up`, `restart`, or `up --recreate` does not discard an update downloaded from the Web UI. The script records the configured base image ID alongside it; when `APPLE_CONTAINER_SUB2API_IMAGE` resolves to a different image ID, the image's `/app/sub2api` becomes the new active executable. This keeps explicit image upgrades authoritative while preserving in-place updates across routine application-container recreation.
 
-If GitHub is not reachable directly, set `UPDATE_PROXY_URL` to a proxy address reachable from the Apple container VM. A proxy listening only on the Mac's `127.0.0.1` is not reachable as `127.0.0.1` from inside the VM; use an appropriately restricted host gateway listener instead.
-
 ## Backup and Upgrade
 
-Pin image release tags or digests in `.env` before using this workflow for persistent data. Before an application or database image upgrade, create backups while the stack is healthy:
+Before an upgrade, save the current environment file and image digest securely. Create backups while the stack is healthy:
 
 ```bash
 umask 077
@@ -182,7 +182,11 @@ container exec sub2api-apple sh -c \
 # Application configuration and local files.
 container exec sub2api-apple sh -c 'tar -C "$DATA_DIR" -czf - .' \
   > backups/sub2api-data.tar.gz
+```
 
+After verifying the backups, set `APPLE_CONTAINER_SUB2API_IMAGE` in the active environment file to the new verified `linux/arm64` digest. Then run:
+
+```bash
 ./apple-container.sh pull
 ./apple-container.sh up --recreate
 ./apple-container.sh status
@@ -190,28 +194,37 @@ container exec sub2api-apple sh -c 'tar -C "$DATA_DIR" -czf - .' \
 
 Database migrations are forward-only. Keep the previous image reference and both backups until the upgraded stack has been validated; image rollback alone cannot reverse a migrated database. Test restore procedures before relying on this workflow for important data.
 
-To restore these backups into an existing stack, first ensure the image versions are compatible with the backup, then stop writers and replace both data sets:
+To restore these backups, verify that the active file specifies the approved `linux/arm64` image compatible with the backup. The restore helper below reads the same application image without sourcing the environment file. Run the entire block in Bash and stop on any error:
 
 ```bash
+(
+set -e
+restore_image=$(sed -n 's/^APPLE_CONTAINER_SUB2API_IMAGE=//p' "${SUB2API_ENV_FILE:-.env}")
+if [[ ! "$restore_image" =~ ^ghcr\.io/aboutnb/aivoza-sub2api@sha256:[0-9a-f]{64}$ ]]; then
+  echo "Set a verified Aivoza image digest before restoring." >&2
+  exit 1
+fi
+
 # Ensure empty/current resources exist, then stop the stack.
 ./apple-container.sh up
 ./apple-container.sh down
 
 # Remove only the app container so a helper can mount its named volume.
 container delete sub2api-apple
-SUB2API_IMAGE=weishaw/sub2api:latest # Match APPLE_CONTAINER_SUB2API_IMAGE in .env.
 container run --rm --name sub2api-apple-data-restore \
+  --platform linux/arm64 \
   --entrypoint /bin/sh \
   --volume sub2api-apple-data:/restore \
   --volume "$PWD/backups:/backup:ro" \
-  "$SUB2API_IMAGE" \
-  -c 'rm -rf /restore/data && mkdir -p /restore/data && tar -xzf /backup/sub2api-data.tar.gz -C /restore/data'
+  "$restore_image" \
+  -c 'tar -tzf /backup/sub2api-data.tar.gz >/dev/null && rm -rf /restore/data && mkdir -p /restore/data && tar -xzf /backup/sub2api-data.tar.gz -C /restore/data'
 
 # Restore the logical database while the application is absent.
 container start sub2api-apple-postgres
 until container exec sub2api-apple-postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; do sleep 1; done
 container copy backups/sub2api.sql sub2api-apple-postgres:/tmp/sub2api.sql
 container exec sub2api-apple-postgres sh -c '
+  set -e
   export PGPASSWORD="$POSTGRES_PASSWORD"
   dropdb -h 127.0.0.1 -U "$POSTGRES_USER" --if-exists --force "$POSTGRES_DB"
   createdb -h 127.0.0.1 -U "$POSTGRES_USER" "$POSTGRES_DB"
@@ -221,6 +234,7 @@ container exec sub2api-apple-postgres sh -c '
 
 ./apple-container.sh up
 ./apple-container.sh status
+)
 ```
 
 For disaster recovery after deleting the named volumes, run `up` once to create a fresh stack before following the restore sequence. Perform restore drills with non-production data first.
@@ -241,5 +255,5 @@ container system start
 - Health probes run during `up`, `restart`, and `status`; Apple `container` does not continuously schedule them.
 - Docker Compose, Testcontainers, Buildx, and tools requiring `/var/run/docker.sock` cannot use this runtime directly.
 - Named volume backup and restore must be tested before using this workflow for important data.
-- The script targets native `linux/arm64` images. The normal Sub2API release publishes an arm64 variant.
+- All three configured images must support `linux/arm64`; an AMD64-only Aivoza digest is not suitable.
 - Runtime environment values, including credentials, are retained in Apple container configuration and are visible to users who can inspect the local runtime.

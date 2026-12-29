@@ -21,7 +21,12 @@ jobs:
           upstream_sha="$(cat .github/aivoza-upstream-ref)"
           git fetch --no-tags https://github.com/Wei-Shaw/sub2api.git "$upstream_sha"
           git update-ref refs/remotes/upstream/main FETCH_HEAD
-          make review-aivoza-upstream
+          if git merge-base --is-ancestor "$upstream_sha" HEAD; then
+            make review-aivoza-upstream
+          else
+            bash tools/check_aivoza_snapshot.sh
+          fi
+          bash tools/test_aivoza_snapshot.sh
           make check-aivoza-contract-strict
 
   shell:
@@ -41,9 +46,14 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [test-unit, test-integration]
     steps:
       - uses: actions/checkout@v6
       - name: Check Docker Compose simple mode environment
+        if: matrix.target == 'test-unit'
         run: /bin/sh deploy/tests/docker-compose-simple-mode-env-test.sh
       - uses: actions/setup-go@v6
         with:
@@ -54,12 +64,9 @@ jobs:
       - name: Verify Go version
         run: |
           go version | grep -q 'go1.27.5'
-      - name: Unit tests
+      - name: Run ${{ matrix.target }}
         working-directory: backend
-        run: make test-unit
-      - name: Integration tests
-        working-directory: backend
-        run: make test-integration
+        run: make "${{ matrix.target }}"
 
   frontend:
     runs-on: ubuntu-latest
@@ -68,7 +75,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 9
+          version: 9.15.9
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
@@ -80,8 +87,9 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Frontend lint, typecheck, full tests and production build
         run: |
-          make test-frontend
+          pnpm --dir frontend run lint:check
           pnpm --dir frontend exec vitest run
+          # build includes vue-tsc and the locale completeness gate.
           pnpm --dir frontend run build
       - name: Image studio tests and production build
         working-directory: image-studio
@@ -99,6 +107,15 @@ jobs:
           pnpm --filter @infinite-canvas/web exec tsc --noEmit
           pnpm --filter @infinite-canvas/workbench test
           pnpm build:web
+      - name: Save all three production bundles for this main push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-${{ github.sha }}
+          path: backend/internal/web/dist/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
   golangci-lint:
     runs-on: ubuntu-latest
@@ -127,6 +144,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Exercise Linux release and backup gates without production access
+        run: |
+          bash -n deploy/release-51.sh
+          python3 -m unittest discover -s deploy/tests -p 'test_aivoza*.py'
       - run: python -m pip install -r .github/release-tools/requirements-release.txt
       - run: python -m unittest discover -s .github/release-tools -p 'test_release_matrix.py'
       - run: bash -n .github/release-tools/release-images.sh

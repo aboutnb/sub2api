@@ -1,4 +1,5 @@
 import { DEFAULT_PARAMS, type StoredImage, type StoredImageThumbnail, type TaskRecord } from '../types'
+import { t } from '../i18n'
 import * as indexedDbBackend from './dbIndexedDb'
 import * as tauriBackend from './dbTauri'
 import { isTauri } from './platform'
@@ -24,6 +25,7 @@ export const {
   putAgentConversation,
   clearAgentConversations,
   replaceAgentConversations,
+  updateAgentConversations,
   getImage,
   getImageMeta,
   updateImageDimensions,
@@ -34,6 +36,8 @@ export const {
   putImage,
   deleteImage,
   clearImages,
+  getSyncStateRecord,
+  putSyncStateRecord,
 } = backend
 
 export function putTask(task: TaskRecord): Promise<IDBValidKey> {
@@ -234,7 +238,7 @@ function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image()
     image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('图片加载失败'))
+    image.onerror = () => reject(new Error(t('runtimeErrors.imageLoadFailed')))
     image.src = dataUrl
   })
 }
@@ -243,7 +247,7 @@ async function createImageThumbnail(dataUrl: string): Promise<Omit<StoredImageTh
   const image = await loadImage(dataUrl)
   const width = image.naturalWidth
   const height = image.naturalHeight
-  if (width <= 0 || height <= 0) throw new Error('图片尺寸无效')
+  if (width <= 0 || height <= 0) throw new Error(t('runtimeErrors.invalidImageDimensions'))
 
   const scale = Math.min(1, THUMBNAIL_MAX_SIZE / Math.max(width, height))
   const canvas = document.createElement('canvas')

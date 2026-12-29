@@ -64,6 +64,9 @@ func TestRepairR3ModerationRevocationAfterTokenWait(t *testing.T) {
 				require.NoError(t, err)
 				if change != "unchanged" {
 					repairF3Revoke(&c, change)
+					if change == "appid" {
+						seedReadyProbes(t, h.db, c)
+					}
 					_, err = writer.SaveConfig(ctx, c)
 					require.NoError(t, err, "R3 token waiting cannot hold config lock")
 				}

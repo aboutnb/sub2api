@@ -92,7 +92,7 @@
           >
             <div
               v-for="(option, index) in filteredOptions"
-              :key="`${typeof getOptionValue(option)}:${String(getOptionValue(option) ?? '')}`"
+              :key="`${option._creatable ? 'creatable' : 'opt'}:${typeof getOptionValue(option)}:${String(getOptionValue(option) ?? '')}`"
               :id="optionId(index)"
               :role="isGroupHeaderOption(option) ? 'presentation' : 'option'"
               :aria-selected="isGroupHeaderOption(option) ? undefined : isSelected(option)"
@@ -226,7 +226,7 @@ let remoteSearchTimer: ReturnType<typeof setTimeout> | null = null
 const isSearchable = computed(() => {
   // 远程搜索模式始终显示搜索框（选项只是服务端结果的一页）。
   if (props.remote) return true
-  if (props.searchable === 'auto') return props.options.length > 5
+  if (props.searchable === 'auto') return props.creatable || props.options.length > 5
   return props.searchable
 })
 
@@ -324,6 +324,9 @@ const filteredOptions = computed(() => {
     opts = opts.filter((opt) => {
       // Match label
       if (getOptionLabel(opt).toLowerCase().includes(query)) return true
+      // Match string value (e.g. model ID when display_name uses spaces)
+      const rawValue = getOptionValue(opt)
+      if (typeof rawValue === 'string' && rawValue.toLowerCase().includes(query)) return true
       // Also match description if present
       if (opt.description && String(opt.description).toLowerCase().includes(query)) return true
       return false

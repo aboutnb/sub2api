@@ -1,8 +1,8 @@
 import type { StudioBootstrap } from '../../../shared/image-studio'
 import { latestGPT } from '../../../shared/creativeModels'
 import type { ApiProfile } from '../types'
-import { createDefaultOpenAIProfile } from './apiProfiles'
-import { getImageModelFamily } from './imageModels'
+import { createDefaultOpenAIProfile } from '../providers/profileConfig'
+import { getImageModelFamily } from '../domain/image/modelCatalog'
 
 export function studioProfiles(config: StudioBootstrap, origin: string, saved: ApiProfile[] = [], activeID = '') {
   const available: ApiProfile[] = config.groups.flatMap((group) => group.models.map((model) => ({

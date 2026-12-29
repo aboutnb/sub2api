@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { readFileSync } from 'node:fs'
@@ -9,6 +10,7 @@ export default defineConfig(({ mode }) => ({
     name: 'studio-license',
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'LICENSE.txt', source: readFileSync('./LICENSE', 'utf-8') })
+      this.emitFile({ type: 'asset', fileName: 'THIRD_PARTY_NOTICES.txt', source: readFileSync('./src/assets/third-party-notices.txt', 'utf-8') })
     },
   }],
   base: '/image-studio-app/',
@@ -25,6 +27,10 @@ export default defineConfig(({ mode }) => ({
       'import.meta.env.VITE_LOCK_PRESET_CONFIG_PARAMS': '"false"',
       'import.meta.env.VITE_PREVENT_PRESET_CONFIG_DELETION': '"false"',
     }),
+  },
+  test: {
+    setupFiles: ['./src/test/setup.ts'],
+    execArgv: process.allowedNodeEnvironmentFlags.has('--no-experimental-webstorage') ? ['--no-experimental-webstorage'] : [],
   },
   server: {
     host: true,

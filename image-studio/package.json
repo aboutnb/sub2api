@@ -1,7 +1,7 @@
 {
   "name": "gpt-image-playground",
   "private": true,
-  "version": "0.9.8",
+  "version": "0.10.9",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,6 +17,7 @@
     "@streamdown/math": "^1.0.3",
     "core-js": "^3.49.0",
     "fflate": "^0.8.3",
+    "i18next": "^27.2.12",
     "katex": "^0.19.1",
     "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/plugin-clipboard-manager": "^2.4.1",
@@ -25,6 +26,7 @@
     "@tauri-apps/plugin-opener": "^2.7.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "react-i18next": "^18.0.3",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "streamdown": "^2.7.1",

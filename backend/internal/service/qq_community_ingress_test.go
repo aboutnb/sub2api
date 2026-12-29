@@ -67,17 +67,28 @@ func TestQQCommunityReceiveRejectsInvalidSignatureBeforeWritingEvent(t *testing.
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
+func expectQQCommunityLock(mock sqlmock.Sqlmock) {
+	mock.ExpectBegin()
+	mock.ExpectExec(`SELECT pg_advisory_xact_lock\(71427101\)`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("WITH managed AS").WithArgs("app-1").
+		WillReturnRows(sqlmock.NewRows([]string{"managed", "exists"}).AddRow(false, true))
+}
+
 func TestQQCommunityAppConfigEncryptsSecretAndChallengeSignsOnlyBoundedToken(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
 	defer func() { _ = db.Close() }()
 	svc := NewQQCommunityIngress(db, qqIngressTestEncryptor{})
-	mock.ExpectExec(`INSERT INTO qq_community_apps`).
+	expectQQCommunityLock(mock)
+	mock.ExpectExec(`UPDATE qq_community_apps`).
 		WithArgs("app-1", "cipher:test-secret", true, sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(1, 1))
-	require.NoError(t, svc.SaveAppConfig(context.Background(), QQCommunityAppConfig{
+	mock.ExpectCommit()
+	cfg, err := svc.UpdateExistingApp(context.Background(), QQCommunityAppConfig{
 		AppID: " app-1 ", AppSecret: " test-secret ", Enabled: true, AllowedGroupIDs: []string{" group-1 ", "group-1"},
-	}))
+	})
+	require.NoError(t, err)
+	require.Equal(t, QQCommunityPublicConfig{AppID: "app-1", Enabled: true, AllowedGroupIDs: []string{"group-1"}, SecretConfigured: true}, cfg)
 
 	data := json.RawMessage(`{"plain_token":"token_123","event_ts":"1800000000"}`)
 	mock.ExpectQuery(`SELECT encrypted_app_secret,enabled FROM qq_community_apps WHERE app_id=\$1`).
@@ -93,7 +104,8 @@ func TestQQCommunityAppConfigEncryptsSecretAndChallengeSignsOnlyBoundedToken(t *
 	publicKey, ok := privateKey.Public().(ed25519.PublicKey)
 	require.True(t, ok)
 	require.True(t, ed25519.Verify(publicKey, []byte("1800000000token_123"), mustDecodeHex(t, result["signature"])))
-	require.Error(t, svc.SaveAppConfig(context.Background(), QQCommunityAppConfig{AppID: "app-1", AppSecret: "secret", AllowedGroupIDs: []string{""}}))
+	_, err = svc.UpdateExistingApp(context.Background(), QQCommunityAppConfig{AppID: "app-1", AppSecret: "secret", AllowedGroupIDs: []string{""}})
+	require.Error(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -111,9 +123,15 @@ func TestQQCommunityAppConfigKeepsSecretOnlyForExistingApp(t *testing.T) {
 			require.NoError(t, err)
 			defer func() { _ = db.Close() }()
 			svc := NewQQCommunityIngress(db, qqIngressTestEncryptor{})
-			mock.ExpectExec(`UPDATE qq_community_apps SET enabled=\$2, allowed_group_ids=\$3, updated_at=NOW\(\)\s+WHERE app_id=\$1 AND encrypted_app_secret<>''`).
-				WithArgs("app-1", true, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, rows))
-			err = svc.SaveAppConfig(context.Background(), QQCommunityAppConfig{AppID: "app-1", AppSecret: " ", Enabled: true, AllowedGroupIDs: []string{"group-1"}})
+			expectQQCommunityLock(mock)
+			mock.ExpectExec(`UPDATE qq_community_apps`).
+				WithArgs("app-1", "", true, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, rows))
+			if rows == 0 {
+				mock.ExpectRollback()
+			} else {
+				mock.ExpectCommit()
+			}
+			_, err = svc.UpdateExistingApp(context.Background(), QQCommunityAppConfig{AppID: "app-1", AppSecret: " ", Enabled: true, AllowedGroupIDs: []string{"group-1"}})
 			if rows == 0 {
 				require.ErrorContains(t, err, "secret is required")
 			} else {
@@ -183,10 +201,12 @@ func TestQQCommunityGroupCheckinSettingsRequirePositiveAmountWhenEnabled(t *test
 	})
 	require.Error(t, err)
 
+	expectQQCommunityLock(mock)
 	mock.ExpectQuery(`SELECT enabled AND \$2=ANY\(allowed_group_ids\) FROM qq_community_apps`).
 		WithArgs("app-1", "group-1").WillReturnRows(sqlmock.NewRows([]string{"allowed"}).AddRow(true))
 	mock.ExpectExec(`INSERT INTO qq_community_group_settings`).
 		WithArgs("app-1", "group-1", true, "1.25", 0, "0").WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
 	err = svc.SaveGroupSettings(context.Background(), QQCommunityGroupSettings{
 		AppID: "app-1", GroupID: "group-1", CheckinEnabled: true, CheckinAmount: "1.25",
 	})

@@ -296,6 +296,8 @@ export function formatReasoningEffort(effort: string | null | undefined): string
       return 'XHigh'
     case 'max':
       return 'Max'
+    case 'persistent':
+      return 'Persistent'
     case 'none':
     case 'minimal':
       return '-'

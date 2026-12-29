@@ -41,7 +41,6 @@ type LotteryPrizeInput struct {
 	Name      string    `json:"name"`
 	Kind      string    `json:"kind"`
 	Weight    int64     `json:"weight"`
-	Stock     int64     `json:"stock"`
 	Enabled   bool      `json:"enabled"`
 	SortOrder int       `json:"sort_order"`
 	Amount    float64   `json:"amount"`
@@ -70,19 +69,20 @@ type LotteryPrizeView struct {
 }
 
 type LotteryPoolView struct {
-	InviteConfig *LotteryInviteConfig `json:"invite_config,omitempty"`
-	ID           int64                `json:"id"`
-	Name         string               `json:"name"`
-	Mode         string               `json:"mode"`
-	Threshold    float64              `json:"threshold"`
-	GrantEnabled bool                 `json:"grant_enabled"`
-	DrawEnabled  bool                 `json:"draw_enabled"`
-	RuleLocked   bool                 `json:"rule_locked"`
-	SortOrder    int                  `json:"sort_order"`
-	Available    int64                `json:"available"`
-	Debt         int64                `json:"debt"`
-	Progress     float64              `json:"progress"`
-	Prizes       []LotteryPrizeView   `json:"prizes"`
+	Inventory    LotteryInventory   `json:"inventory"`
+	Total        float64            `json:"total"`
+	ID           int64              `json:"id"`
+	Name         string             `json:"name"`
+	Mode         string             `json:"mode"`
+	Threshold    float64            `json:"threshold"`
+	GrantEnabled bool               `json:"grant_enabled"`
+	DrawEnabled  bool               `json:"draw_enabled"`
+	RuleLocked   bool               `json:"rule_locked"`
+	SortOrder    int                `json:"sort_order"`
+	Available    int64              `json:"available"`
+	Debt         int64              `json:"debt"`
+	Progress     float64            `json:"progress"`
+	Prizes       []LotteryPrizeView `json:"prizes"`
 }
 
 type LotteryDrawView struct {
@@ -129,6 +129,7 @@ func lotteryName(name string) (string, error) {
 func lotteryPoolView(p *dbent.LotteryPool, a *dbent.LotteryAccount, prizes []LotteryPrizeView) LotteryPoolView {
 	v := LotteryPoolView{ID: p.ID, Name: p.Name, Mode: p.Mode, Threshold: lotteryAmount(p.ThresholdUnits), GrantEnabled: p.GrantEnabled, DrawEnabled: p.DrawEnabled, RuleLocked: p.RuleLocked, SortOrder: p.SortOrder, Prizes: prizes}
 	if a != nil {
+		v.Total = lotteryAmount(a.TotalUnits)
 		if a.Earned >= a.Used {
 			v.Available = a.Earned - a.Used
 		} else {

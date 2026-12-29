@@ -1,20 +1,19 @@
 import type { AgentConversation, BatchProgress, TaskRecord } from '../types'
+import { useSettingsDataTransfer } from './dataProgress'
+import { getTaskRecoveryKind, isTaskActive } from './taskState'
+
+export type DataOperationMode = NonNullable<ReturnType<typeof useSettingsDataTransfer.getState>['mode']>
 
 let dataTransfers = 0
 
-export function hasActiveDataOperations(tasks: TaskRecord[], agentConversations: AgentConversation[]) {
-  return tasks.some((task) => task.status === 'running' || task.falRecoverable || task.customRecoverable)
+export function hasActiveDataOperations(
+  tasks: TaskRecord[],
+  agentConversations: AgentConversation[],
+  batchProgress?: BatchProgress | null,
+) {
+  return Boolean(batchProgress)
+    || tasks.some(isTaskActive)
     || agentConversations.some((conversation) => conversation.rounds.some((round) => round.status === 'running'))
-}
-
-/** 启动时会继续查询结果的 fal 队列任务 */
-export function isFalRecoverableTask(task: TaskRecord) {
-  return task.apiProvider === 'fal' && Boolean(task.falRequestId && task.falEndpoint) && (task.status === 'running' || Boolean(task.falRecoverable))
-}
-
-/** 启动时会继续查询结果的自定义异步任务 */
-export function isCustomRecoverableTask(task: TaskRecord) {
-  return Boolean(task.customTaskId) && (task.status === 'running' || Boolean(task.customRecoverable))
 }
 
 /**
@@ -24,7 +23,7 @@ export function isCustomRecoverableTask(task: TaskRecord) {
 export function hasInterruptibleOperations(tasks: TaskRecord[], agentConversations: AgentConversation[], batchProgress: BatchProgress | null) {
   return dataTransfers > 0
     || Boolean(batchProgress && batchProgress.started < batchProgress.total)
-    || tasks.some((task) => task.status === 'running' && !isFalRecoverableTask(task) && !isCustomRecoverableTask(task))
+    || tasks.some((task) => task.status === 'running' && !getTaskRecoveryKind(task))
     || agentConversations.some((conversation) => conversation.rounds.some((round) => round.status === 'running'))
 }
 
@@ -35,5 +34,20 @@ export async function trackDataTransfer<T>(run: () => Promise<T>) {
     return await run()
   } finally {
     dataTransfers--
+  }
+}
+
+/** 互斥执行数据导入导出、清空或云同步操作，统一处理占用标记、关窗保护与结束复位 */
+export async function runExclusiveDataOperation<T>(
+  mode: DataOperationMode,
+  run: () => Promise<T>,
+  onBusy: () => T,
+): Promise<T> {
+  if (useSettingsDataTransfer.getState().mode) return onBusy()
+  useSettingsDataTransfer.setState({ mode })
+  try {
+    return await trackDataTransfer(run)
+  } finally {
+    useSettingsDataTransfer.setState({ mode: null })
   }
 }

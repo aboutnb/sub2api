@@ -110,7 +110,7 @@ func TestOperationsFilterBeforePaginationAndOverview(t *testing.T) {
 			status = "delivery_failed"
 			group = "group"
 		}
-		_, err := s.db.Exec(`INSERT INTO qq_bot_jobs(id,app_id,event_key,event_type,group_id,member_id,kind,status,created_at,payload) VALUES($1,'app',$1,'GROUP_AT_MESSAGE_CREATE',$2,'member',$3,$4,$5,'{}')`, fmt.Sprintf("job-%03d", i), group, kind, status, time.Now().Add(time.Duration(i-70)*time.Second))
+		_, err := s.db.Exec(`INSERT INTO qq_bot_jobs(id,app_id,event_key,event_type,group_id,member_id,kind,status,created_at,payload) VALUES($1,'app',$1,'GROUP_AT_MESSAGE_CREATE',$2,'member',$3,$4,$5,'{}')`, fmt.Sprintf("job-%03d", i), group, kind, status, time.Now().Add(time.Duration(i-70)*time.Microsecond))
 		require.NoError(t, err)
 	}
 	p, err := s.ListJobs(ctx, JobFilter{Kind: "notifications", GroupID: "group", Page: 1, PageSize: 20})
@@ -121,6 +121,25 @@ func TestOperationsFilterBeforePaginationAndOverview(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, o.Failed)
 	require.Equal(t, 500, o.ChatRemaining)
+	for i, status := range []string{"failed", "interrupted", "expired", "queued", "running", "failed"} {
+		at := time.Now()
+		if i == 5 {
+			at = at.Add(-24 * time.Hour)
+		}
+		_, err = s.db.Exec(`INSERT INTO qq_bot_jobs(id,app_id,event_key,event_type,group_id,member_id,kind,status,created_at,payload)
+			VALUES($1,'app',$1,'GROUP_AT_MESSAGE_CREATE','group','member','chat',$2,$3,'{}')`, fmt.Sprintf("extra-%d", i), status, at)
+		require.NoError(t, err)
+	}
+	o, err = s.Overview(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 4, o.Failed)
+	require.Equal(t, 2, o.Queued+o.Running)
+	for status, count := range map[string]int{"today_failed": o.Failed, "active_queue": o.Queued + o.Running, "failed": 2} {
+		page, err := s.ListJobs(ctx, JobFilter{Status: status, Page: 1, PageSize: 1})
+		require.NoError(t, err)
+		require.Equal(t, count, page.Total, status)
+		require.Len(t, page.Items, 1)
+	}
 	_, err = s.ListJobs(ctx, JobFilter{Page: 0, PageSize: 20})
 	require.Error(t, err)
 	_, err = s.ListJobs(ctx, JobFilter{Page: 1, PageSize: 20, From: "bad"})

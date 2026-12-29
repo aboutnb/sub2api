@@ -15,9 +15,61 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/lotteryledger"
 	"github.com/Wei-Shaw/sub2api/ent/lotterypool"
 	"github.com/Wei-Shaw/sub2api/ent/lotteryprize"
+	"github.com/Wei-Shaw/sub2api/internal/payment"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/stretchr/testify/require"
 )
+
+func TestLotteryPrizeProbabilityRebalancesAcrossEdits(t *testing.T) {
+	ctx := context.Background()
+	f := newLotteryPaymentFixture(t, ctx, payment.NewRegistry())
+	pool, err := f.lottery.SavePool(ctx, 0, service.LotteryPoolInput{Name: "weights", Mode: "single", Threshold: 10})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = integrationDB.Exec("DELETE FROM lottery_prizes WHERE pool_id=$1", pool.ID)
+		_, _ = integrationDB.Exec("DELETE FROM lottery_pools WHERE id=$1", pool.ID)
+	})
+	weights := []int64{50, 25, 15, 9, 1}
+	var first *service.LotteryPrizeView
+	var sum int64
+	for i, weight := range weights {
+		in := service.LotteryPrizeInput{Name: fmt.Sprintf("credit-%d", i), Kind: "balance", Amount: 1, Weight: weight, Enabled: true}
+		prize, err := f.lottery.SavePrize(ctx, pool.ID, 0, in)
+		require.NoError(t, err)
+		sum += weight
+		require.Equal(t, float64(weight)/float64(sum), prize.Probability)
+		require.EqualValues(t, -1, prize.Stock)
+		if i == 0 {
+			first = prize
+		}
+	}
+	input := service.LotteryPoolInput{Name: pool.Name, Mode: pool.Mode, Threshold: pool.Threshold, DrawEnabled: true}
+	active, err := f.lottery.SavePool(ctx, pool.ID, input)
+	require.NoError(t, err)
+	require.Len(t, active.Prizes, len(weights))
+	for i, weight := range weights {
+		require.Equal(t, float64(weight)/100, active.Prizes[i].Probability)
+	}
+	disabled, err := f.lottery.SavePrize(ctx, pool.ID, first.ID, service.LotteryPrizeInput{
+		Name: first.Name, Kind: first.Kind, Amount: first.Amount, Weight: first.Weight, Enabled: false, UpdatedAt: first.UpdatedAt,
+	})
+	require.NoError(t, err)
+	require.False(t, disabled.Available)
+	require.Zero(t, disabled.Probability)
+	views, err := f.lottery.Pools(ctx, f.user.ID, false)
+	require.NoError(t, err)
+	for _, v := range views {
+		if v.ID != pool.ID {
+			continue
+		}
+		require.Len(t, v.Prizes, 4)
+		for i, weight := range weights[1:] {
+			require.Equal(t, float64(weight)/50, v.Prizes[i].Probability)
+		}
+		return
+	}
+	t.Fatal("activated pool must be visible")
+}
 
 func TestQQSiteLotterySharedConcurrentSettlement(t *testing.T) {
 	ctx := context.Background()
@@ -28,7 +80,7 @@ func TestQQSiteLotterySharedConcurrentSettlement(t *testing.T) {
 	require.NoError(t, err)
 	pool, err := s.SavePool(ctx, 0, service.LotteryPoolInput{Name: "shared", Mode: "cumulative", Threshold: 10})
 	require.NoError(t, err)
-	_, err = s.SavePrize(ctx, pool.ID, 0, service.LotteryPrizeInput{Name: "shared credit", Kind: "balance", Weight: 1, Stock: 20, Enabled: true, Amount: 1})
+	_, err = s.SavePrize(ctx, pool.ID, 0, service.LotteryPrizeInput{Name: "shared credit", Kind: "balance", Weight: 1, Enabled: true, Amount: 1})
 	require.NoError(t, err)
 	_, err = s.SavePool(ctx, pool.ID, service.LotteryPoolInput{Name: "shared", Mode: "cumulative", Threshold: 10, GrantEnabled: true, DrawEnabled: true})
 	require.NoError(t, err)
@@ -68,7 +120,7 @@ func TestQQSiteLotterySharedConcurrentSettlement(t *testing.T) {
 	require.Equal(t, int64(5), a.Earned)
 	require.Equal(t, int64(5), a.Used)
 	require.Equal(t, 5, client.LotteryDraw.Query().Where(lotterydraw.UserIDEQ(u.ID)).CountX(ctx))
-	require.Equal(t, int64(15), client.LotteryPrize.Query().Where(lotteryprize.PoolIDEQ(pool.ID)).OnlyX(ctx).Stock)
+	require.Equal(t, int64(-1), client.LotteryPrize.Query().Where(lotteryprize.PoolIDEQ(pool.ID)).OnlyX(ctx).Stock)
 	require.Equal(t, float64(5), client.User.GetX(ctx, u.ID).Balance)
 	state, err := qq.State(ctx, u.ID, pool.ID)
 	require.NoError(t, err)
@@ -85,7 +137,7 @@ func TestAdminBalanceLotteryTransactionRetry(t *testing.T) {
 	require.NoError(t, err)
 	pool, err := lottery.SavePool(ctx, 0, service.LotteryPoolInput{Name: "admin recharge", Mode: "cumulative", Threshold: 10})
 	require.NoError(t, err)
-	_, err = lottery.SavePrize(ctx, pool.ID, 0, service.LotteryPrizeInput{Name: "credit", Kind: "balance", Weight: 1, Stock: 10, Enabled: true, Amount: 1})
+	_, err = lottery.SavePrize(ctx, pool.ID, 0, service.LotteryPrizeInput{Name: "credit", Kind: "balance", Weight: 1, Enabled: true, Amount: 1})
 	require.NoError(t, err)
 	_, err = lottery.SavePool(ctx, pool.ID, service.LotteryPoolInput{Name: "admin recharge", Mode: "cumulative", Threshold: 10, GrantEnabled: true})
 	require.NoError(t, err)
@@ -153,7 +205,7 @@ func TestLotteryRechargeDrawRetryAndRefundAccounting(t *testing.T) {
 	})
 	require.NoError(t, err)
 	_, err = lottery.SavePrize(ctx, pool.ID, 0, service.LotteryPrizeInput{
-		Name: "integration credit", Kind: "balance", Weight: 1, Stock: 5, Enabled: true, Amount: 5,
+		Name: "integration credit", Kind: "balance", Weight: 1, Enabled: true, Amount: 5,
 	})
 	require.NoError(t, err)
 	_, err = lottery.SavePool(ctx, pool.ID, service.LotteryPoolInput{
@@ -197,7 +249,7 @@ func TestLotteryRechargeDrawRetryAndRefundAccounting(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, first.ID, retry.ID)
 	require.Equal(t, 1, client.LotteryDraw.Query().Where(lotterydraw.UserIDEQ(user.ID)).CountX(ctx))
-	require.Equal(t, int64(4), client.LotteryPrize.Query().Where(lotteryprize.PoolIDEQ(pool.ID)).OnlyX(ctx).Stock)
+	require.Equal(t, int64(-1), client.LotteryPrize.Query().Where(lotteryprize.PoolIDEQ(pool.ID)).OnlyX(ctx).Stock)
 
 	refundTx, err := client.Tx(ctx)
 	require.NoError(t, err)

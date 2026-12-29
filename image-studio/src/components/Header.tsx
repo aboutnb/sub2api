@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import { useStore } from '../store'
+import { syncCloudData, useStore } from '../store'
 import { setUpdateModalOpen, useReleaseUpdates } from '../hooks/useReleaseUpdates'
 import { useTooltip } from '../hooks/useTooltip'
+import { getAgentConversationDisplayTitle } from '../lib/agentConversationState'
 import { detectOs } from '../lib/announcements'
 import { getPageScroller, getPageScrollTop } from '../lib/pageScroll'
-import { isTauri } from '../lib/platform'
+import { isIOS, isTauri } from '../lib/platform'
+import { isPresetConfigOnlyEnabled } from '../lib/presetConfig'
 import { RELEASES_PAGE_URL, shouldShowUpdate } from '../lib/releaseUpdates'
+import { hasSyncContentSelected, validateSyncConnectionConfig } from '../lib/syncConfig'
+import { useSyncStatus } from '../lib/syncStateStorage'
 import { dismissAllTooltips } from '../lib/tooltipDismiss'
 import ViewportTooltip from './ViewportTooltip'
+import { TooltipButton } from './TooltipButton'
 import HelpModal from './HelpModal'
 import HistoryModal from './HistoryModal'
 import { useFavoriteCollectionTitle } from './FavoriteCollections'
-import { DesktopDownloadIcon, EditIcon, HelpCircleIcon, HistoryIcon, InstallIcon, SettingsIcon } from './icons'
+import { CloudSyncIcon, DesktopDownloadIcon, EditIcon, HelpCircleIcon, HistoryIcon, InstallIcon, SettingsIcon } from './icons'
+import { t, useLanguage } from '../lib/i18n'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -28,10 +34,13 @@ function isInstalledPwa() {
 }
 
 export default function Header() {
+  useLanguage()
   const appMode = useStore((s) => s.appMode)
   const setAppMode = useStore((s) => s.setAppMode)
   const setShowSettings = useStore((s) => s.setShowSettings)
   const setConfirmDialog = useStore((s) => s.setConfirmDialog)
+  const syncConfig = useStore((s) => s.syncConfig)
+  const syncing = useSyncStatus((s) => s.syncing)
   const agentMobileHeaderVisible = useStore((s) => s.agentMobileHeaderVisible)
   const agentConversations = useStore((s) => s.agentConversations)
   const activeAgentConversationId = useStore((s) => s.activeAgentConversationId)
@@ -48,7 +57,7 @@ export default function Header() {
   const [hintVisible, setHintVisible] = useState(false)
   const [scrollDirection, setScrollDirection] = useState<'up' | 'down'>('up')
   const [showHistoryModal, setShowHistoryModal] = useState(false)
-  const historyButtonRef = useRef<HTMLButtonElement>(null)
+  const historyButtonRef = useRef<HTMLSpanElement>(null)
   const createConversation = useStore((s) => s.createAgentConversation)
   const privacyModeEpoch = useStore((s) => s.privacyModeEpoch)
   const [popupEpoch, setPopupEpoch] = useState(privacyModeEpoch)
@@ -111,10 +120,18 @@ export default function Header() {
     }
   }, [appMode, agentMobileHeaderVisible])
 
-  const installTooltip = useTooltip()
   const clientTooltip = useTooltip()
-  const helpTooltip = useTooltip()
-  const settingsTooltip = useTooltip()
+
+  const canDirectSync = !validateSyncConnectionConfig(syncConfig) && hasSyncContentSelected(syncConfig, isPresetConfigOnlyEnabled())
+
+  const handleQuickSyncClick = () => {
+    dismissAllTooltips()
+    if (!canDirectSync) {
+      setShowSettings(true, 'sync')
+      return
+    }
+    void syncCloudData({ reason: 'manual' })
+  }
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (event: Event) => {
@@ -150,22 +167,21 @@ export default function Header() {
         setIsPwaInstalled(isInstalledPwa())
       }
     } else {
-      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-      if (isIos) {
+      if (isIOS) {
         setConfirmDialog({
-          title: '安装为应用',
-          message: '在 Safari 浏览器中，点击底部「分享」按钮，选择「添加到主屏幕」即可安装此应用。',
+          title: t('header.installApp'),
+          message: t('header.inSafariTapShareAtTheBottom'),
           showCancel: false,
-          confirmText: '我知道了',
+          confirmText: t('common.gotIt'),
           icon: 'info',
           action: () => {},
         })
       } else {
         setConfirmDialog({
-          title: '安装为应用',
-          message: '请在浏览器的菜单中选择「添加到主屏幕」或「安装应用」。\n\n（如果在微信等内置浏览器中，请先在外部浏览器打开）',
+          title: t('header.installApp'),
+          message: t('header.chooseAddToHomeScreenOrInstall'),
           showCancel: false,
-          confirmText: '我知道了',
+          confirmText: t('common.gotIt'),
           icon: 'info',
           action: () => {},
         })
@@ -175,20 +191,20 @@ export default function Header() {
 
   return (
     <>
-      <header data-no-drag-select className={`safe-area-top pr-[var(--page-scrollbar-width)] fixed top-0 left-0 right-0 z-40 bg-white/80 dark:bg-gray-950/80 backdrop-blur border-b border-gray-200 dark:border-white/[0.08] transition-transform duration-300 ease-in-out ${appMode === 'agent' && !agentMobileHeaderVisible ? '-translate-y-full sm:translate-y-0' : 'translate-y-0'}`}>
+      <header data-no-drag-select className={`safe-area-top pr-[var(--page-scrollbar-width)] fixed top-0 left-0 right-0 z-40 bg-chrome/80 backdrop-blur border-b border-line transition-transform duration-300 ease-in-out ${appMode === 'agent' && !agentMobileHeaderVisible ? '-translate-y-full sm:translate-y-0' : 'translate-y-0'}`}>
         <div className="safe-area-x safe-header-inner max-w-7xl mx-auto flex items-center justify-between relative">
           <div className="flex-1 min-w-0 pr-2 flex items-center gap-2">
             <h1 className="inline-flex min-w-0 items-start relative mr-2">
               {showFavoriteCollectionTitle ? (
                 <>
-                  <span className="min-w-0 truncate text-[17px] font-bold tracking-tight text-gray-800 dark:text-gray-100 sm:hidden" title={favoriteCollectionTitle}>{favoriteCollectionTitle}</span>
+                  <span className="min-w-0 truncate text-[17px] font-bold tracking-tight text-fg sm:hidden">{favoriteCollectionTitle}</span>
                   <a
                     href="https://github.com/CookSleep/gpt_image_playground"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hidden text-lg font-bold tracking-tight text-gray-800 transition-colors hover:text-gray-600 dark:text-gray-100 dark:hover:text-gray-300 sm:inline"
+                    className="hidden text-lg font-bold tracking-tight text-fg transition-colors hover:text-fg-secondary sm:inline"
                   >
-                    GPT Image Playground
+                    {t('common.appName')}
                   </a>
                 </>
               ) : (
@@ -196,47 +212,43 @@ export default function Header() {
                   href="https://github.com/CookSleep/gpt_image_playground"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[17px] sm:text-lg font-bold tracking-tight text-gray-800 dark:text-gray-100 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                  className="text-[17px] sm:text-lg font-bold tracking-tight text-fg hover:text-fg-secondary transition-colors"
                 >
-                  GPT Image Playground
+                  {t('common.appName')}
                 </a>
               )}
               {/* 透明伪元素把点击区域扩大到 32px 以上，外观不变 */}
               {hasUpdate && latestRelease && (
-                <button
-                  type="button"
+                <TooltipButton
+                  tooltip={t('header.newVersion', { tag: latestRelease.tag })}
                   onClick={() => setUpdateModalOpen(true)}
-                  className="absolute -right-1 -top-1 translate-x-full -translate-y-1/4 px-1 py-0.5 rounded-[4px] border border-red-500/30 text-[9px] font-black bg-red-500 text-white hover:bg-red-600 transition-all animate-fade-in leading-none shadow-sm before:absolute before:left-0 before:-right-[9px] before:-inset-y-[9px] before:content-['']"
-                  title={`新版本 ${latestRelease.tag}`}
+                  wrapperClassName="absolute -right-1 -top-1 translate-x-full -translate-y-1/4 inline-flex"
+                  className="px-1 py-0.5 rounded-[4px] border border-red-500/30 text-[9px] font-black btn-danger transition-all animate-fade-in leading-none shadow-sm before:absolute before:left-0 before:-right-[9px] before:-inset-y-[9px] before:content-['']"
                 >
                   NEW
-                </button>
+                </TooltipButton>
               )}
             </h1>
             {appMode === 'agent' && <div className="hidden sm:flex items-center gap-1 relative">
-              <button
-                ref={historyButtonRef}
-                type="button"
-                onClick={() => setShowHistoryModal((visible) => !visible)}
-                className="studio-quiet-action studio-icon-action"
-                aria-label="历史任务"
-                aria-expanded={showHistoryModal}
-                title="历史任务"
-              >
-                <HistoryIcon className="w-5 h-5" />
-              </button>
-              <button
-                type="button"
+              <span ref={historyButtonRef} className="inline-flex">
+                <TooltipButton
+                  tooltip={t('header.history')}
+                  onClick={() => setShowHistoryModal((visible) => !visible)}
+                  className="p-1.5 text-fg-muted hover:text-fg hover:bg-fill rounded-lg transition-colors"
+                >
+                  <HistoryIcon className="w-5 h-5" />
+                </TooltipButton>
+              </span>
+              <TooltipButton
+                tooltip={t('common.newChat')}
                 onClick={() => {
                   setAppMode('agent')
                   createConversation()
                 }}
-                className="studio-quiet-action studio-icon-action"
-                aria-label="新对话"
-                title="新对话"
+                className="p-1.5 text-fg-muted hover:text-fg hover:bg-fill rounded-lg transition-colors"
               >
                 <EditIcon className="w-5 h-5" />
-              </button>
+              </TooltipButton>
               {showHistoryModal && (
                 <HistoryModal onClose={() => setShowHistoryModal(false)} ignoreOutsideClickRef={historyButtonRef} />
               )}
@@ -253,57 +265,48 @@ export default function Header() {
                     useStore.getState().setAgentEditingConversationId(activeConversation.id)
                   }, 0)
                 }}
-                className="studio-quiet-action min-w-0"
-                title={activeConversation.title || 'Agent'}
+                className="text-sm font-semibold text-fg-body truncate hover:bg-fill px-2 py-1 rounded transition-colors"
               >
-                <span className="truncate">{activeConversation.title || 'Agent'}</span>
+                {getAgentConversationDisplayTitle(activeConversation) || 'Agent'}
               </button>
             </div>
           )}
           {showFavoriteCollectionTitle && (
             <div className="absolute left-1/2 top-1/2 hidden max-w-[30%] -translate-x-1/2 -translate-y-1/2 sm:flex">
-              <div className="truncate rounded px-2 py-1 text-sm font-semibold text-gray-700 dark:text-gray-300" title={favoriteCollectionTitle}>
+              <div className="truncate rounded px-2 py-1 text-sm font-semibold text-fg-body">
                 {favoriteCollectionTitle}
               </div>
             </div>
           )}
-          <div className="hidden sm:flex items-center gap-1 rounded-xl border border-transparent bg-black/[0.04] dark:bg-white/[0.06] p-1 mr-4">
+          <div className="hidden sm:flex items-center gap-1 rounded-xl border border-transparent bg-fill p-1 mr-4">
             <button
               type="button"
               onClick={() => setAppMode('gallery')}
-              className={`px-4 py-1.5 rounded-lg text-sm transition-colors ${appMode === 'gallery' ? 'bg-white dark:bg-white/[0.12] text-gray-900 dark:text-white shadow-sm font-medium' : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'}`}
+              className={`px-4 py-1.5 rounded-lg text-sm transition-colors ${appMode === 'gallery' ? 'raised text-fg font-medium' : 'text-fg-muted hover:text-fg'}`}
             >
-              画廊
+              {t('header.gallery')}
             </button>
             <button
               type="button"
               onClick={() => setAppMode('agent')}
-              className={`px-4 py-1.5 rounded-lg text-sm transition-colors ${appMode === 'agent' ? 'bg-white dark:bg-white/[0.12] text-gray-900 dark:text-white shadow-sm font-medium' : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'}`}
+              className={`px-4 py-1.5 rounded-lg text-sm transition-colors ${appMode === 'agent' ? 'raised text-fg font-medium' : 'text-fg-muted hover:text-fg'}`}
             >
-              Agent
+              {t('common.agent')}
             </button>
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            {/* 客户端本身就是安装版，不显示 PWA 安装入口 */}
-            {!isTauri && !isPwaInstalled && (
-              <div
-                className="relative"
-                {...installTooltip.handlers}
+            {/* 有对应平台客户端下载入口时优先展示客户端，其余网页环境再显示 PWA 安装入口 */}
+            {!isTauri && !isPwaInstalled && !SHOW_CLIENT_DOWNLOAD && (
+              <TooltipButton
+                tooltip={t('header.installApp')}
+                onClick={() => {
+                  dismissAllTooltips()
+                  void handleInstallClick()
+                }}
+                className="p-2 rounded-lg hover:bg-fill transition-colors"
               >
-                <button
-                  onClick={() => {
-                    dismissAllTooltips()
-                    handleInstallClick()
-                  }}
-                  className="studio-quiet-action studio-icon-action"
-                  aria-label="安装为应用"
-                >
-                  <InstallIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-                </button>
-                <ViewportTooltip visible={installTooltip.visible} className="whitespace-nowrap">
-                  安装为应用
-                </ViewportTooltip>
-              </div>
+                <InstallIcon className="w-5 h-5 text-fg-secondary" />
+              </TooltipButton>
             )}
             {/* 窄屏时按钮区空间不足，同样不显示 */}
             {SHOW_CLIENT_DOWNLOAD && (
@@ -316,67 +319,62 @@ export default function Header() {
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => dismissAllTooltips()}
-                  className="block p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-900 transition-colors"
-                  aria-label="下载客户端"
+                  className="block p-2 rounded-lg hover:bg-fill transition-colors"
+                  aria-label={t('header.downloadDesktopApp')}
                 >
-                  <DesktopDownloadIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                  <DesktopDownloadIcon className="w-5 h-5 text-fg-secondary" />
                 </a>
-                <ViewportTooltip visible={clientTooltip.visible} className="whitespace-nowrap">
-                  下载客户端
+                <ViewportTooltip {...clientTooltip.tooltipProps} className="whitespace-nowrap">
+                  {t('header.downloadDesktopApp')}
                 </ViewportTooltip>
               </div>
             )}
-            <div
-              className="relative"
-              {...helpTooltip.handlers}
-            >
-              <button
-                onClick={() => {
-                  dismissAllTooltips()
-                  setShowHelp(true)
-                }}
-                className="studio-quiet-action studio-icon-action"
-                aria-label="操作指南"
+            {syncConfig.enabled && (
+              <TooltipButton
+                tooltip={canDirectSync ? t('common.syncNow') : t('header.setUpCloudSync')}
+                ariaLabel={t('common.cloudSync')}
+                onClick={handleQuickSyncClick}
+                disabled={syncing}
+                className="p-2 rounded-lg hover:bg-fill transition-colors disabled:opacity-50"
               >
-                <HelpCircleIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-              </button>
-              <ViewportTooltip visible={helpTooltip.visible} className="whitespace-nowrap">
-                操作指南
-              </ViewportTooltip>
-            </div>
-            <div
-              className="relative"
-              {...settingsTooltip.handlers}
+                <CloudSyncIcon className={`w-5 h-5 text-fg-secondary ${syncing ? 'animate-pulse text-tone-blue' : ''}`} />
+              </TooltipButton>
+            )}
+            <TooltipButton
+              tooltip={t('header.help')}
+              onClick={() => {
+                dismissAllTooltips()
+                setShowHelp(true)
+              }}
+              className="p-2 rounded-lg hover:bg-fill transition-colors"
             >
-              <button
-                onClick={() => setShowSettings(true)}
-                className="studio-quiet-action studio-icon-action"
-                aria-label="设置"
-              >
-                <SettingsIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-              </button>
-              <ViewportTooltip visible={settingsTooltip.visible} className="whitespace-nowrap">
-                设置
-              </ViewportTooltip>
-            </div>
+              <HelpCircleIcon className="w-5 h-5 text-fg-secondary" />
+            </TooltipButton>
+            <TooltipButton
+              tooltip={t('common.settings')}
+              onClick={() => setShowSettings(true)}
+              className="p-2 rounded-lg hover:bg-fill transition-colors"
+            >
+              <SettingsIcon className="w-5 h-5 text-fg-secondary" />
+            </TooltipButton>
           </div>
         </div>
         {/* 这一行的高度与 index.css 的 --header-row2-height、下方占位块的第二行一致，改动尺寸时需同步 */}
         <div className={`safe-area-x sm:hidden overflow-hidden transition-all duration-300 ease-in-out ${appMode === 'gallery' && scrollDirection === 'down' ? 'max-h-0 opacity-0 pb-0' : 'max-h-20 opacity-100 pb-2'}`}>
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-transparent bg-black/[0.04] dark:bg-white/[0.06] p-1 mx-2">
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-transparent bg-fill p-1 mx-2">
             <button
               type="button"
               onClick={() => setAppMode('gallery')}
-              className={`px-4 py-1.5 rounded-lg text-sm transition-colors ${appMode === 'gallery' ? 'bg-white dark:bg-white/[0.12] text-gray-900 dark:text-white shadow-sm font-medium' : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'}`}
+              className={`px-4 py-1.5 rounded-lg text-sm transition-colors ${appMode === 'gallery' ? 'raised text-fg font-medium' : 'text-fg-muted hover:text-fg'}`}
             >
-              画廊
+              {t('header.gallery')}
             </button>
             <button
               type="button"
               onClick={() => setAppMode('agent')}
-              className={`px-4 py-1.5 rounded-lg text-sm transition-colors ${appMode === 'agent' ? 'bg-white dark:bg-white/[0.12] text-gray-900 dark:text-white shadow-sm font-medium' : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'}`}
+              className={`px-4 py-1.5 rounded-lg text-sm transition-colors ${appMode === 'agent' ? 'raised text-fg font-medium' : 'text-fg-muted hover:text-fg'}`}
             >
-              Agent
+              {t('common.agent')}
             </button>
           </div>
         </div>
@@ -384,8 +382,8 @@ export default function Header() {
 
       {/* Agent 模式下顶栏上推隐藏时的提示；停在 --safe-area-top 下方，客户端不被标题栏挡住 */}
       <div className={`fixed top-0 left-0 right-0 pr-[var(--page-scrollbar-width)] z-30 flex justify-center pointer-events-none transition-all duration-300 ease-in-out sm:hidden ${appMode === 'agent' && hintVisible && !agentMobileHeaderVisible ? 'translate-y-[var(--safe-area-top)] opacity-100' : '-translate-y-full opacity-0'}`}>
-        <div className="bg-black/60 backdrop-blur-sm text-white text-xs px-3 py-1.5 rounded-b-xl shadow-lg">
-          下拉展示顶栏
+        <div className="bg-scrim-strong backdrop-blur-sm text-white text-xs px-3 py-1.5 rounded-b-xl shadow-lg">
+          {t('header.pullDownToShowTheToolbar')}
         </div>
       </div>
 
@@ -393,7 +391,7 @@ export default function Header() {
         <div className="safe-header-inner" />
         <div className={`safe-area-x sm:hidden overflow-hidden transition-all duration-300 ease-in-out ${appMode === 'gallery' && scrollDirection === 'down' ? 'max-h-0 pb-0' : 'max-h-20 pb-2'}`}>
           <div className="p-1">
-            <div className="py-1.5 text-sm">占位</div>
+            <div className="py-1.5 text-sm">{t('header.placeholder')}</div>
           </div>
         </div>
       </div>

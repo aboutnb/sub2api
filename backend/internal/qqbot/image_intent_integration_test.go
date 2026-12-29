@@ -308,6 +308,7 @@ func TestQQBotPendingImagePlanOwnershipExpiryAndSingleUse(t *testing.T) {
 				next.GroupID = "other-group"
 			case "other-app":
 				c.AppID = "other-app"
+				seedReadyProbes(t, db, c)
 				_, err = s.SaveConfig(ctx, c)
 				require.NoError(t, err)
 			case "expired":

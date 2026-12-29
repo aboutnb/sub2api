@@ -69,7 +69,7 @@
                   :key="child.path"
                   :to="child.path"
                   class="sidebar-link mb-0.5 py-1.5 text-sm"
-                  :class="{ 'sidebar-link-active': route.path === child.path }"
+                  :class="{ 'sidebar-link-active': isChildActive(child) }"
                   @click="handleMenuItemClick(child.path)"
                 >
                   <component :is="child.icon" class="h-4 w-4 flex-shrink-0" />
@@ -210,6 +210,7 @@ import { FeatureFlags, isFeatureFlagEnabled, makeSidebarFlag } from '@/utils/fea
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useTicketNotificationsStore } from '@/stores/ticketNotifications'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
+import { paymentAPI } from '@/api/payment'
 
 interface NavItem {
   path: string
@@ -256,6 +257,7 @@ const authStore = useAuthStore()
 const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
+const usdtDepositAvailable = ref(false)
 
 const sidebarCollapsed = computed(() => isDesktopViewport.value && appStore.sidebarCollapsed)
 const mobileOpen = computed(() => appStore.mobileOpen)
@@ -572,6 +574,7 @@ const ChevronDownIcon = {
 // yet. Admin-only flags (not in public settings) stay inline below.
 const flagChannelMonitor = makeSidebarFlag(FeatureFlags.channelMonitor)
 const flagPayment = makeSidebarFlag(FeatureFlags.payment)
+const flagUsdtDeposit = () => usdtDepositAvailable.value
 const flagAvailableChannels = makeSidebarFlag(FeatureFlags.availableChannels)
 const flagUserSubscriptions = () =>
   isFeatureFlagEnabled(FeatureFlags.userSubscriptions) && isFeatureFlagEnabled(FeatureFlags.subscription)
@@ -624,6 +627,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     ...channelNavItems(),
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagUserSubscriptions },
     { path: '/purchase', label: purchaseNavLabel.value, icon: RechargeSubscriptionIcon, hideInSimpleMode: true, featureFlag: flagPayment },
+    { path: '/usdt-deposit', label: t('nav.usdtRecharge'), icon: RechargeSubscriptionIcon, hideInSimpleMode: true, featureFlag: flagUsdtDeposit },
     { path: '/orders', label: t('nav.myOrders'), icon: OrderListIcon, hideInSimpleMode: true, featureFlag: flagPayment },
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
     { path: '/qq-community/transfer', label: t('nav.qqTransfer'), icon: { render: () => h(Icon, { name: 'transfer', size: 'md' }) }, hideInSimpleMode: true, featureFlag: makeSidebarFlag(FeatureFlags.qqTransfer) },
@@ -654,7 +658,7 @@ const userNavItems = computed((): NavItem[] => finalizeNav([
   { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ModelPlazaIcon, featureFlag: makeSidebarFlag(FeatureFlags.modelPlaza) },
 ]))
 const userNavGroups = computed(() => {
-  const accountPaths = new Set(['/purchase', '/subscriptions', '/orders', '/redeem', '/qq-community/transfer', '/affiliate'])
+  const accountPaths = new Set(['/purchase', '/usdt-deposit', '/subscriptions', '/orders', '/redeem', '/qq-community/transfer', '/affiliate'])
   const referencePaths = new Set(['/help', '/model-plaza?embedded=1'])
   return [
     { label: t('nav.toolsSection'), items: userNavItems.value.filter(item => !accountPaths.has(item.path) && !referencePaths.has(item.path)) },
@@ -715,7 +719,7 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/help-docs', label: t('nav.helpDocumentManagement'), icon: HelpIcon },
     { path: '/admin/email-broadcasts', label: t('nav.emailBroadcasts'), icon: MailIcon },
     { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon },
-    { path: '/admin/qq-community', label: t('nav.qqCommunity'), icon: UsersIcon, hideInSimpleMode: true },
+    { path: '/admin/qqbot', label: t('nav.qqCommunity'), icon: UsersIcon },
     {
       path: '/admin/security-audit',
       label: t('nav.securityAudit'),
@@ -895,12 +899,17 @@ function handleSidebarDocumentKeydown(event: KeyboardEvent) {
 
 function isActive(path: string): boolean {
   path = path.split('?')[0]
+  if (path === '/admin/qqbot' && route.path === '/admin/qq-community') return true
   return route.path === path || route.path.startsWith(path + '/')
+}
+
+function isChildActive(child: NavItem): boolean {
+  return route.path === child.path
 }
 
 function isGroupActive(item: NavItem): boolean {
   if (!item.children) return false
-  return item.children.some(child => route.path === child.path)
+  return item.children.some(isChildActive)
 }
 
 function isGroupExpanded(item: NavItem): boolean {
@@ -943,6 +952,21 @@ watch(
   },
   { immediate: true }
 )
+
+let usdtCheckoutRequest = 0
+watch(() => [authStore.user?.id ?? null, flagPayment()], async ([userId, paymentAvailable]) => {
+  const request = ++usdtCheckoutRequest
+  usdtDepositAvailable.value = false
+  if (!userId || !paymentAvailable) return
+  try {
+    const { data } = await paymentAPI.getCheckoutInfo()
+    if (request === usdtCheckoutRequest) {
+      usdtDepositAvailable.value = data.crypto_deposit_enabled === true && data.balance_disabled !== true
+    }
+  } catch {
+    if (request === usdtCheckoutRequest) usdtDepositAvailable.value = false
+  }
+}, { immediate: true })
 
 watch(mobileOpen, async (open) => {
   updateMobileBodyLock()

@@ -1,14 +1,13 @@
 <template>
-  <AppLayout>
-    <QQCommunityNav />
-    <div class="qq-setup mx-auto max-w-4xl space-y-6">
+  <QQWorkspace>
+    <div class="qq-setup space-y-5">
       <header class="flex flex-wrap items-start justify-between gap-3"><div><h1 class="text-2xl font-semibold">{{ t('qqbot.simple.setup') }}</h1><p class="mt-2 text-sm text-gray-500">{{ t('qqbot.simple.setupHelp') }}</p></div><RouterLink to="/admin/qqbot/config" class="btn btn-secondary">{{ t('qqbot.simple.advanced') }}</RouterLink></header>
       <ol class="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4"><li v-for="(label, index) in steps" :key="label" :aria-current="step === index ? 'step' : undefined" class="min-w-0 border-b-2 py-3 text-sm" :class="step === index ? 'border-primary-500 font-semibold text-primary-700 dark:text-primary-300' : 'border-line text-ink-muted'"><span class="mr-2 tabular-nums">{{ index + 1 }}.</span> {{ t('qqbot.simple.' + label) }}</li></ol>
       <p v-if="error" role="alert" class="border-l-2 border-red-400 py-1 pl-4 text-sm leading-relaxed text-red-700 dark:text-red-300">{{ error }} <button type="button" :disabled="busy" class="btn btn-ghost btn-sm" @click="reload">{{ t('qqbot.simple.reload') }}</button></p>
       <p v-if="notice" role="status" class="border-l-2 border-emerald-400 py-1 pl-4 text-sm leading-relaxed text-ink">{{ notice }}</p>
       <p v-if="saved?.enabled" class="border-l-2 border-amber-400 py-1 pl-4 text-sm leading-relaxed text-ink">{{ t('qqbot.simple.liveHelp') }}</p>
       <p v-if="warning" role="alert" class="border-l-2 border-amber-400 py-1 pl-4 text-sm leading-relaxed text-ink">{{ warning }}</p>
-      <form v-if="form" ref="formElement" class="space-y-5" @submit.prevent="next">
+      <form v-if="form" ref="formElement" class="qq-block space-y-5" @submit.prevent="next">
         <fieldset :disabled="busy" class="space-y-5">
           <section v-if="step === 0" class="min-w-0 space-y-4 py-2">
             <h2 class="text-lg font-semibold">{{ t('qqbot.simple.credentials') }}</h2>
@@ -42,21 +41,24 @@
           </section>
           <section v-if="step === 3" class="space-y-4">
             <QQBotDiagnostics :key="diagnosticRevision" @ready="ready = $event" @busy="probing = $event" />
-            <label class="flex items-start gap-2 text-sm"><input v-model="reviewed" type="checkbox" class="mt-1" />{{ t('qqbot.simple.reviewWarnings') }}</label>
-            <button v-if="!saved?.enabled" type="button" class="btn btn-primary" :disabled="!ready || probing || !reviewed" data-testid="setup-enable" @click="enable">{{ t('qqbot.simple.enable') }}</button>
-            <RouterLink v-else to="/admin/qqbot/overview" class="btn btn-primary">{{ t('qqbot.workspace.overview') }}</RouterLink>
+            <template v-if="!saved?.enabled">
+              <label class="flex items-start gap-2 text-sm"><input v-model="reviewed" type="checkbox" class="mt-1" />{{ t('qqbot.simple.reviewWarnings') }}</label>
+              <button type="button" class="btn btn-primary" :disabled="!ready || probing || !reviewed" data-testid="setup-enable" @click="router.push(connectionPath)">{{ t('qqbot.workbench.openActivation') }}</button>
+            </template>
+            <RouterLink v-else :to="connectionPath" class="btn btn-primary">{{ t('qqbot.workbench.config') }}</RouterLink>
           </section>
+          <p v-if="removedGroups && (step === 1 || step === 2)" role="alert" class="text-sm text-amber-700 dark:text-amber-300">{{ t('qqbot.workbench.removeGroups', { count: removedGroups }) }}</p>
           <footer class="flex justify-between gap-3"><button v-if="step > 0" type="button" class="btn btn-secondary" :disabled="probing" @click="step--; ready = false">{{ t('qqbot.simple.back') }}</button><span v-else /><button v-if="step < 3" type="submit" class="btn btn-primary" data-testid="setup-next">{{ t(step === 0 ? 'qqbot.simple.saveCredentials' : step === 2 ? 'qqbot.simple.saveCheck' : 'qqbot.simple.next') }}</button></footer>
         </fieldset>
       </form>
     </div>
-  </AppLayout>
+  </QQWorkspace>
 </template>
 <script setup lang="ts">
-import QQCommunityNav from '@/components/admin/qqbot/QQCommunityNav.vue'
+import QQWorkspace from '@/components/admin/qqbot/QQWorkspace.vue'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import AppLayout from '@/components/layout/AppLayout.vue'
+import { useRouter } from 'vue-router'
 import QQGroupPicker from '@/components/admin/qqbot/QQGroupPicker.vue'
 import QQBotSiteAISettings from '@/components/admin/qqbot/QQBotSiteAISettings.vue'
 import QQBotImageAISettings from '@/components/admin/qqbot/QQBotImageAISettings.vue'
@@ -66,7 +68,10 @@ import { useQQDraft } from '@/components/admin/qqbot/useQQDraft'
 import { cloneConfig, configSections, pickSection, type ConfigSection } from '@/components/admin/qqbot/configSections'
 import { qqbotAPI, defaultAutonomousConfig, defaultModerationConfig, type QQBotConfig } from '@/api/qqbot'
 const { t } = useI18n()
+const router = useRouter()
+const connectionPath = '/admin/qqbot/config?tab=connection'
 const form = ref<QQBotConfig>(), saved = ref<QQBotConfig>(), formElement = ref<HTMLFormElement>()
+const removedGroups = computed(() => saved.value?.allowed_groups.filter(id => !form.value?.allowed_groups.includes(id)).length ?? 0)
 const siteAISettings = ref<InstanceType<typeof QQBotSiteAISettings>>()
 const imageAISettings = ref<InstanceType<typeof QQBotImageAISettings>>()
 const autoChatEnabled = computed({
@@ -83,12 +88,41 @@ const error = ref(''), notice = ref(''), warning = ref(''), discovered = ref<str
 const { dirty, markSaved } = useQQDraft(() => form.value ? { config: form.value, regenerate: regenerateSiteKey.value, quota: quota.value, regenerateImage: regenerateImageSiteKey.value, imageQuota: imageQuota.value } : undefined)
 const steps = ['credentials', 'groupsAI', 'capabilities', 'verify']
 const limits = [{ key: 'daily_chat_limit', label: 'dailyChat' }, { key: 'total_daily_chat_limit', label: 'totalChat' }, { key: 'daily_image_limit', label: 'dailyImage' }, { key: 'total_daily_image_limit', label: 'totalImage' }] as const
-const knownGroups = computed(() => [...new Set([...(form.value?.allowed_groups || []), ...discovered.value])])
+const knownGroups = computed(() => [...new Set([...(saved.value?.allowed_groups || []), ...(form.value?.allowed_groups || []), ...discovered.value])])
 const manualGroups = computed({ get: () => form.value?.allowed_groups.join('\n') || '', set: value => { if (form.value) form.value.allowed_groups = [...new Set(value.split(/[\s,，]+/).filter(Boolean))] } })
 const webhookURL = computed(() => window.location.origin + '/api/v1/qqbot/webhook')
 let alive = true, request = 0
 function normalize(c: QQBotConfig): QQBotConfig { return { ...c, autonomous: { ...defaultAutonomousConfig(), ...c.autonomous }, moderation: { ...defaultModerationConfig(), ...c.moderation } } }
-async function reload() { if (dirty.value && !window.confirm(t('qqbot.workspace.leaveConfirm'))) return; busy.value = true; error.value = ''; const seq = ++request; try { const c = normalize(await qqbotAPI.config()); if (!alive || seq !== request) return; saved.value = cloneConfig(c); form.value = cloneConfig(c); if (!c.app_id) { form.value.ai_connection = 'site'; form.value.autonomous!.inherit_groups = true; form.value.moderation!.inherit_groups = true } markSaved(); ready.value = false; reviewed.value = false; step.value = 0; await refreshGroups() } catch (e) { if (alive) error.value = (e as Error).message } finally { if (alive) busy.value = false } }
+async function reload() {
+  if (busy.value || probing.value || (dirty.value && !window.confirm(t('qqbot.workspace.leaveConfirm')))) return
+  busy.value = true
+  error.value = warning.value = notice.value = ''
+  saved.value = form.value = undefined
+  regenerateSiteKey.value = regenerateImageSiteKey.value = false
+  quota.value = imageQuota.value = 0
+  ready.value = reviewed.value = false
+  step.value = 0
+  discovered.value = []
+  markSaved()
+  const seq = ++request
+  try {
+    const c = normalize(await qqbotAPI.config())
+    if (!alive || seq !== request) return
+    saved.value = cloneConfig(c)
+    form.value = cloneConfig(c)
+    if (!c.app_id) {
+      form.value.ai_connection = 'site'
+      form.value.autonomous!.inherit_groups = true
+      form.value.moderation!.inherit_groups = true
+    }
+    markSaved()
+    await refreshGroups()
+  } catch (e) {
+    if (alive && seq === request) error.value = (e as Error).message
+  } finally {
+    if (alive && seq === request) busy.value = false
+  }
+}
 async function refreshGroups() { const identity = saved.value?.app_id; try { const r = await qqbotAPI.runtime(); if (alive && identity === saved.value?.app_id) discovered.value = r.groups.map(g => g.id) } catch (e) { if (alive) error.value = (e as Error).message } }
 async function saveSections(sections: ConfigSection[]) {
   const pending = cloneConfig(form.value!)
@@ -109,7 +143,7 @@ async function saveSections(sections: ConfigSection[]) {
 
 }
 async function next() {
-  if (busy.value || !form.value || !formElement.value?.reportValidity()) return
+  if (step.value >= 3 || busy.value || !form.value || !formElement.value?.reportValidity()) return
   if (step.value === 1 && siteAISettings.value && !siteAISettings.value.validate()) return
   if (step.value === 2 && imageAISettings.value && !imageAISettings.value.validate()) return
   error.value = ''; notice.value = ''; busy.value = true
@@ -126,13 +160,6 @@ async function next() {
     }
     if (alive) step.value++
   } catch (e) { if (alive) error.value = (e as Error).message } finally { if (alive) busy.value = false }
-}
-async function enable() {
-  if (!ready.value || !reviewed.value || probing.value || busy.value || !form.value) return
-  busy.value = true; error.value = ''
-  try { form.value.enabled = true; await saveSections(['connection']); notice.value = t('qqbot.simple.enabled') }
-  catch (e) { form.value.enabled = saved.value?.enabled || false; error.value = (e as Error).message; ready.value = false; diagnosticRevision.value++ }
-  finally { busy.value = false }
 }
 watch(() => form.value?.chat_disabled, disabled => { if (disabled && form.value?.autonomous) form.value.autonomous.enabled = false })
 onMounted(reload)

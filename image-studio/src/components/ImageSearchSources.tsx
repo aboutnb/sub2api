@@ -4,6 +4,7 @@ import { useTooltip } from '../hooks/useTooltip'
 import { openExternal } from '../lib/platform'
 import { LinkIcon } from './icons'
 import ViewportTooltip from './ViewportTooltip'
+import { t, useLanguage } from '../lib/i18n'
 
 function SourceLink({ source }: { source: ImageSearchGrounding['sources'][number] }) {
   const tooltip = useTooltip()
@@ -26,13 +27,13 @@ function SourceLink({ source }: { source: ImageSearchGrounding['sources'][number
           void openExternal(source.uri)
         }}
         onContextMenu={source.imageUri ? (e) => e.preventDefault() : undefined}
-        className="flex min-w-0 select-none items-center gap-1.5 rounded-lg bg-gray-50 px-3 py-2 text-gray-700 transition [-webkit-touch-callout:none] hover:bg-gray-100 dark:bg-white/[0.03] dark:text-gray-300 dark:hover:bg-white/[0.06]"
+        className="flex min-w-0 select-none items-center gap-1.5 rounded-lg bg-fill-subtle px-3 py-2 text-fg-body transition [-webkit-touch-callout:none] hover:bg-fill"
       >
-        <LinkIcon className="h-3.5 w-3.5 shrink-0 text-gray-400 dark:text-gray-500" />
+        <LinkIcon className="h-3.5 w-3.5 shrink-0 text-fg-faint" />
         <span className="min-w-0 truncate font-medium">{source.title}</span>
       </a>
       {source.imageUri && (
-        <ViewportTooltip visible={tooltip.visible} className="w-[216px]">
+        <ViewportTooltip {...tooltip.tooltipProps} className="w-[216px]">
           {/* 仅作展示不读取像素，无需 CORS；不发送 Referer 以免被防盗链拦截 */}
           <div className="relative mx-auto flex items-center justify-center overflow-hidden rounded bg-white/[0.06]" style={box}>
             {status !== 'error' && (
@@ -51,7 +52,7 @@ function SourceLink({ source }: { source: ImageSearchGrounding['sources'][number
               />
             )}
             {status !== 'loaded' && (
-              <span className="absolute text-gray-400">{status === 'error' ? '预览加载失败' : '加载中'}</span>
+              <span className="absolute text-gray-400">{status === 'error' ? t('imageSearchSources.previewCouldNotLoad') : t('imageSearchSources.loading')}</span>
             )}
           </div>
           <div className="mt-1.5 truncate text-gray-300">{source.domain || source.title}</div>
@@ -113,25 +114,26 @@ function SearchEntry({ content, index }: { content: string; index: number }) {
     }
   }, [content])
 
-  return <iframe ref={ref} title={`Google 搜索建议 ${index + 1}`} sandbox="allow-same-origin" referrerPolicy="no-referrer" className="mt-1 block w-full border-0 bg-transparent" />
+  return <iframe ref={ref} title={t('imageSearchSources.googleSearchSuggestion', { value: index + 1 })} sandbox="allow-same-origin" referrerPolicy="no-referrer" className="mt-1 block w-full border-0 bg-transparent" />
 }
 
 export default function ImageSearchSources({ grounding }: { grounding?: ImageSearchGrounding[] }) {
+  useLanguage()
   const items = (grounding ?? [])
     .map((item) => ({ renderedContent: item.renderedContent, sources: item.sources.filter((source) => /^https?:\/\//i.test(source.uri)) }))
     .filter((item) => item.renderedContent || item.sources.length)
   if (!items.length) return null
   return (
     <div className="mb-4" onClick={(e) => e.stopPropagation()}>
-      <h3 className="mb-2 text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-        搜索来源
+      <h3 className="mb-2 text-xs font-medium text-fg-faint uppercase tracking-wider">
+        {t('imageSearchSources.searchSources')}
       </h3>
       <div className="space-y-2 text-xs">
         {items.map((item, index) => (
           <div key={index} className="space-y-2">
             {item.renderedContent && (
-              <div className="min-w-0 overflow-hidden rounded-lg bg-gray-50 px-3 py-2 dark:bg-white/[0.03]">
-                <span className="text-gray-400 dark:text-gray-500">搜索建议</span>
+              <div className="min-w-0 overflow-hidden rounded-lg bg-fill-subtle px-3 py-2">
+                <span className="text-fg-faint">{t('imageSearchSources.searchSuggestions')}</span>
                 <SearchEntry content={item.renderedContent} index={index} />
               </div>
             )}

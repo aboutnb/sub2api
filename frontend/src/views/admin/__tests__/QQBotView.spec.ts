@@ -26,13 +26,13 @@ const memberOptions: QQMemberOption[] = [
 function memberKey(group: string, member: string) { return JSON.stringify([group, member]) }
 async function mountView(locale: 'zh' | 'en' = 'zh', path = '/admin/qqbot/config') {
  const router = createRouter({ history: createMemoryHistory(), routes: [
+  { path: '/admin/qqbot/records', component: { template: '<p>Diagnostics</p>' } },
   { path: '/admin/qqbot/config', component: QQBotView }, { path: '/admin/qqbot/groups', component: QQBotView }, { path: '/other', component: { template: '<p>Other</p>' } }, { path: '/admin/qqbot/setup', component: { template: '<p>Setup</p>' } }
  ] })
  await router.push(path)
  const wrapper = mount({ template: '<RouterView />' }, { attachTo: document.body, global: { plugins: [createI18n({ legacy: false, locale, messages: { zh, en } }), router], stubs: { teleport: true } } })
  wrappers.push(wrapper); await flushPromises(); return wrapper
 }
-async function category(w: VueWrapper, text: string) { await w.findAll('button').find(button => button.text() === text)!.trigger('click') }
 
 describe('QQ module settings', () => {
  beforeEach(() => {
@@ -75,6 +75,33 @@ describe('QQ module settings', () => {
   await w.get('form').trigger('submit'); await flushPromises()
   expect(server.group_policies).toEqual([])
  })
+ it('links to readiness checks and initial setup without changing the bot', async () => {
+  const w = await mountView()
+  const panel = w.get('#qqbot-settings-panel-connection')
+  expect(panel.find('a[href="/admin/qqbot/records?tab=diagnostics"]').exists()).toBe(true)
+  expect(panel.find('a[href="/admin/qqbot/setup"]').exists()).toBe(true)
+  expect(api.saveSection).not.toHaveBeenCalled()
+ })
+ it('warns before removing an allowed group and clears the warning on undo', async () => {
+  const w = await mountView('zh', '/admin/qqbot/groups')
+  const panel = w.get('#qqbot-settings-panel-groups')
+  const picker = panel.get('fieldset')
+  await picker.get('input[type="checkbox"]').setValue(false)
+  expect(panel.find('[role="alert"]').exists()).toBe(true)
+  const removed = picker.findAll('input[type="checkbox"]').find(input => !(input.element as HTMLInputElement).checked)
+  await removed!.setValue(true)
+  expect(panel.find('[role="alert"]').exists()).toBe(false)
+  expect(api.saveSection).not.toHaveBeenCalled()
+ })
+ it('retries missing settings instead of only refreshing runtime', async () => {
+  api.config.mockRejectedValueOnce(new Error('offline'))
+  const w = await mountView()
+  expect(w.find('#qqbot-settings-panel-connection').exists()).toBe(false)
+  await w.get('button.btn-secondary').trigger('click')
+  await flushPromises()
+  expect(w.get('#qqbot-settings-panel-connection').isVisible()).toBe(true)
+  expect(api.saveSection).not.toHaveBeenCalled()
+ })
  it('uses the saved nickname before the official name and saves only the manual label', async () => {
   server.group_policies = [{ group_id: 'group', label: 'VIP 客户群', disable_chat: false, disable_images: false, disable_activities: false, disable_notifications: false, chat_daily_limit: null, image_daily_limit: null }]
   api.groupInfo.mockImplementation(async (appID: string, groupID: string) => ({ app_id: appID, sandbox: false, group_id: groupID, name: '官方群名称', status: 'available' }))
@@ -102,7 +129,8 @@ describe('QQ module settings', () => {
  })
  it.each(['zh', 'en'] as const)('%s groups navigation and saves only the selected module', async locale => {
   const w = await mountView(locale)
-  expect(w.findAll('[role="tab"]')).toHaveLength(3)
+  expect(w.findAll('[role="tab"]')).toHaveLength(7)
+  expect(w.find('#qqbot-settings-tab-groups').exists()).toBe(false)
   expect(w.get('#qqbot-settings-panel-connection').isVisible()).toBe(true)
   await w.get('#qqbot-settings-panel-connection input[autocomplete="off"]').setValue('unsaved-app')
   await w.get('#qqbot-settings-tab-chat').trigger('click')
@@ -110,7 +138,9 @@ describe('QQ module settings', () => {
   await w.get('form').trigger('submit'); await flushPromises()
   expect(api.saveSection).toHaveBeenCalledWith('chat', 'chat-1', expect.objectContaining({ history_messages: 25 }))
   expect(server.app_id).toBe('app')
-  await w.get('#qqbot-settings-tab-connection').trigger('click')
+  expect(w.findAll('[data-testid="qq-drafts"] button')).toHaveLength(1)
+  await w.get('[data-testid="qq-drafts"] button').trigger('click')
+  expect(w.get('#qqbot-settings-panel-connection').isVisible()).toBe(true)
   expect((w.get('#qqbot-settings-panel-connection input[autocomplete="off"]').element as HTMLInputElement).value).toBe('unsaved-app')
   expect(w.get('#qqbot-settings-tab-connection').text()).toContain('•')
  })
@@ -264,7 +294,7 @@ describe('QQ module settings', () => {
   expect(server.chat_disabled).toBe(true); expect(server.history_messages).toBe(0)
  })
  it('requires explicit all-groups selection and saves notification scope', async () => {
-  const w = await mountView(); await category(w, '通知与额度'); await w.get('#qqbot-settings-tab-notifications').trigger('click')
+  const w = await mountView(); await w.get('#qqbot-settings-tab-notifications').trigger('click')
   const pickers = w.get('#qqbot-settings-panel-notifications').findAllComponents({ name: 'QQGroupPicker' })
   const pricePicker = pickers.find(picker => picker.props('allowAll'))!
   await pricePicker.findAll('input[type="checkbox"]')[1]!.setValue(true)
@@ -293,7 +323,7 @@ describe('QQ module settings', () => {
   api.sendAnnouncement.mockResolvedValue({ batch_id: 'batch', jobs: [{ id: 'announcement-job', group_id: 'group' }], duplicate: false })
   const w = await mountView()
   await w.get('#qqbot-settings-panel-connection input[autocomplete="off"]').setValue('unsaved-app')
-  await category(w, '通知与额度'); await w.get('#qqbot-settings-tab-notifications').trigger('click')
+  await w.get('#qqbot-settings-tab-notifications').trigger('click')
   const announcement = w.getComponent(QQBotAnnouncement)
   expect(announcement.props('config').app_id).toBe('app')
   announcement.getComponent({ name: 'QQGroupPicker' }).vm.$emit('update:modelValue', ['group'])
@@ -308,7 +338,7 @@ describe('QQ module settings', () => {
   expect(w.get('#qqbot-settings-panel-connection input[autocomplete="off"]').element).toHaveProperty('value', 'unsaved-app')
  })
  it('presets keep autonomous participation opt-in and bounded', async () => {
-  const w = await mountView(); await category(w, '对话与指令')
+  const w = await mountView(); await w.get('#qqbot-settings-tab-autonomous').trigger('click')
   await w.findAll('button').find(b => b.text() === '安静')!.trigger('click')
   await w.get('form').trigger('submit'); await flushPromises()
   expect(server.autonomous).toMatchObject({ enabled: false, groups: [], sample_percent: 5, daily_calls: 15, daily_replies: 8 })
@@ -350,7 +380,7 @@ describe('QQ module settings', () => {
  it('saves conversation and knowledge atomically while preserving another module draft', async () => {
   const w = await mountView('zh', '/admin/qqbot/config?tab=chat')
   await w.get('#qqbot-settings-panel-chat textarea').setValue('Keep this persona draft')
-  await category(w, '对话与指令')
+  await w.get('#qqbot-settings-tab-autonomous').trigger('click')
   await w.get('[data-testid="autonomous-enabled"]').setValue(true)
   await w.get('[data-testid="knowledge-enabled"]').setValue(true)
   await w.get('[data-testid="knowledge-content"]').setValue('本站接入教程')
@@ -365,7 +395,7 @@ describe('QQ module settings', () => {
   expect(server.site_knowledge?.enabled).toBe(true)
   expect(server.autonomous?.enabled).toBe(true)
   expect(server.system_prompt).toBe('Helpful')
-  await category(w, '连接与模型'); await w.get('#qqbot-settings-tab-chat').trigger('click')
+  await w.get('#qqbot-settings-tab-chat').trigger('click')
   expect((w.get('#qqbot-settings-panel-chat textarea').element as HTMLTextAreaElement).value).toBe('Keep this persona draft')
  })
  it('reloads both conversation sections without discarding other drafts', async () => {
@@ -381,7 +411,7 @@ describe('QQ module settings', () => {
   expect(w.get('#qqbot-settings-tab-autonomous').text()).not.toContain('•')
  })
  it('saves custom replies and preserves drafts on validation failure', async () => {
-  const w = await mountView(); await category(w, '对话与指令'); await w.get('#qqbot-settings-tab-commands').trigger('click')
+  const w = await mountView(); await w.get('#qqbot-settings-tab-commands').trigger('click')
   const panel = w.get('#qqbot-settings-panel-commands'); await panel.findAll('button')[0]!.trigger('click')
   await panel.get('input[placeholder="a"]').setValue('签到'); await panel.get('textarea').setValue('固定回复')
   api.saveSection.mockRejectedValueOnce(new Error('与内置指令重名'))
@@ -395,7 +425,6 @@ describe('QQ module settings', () => {
   const w = await mountView(locale)
   await w.get('#qqbot-settings-tab-chat').trigger('click')
   await w.get('#qqbot-settings-panel-chat textarea').setValue('Unsaved persona')
-  await category(w, locale === 'zh' ? '对话与指令' : 'Conversations & commands')
   await w.get('#qqbot-settings-tab-autonomous').trigger('click')
   expect(w.get('#qqbot-settings-panel-autonomous').isVisible()).toBe(true)
   expect((w.get('[data-testid="knowledge-enabled"]').element as HTMLInputElement).checked).toBe(false)
@@ -406,7 +435,6 @@ describe('QQ module settings', () => {
   expect(api.saveSection).toHaveBeenLastCalledWith('knowledge', 'knowledge-1', expect.objectContaining({ site_knowledge: { enabled: true, content: '官网：https://example.com\n接入教程：在控制台创建 API Key。' } }))
   expect(server.system_prompt).toBe('Helpful')
   expect(server.site_knowledge?.enabled).toBe(true)
-  await category(w, locale === 'zh' ? '连接与模型' : 'Connections & models')
   await w.get('#qqbot-settings-tab-chat').trigger('click')
   expect((w.get('#qqbot-settings-panel-chat textarea').element as HTMLTextAreaElement).value).toBe('Unsaved persona')
  })

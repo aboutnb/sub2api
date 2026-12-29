@@ -190,17 +190,44 @@ func TestSetupActivationRequiresCurrentProbesButLiveEditsRemainPossible(t *testi
 	req.Config.Enabled = true
 	_, err = s.SaveSetup(ctx, 1, req)
 	require.Error(t, err)
-	state := setupProbeState{Fingerprint: probeFingerprint(c), Results: map[string]SetupProbe{}}
-	for _, kind := range requiredSetupProbes(c) {
-		state.Results[kind] = SetupProbe{Kind: kind, Status: "ready", At: time.Now()}
-	}
-	raw, _ := json.Marshal(state)
-	_, err = db.Exec(`INSERT INTO settings(key,value) VALUES($1,$2)`, setupProbeKey, string(raw))
+	_, err = s.SaveConfigSection(ctx, "connection", sectionVersion(c, "connection"), req.Config)
+	require.ErrorContains(t, err, "连接测试")
+	_, err = s.SaveBasicConfig(WithConfigVersion(ctx, ConfigVersion(c)), req.Config)
+	require.ErrorContains(t, err, "连接测试")
+	unchanged, err := s.Config(ctx)
 	require.NoError(t, err)
+	require.False(t, unchanged.Enabled)
+
+	seedReadyProbes(t, db, c)
 	saved, err := s.SaveSetup(ctx, 1, req)
 	require.NoError(t, err)
 	require.True(t, saved.Enabled)
 }
+func TestConnectionActivationUsesCurrentAppReadiness(t *testing.T) {
+	ctx := context.Background()
+	db := testDB(t)
+	s := savedBot(t, db)
+	c, err := s.Config(ctx)
+	require.NoError(t, err)
+	c.Enabled = false
+	_, err = s.SaveConfig(ctx, c)
+	require.NoError(t, err)
+	c, err = s.Config(ctx)
+	require.NoError(t, err)
+	target := c.Public()
+	target.Enabled = true
+	version := sectionVersion(c, "connection")
+	previous := c
+	previous.AppID = "previous-app"
+	seedReadyProbes(t, db, previous)
+	_, err = s.SaveConfigSection(ctx, "connection", version, target)
+	require.ErrorContains(t, err, "连接测试")
+	seedReadyProbes(t, db, c)
+	saved, err := s.SaveConfigSection(ctx, "connection", version, target)
+	require.NoError(t, err)
+	require.True(t, saved.Enabled)
+}
+
 func TestSetupProbeSingleFlightStaleConfigAndSecretRedaction(t *testing.T) {
 	ctx := context.Background()
 	db := testDB(t)

@@ -152,10 +152,10 @@ function checkoutInfoFixture(overrides: Partial<CheckoutInfoResponse> = {}) {
   }
 }
 
-async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}, method?: string) {
+async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}, method?: string, tab = 'recharge') {
   vi.useRealTimers()
   routeState.path = '/purchase'
-  routeState.query = { tab: 'recharge', ...(method ? { method } : {}) }
+  routeState.query = { tab, ...(method ? { method } : {}) }
   getCheckoutInfo.mockReset().mockResolvedValue(checkoutInfoFixture(checkout))
   window.localStorage.clear()
 
@@ -170,12 +170,27 @@ async function mountRecharge(checkout: Partial<CheckoutInfoResponse> = {}, metho
   })
   await flushPromises()
   const amountInput = wrapper.findComponent({ name: 'AmountInput' })
-  amountInput.vm.$emit('update:modelValue', 100)
+  if (amountInput.exists()) amountInput.vm.$emit('update:modelValue', 100)
   await nextTick()
   return wrapper
 }
 
 describe('PaymentView balance recharge credited fee', () => {
+  it('keeps ?method=usdt on the existing checkout selector', async () => {
+    const method = checkoutInfoFixture().data.methods.wxpay
+    const wrapper = await mountRecharge({ methods: { usdt_trc20: method } }, 'usdt')
+    expect(wrapper.findComponent({ name: 'PaymentMethodSelector' }).props('selected')).toBe('usdt_trc20')
+    wrapper.unmount()
+  })
+
+  it('ignores the retired BSC tab and keeps the existing checkout usable', async () => {
+    const method = checkoutInfoFixture().data.methods.wxpay
+    const wrapper = await mountRecharge({ methods: { usdt_trc20: method } }, undefined, 'bsc')
+    expect(wrapper.text()).not.toContain('payment.bsc.tab')
+    expect(wrapper.text()).toContain('payment.tabTopUp')
+    wrapper.unmount()
+  })
+
   it('selects a real USDT channel from the wallet and falls back when disabled', async () => {
     const wxpay = checkoutInfoFixture().data.methods.wxpay
     const withUSDT = await mountRecharge({ methods: { wxpay, 'usdt.trc20': wxpay } }, 'usdt')
@@ -209,12 +224,12 @@ describe('PaymentView balance recharge credited fee', () => {
     expect(amountInput.props('amounts')).toEqual([10, 20, 50, 100, 200, 500])
   })
 
-  it('quotes an owned coupon and includes it only on recharge orders', async () => {
+  it.each([false, true])('shows only applicable recharge tiers alongside a coupon (stackable=%s)', async stackable => {
     getMyCoupons.mockResolvedValue({ data: [{
       id: 9,
       template_id: 2,
       user_id: 1,
-      snapshot: { name: 'Recharge discount', kind: 'fixed', value: 10, currency: 'CNY', min_amount: 20 },
+      snapshot: { name: 'Recharge discount', kind: 'fixed', value: 10, currency: 'CNY', min_amount: 20, stackable },
       status: 'available',
       expires_at: '2099-01-01T00:00:00.000Z',
     }] })
@@ -225,14 +240,14 @@ describe('PaymentView balance recharge credited fee', () => {
       original_amount: 100,
       pay_base: 90,
       pay_amount: 90,
-      credited: 90,
-      bonus_amount: 0,
+      credited: stackable ? 110 : 100,
+      bonus_amount: stackable ? 20 : 10,
       discount_amount: 10,
       coupon_bonus: 0,
     } })
     createOrder.mockResolvedValue({
       order_id: 909,
-      amount: 90,
+      amount: stackable ? 110 : 100,
       pay_amount: 90,
       fee_rate: 0,
       expires_at: '2099-01-01T00:10:00.000Z',
@@ -241,16 +256,43 @@ describe('PaymentView balance recharge credited fee', () => {
       qr_code: 'https://pay.example.invalid/909.png',
     })
 
-    const wrapper = await mountRecharge()
+    const wrapper = await mountRecharge({ recharge_bonus_tiers: [{ min_amount: 100, bonus_percent: 10 }] })
+    expect(wrapper.find('#campaign').exists()).toBe(false)
     wrapper.findComponent({ name: 'Select' }).vm.$emit('update:modelValue', 9)
     await flushPromises()
     expect(quoteCoupon).toHaveBeenCalledWith({ coupon_id: 9, amount: 100, payment_type: 'wxpay' })
     expect(wrapper.text()).toContain('payment.coupon.applied')
+    const summary = wrapper.get('[data-test="recharge-summary"]').text()
+    expect(summary).toContain(stackable ? '$110.00' : '$100.00')
+    expect(summary.includes('payment.rechargeBonus.amountLabelWithPercent')).toBe(stackable)
+    if (stackable) expect(summary).toContain('+$10.00')
+    expect(summary).not.toContain('+$20.00')
 
     const submit = wrapper.findAll('button').find(button => button.text().includes('payment.createOrder'))
     await submit!.trigger('click')
     await flushPromises()
     expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ order_type: 'balance', coupon_id: 9 }))
+    expect(createOrder.mock.calls.at(-1)?.[0]).not.toHaveProperty('lottery_pool_id')
+  })
+
+  it('invalidates a stale quote if the coupon was spent before checkout', async () => {
+    getMyCoupons.mockResolvedValue({ data: [{
+      id: 9, status: 'available', expires_at: '2099-01-01T00:00:00Z',
+      snapshot: { name: 'Coupon', kind: 'fixed', value: 5, currency: 'CNY', stackable: false },
+    }] })
+    quoteCoupon.mockResolvedValue({ data: {
+      coupon_id: 9, pay_amount: 95, pay_base: 95, credited: 100, discount_amount: 5, coupon_bonus: 0,
+    } })
+    createOrder.mockRejectedValueOnce({ reason: 'COUPON_UNAVAILABLE' })
+    const wrapper = await mountRecharge()
+    wrapper.findComponent({ name: 'Select' }).vm.$emit('update:modelValue', 9)
+    await flushPromises()
+    const submit = wrapper.get('[data-test="recharge-summary"] button')
+    await submit.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('payment.coupon.invalid')
+    expect(wrapper.find('[data-testid="coupon-discount-row"]').exists()).toBe(false)
+    expect(submit.attributes('disabled')).toBeDefined()
   })
 
   it('shows configured bonus badges and previews the highest matching tier', async () => {

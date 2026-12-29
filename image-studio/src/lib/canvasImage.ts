@@ -1,13 +1,13 @@
-import { blobToDataUrl } from './dataUrl'
-import { assertUsableMaskCoverage, classifyMaskAlpha, type MaskCoverage } from './mask'
-import { dataUrlToBytes } from './dataUrl'
+import { t } from '../i18n'
+import { blobToDataUrl, dataUrlToBytes } from './dataUrl'
+import { alphaMaskToBinaryMaskPixels, assertUsableMaskCoverage, classifyMaskAlpha, type MaskCoverage } from './mask'
 
 export async function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   const src = await withSvgIntrinsicSize(dataUrl)
   return new Promise((resolve, reject) => {
     const image = new Image()
     image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('图片加载失败'))
+    image.onerror = () => reject(new Error(t('runtimeErrors.imageLoadFailed')))
     image.src = src
   })
 }
@@ -15,7 +15,7 @@ export async function loadImage(dataUrl: string): Promise<HTMLImageElement> {
 /** 宽高缺失、为百分比或 auto 的 SVG 会按 300×150 的默认尺寸加载，画到 Canvas 上会很小，用 viewBox 的宽高补上 */
 async function withSvgIntrinsicSize(dataUrl: string): Promise<string> {
   if (!/^data:image\/svg\+xml[;,]/i.test(dataUrl)) return dataUrl
-  const svg = new DOMParser().parseFromString(await (await fetch(dataUrl)).text(), 'image/svg+xml').documentElement
+  const svg = new DOMParser().parseFromString(await (await dataUrlToBlob(dataUrl)).text(), 'image/svg+xml').documentElement
   // pt、mm 等绝对单位浏览器能自行换算，保留原值
   const hasSize = (name: string) => !/^(|auto|.*%)$/i.test(svg.getAttribute(name)?.trim() ?? '')
   if (hasSize('width') && hasSize('height')) return dataUrl
@@ -29,28 +29,9 @@ async function withSvgIntrinsicSize(dataUrl: string): Promise<string> {
 export async function dataUrlToBlob(dataUrl: string, fallbackType = 'image/png'): Promise<Blob> {
   // 本地图片不经过 fetch，避免被生产环境的 connect-src CSP 拦截。
   if (dataUrl.startsWith('data:')) {
-    const separator = dataUrl.indexOf(',')
-    if (separator < 0) throw new Error('图片数据格式无效')
-    const metadata = dataUrl.slice(5, separator)
-    const type = metadata.split(';')[0] || fallbackType
-    if (/;base64$/i.test(metadata)) {
-      const { bytes } = dataUrlToBytes(`data:${type};base64,${dataUrl.slice(separator + 1)}`)
-      return new Blob([new Uint8Array(bytes)], { type })
-    }
-    const payload = dataUrl.slice(separator + 1)
-    const chunks: Uint8Array[] = []
-    // 百分号编码可能包含非 UTF-8 图片字节，不能通过 decodeURIComponent 转换。
-    for (let offset = 0; offset < payload.length;) {
-      if (payload[offset] === '%' && /^[0-9a-f]{2}$/i.test(payload.slice(offset + 1, offset + 3))) {
-        chunks.push(Uint8Array.of(parseInt(payload.slice(offset + 1, offset + 3), 16)))
-        offset += 3
-      } else {
-        const point = String.fromCodePoint(payload.codePointAt(offset)!)
-        chunks.push(new TextEncoder().encode(point))
-        offset += point.length
-      }
-    }
-    return new Blob(chunks as BlobPart[], { type })
+    const type = dataUrl.slice(5, dataUrl.indexOf(',')).split(';')[0] || fallbackType
+    const { bytes } = await dataUrlToBytes(dataUrl)
+    return new Blob([bytes], { type })
   }
   const response = await fetch(dataUrl)
   const blob = await response.blob()
@@ -95,10 +76,27 @@ export async function maskDataUrlToPngBlob(maskDataUrl: string): Promise<Blob> {
   return blob
 }
 
+/** 将 alpha 遮罩 data URL 转为黑白二值 PNG data URL（白 #FFFFFF 为编辑区，黑 #000000 为保留区） */
+export async function alphaMaskToBinaryPngDataUrl(maskDataUrl: string): Promise<string> {
+  const image = await loadImage(maskDataUrl)
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) throw new Error('当前浏览器不支持 Canvas')
+  ctx.drawImage(image, 0, 0)
+  const source = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const binary = alphaMaskToBinaryMaskPixels(source)
+  const output = ctx.createImageData(canvas.width, canvas.height)
+  output.data.set(binary)
+  ctx.putImageData(output, 0, 0)
+  return blobToDataUrl(await canvasToBlob(canvas, 'image/png'))
+}
+
 export async function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png', quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (!blob) reject(new Error('图片导出失败'))
+      if (!blob) reject(new Error(t('runtimeErrors.imageExportFailed')))
       else resolve(blob)
     }, type, quality)
   })

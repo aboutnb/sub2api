@@ -88,14 +88,15 @@ if [[ "$failures" -gt 0 ]]; then
   exit 1
 fi
 
-if [[ -n "$(git status --porcelain=v1)" ]]; then
+tree_changes="$(bash tools/aivoza_release_tree.sh)"
+if [[ -n "$tree_changes" ]]; then
   if [[ "${AIVOZA_REQUIRE_CLEAN:-0}" == "1" ]]; then
     fail "worktree is dirty (AIVOZA_REQUIRE_CLEAN=1); preserve local files and review from a clean worktree"
   else
     warn "worktree has local changes; the review is read-only, but merge only after preserving them"
   fi
 else
-  pass "worktree is clean"
+  pass "release tree is clean (local documentation excluded)"
 fi
 
 merge_base="$(git merge-base HEAD upstream/main)"

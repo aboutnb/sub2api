@@ -1,23 +1,20 @@
 # Embedded Image Studio
 
-Source: https://github.com/aboutnb/gpt_image_playground
-Pinned commit: a37198e5be7680913707e2120f8fc943dda68b98
-Original upstream: https://github.com/CookSleep/gpt_image_playground
-Original upstream commit: d1ecdaea88c9597687ca9a347e26987cc74e6720 (v0.9.8)
-Reviewed on: 2026-11-30. The fork main branch contains a merge of the original
-upstream main, retaining its commit history and the fork's sponsor information.
-The browser application, tests, fonts and licenses are updated from v0.7.12.
+Source: https://github.com/CookSleep/gpt_image_playground
+Pinned Web commit: 002daf8e07520608abc886f3b23423f01989bbce (v0.10.9).
+The previous baseline was aboutnb/gpt_image_playground at
+a37198e5be7680913707e2120f8fc943dda68b98 (CookSleep v0.9.8). The Web
+source now tracks the original project directly, not the fork's main branch.
 Desktop packaging, standalone deployment and upstream workflows are not used
 in this embedded distribution. Site authentication, billing bridge, user-scoped
 storage and prompt optimization remain local integration patches.
 License: MIT, retained in LICENSE.
 
-Selected backports from CookSleep/gpt_image_playground at
-`c27ea0b46a40f680a7257abb9ffd5fae498d624c` (v0.10.3):
-Seedream 5.5 explicit 4K dimensions (1f00b1d) and Grok async JSON
-generation/edit requests with quality and ordered references (e7c6732).
-The embedded baseline remains v0.9.8. The standalone provider/store rewrite,
-cloud sync and localization migration are not part of these backports.
+The provider, task runtime and localization refactors include the earlier
+Seedream 4K and Grok async backports. All embedded Images requests, edits
+and polling use the site bridge. The host supplies the locale and authorized
+catalog. Standalone settings, cloud sync, service worker registration, external
+client announcements and desktop packaging are not enabled by StudioApp.
 
 This sub-application is built independently with npm. StudioApp replaces the
 standalone entry, and studioBridge sends only allowlisted image requests to the

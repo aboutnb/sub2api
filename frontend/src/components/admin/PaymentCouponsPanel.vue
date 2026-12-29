@@ -1,13 +1,13 @@
 <template>
   <section class="min-w-0 border-t border-line pt-5">
     <header class="pb-5">
-      <h2 class="font-semibold text-ink-strong dark:text-white">{{ t('admin.settings.coupons.title') }}</h2>
+      <h1 class="text-xl font-semibold text-ink-strong dark:text-white">{{ t('coupon.adminTitle') }}</h1>
       <p class="mt-1 text-sm text-ink-muted">{{ t('admin.settings.coupons.description') }}</p>
     </header>
     <div class="grid min-w-0 gap-6">
       <div class="min-w-0 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <h3 class="text-sm font-semibold">{{ t('admin.settings.coupons.templates') }}</h3>
+          <h2 class="text-sm font-semibold">{{ t('admin.settings.coupons.templates') }}</h2>
           <button type="button" class="btn btn-secondary" :disabled="busy" @click="resetForm">{{ t('admin.settings.coupons.newTemplate') }}</button>
         </div>
         <p v-if="error" role="alert" class="text-sm text-red-600 dark:text-red-300">{{ error }}</p>
@@ -39,7 +39,7 @@
 
       <div class="grid min-w-0 gap-6 border-t border-line pt-5 xl:grid-cols-2">
         <form class="min-w-0 space-y-3" @submit.prevent="saveTemplate">
-          <h3 class="text-sm font-semibold">{{ form.id ? t('admin.settings.coupons.editTemplate') : t('admin.settings.coupons.newTemplate') }}</h3>
+          <h2 class="text-sm font-semibold">{{ form.id ? t('admin.settings.coupons.editTemplate') : t('admin.settings.coupons.newTemplate') }}</h2>
           <label class="block"><span class="input-label">{{ t('admin.settings.coupons.name') }}</span><input v-model.trim="form.name" class="input" maxlength="100" required /></label>
           <div class="coupon-fields grid grid-cols-2 gap-3">
             <div class="coupon-select-field"><span class="input-label">{{ t('admin.settings.coupons.kind') }}</span><Select v-model="form.kind" :options="kindOptions" :aria-label="t('admin.settings.coupons.kind')" /></div>
@@ -59,7 +59,7 @@
         </form>
 
         <form class="min-w-0 space-y-3 border-t border-line pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0" @submit.prevent="issueCoupons">
-          <h3 class="text-sm font-semibold">{{ t('admin.settings.coupons.issueTitle') }}</h3>
+          <h2 class="text-sm font-semibold">{{ t('admin.settings.coupons.issueTitle') }}</h2>
           <div><span class="input-label">{{ t('admin.settings.coupons.template') }}</span><Select :model-value="issueForm.template_id" :options="templateOptions" :aria-label="t('admin.settings.coupons.template')" @update:model-value="issueForm.template_id = Number($event)" /></div>
           <label class="block"><span class="input-label">{{ t('admin.settings.coupons.userIds') }}</span><textarea v-model="issueForm.users" class="input min-h-20" :placeholder="t('admin.settings.coupons.userIdsHint')" required /></label>
           <label class="block max-w-36"><span class="input-label">{{ t('admin.settings.coupons.quantity') }}</span><input v-model.number="issueForm.quantity" class="input" type="number" min="1" max="100" /></label>

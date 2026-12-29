@@ -1,19 +1,13 @@
 import { zipSync } from 'fflate'
 import type { TaskRecord } from '../types'
+import { getImageExtension } from './dataUrl'
 import { trackDataTransfer } from './dataOperations'
 import { getNumberedFileNameBase, sanitizeFileNamePart } from './exportFileName'
 import { ensureImageCached } from './imageCache'
 import { dataUrlToBlob } from './canvasImage'
+import { t } from './i18n'
 import { apiFetch, isTauri } from './platform'
 import { pickSaveDir, saveFile, saveFileToDir, type SaveDir } from './saveFile'
-
-const MIME_EXTENSIONS: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/svg+xml': 'svg',
-}
 
 export interface DownloadImagesResult {
   successCount: number
@@ -37,12 +31,32 @@ export { formatExportFileTime } from './exportFileName'
 
 /** 客户端的下载成功提示附上保存位置，便于找到文件 */
 export function withSaveLocation(msg: string, location?: string) {
-  return location ? `${msg}，已保存到 ${location}` : msg
+  return location ? t('downloadImages.savedTo', { msg, location }) : msg
 }
 
 /** Rust 命令的错误是字符串（例如默认保存地址不可用），附上原因；其他错误只提示下载失败 */
 export function getDownloadErrorMessage(err: unknown) {
-  return typeof err === 'string' ? `下载失败，${err}` : '下载失败'
+  return typeof err === 'string' ? t('downloadImages.downloadFailed', { err }) : t('downloadImages.downloadFailed2')
+}
+
+export function notifyDownloadResult(
+  result: DownloadImagesResult,
+  showToast: (msg: string, type?: 'success' | 'error' | 'info') => void,
+  successMessage?: string | ((count: number) => string),
+) {
+  if (result.canceled) return
+  if (result.successCount === 0) {
+    showToast(getDownloadErrorMessage(result.error), 'error')
+    return
+  }
+  if (result.failCount > 0) {
+    showToast(t('downloadImages.someDownloadsFailed'), 'error')
+    return
+  }
+  const msg = typeof successMessage === 'function'
+    ? successMessage(result.successCount)
+    : successMessage ?? (result.successCount > 1 ? t('downloadImages.downloadedImages', { count: result.successCount }) : t('common.downloadComplete'))
+  showToast(withSaveLocation(msg, result.location), 'success')
 }
 
 /** dir 为客户端中已选好的保存目录；未传入时，客户端下载多张会先弹出一次目录选择框，单张弹出保存对话框（“默认地址”模式下都直接写入默认保存地址） */
@@ -154,18 +168,19 @@ async function getImageBlob(imageIdOrUrl: string): Promise<Blob> {
   let src = imageIdOrUrl
   if (!imageIdOrUrl.startsWith('data:') && !imageIdOrUrl.startsWith('http://') && !imageIdOrUrl.startsWith('https://')) {
     const cached = await ensureImageCached(imageIdOrUrl)
-    if (!cached) throw new Error('本地图片不存在，请重新打开原图片')
+    if (!cached) throw new Error(t('downloadImages.couldNotReadImage', { target: imageIdOrUrl }))
     src = cached
   }
 
   if (src.startsWith('data:')) return dataUrlToBlob(src)
   const res = await apiFetch(src)
-  if (!res.ok && !src.startsWith('data:')) throw new Error(`读取图片失败：${imageIdOrUrl}`)
+  if (!res.ok) throw new Error(t('downloadImages.couldNotReadImage', { target: imageIdOrUrl }))
   return await res.blob()
 }
 
 function getBlobExtension(blob: Blob): string {
-  return MIME_EXTENSIONS[blob.type.toLowerCase()] ?? blob.type.split('/')[1] ?? 'png'
+  const ext = getImageExtension(blob.type) ?? blob.type.split('/')[1] ?? 'png'
+  return ext === 'jpeg' ? 'jpg' : ext
 }
 
 function delay(ms: number) {

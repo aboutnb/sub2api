@@ -15,6 +15,20 @@ func makeKey(t *testing.T) []byte {
 	return key
 }
 
+func TestWalletSecretEnvelopeCompatibility(t *testing.T) {
+	key := makeKey(t)
+	old, err := Encrypt("fixture", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, err := OpenSecret(old, key); err != nil || v != "fixture" {
+		t.Fatal("cannot read prior wallet envelope")
+	}
+	if _, err := OpenSecret("AA==:AA==:AQ==", key); err == nil {
+		t.Fatal("accepted invalid nonce and tag lengths")
+	}
+}
+
 func TestEncryptDecryptRoundTrip(t *testing.T) {
 	t.Parallel()
 	key := makeKey(t)

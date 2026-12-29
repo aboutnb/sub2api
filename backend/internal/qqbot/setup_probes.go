@@ -118,6 +118,12 @@ func readSetupProbes(ctx context.Context, db queryRower, c Config) (map[string]S
 	return out, nil
 }
 func validateSetupActivation(ctx context.Context, tx *sql.Tx, c Config) error {
+	if !c.ChatDisabled && !chatConfigured(c) {
+		return errors.New("请先配置聊天连接、模型及次数额度，或关闭聊天")
+	}
+	if c.ImageEnabled && !imagesConfigured(c) {
+		return errors.New("请先配置图片连接、模型及次数额度，或关闭生图")
+	}
 	probes, err := readSetupProbes(ctx, tx, c)
 	if err != nil {
 		return err

@@ -30,6 +30,11 @@ type testEncryptor struct{}
 func (testEncryptor) Encrypt(s string) (string, error) { return "encrypted:" + s, nil }
 func (testEncryptor) Decrypt(s string) (string, error) { return s[len("encrypted:"):], nil }
 
+// Integration fixtures populate all sections at once; production writes are scoped.
+func (s *Service) SaveConfig(ctx context.Context, c Config) (Config, error) {
+	return s.saveConfigChecked(ctx, func(Config) (Config, error) { return c, nil }, "")
+}
+
 func testDB(t *testing.T) *sql.DB {
 	t.Helper()
 	dsn := os.Getenv("QQBOT_TEST_DSN")
@@ -234,6 +239,18 @@ func testDB(t *testing.T) *sql.DB {
 	}
 	return db
 }
+func seedReadyProbes(t *testing.T, db *sql.DB, c Config) {
+	t.Helper()
+	state := setupProbeState{Fingerprint: probeFingerprint(c), Results: map[string]SetupProbe{}}
+	for _, kind := range requiredSetupProbes(c) {
+		state.Results[kind] = SetupProbe{Kind: kind, Status: "ready", At: time.Now()}
+	}
+	raw, err := json.Marshal(state)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`, setupProbeKey, string(raw))
+	require.NoError(t, err)
+}
+
 func savedBot(t *testing.T, db *sql.DB) *Service {
 	t.Helper()
 	s := newMatureFixtureService(db, testEncryptor{}, true, nil)
@@ -249,7 +266,10 @@ func savedBot(t *testing.T, db *sql.DB) *Service {
 	c.InviteReward = 1
 	c.InviteEnabled = true
 	c.CooldownSeconds = 0
+	seedReadyProbes(t, db, c)
 	_, err := s.SaveConfig(context.Background(), c)
+	require.NoError(t, err)
+	_, err = db.Exec(`DELETE FROM settings WHERE key=$1`, setupProbeKey)
 	require.NoError(t, err)
 	return s
 }

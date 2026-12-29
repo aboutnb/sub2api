@@ -8,7 +8,7 @@ afterEach(() => {
 describe('preset config policy', () => {
   it('exposes every current preset profile in preset-only mode', async () => {
     vi.stubEnv('VITE_SHOW_PRESET_CONFIG_ONLY', 'true')
-    const { createDefaultFalProfile, createDefaultOpenAIProfile } = await import('./apiProfiles')
+    const { createDefaultFalProfile, createDefaultOpenAIProfile } = await import('../providers')
     const policy = await import('./presetConfig')
     policy.setPresetConfig({
       customProviders: [],
@@ -23,8 +23,23 @@ describe('preset config policy', () => {
     expect(policy.getDefaultPresetProfileId()).toBe('preset-a')
   })
 
+  it.each([true, false])('首页模型列表遵守仅预置开关 %s', async (only) => {
+    vi.stubEnv('VITE_SHOW_PRESET_CONFIG_ONLY', String(only))
+    const { normalizeSettings, getApiProfileModelGroups } = await import('../providers')
+    const policy = await import('./presetConfig')
+    const settings = normalizeSettings({ profiles: [
+      { id: 'preset' }, { id: 'local', showInModelList: true }, { id: 'other-preset', showInModelList: true }, { id: 'hidden-preset' },
+    ] })
+    policy.setPresetConfig({ customProviders: [], profiles: settings.profiles.filter((p) => p.id !== 'local') })
+    expect(getApiProfileModelGroups(settings).map((group) => group.profileId))
+      .toEqual(only ? ['preset', 'other-preset'] : ['preset', 'local', 'other-preset'])
+    expect(getApiProfileModelGroups({ ...settings, showAllProfilesInModelList: true }).map((group) => group.profileId))
+      .toEqual(only ? ['preset', 'other-preset', 'hidden-preset'] : ['preset', 'local', 'other-preset', 'hidden-preset'])
+    expect(getApiProfileModelGroups(settings, 'local', false).map((group) => group.profileId)).toEqual(only ? [] : ['local'])
+  })
+
   it('exposes an optional Markdown description for preset profiles', async () => {
-    const { createDefaultOpenAIProfile } = await import('./apiProfiles')
+    const { createDefaultOpenAIProfile } = await import('../providers')
     const policy = await import('./presetConfig')
     policy.setPresetConfig({
       customProviders: [],
@@ -37,7 +52,7 @@ describe('preset config policy', () => {
 
   it('accepts the legacy preset-only environment variable', async () => {
     vi.stubEnv('VITE_SHOW_DEFAULT_CONFIG_ONLY', 'true')
-    const { createDefaultOpenAIProfile } = await import('./apiProfiles')
+    const { createDefaultOpenAIProfile } = await import('../providers')
     const policy = await import('./presetConfig')
     policy.setPresetConfig({ customProviders: [], profiles: [createDefaultOpenAIProfile()] })
 
@@ -46,7 +61,7 @@ describe('preset config policy', () => {
 
   it('locks preset parameters and providers except API keys without preventing profile deletion', async () => {
     vi.stubEnv('VITE_LOCK_PRESET_CONFIG_PARAMS', 'true')
-    const { createDefaultFalProfile, createDefaultOpenAIProfile, normalizeSettings } = await import('./apiProfiles')
+    const { createDefaultFalProfile, createDefaultOpenAIProfile, normalizeSettings } = await import('../providers')
     const policy = await import('./presetConfig')
     const source = createDefaultOpenAIProfile({
       id: 'preset-a',
@@ -83,8 +98,21 @@ describe('preset config policy', () => {
     expect(policy.isPresetProviderDeletionPrevented('user-provider', enforced.profiles)).toBe(false)
   })
 
+  it.each([true, false])('恢复预置服务商的地址和模型时保留本地 Key 和模型选择，锁定参数 %s', async (locked) => {
+    vi.stubEnv('VITE_LOCK_PRESET_CONFIG_PARAMS', String(locked))
+    vi.stubEnv('VITE_SHOW_PRESET_CONFIG_ONLY', String(!locked))
+    const { normalizeSettings } = await import('../providers')
+    const policy = await import('./presetConfig')
+    const local = normalizeSettings({ profiles: [{ id: 'preset', provider: 'fal', baseUrl: 'https://fal.run', model: 'fal-model, shared-model', selectedModel: 'shared-model', apiKey: 'local-key' }] })
+    const [preset] = normalizeSettings({ profiles: [{ id: 'preset', provider: 'new-api', baseUrl: 'https://example.test', model: 'preset-model, shared-model', apiKey: 'deployed-key' }] }).profiles
+    policy.setPresetConfig({ customProviders: [], profiles: [preset] })
+    expect(normalizeSettings(policy.enforcePresetConfigPolicy(local)).profiles).toMatchObject([{
+      id: preset.id, provider: 'new-api', baseUrl: preset.baseUrl, model: preset.model, selectedModel: 'shared-model', apiKey: 'local-key',
+    }])
+  })
+
   it('allows removed presets to stay deleted by default', async () => {
-    const { createDefaultFalProfile, createDefaultOpenAIProfile, normalizeSettings } = await import('./apiProfiles')
+    const { createDefaultFalProfile, createDefaultOpenAIProfile, normalizeSettings } = await import('../providers')
     const policy = await import('./presetConfig')
     const presetA = createDefaultOpenAIProfile({ id: 'preset-a', isDefault: true })
     const presetB = createDefaultFalProfile({ id: 'preset-b' })
@@ -102,7 +130,7 @@ describe('preset config policy', () => {
   })
 
   it('preserves the user order when the default preset is not first', async () => {
-    const { createDefaultFalProfile, createDefaultOpenAIProfile, normalizeSettings } = await import('./apiProfiles')
+    const { createDefaultFalProfile, createDefaultOpenAIProfile, normalizeSettings } = await import('../providers')
     const policy = await import('./presetConfig')
     const presetA = createDefaultOpenAIProfile({ id: 'preset-a', isDefault: true })
     const presetB = createDefaultFalProfile({ id: 'preset-b' })
@@ -120,7 +148,7 @@ describe('preset config policy', () => {
 
   it('restores removed presets when deletion is prevented', async () => {
     vi.stubEnv('VITE_PREVENT_PRESET_CONFIG_DELETION', 'true')
-    const { createDefaultFalProfile, createDefaultOpenAIProfile, normalizeSettings } = await import('./apiProfiles')
+    const { createDefaultFalProfile, createDefaultOpenAIProfile, normalizeSettings } = await import('../providers')
     const policy = await import('./presetConfig')
     const provider = { id: 'preset-provider', name: 'Preset Provider', submit: { path: 'generate' } }
     const presetA = createDefaultOpenAIProfile({ id: 'preset-a', isDefault: true })
@@ -144,9 +172,9 @@ describe('preset config policy', () => {
 
   it('preserves dismissed provider IDs while deletion is prevented', async () => {
     vi.stubEnv('VITE_PREVENT_PRESET_CONFIG_DELETION', 'true')
-    const { createDefaultOpenAIProfile, DEFAULT_SETTINGS, normalizeSettings } = await import('./apiProfiles')
+    const { createDefaultOpenAIProfile, DEFAULT_SETTINGS, normalizeSettings } = await import('../providers')
     const policy = await import('./presetConfig')
-    const { useStore } = await import('../store')
+    const { setPresetImportedSettings, useStore } = await import('../store')
     const provider = { id: 'preset-provider', name: 'Preset Provider', submit: { path: 'generate' } }
     const profile = createDefaultOpenAIProfile({ id: 'preset-profile', provider: provider.id })
     const preset = { customProviders: [provider], profiles: [profile] }
@@ -156,7 +184,7 @@ describe('preset config policy', () => {
       dismissedPresetProviderIds: [provider.id],
     })
 
-    await useStore.getState().setPresetImportedSettings(preset)
+    await setPresetImportedSettings(preset)
     useStore.getState().setSettings({ profiles: [profile] })
 
     const state = useStore.getState()
@@ -166,7 +194,7 @@ describe('preset config policy', () => {
 
   it('always prevents preset provider deletion in preset-only mode', async () => {
     vi.stubEnv('VITE_SHOW_PRESET_CONFIG_ONLY', 'true')
-    const { createDefaultOpenAIProfile } = await import('./apiProfiles')
+    const { createDefaultOpenAIProfile } = await import('../providers')
     const policy = await import('./presetConfig')
     const provider = { id: 'preset-provider', name: 'Preset Provider', submit: { path: 'generate' } }
     const profile = createDefaultOpenAIProfile({ id: 'preset-profile', provider: 'openai' })
@@ -177,7 +205,7 @@ describe('preset config policy', () => {
 
   it('locks preset parameters without restoring their deployment order', async () => {
     vi.stubEnv('VITE_LOCK_PRESET_CONFIG_PARAMS', 'true')
-    const { createDefaultFalProfile, createDefaultOpenAIProfile, normalizeSettings } = await import('./apiProfiles')
+    const { createDefaultFalProfile, createDefaultOpenAIProfile, normalizeSettings } = await import('../providers')
     const policy = await import('./presetConfig')
     const presetA = createDefaultOpenAIProfile({ id: 'preset-a', isDefault: true, model: 'preset-a-model' })
     const presetB = createDefaultFalProfile({ id: 'preset-b', model: 'preset-b-model' })
@@ -195,7 +223,7 @@ describe('preset config policy', () => {
 
   it('restores a dismissed provider while a current locked preset profile references it', async () => {
     vi.stubEnv('VITE_LOCK_PRESET_CONFIG_PARAMS', 'true')
-    const { createDefaultOpenAIProfile, normalizeSettings } = await import('./apiProfiles')
+    const { createDefaultOpenAIProfile, normalizeSettings } = await import('../providers')
     const policy = await import('./presetConfig')
     const provider = { id: 'preset-provider', name: 'Preset Provider', submit: { path: 'generate' } }
     const source = createDefaultOpenAIProfile({
@@ -223,7 +251,7 @@ describe('preset config policy', () => {
 
   it('allows a dismissed provider to stay deleted after its only preset profile is deleted', async () => {
     vi.stubEnv('VITE_LOCK_PRESET_CONFIG_PARAMS', 'true')
-    const { createDefaultFalProfile, createDefaultOpenAIProfile } = await import('./apiProfiles')
+    const { createDefaultFalProfile, createDefaultOpenAIProfile } = await import('../providers')
     const policy = await import('./presetConfig')
     const provider = { id: 'preset-provider', name: 'Preset Provider', submit: { path: 'generate' } }
     const source = createDefaultOpenAIProfile({ id: 'preset-profile', provider: provider.id })
@@ -232,7 +260,7 @@ describe('preset config policy', () => {
 
     expect(policy.isPresetProviderDeletionPrevented(provider.id, [])).toBe(false)
 
-    const merged = (await import('./apiProfiles')).mergePresetImportedSettings({
+    const merged = (await import('../providers')).mergePresetImportedSettings({
       customProviders: [],
       profiles: [user],
       activeProfileId: user.id,
@@ -251,7 +279,7 @@ describe('preset config policy', () => {
 
   it('keeps a shared provider protected while another current locked preset profile references it', async () => {
     vi.stubEnv('VITE_LOCK_PRESET_CONFIG_PARAMS', 'true')
-    const { createDefaultOpenAIProfile } = await import('./apiProfiles')
+    const { createDefaultOpenAIProfile } = await import('../providers')
     const policy = await import('./presetConfig')
     const provider = { id: 'preset-provider', name: 'Preset Provider', submit: { path: 'generate' } }
     const profiles = [
@@ -264,7 +292,7 @@ describe('preset config policy', () => {
   })
 
   it('uses the default OpenAI-compatible preset URL but not the fal.ai URL as the empty-field fallback', async () => {
-    const { createDefaultFalProfile, createDefaultOpenAIProfile } = await import('./apiProfiles')
+    const { createDefaultFalProfile, createDefaultOpenAIProfile } = await import('../providers')
     const policy = await import('./presetConfig')
     policy.setPresetConfig({
       customProviders: [],

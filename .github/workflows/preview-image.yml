@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Require successful CI and security checks on main
+        id: checks
         uses: actions/github-script@v8
         env:
           SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -35,12 +36,21 @@ jobs:
               const {data} = await github.rest.actions.listWorkflowRunsForRepo({
                 ...context.repo, head_sha: sha, branch: 'main', event: 'push', per_page: 100
               });
-              const required = ['CI', 'Security Scan'].map(name =>
-                data.workflow_runs.find(run => run.name === name));
+              const required = ['backend-ci.yml', 'security-scan.yml'].map(path =>
+                data.workflow_runs.find(run => run.path === '.github/workflows/' + path));
               if (required.some(run => run?.status === 'completed' && run.conclusion !== 'success')) {
                 throw new Error('CI or Security Scan failed; refusing to publish');
               }
-              if (required.every(run => run?.conclusion === 'success')) return;
+              if (required.every(run => run?.conclusion === 'success')) {
+                const ci = required[0];
+                if (ci.head_sha !== sha ||
+                    ci.head_repository?.full_name !== context.payload.repository.full_name ||
+                    (context.eventName === 'workflow_run' && ci.id !== context.payload.workflow_run.id)) {
+                  throw new Error('Unexpected source CI run');
+                }
+                core.setOutput('ci_id', String(ci.id));
+                return;
+              }
               await new Promise(resolve => setTimeout(resolve, 10000));
             }
             throw new Error('Timed out waiting for successful main checks');
@@ -58,6 +68,19 @@ jobs:
           git fetch --no-tags https://github.com/Wei-Shaw/sub2api.git "$upstream_sha"
           git update-ref refs/remotes/upstream/main FETCH_HEAD
           make check-aivoza-contract-strict
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.checks.outputs.ci_id }}
+          name: web-${{ github.event.workflow_run.head_sha || github.sha }}
+          path: ${{ runner.temp }}/web/app/backend/internal/web/dist
+          digest-mismatch: error
+      - name: Require complete production assets
+        working-directory: ${{ runner.temp }}/web/app/backend/internal/web/dist
+        run: |
+          test -s index.html
+          test -s image-studio-app/index.html
+          test -s infinite-canvas-app/index.html
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -71,12 +94,16 @@ jobs:
           echo "tag=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/aivoza-sub2api:sha-${sha:0:12}" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "upstream_version=$(cat backend/cmd/server/VERSION)" >> "$GITHUB_OUTPUT"
+          echo "aivoza_version=$(cat backend/cmd/server/AIVOZA_VERSION)" >> "$GITHUB_OUTPUT"
       - name: Build and publish tested image
         id: build
         uses: docker/build-push-action@v6
         with:
           context: .
           file: deploy/Dockerfile
+          build-contexts: |
+            ci-web=${{ runner.temp }}/web
           platforms: linux/amd64
           push: true
           tags: ${{ steps.image.outputs.tag }}
@@ -84,17 +111,31 @@ jobs:
             org.opencontainers.image.title=aivoza-sub2api
             org.opencontainers.image.source=https://github.com/aboutnb/sub2api
             org.opencontainers.image.revision=${{ steps.image.outputs.sha }}
+            org.opencontainers.image.version=${{ steps.image.outputs.aivoza_version }}
           build-args: |
+            WEB_SOURCE=ci-web
             GOPROXY=https://proxy.golang.org,direct
             GOSUMDB=sum.golang.org
             COMMIT=${{ steps.image.outputs.sha }}
             DATE=${{ steps.image.outputs.date }}
             BUILD_TYPE=source
+            AIVOZA_VERSION=${{ steps.image.outputs.aivoza_version }}
           cache-from: type=gha,scope=aivoza-sub2api
           cache-to: type=gha,scope=aivoza-sub2api,mode=max
       - name: Record deployment reference
         env:
           IMAGE: ${{ steps.image.outputs.tag }}
           DIGEST: ${{ steps.build.outputs.digest }}
+          UPSTREAM_VERSION: ${{ steps.image.outputs.upstream_version }}
+          AIVOZA_VERSION: ${{ steps.image.outputs.aivoza_version }}
         run: |
           printf '%s@%s\n' "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          jq -n --arg sha "$(git rev-parse HEAD)" --arg digest "$DIGEST" \
+            --arg upstream_version "$UPSTREAM_VERSION" --arg aivoza_version "$AIVOZA_VERSION" \
+            '{sha:$sha, digest:$digest, upstream_version:$upstream_version,
+              aivoza_version:$aivoza_version}' > "$RUNNER_TEMP/deployment.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aivoza-deploy-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/deployment.json
+          if-no-files-found: error

@@ -1,230 +1,184 @@
 # Aivoza
 
-**基于 Sub2API 的多模型 API 网关与运营管理平台。**
+**自托管的多模型 API 网关与运营平台**
 
-Aivoza 面向自托管 AI 服务场景，提供上游账号接入、模型路由、额度计费、用户管理及运营功能。项目在 Sub2API 基础上持续维护，包含独立的业务扩展、界面与发布流程，并非上游仓库的镜像。
+Aivoza 基于 [Sub2API](https://github.com/Wei-Shaw/sub2api) 开发。管理员在一处接入上游账号、分配模型权限并管理用量。开发者使用站点签发的 API 密钥调用模型，无需持有上游凭据。用户也可以直接在浏览器中使用 AI 绘图和无限画布。
 
-本说明适用于当前仓库代码。具体版本的可用能力以对应提交、配置及部署记录为准；代码合入不代表目标环境已启用或完成验收。
-
-## 目录
-
-- [功能概览](#功能概览)
-- [关键行为与配置边界](#关键行为与配置边界)
-- [部署](#部署)
-- [本地开发](#本地开发)
-- [测试与发布](#测试与发布)
-- [项目结构](#项目结构)
-- [文档索引](#文档索引)
-- [贡献与维护](#贡献与维护)
-- [来源与许可](#来源与许可)
+[部署新实例](#部署新实例) · [首次调用](#首次调用) · [接口速查](#接口速查) · [本地开发](#本地开发) · [维护与升级](#维护与升级)
 
 ## 功能概览
 
-| 模块 | 主要能力 |
+| 模块 | 能力 |
 | --- | --- |
-| API 网关 | 多上游账号接入、模型映射、分组授权、同步与流式请求处理 |
-| 路由与调度 | 账号优先级、并发控制、智能路由、渠道状态监控与账号性能监测 |
-| 用户与凭据 | 用户管理、API Key 管理、权限限制、用量查询与审计 |
-| 计费与订阅 | 余额计费、订阅额度、分组及用户倍率、自定义模型单价、上下文区间与分时定价 |
-| 模型广场 | 模型筛选、能力信息、公开报价、折后报价及已配置的峰谷时段展示 |
-| 支付与充值 | GM/EasyPay 接入、充值赠金与订单管理 |
-| 用户运营 | 签到、充值抽奖、优惠券、邀请奖励、站内公告与工单 |
-| QQ 群运营 | 成员绑定、签到与抽奖接入、活动奖励、成员转账、公告及渠道通知 |
-| 创作工作台 | AI 绘图、无限画布、共享内部凭据、按授权分组调用模型 |
-| 安全与网络 | 请求 IP 审计及黑名单、低流请求保护、注册风控、Mihomo 配置与节点管理 |
-| 界面与国际化 | 用户端与管理端、统一主题、中英文界面 |
+| 模型接入 | OpenAI 兼容接口、Anthropic Messages、Gemini 原生接口，支持模型映射、同步与流式响应 |
+| 路由与调度 | 分组授权、智能路由、账号优先级、并发限制、会话保持与故障切换 |
+| 模型广场 | 按模型、平台、分组和倍率筛选，查看模型能力、计费单位与适用时段 |
+| 用量与结算 | 余额与订阅额度、请求明细、缓存命中、首字延迟、输出速率和用量趋势 |
+| 充值与订单 | 在线充值、充值赠金、订单查询与对账 |
+| 创作工具 | AI 绘图、批量生图、无限画布，以及面向 API 客户端的视频任务 |
+| 站点运营 | 签到、充值抽奖、兑换码、邀请返利、公告、工单及 QQ 群运营 |
+| 运维与防护 | 渠道状态、账号性能监测、IP 审计、请求级低流保护与 Mihomo 代理管理 |
 
-模型协议、输出模态和计费单位并非全平台通用。实际可调用能力取决于上游接口、账号端点配置、模型映射及用户分组权限。
+## 部署新实例
 
-## 关键行为与配置边界
+以下步骤适用于**全新安装**。标准 Compose 会启动 Aivoza、PostgreSQL、Redis 和 Mihomo，数据保存在 Docker 命名卷中。已有实例请参阅[维护与升级](#维护与升级)；已有开发数据库请参阅[本地开发](#本地开发)。
 
-### 功能开关
+### 1. 准备配置
 
-可选功能由管理员显式配置。以下默认值适用于未配置状态，不覆盖已有明确设置。
-
-| 功能 | 默认状态 | 生效条件 |
-| --- | --- | --- |
-| QQ 运营 | 关闭 | 启用机器人并完成相应凭据、群组及回调配置 |
-| 群成员转账 | 关闭 | QQ 运营与转账开关同时开启；QQ 运营关闭时隐藏用户入口 |
-| 站内抽奖 | 关闭 | 独立开启抽奖活动；不依赖 QQ 运营开关 |
-| AI 绘图 | 关闭 | 开启工作台功能并配置可用模型与授权分组 |
-| QQ 公告及模型变更发送 | 不默认发送 | 显式选择发送及目标群组，并满足推送授权条件 |
-
-隐藏用户入口不替代后端权限校验。管理员配置入口保持可访问，便于启用、停用和维护功能。
-
-### 支付与资产安全
-
-加密货币收款通过 GM/EasyPay 接入，在支付服务商中配置收款方式及映射；应用不内置链上扫描引擎。
-
-部署和升级时应保留支付服务配置及订单数据。支付通知需经过校验、上游查单与幂等处理，不能以客户端跳转结果作为入账依据。
-
-### 创作工作台
-
-AI 绘图与无限画布共用用户专属的 `Infinite Canvas` 内部凭据，浏览器不接收完整密钥。进入工作台时刷新凭据及当前授权分组，模型列表依据分组可用能力加载；该机制不轮换普通用户 API Key。
-
-无限画布通过同源接口访问本站网关，沿用用户权限、分组及计费规则。项目、素材与历史主要保存在当前浏览器，不能视为跨设备云备份。临时图片链接可能失效；历史原图已不可访问且无本地原件或备份时，无法仅凭缩略图恢复原文件。
-
-视频接口同时面向外部 API 客户端开放，不限于画布使用。Seedance 与 MiniMax-H3 的端点、任务处理和调用示例见[视频 API 指南](frontend/src/components/help/video-api.zh.md)。
-
-### 请求保护
-
-低流保护依据配置的采样窗口、Token 阈值及请求次数识别异常行为，覆盖同步与流式请求。保护作用于请求处理，不通过禁用共享 API Key 影响其他合法调用。缺失用量、取消请求及上游错误不应直接等同于零 Token 滥用。
-
-账号调度保留以下约定：优先级 `1` 最高，数值越小越优先；负并发值表示拒绝访问。详细约束见[分支契约](docs/AIVOZA_BRANCH_CONTRACT.md)。
-
-## 部署
-
-### 运行依赖
-
-| 组件 | 用途 | 配置依据 |
-| --- | --- | --- |
-| 应用服务 | API 网关、业务接口与静态资源 | 已验证的应用镜像 |
-| PostgreSQL | 业务数据与迁移记录 | 所选 Compose 文件及数据库配置 |
-| Redis | 缓存、限流及运行时协调 | 所选 Compose 文件及 Redis 配置 |
-| HTTPS 反向代理 | 公网访问与外部服务回调 | 站点域名及代理配置 |
-| 可选外部服务 | 邮件、支付、QQ、模型上游及区块链节点 | 对应功能配置 |
-
-环境变量模板见 [`deploy/.env.example`](deploy/.env.example)，完整配置示例见 [`deploy/config.example.yaml`](deploy/config.example.yaml)。不要将开发数据库、生产密钥或测试账号随应用文件分发。
-
-### 新环境初始化
-
-1. 准备 Docker、Docker Compose 及独立的持久化存储。
-2. 从目标版本取得部署文件，并基于环境变量模板创建 `.env`。
-3. 设置数据库凭据、`JWT_SECRET`、`TOTP_ENCRYPTION_KEY` 和管理员初始化信息，妥善保存密钥。
-4. 显式设置 `SUB2API_IMAGE`，使用同一提交已通过 CI 与安全检查的镜像 digest。
-5. 校验配置、拉取镜像并启动服务，确认健康状态、数据库迁移及登录流程。
-6. 配置 HTTPS、邮件与所需业务模块，再执行目标环境验收。
-
-以下命令仅适用于使用命名卷的**新环境**，执行前需完成 `.env` 配置：
+安装 Docker 和 Docker Compose V2。在仓库根目录执行：
 
 ```bash
 cd deploy
-
-# 将占位符替换为已验证的镜像 digest，并写入 .env：
-# SUB2API_IMAGE=ghcr.io/aboutnb/aivoza-sub2api@sha256:<verified-digest>
-
-docker compose --env-file .env -f docker-compose.yml config --quiet
-docker compose --env-file .env -f docker-compose.yml pull
-docker compose --env-file .env -f docker-compose.yml up -d
-docker compose --env-file .env -f docker-compose.yml ps
-docker compose --env-file .env -f docker-compose.yml logs --tail=100 sub2api
+cp -n .env.example .env
+chmod 600 .env
 ```
 
-部分部署模板保留历史默认应用镜像，因此必须显式配置 `SUB2API_IMAGE`，不能依赖默认值。`docker-compose.local.yml` 用于有状态恢复，不应作为复制开发环境数据到新生产实例的依据。
+编辑 `.env`，不要直接使用模板中的占位值。下列配置以同一台主机上的反向代理为例：
 
-### 升级与回滚
+| 配置项 | 设置说明 |
+| --- | --- |
+| `SUB2API_IMAGE` | 仅使用已通过 CI 和安全检查的 GitHub 构建镜像：`ghcr.io/aboutnb/aivoza-sub2api@sha256:<摘要>`。必须将模板占位符替换为实际的 64 位小写十六进制摘要 |
+| `BIND_HOST`、`SERVER_PORT` | 分别设为 `127.0.0.1`、`8080`，通过本机访问或由反向代理转发 |
+| `POSTGRES_PASSWORD`、`REDIS_PASSWORD` | 为两个服务分别设置独立密码 |
+| `ADMIN_EMAIL`、`ADMIN_PASSWORD` | 用于首次初始化管理员；修改这些值不会重置已有账号 |
+| `JWT_SECRET`、`TOTP_ENCRYPTION_KEY` | 分别运行一次 `openssl rand -hex 32`，将两次结果填入对应字段并妥善备份 |
 
-正式发布以 `main` 为源，部署 GitHub 构建且通过同提交检查的 `ghcr.io/aboutnb/aivoza-sub2api` 固定 digest，不使用 `latest`。
+完整配置见[环境变量模板](deploy/.env.example)和[服务配置示例](deploy/config.example.yaml)。不要提交 `.env`、私钥或其他真实凭据。
 
-升级前备份 PostgreSQL、Redis 持久化数据、应用数据、Mihomo 状态及配置密钥。既有蓝绿环境使用候选启动、健康验证、流量切换和连接排空流程，不使用上述新环境命令直接覆盖服务。
+### 2. 启动并检查服务
 
-验证完成后保留当前应用与上一版回滚应用，不删除数据卷、备份或无关服务。应用回滚不等于数据库回滚，必须先确认迁移兼容性。具体步骤见[发布检查清单](docs/AIVOZA_RELEASE_CHECKLIST.md)和[部署文档](deploy/README.md)。
+在 `deploy/` 目录执行。脚本只检查镜像引用和 Compose 配置，不验证远端构建结果。校验失败时先修正配置，不要继续启动。
+
+```bash
+bash docker-deploy.sh --check &&
+  docker compose --env-file .env -f docker-compose.yml pull &&
+  docker compose --env-file .env -f docker-compose.yml up -d --wait
+docker compose --env-file .env -f docker-compose.yml ps
+curl -fsS http://127.0.0.1:8080/health
+```
+
+标准 Compose 已启用自动初始化。健康检查成功后，在部署主机打开 [管理界面](http://127.0.0.1:8080)，使用初始化时设置的管理员账号登录。公网访问前请配置 HTTPS 和[反向代理](deploy/EDGE_SECURITY.md)。
+
+如果服务未就绪，先检查 `docker compose -f docker-compose.yml ps` 中各容器的状态，再查看对应服务日志。不要为了重新初始化而删除数据卷。
+
+## 首次调用
+
+下面以支持 Chat Completions 的 OpenAI 兼容分组为例。已有站点密钥的开发者可以直接从查询模型开始。
+
+1. **创建分组**：在「分组管理」创建分组，设置可用模型和访问权限。
+2. **接入上游**：在「账号管理」添加上游账号，绑定到该分组并测试目标模型。需要模型映射时，在「渠道管理」核对对外模型名。
+3. **签发密钥**：确认调用用户有该分组的权限及可用余额或订阅额度。在用户端「API 密钥」创建密钥并选择该分组。
+
+将站点密钥放入当前终端的 `AIVOZA_API_KEY` 环境变量。以下示例使用本机地址；远程调用请替换为站点的 HTTPS 根地址，末尾不带 `/v1`。
+
+```bash
+export AIVOZA_URL=http://127.0.0.1:8080
+curl -fsS "$AIVOZA_URL/v1/models" \
+  -H "Authorization: Bearer ${AIVOZA_API_KEY:?请先设置站点密钥}"
+```
+
+从返回的 `data` 列表中选择支持对话的模型，将下方 `MODEL_ID` 替换为其 `id`。这一步会向上游发出实际请求，可能产生费用。
+
+```bash
+curl -fsS "$AIVOZA_URL/v1/chat/completions" \
+  -H "Authorization: Bearer $AIVOZA_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"MODEL_ID","messages":[{"role":"user","content":"请只回复 OK"}],"stream":false}'
+```
+
+收到回复后，在「使用记录」核对模型、分组和用量。若能列出模型但无法调用，请检查账号是否可调度、当前分组是否支持该端点，以及用户额度是否可用。
+
+## 接口速查
+
+| 用途 | 请求路径 |
+| --- | --- |
+| 查询模型 | `GET /v1/models` |
+| OpenAI 对话与响应 | `POST /v1/chat/completions`、`POST /v1/responses` |
+| Anthropic 消息与计数 | `POST /v1/messages`、`POST /v1/messages/count_tokens` |
+| Gemini 内容生成 | `POST /v1beta/models/{model}:generateContent` |
+| 文本向量 | `POST /v1/embeddings` |
+| 图片生成与编辑 | `POST /v1/images/generations`、`POST /v1/images/edits` |
+| 视频任务 | `POST /v1/videos`、`POST /api/v3/contents/generations/tasks` |
+
+接口可用性取决于分组、上游账号和模型能力。使用 OpenAI 兼容 SDK 时，通常将 Base URL 设为 `https://你的站点域名/v1`。视频任务的创建、查询和下载方式见 [Seedance 与 MiniMax-H3 指南](frontend/src/components/help/video-api.zh.md)。完整路由见[网关注册代码](backend/internal/server/routes/gateway.go)。
+
+## 可选功能
+
+- **在线充值**：管理员可按需启用支付方式。充值是否到账以订单状态和入账记录为准。
+- **创作工作台**：AI 绘图与无限画布按用户授权分组加载模型，内部密钥由服务端管理。画布项目、素材和历史保存在当前浏览器，清理站点数据或更换设备前请先导出。
+- **QQ 群运营**：配置机器人、事件回调与群组授权后，可接入站内签到和抽奖。公告和模型变更仅在选择推送时发送。
 
 ## 本地开发
 
-### 工具链
+后端使用 Go，版本以 [go.mod](backend/go.mod) 为准。主站使用 Vue、TypeScript 和 Vite，开发工具链与 [CI](.github/workflows/backend-ci.yml) 保持一致：Node.js 24、pnpm 9.15.9。以下命令均从仓库根目录开始。
 
-- **后端**：Go，版本以 [`backend/go.mod`](backend/go.mod) 为准。
-- **主前端**：Vue、TypeScript、Vite；依赖与脚本以 [`frontend/package.json`](frontend/package.json) 为准。
-- **创作子项目**：AI 绘图与无限画布分别维护依赖和构建流程，不与主前端共用一套安装命令。
-- **数据服务**：可复用本地 Docker 中的 PostgreSQL 和 Redis，但必须使用正确的数据库、端口和凭据。
+**终端一：启动后端。** 确认开发用 PostgreSQL 和 Redis 的端口可从宿主机访问。标准 Compose 默认不向宿主机发布这两个端口。
 
-### 启动后端与主前端
+- **已有环境**：直接使用原开发数据目录，不要重复初始化。
+- **全新环境**：准备一个可写的空目录，将 `DATA_DIR` 设为该目录的绝对路径，运行 `go -C backend run ./cmd/server -setup`。按提示完成配置后，再用同一目录启动服务。
 
-先根据配置模板准备本地后端配置，设置独立数据目录，并确认不会连接生产数据库。在仓库根目录启动后端：
+将下方路径替换为包含 `config.yaml` 的数据目录：
 
 ```bash
-cd backend
-export CONFIG_FILE=/absolute/path/to/local-config.yaml
-go run ./cmd/server
+export DATA_DIR=/absolute/path/to/dev-data
+export CONFIG_FILE="$DATA_DIR/config.yaml"
+if test -r "$CONFIG_FILE"; then
+  go -C backend run ./cmd/server
+else
+  printf '无法读取配置：%s\n' "$CONFIG_FILE" >&2
+fi
 ```
 
-另开终端，在仓库根目录启动主前端：
+如果已有数据库却出现安装向导，请先停止初始化，检查 `DATA_DIR` 和配置路径。启动程序通过数据目录中的 `config.yaml` 或 `.installed` 判断是否已安装，单独指定 `CONFIG_FILE` 不会改变这一步。
+
+**终端二：启动主站。**
 
 ```bash
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend dev
 ```
 
-主前端默认使用端口 `3000`，代理后端 `http://localhost:8080`。自定义开发端口及代理目标时使用 `VITE_DEV_PORT`、`VITE_DEV_PROXY_TARGET`。以上流程启动主站，不自动启动或构建两个创作子项目。
+打开 [主站开发地址](http://localhost:3000)。`VITE_DEV_PORT` 控制前端端口，`VITE_DEV_PROXY_TARGET` 指向后端，默认为 `http://localhost:8080`。健康检查直接请求后端的 `/health`。
 
-创作子项目的集成边界分别见 [AI 绘图说明](image-studio/README.md)与[无限画布接入说明](infinite-canvas/README.aivoza.md)。安装依赖、修改代码前应阅读相应目录的 `AGENTS.md`。
+### 创作工作台（可选）
 
-## 测试与发布
+主站不会自动启动工作台。按需为每个工作台另开终端，启动后从主站登录访问，不要直接打开子项目端口。
 
-在仓库根目录执行：
+**[AI 绘图](image-studio/INTEGRATION.md)** 使用 npm，主站将 `/image-studio-app/` 转发到端口 `5174`。
 
 ```bash
-# 后端常规测试与静态检查
-make test-backend
-
-# 后端单元测试与数据库集成测试
-make -C backend test-unit
-make -C backend test-integration
-
-# 主前端静态检查、类型检查及关键回归
-make test-frontend
-
-# 主前端完整测试集
-pnpm --dir frontend test:run
-
-# 定制行为契约检查
-make check-aivoza-contract
+npm --prefix image-studio ci --ignore-scripts
+npm --prefix image-studio run dev -- --host 127.0.0.1 --port 5174 --strictPort
 ```
 
-数据库集成测试需要可用的测试依赖环境；不得将生产数据库作为测试目标。主前端检查不涵盖全部创作子项目，发布时还需分别执行其规定的测试与构建流程。
+**[无限画布](infinite-canvas/README.aivoza.md)** 使用端口 `5175`，避免与主站的 `3000` 冲突。通过 `npx` 调用画布所需的 pnpm 12.6.0，无需替换主站的 pnpm。
 
-发布至少应完成：
-
-1. 核对变更范围、迁移记录、兼容性和回滚方案。
-2. 完成相关单元测试、集成测试、静态检查与依赖安全扫描。
-3. 在干净提交上通过严格契约检查及 GitHub 工作流。
-4. 部署固定 digest 至测试环境，完成登录、权限、计费及受影响业务的端到端验证。
-5. 保存验收证据，再按发布流程更新正式环境。
-
-模拟测试、编译成功与真实支付、上游计费或 QQ 收件验收不是等价结果。未执行的验证项必须单独记录，不能据此声明全部业务已验收。
-
-## 项目结构
-
-```text
-backend/          Go 服务、API 网关、业务逻辑与数据库迁移
-frontend/         Vue 用户端与管理后台
-image-studio/     AI 绘图子项目
-infinite-canvas/  无限画布子项目及本站接入
-shared/           跨前端共享资源
-deploy/           部署配置、环境模板与运维脚本
-docs/             功能设计、维护契约、变更和验收记录
-tools/            开发辅助、检查与维护工具
-.github/          CI、安全检查与镜像发布配置
+```bash
+cd infinite-canvas
+npx pnpm@12.6.0 install --frozen-lockfile --filter @infinite-canvas/web...
+npx pnpm@12.6.0 --filter @infinite-canvas/web exec vite --host 127.0.0.1 --port 5175 --strictPort
 ```
 
-## 文档索引
+构建时先构建主站，再构建两个工作台，避免主站清空共享输出目录。
 
-| 文档 | 内容 |
+### 常用检查
+
+| 命令 | 范围 |
 | --- | --- |
-| [部署文档](deploy/README.md) | 部署文件说明与环境操作流程 |
-| [边缘安全配置](deploy/EDGE_SECURITY.md) | 反向代理、可信代理与入口防护 |
-| [配置示例](deploy/config.example.yaml) | 服务配置字段 |
-| [分支契约](docs/AIVOZA_BRANCH_CONTRACT.md) | 必须保留的业务语义与兼容约束 |
-| [更新日志](docs/AIVOZA_CHANGELOG.md) | 定制变更及历史决策 |
-| [发布检查清单](docs/AIVOZA_RELEASE_CHECKLIST.md) | 发布门禁、备份及回滚要求 |
-| [文档索引](docs/README.md) | 现行说明与历史归档的分类入口 |
-| [视频 API 指南](frontend/src/components/help/video-api.zh.md) | 视频任务的 API 调用方式 |
-| [无限画布接入说明](infinite-canvas/README.aivoza.md) | 画布与本站的集成边界 |
-| [数据库迁移说明](backend/migrations/README.md) | 迁移文件与执行约定 |
+| `make -C backend test-unit` | 后端单元测试 |
+| `make -C backend test-integration` | 后端集成测试，需准备 Docker 等测试依赖 |
+| `make test-frontend` | 主站静态检查、类型检查与关键回归 |
+| `pnpm --dir frontend test:run` | 主站完整测试集 |
+| `make check-aivoza-contract` | 本站行为、提交台账与迁移契约 |
 
-历史设计和验收记录可能包含已被后续变更取代的方案。查阅时应结合文档日期、更新日志及当前代码，不将历史示例直接作为生产配置。
+## 维护与升级
 
-## 贡献与维护
+升级前备份 PostgreSQL、Redis 持久化数据、应用数据、Mihomo 状态、环境配置及加密密钥。使用与目标提交对应的固定镜像摘要，先验证迁移兼容性，再切换流量。保留上一版可回滚的应用和配置；回退应用镜像不会撤销数据库迁移。
 
-日常开发、上游集成和发布使用 `main`。隔离分支仅在明确需要时创建；合并上游前审阅差异，不以整树覆盖替代兼容性集成。
-
-提交变更时应提供问题说明、影响范围、测试结果及必要文档。涉及鉴权、计费、支付、迁移或外部通知的修改，需要验证失败路径、重复请求及既有数据兼容性。不得修改已执行迁移的历史内容或校验和，也不得通过删除有效测试、伪造引用或忽略告警代替修复。
-
-请勿在 Issue、日志、截图或提交中包含 API Key、数据库凭据、机器人密钥及用户敏感信息。仓库操作要求见 [`AGENTS.md`](AGENTS.md)。
+不要改写已执行的迁移文件或校验和。详见[部署说明](deploy/README.md)、[迁移约定](backend/migrations/README.md)和[文档索引](docs/README.md)。
 
 ## 来源与许可
 
-Aivoza 基于 Sub2API 开发，保留上游及第三方组件的版权与许可声明。项目许可证为 [GNU LGPL v3.0](LICENSE)；子项目、内置引擎及第三方依赖的许可应同时遵守其各自声明。
+Aivoza 基于 Sub2API 开发，采用 [GNU LGPL v3.0](LICENSE)。上游版权声明：Copyright (c) 2026 Wesley Liddick。
 
-上游版权声明：Copyright (c) 2026 Wesley Liddick。
+子项目及第三方组件保留各自的许可证和版权声明，详见[第三方声明](THIRD_PARTY_NOTICES.md)及各子项目目录。

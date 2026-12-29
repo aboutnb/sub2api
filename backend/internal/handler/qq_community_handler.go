@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -82,6 +83,17 @@ func (h *QQCommunityHandler) GetAppConfig(c *gin.Context) {
 	response.Success(c, cfg)
 }
 
+func qqCommunityConfigError(c *gin.Context, err error, fallback string) {
+	switch {
+	case errors.Is(err, service.ErrQQCommunityManagedByBot):
+		response.BadRequest(c, "此应用已由 QQ 机器人接管，请在机器人设置或群管理中修改")
+	case errors.Is(err, service.ErrQQCommunityLegacyOnly):
+		response.BadRequest(c, "仅可维护已有群应用，新应用请使用 QQ 机器人接入向导")
+	default:
+		response.BadRequest(c, fallback)
+	}
+}
+
 func (h *QQCommunityHandler) SaveAppConfig(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
 	var input struct {
@@ -94,15 +106,11 @@ func (h *QQCommunityHandler) SaveAppConfig(c *gin.Context) {
 		response.BadRequest(c, "请提供有效的 QQ App ID、App Secret 和群白名单")
 		return
 	}
-	if err := h.ingress.SaveAppConfig(c.Request.Context(), service.QQCommunityAppConfig{
+	cfg, err := h.ingress.UpdateExistingApp(c.Request.Context(), service.QQCommunityAppConfig{
 		AppID: input.AppID, AppSecret: input.AppSecret, Enabled: input.Enabled, AllowedGroupIDs: input.AllowedGroupIDs,
-	}); err != nil {
-		response.BadRequest(c, "QQ 群运营配置无效或保存失败")
-		return
-	}
-	cfg, err := h.ingress.PublicAppConfig(c.Request.Context())
+	})
 	if err != nil {
-		response.InternalError(c, "读取 QQ 群运营配置失败")
+		qqCommunityConfigError(c, err, "QQ 群运营配置无效或保存失败")
 		return
 	}
 	c.Header("Cache-Control", "no-store")
@@ -163,7 +171,7 @@ func (h *QQCommunityHandler) SaveGroupSettings(c *gin.Context) {
 		return
 	}
 	if err := h.ingress.SaveGroupSettings(c.Request.Context(), settings); err != nil {
-		response.BadRequest(c, "QQ 群不在启用的白名单中，或奖励配置无效")
+		qqCommunityConfigError(c, err, "QQ 群不在启用的白名单中，或奖励配置无效")
 		return
 	}
 	response.Success(c, settings)

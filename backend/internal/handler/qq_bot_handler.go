@@ -46,7 +46,7 @@ func (h *QQBotHandler) DispatchWebhook(legacy *QQCommunityHandler) gin.HandlerFu
 			return
 		}
 		if legacy != nil {
-			if matchesConfiguredBot && h.observeSetupGroupEvent(c, cfg) {
+			if matchesConfiguredBot && h.observeSetupGroupEvent(c, cfg, legacy) {
 				return
 			}
 			legacy.Webhook(c)
@@ -56,7 +56,7 @@ func (h *QQBotHandler) DispatchWebhook(legacy *QQCommunityHandler) gin.HandlerFu
 	}
 }
 
-func (h *QQBotHandler) observeSetupGroupEvent(c *gin.Context, cfg qqbot.Config) bool {
+func (h *QQBotHandler) observeSetupGroupEvent(c *gin.Context, cfg qqbot.Config, legacy *QQCommunityHandler) bool {
 	if h == nil || h.bot == nil || c == nil || c.Request == nil || c.Request.Body == nil {
 		return false
 	}
@@ -74,14 +74,32 @@ func (h *QQBotHandler) observeSetupGroupEvent(c *gin.Context, cfg qqbot.Config) 
 	}
 	c.Request.Body = io.NopCloser(bytes.NewReader(raw))
 	var p qqbot.Payload
-	if json.Unmarshal(raw, &p) != nil || p.Op != 0 || (p.Type != "GROUP_AT_MESSAGE_CREATE" && p.Type != "GROUP_MESSAGE_CREATE" && p.Type != "GROUP_MSG_RECEIVE" && p.Type != "GROUP_MSG_REJECT" && p.Type != "SUBSCRIBE_MESSAGE_STATUS") {
+	if json.Unmarshal(raw, &p) != nil {
 		return false
 	}
-	if p.Type == "GROUP_MSG_RECEIVE" || p.Type == "GROUP_MSG_REJECT" || p.Type == "SUBSCRIBE_MESSAGE_STATUS" {
+	if p.Op == 0 && (p.Type == "GROUP_MSG_RECEIVE" || p.Type == "GROUP_MSG_REJECT" || p.Type == "SUBSCRIBE_MESSAGE_STATUS") {
 		// Authorization observations are authoritative even while chat is disabled.
 		// Return storage failures to QQ instead of acknowledging via the legacy engine.
 		h.Webhook(c)
 		return true
+	}
+	groupEvent := p.Op == 0 && (p.Type == "GROUP_AT_MESSAGE_CREATE" || p.Type == "GROUP_MESSAGE_CREATE")
+	if p.Op != 13 && !groupEvent {
+		return false
+	}
+	active, err := legacy.ingress.HasActiveApp(c.Request.Context(), cfg.AppID)
+	if err != nil {
+		c.Status(http.StatusServiceUnavailable)
+		return true
+	}
+	if !active {
+		// Keep the disabled snapshot: setup events can discover a group but
+		// cannot start processing messages even if activation races this request.
+		h.handlePayload(c, cfg, raw, p)
+		return true
+	}
+	if !groupEvent {
+		return false
 	}
 	if !qqbot.VerifySignature(cfg.AppSecret, c.GetHeader("X-Signature-Timestamp"), c.GetHeader("X-Signature-Ed25519"), raw, time.Now()) {
 		return false
@@ -117,6 +135,10 @@ func (h *QQBotHandler) Webhook(c *gin.Context) {
 		c.Status(http.StatusBadRequest)
 		return
 	}
+	h.handlePayload(c, cfg, raw, p)
+}
+
+func (h *QQBotHandler) handlePayload(c *gin.Context, cfg qqbot.Config, raw []byte, p qqbot.Payload) {
 	// QQ's initial callback challenge is unsigned. No events or model calls are
 	// accepted through this branch; it only proves possession of the AppSecret.
 	if p.Op == 13 {
@@ -133,7 +155,7 @@ func (h *QQBotHandler) Webhook(c *gin.Context) {
 		return
 	}
 	if p.Op == 0 {
-		if err = h.bot.Enqueue(c.Request.Context(), cfg, p); err != nil {
+		if err := h.bot.Enqueue(c.Request.Context(), cfg, p); err != nil {
 			c.Status(http.StatusServiceUnavailable)
 			return
 		}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StudioBootstrap } from '../../../shared/image-studio'
-import { createDefaultOpenAIProfile } from './apiProfiles'
+import { createDefaultOpenAIProfile } from '../providers/profileConfig'
 import { studioProfiles } from './studioProfiles'
 
 const config: StudioBootstrap = {
