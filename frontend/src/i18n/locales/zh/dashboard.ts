@@ -181,6 +181,8 @@ export default {
       copied: '已复制',
       note: '这些环境变量将在当前终端会话中生效。如需永久配置，请将其添加到 ~/.bashrc、~/.zshrc 或相应的配置文件中。',
       claudeSettingsHint: '用户级持久配置。此文件包含 API 密钥，请勿提交到项目仓库。',
+      groupUnavailableTitle: '暂时无法读取分组信息',
+      groupUnavailableDescription: '这把密钥已绑定分组。请先妥善保存密钥，再检查分组是否可用，无需重复创建。',
       noGroupTitle: '请先分配分组',
       noGroupDescription:
         '此 API 密钥尚未分配分组，请先在密钥列表中点击分组列进行分配，然后才能查看使用配置。',

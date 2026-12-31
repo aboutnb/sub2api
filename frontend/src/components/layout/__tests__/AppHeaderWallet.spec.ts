@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
   },
   appStore: {
     siteName: 'Aivoza',
+    siteLogo: '/flowai-logo-mark.svg',
     siteVersion: '0.2.27',
     currentVersion: '',
     fetchVersion: vi.fn().mockResolvedValue(null),
@@ -153,6 +154,7 @@ function mountHeader() {
 }
 
 beforeEach(() => {
+  state.appStore.siteLogo = '/flowai-logo-mark.svg'
   state.appStore.contactInfo = ''
   state.route.path = '/dashboard'
   state.flags.modelPlaza = false
@@ -182,6 +184,22 @@ afterEach(() => {
   wrapper = null
   document.body.innerHTML = ''
   vi.restoreAllMocks()
+})
+
+describe('AppHeader branding', () => {
+  it.each([false, true])('renders the A1 logo beside the site name and version (admin=%s)', (admin) => {
+    state.authStore.isAdmin = admin
+    const brand = mountHeader().get('.rose-header-brand')
+    expect(brand.get('.rose-header-logo').attributes('src')).toBe('/home-art/aivoza.svg')
+    expect(brand.get('.rose-header-name').text()).toBe('Aivoza')
+    expect(brand.get('a').attributes('href')).toBe(admin ? '/admin/dashboard' : '/dashboard')
+    expect(brand.get('[data-testid="header-version"]').text()).toContain('v0.2.27')
+  })
+
+  it('respects an uploaded site logo instead of the default', () => {
+    state.appStore.siteLogo = '/uploads/flowai-logo-mark.svg'
+    expect(mountHeader().get('.rose-header-logo').attributes('src')).toBe(state.appStore.siteLogo)
+  })
 })
 
 describe('AppHeader wallet and recharge control', () => {

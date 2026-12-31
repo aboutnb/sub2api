@@ -19,7 +19,7 @@
         <label for="help-api-key">{{ t('helpCenter.probe.key') }}</label>
         <select id="help-api-key" v-model="keyId" class="input" :disabled="keysLoading || !keys.length">
           <option v-if="!keys.length" value="">{{ t(keysLoading ? 'common.loading' : 'helpCenter.probe.noKey') }}</option>
-          <option v-for="item in keys" :key="item.id" :value="String(item.id)">{{ item.name }} · {{ maskApiKey(item.key) }}</option>
+          <option v-for="item in keys" :key="item.id" :value="String(item.id)">{{ item.name }} · {{ item.key.endsWith('****') ? item.key : maskApiKey(item.key) }}</option>
         </select>
       </div>
     </div>
@@ -31,6 +31,12 @@
       <button v-for="item in choice.protocols" :key="item" type="button" class="btn btn-ghost" :aria-pressed="protocol === item" @click="chooseProtocol(item)">{{ t(`helpCenter.probe.${item}`) }}</button>
     </nav>
     <p v-if="choice.protocols.length > 1 && !protocol" class="probe-note">{{ t('helpCenter.probe.chooseProtocol') }}</p>
+    <div v-if="selectedKey" class="probe-field mb-3">
+      <label for="probe-secret">{{ t('helpCenter.probe.secret') }}</label>
+      <input id="probe-secret" ref="secretField" class="input" type="password" autocomplete="off"
+        :disabled="sending" spellcheck="false" aria-describedby="probe-hint" @input="checkSecret" />
+      <p id="probe-hint" class="probe-note">{{ t(invalidSecret ? 'helpCenter.probe.mismatch' : 'helpCenter.probe.temporary') }}</p>
+    </div>
     <div class="probe-actions">
       <button type="button" class="btn btn-primary" :disabled="!sending && !canSend" @click="send">{{ sending ? t('helpCenter.probe.stop') : t('helpCenter.probe.send') }}</button>
       <p>{{ t('helpCenter.probe.quota') }}</p>
@@ -61,9 +67,9 @@ import type { ApiKey, Group } from '@/types'
 import { sortHelpModels } from '@/utils/helpModels'
 import { HELP_API_TIMEOUT_MS, buildHelpApiRequest, helpApiProtocols, maskApiKey, readHelpApiBody, type HelpApiProtocol } from '@/utils/helpApiProbe'
 
-const props = defineProps<{ groups: Group[]; baseUrl: string }>()
+const props = defineProps<{ groups: Group[]; baseUrl: string; initialGroup?: string }>()
 const { t } = useI18n()
-const groupId = ref('')
+const groupId = ref(props.initialGroup || '')
 const modelOptions = ref<string[]>([])
 const selectedModel = ref('')
 const modelsLoading = ref(false)
@@ -93,7 +99,22 @@ interface ProbeView {
 const group = computed(() => props.groups.find(item => String(item.id) === groupId.value))
 const choice = computed(() => group.value ? helpApiProtocols(group.value, selectedModel.value) : { protocols: [], defaultProtocol: null })
 const selectedKey = computed(() => keys.value.find(item => String(item.id) === keyId.value))
-const canSend = computed(() => Boolean(group.value && selectedModel.value && selectedKey.value && protocol.value && !modelsLoading.value && !keysLoading.value && !modelsError.value && !keysError.value))
+const secretField = ref<HTMLInputElement>()
+const ready = ref(false)
+const invalidSecret = ref(false)
+function checkSecret() {
+  const value = secretField.value?.value.trim() || ''
+  const masked = selectedKey.value?.key || ''
+  const prefix = masked.endsWith('****') ? masked.slice(0, -4) : ''
+  invalidSecret.value = !!value && (/[\s*]/.test(value) || !value.startsWith(prefix) || value === prefix || value === 'YOUR_API_KEY')
+  ready.value = !!value && !invalidSecret.value
+}
+function clearSecret() {
+  if (secretField.value) secretField.value.value = ''
+  ready.value = false
+  invalidSecret.value = false
+}
+const canSend = computed(() => Boolean(ready.value && group.value && selectedModel.value && selectedKey.value && protocol.value && !modelsLoading.value && !keysLoading.value && !modelsError.value && !keysError.value))
 const previewView = computed(() => {
   if (!group.value || !protocol.value || !selectedModel.value) return null
   const request = buildHelpApiRequest({ baseUrl: props.baseUrl, platform: group.value.platform, protocol: protocol.value, model: selectedModel.value, apiKey: selectedKey.value?.key || '' })
@@ -111,6 +132,7 @@ function requestLabel(url: string) {
 }
 function chooseProtocol(item: HelpApiProtocol) { protocol.value = item }
 function resetProbe() {
+  clearSecret()
   probeToken += 1
   probeAbort?.abort()
   probeAbort = undefined
@@ -150,7 +172,7 @@ async function reload() {
       selectedModel.value = modelOptions.value[0] || ''
     } else modelsError.value = true
     if (keyResult.status === 'fulfilled') {
-      keys.value = keyResult.value.items || []
+      keys.value = (keyResult.value.items || []).filter(k => k.status === 'active' && k.group_id === current.id && k.purpose !== 'image_studio' && !!k.key)
       keyTotal.value = keyResult.value.total || keys.value.length
       keyId.value = String(keys.value[0]?.id || '')
     } else keysError.value = true
@@ -167,7 +189,10 @@ async function send() {
     probeAbort?.abort()
     return
   }
-  if (!canSend.value || !group.value || !protocol.value || !selectedKey.value) return
+  checkSecret()
+  if (!canSend.value || !secretField.value || !group.value || !protocol.value || !selectedKey.value) return
+  const credential = secretField.value.value.trim()
+  clearSecret()
   const token = ++probeToken
   const controller = new AbortController()
   probeAbort = controller
@@ -185,7 +210,7 @@ async function send() {
       platform: group.value.platform,
       protocol: protocol.value,
       model: selectedModel.value,
-      apiKey: selectedKey.value.key
+      apiKey: credential
     })
     const response = await fetch(request.url, {
       method: request.method,
@@ -193,6 +218,7 @@ async function send() {
       body: JSON.stringify(request.body),
       signal: controller.signal,
       credentials: 'omit',
+      redirect: 'error',
       cache: 'no-store'
     })
     const limited = await readHelpApiBody(response)
@@ -201,8 +227,8 @@ async function send() {
       kind: 'http',
       status: response.status,
       latencyMs: Math.round(performance.now() - started),
-      requestId: response.headers.get('x-request-id') || '',
-      body: formatProbeBody(limited.text, limited.truncated),
+      requestId: (response.headers.get('x-request-id') || '').split(credential).join('****'),
+      body: formatProbeBody(limited.text.split(credential).join('****'), limited.truncated),
       truncated: limited.truncated
     }
   } catch (error) {
@@ -220,6 +246,9 @@ async function send() {
   }
 }
 
+watch(() => props.initialGroup, id => {
+  if (props.groups.some(item => String(item.id) === id)) groupId.value = id || ''
+})
 watch(() => props.groups.map(item => item.id).join(','), () => {
   if (!props.groups.some(item => String(item.id) === groupId.value)) groupId.value = String(props.groups[0]?.id || '')
 }, { immediate: true })
@@ -231,7 +260,7 @@ watch(selectedModel, () => {
   }
   resetProbe()
 })
-watch(protocol, () => resetProbe())
+watch([protocol, keyId], resetProbe)
 onBeforeUnmount(() => {
   loadAbort?.abort()
   resetProbe()

@@ -96,9 +96,10 @@ type UpdateUserRequest struct {
 
 // UpdateBalanceRequest represents balance update request
 type UpdateBalanceRequest struct {
-	Balance   float64 `json:"balance" binding:"required,gt=0"`
-	Operation string  `json:"operation" binding:"required,oneof=set add subtract"`
-	Notes     string  `json:"notes"`
+	Balance      float64 `json:"balance" binding:"required,gt=0"`
+	Operation    string  `json:"operation" binding:"required,oneof=set add subtract"`
+	Notes        string  `json:"notes"`
+	BonusPercent float64 `json:"bonus_percent,omitempty"`
 }
 
 type BindUserAuthIdentityRequest struct {
@@ -427,6 +428,10 @@ func (h *UserHandler) UpdateBalance(c *gin.Context) {
 		response.BadRequest(c, "Invalid request: "+err.Error())
 		return
 	}
+	if err := service.ValidateAdminBalanceBonus(req.Operation, req.Balance, req.BonusPercent); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
 
 	idempotencyPayload := struct {
 		UserID int64                `json:"user_id"`
@@ -438,7 +443,7 @@ func (h *UserHandler) UpdateBalance(c *gin.Context) {
 	executeAdminIdempotentJSONWithResponse(c, "admin.users.balance.update", idempotencyPayload, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
 		subject, _ := middleware.GetAuthSubjectFromContext(c)
 		ctx = service.WithAdminBalanceOperation(ctx, strconv.FormatInt(subject.UserID, 10), c.GetHeader("Idempotency-Key"))
-		user, execErr := h.adminService.UpdateUserBalance(ctx, userID, req.Balance, req.Operation, req.Notes)
+		user, execErr := h.adminService.UpdateUserBalance(ctx, userID, req.Balance, req.Operation, req.Notes, req.BonusPercent)
 		if execErr != nil {
 			return nil, execErr
 		}

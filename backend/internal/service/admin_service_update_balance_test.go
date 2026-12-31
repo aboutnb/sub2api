@@ -5,6 +5,7 @@ package service
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -121,7 +122,7 @@ func TestAdminService_UpdateUserBalance_UsesAtomicPrimitives(t *testing.T) {
 				redeemCodeRepo: &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}},
 			}
 
-			user, err := svc.UpdateUserBalance(context.Background(), 7, tt.amount, tt.operation, "")
+			user, err := svc.UpdateUserBalance(context.Background(), 7, tt.amount, tt.operation, "", 0)
 			require.NoError(t, err)
 			require.Equal(t, []BalanceChange{tt.want}, repo.changes)
 			require.Equal(t, tt.want.New, user.Balance)
@@ -136,11 +137,52 @@ func TestAdminService_UpdateUserBalance_RejectsNegativeResult(t *testing.T) {
 		redeemCodeRepo: &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}},
 	}
 
-	_, err := svc.UpdateUserBalance(context.Background(), 7, 4, "subtract", "")
+	_, err := svc.UpdateUserBalance(context.Background(), 7, 4, "subtract", "", 0)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "balance cannot be negative")
 	require.Empty(t, repo.changes, "refused adjustment must not be applied")
 	require.Equal(t, 3.0, repo.userRepoStub.user.Balance)
+}
+
+func TestAdminService_UpdateUserBalance_ManualBonus(t *testing.T) {
+	for _, tc := range []struct {
+		amount, percent, credited float64
+		notes                     string
+	}{
+		{100, 10, 110, "[principal=100; bonus_percent=10; bonus=10.00] offline"},
+		{2.05, 10, 2.26, "[principal=2.05; bonus_percent=10; bonus=0.21] offline"},
+		{10.12345678, 12.34, 11.37345678, "[principal=10.12345678; bonus_percent=12.34; bonus=1.25] offline"},
+		{100, 0, 100, "offline"},
+	} {
+		repo := &balanceUserRepoStub{userRepoStub: &userRepoStub{user: &User{ID: 7}}}
+		records := &balanceRedeemRepoStub{}
+		affiliate := &adminRechargeAffiliateAccruerStub{}
+		svc := &adminServiceImpl{userRepo: repo, redeemCodeRepo: records, settingService: adminRechargeSettingService(true), affiliateService: affiliate}
+		user, err := svc.UpdateUserBalance(context.Background(), 7, tc.amount, "add", "offline", tc.percent)
+		require.NoError(t, err)
+		require.Equal(t, tc.credited, user.Balance)
+		require.Len(t, repo.changes, 1)
+		require.Len(t, records.created, 1)
+		require.Equal(t, tc.credited, records.created[0].Value)
+		require.Equal(t, tc.notes, records.created[0].Notes)
+		require.Equal(t, []adminRechargeAffiliateAccrual{{userID: 7, amount: tc.amount}}, affiliate.calls)
+	}
+}
+
+func TestAdminService_UpdateUserBalance_RejectsInvalidBonusBeforeWrite(t *testing.T) {
+	svc := &adminServiceImpl{}
+	for _, tc := range []struct {
+		operation       string
+		amount, percent float64
+	}{
+		{"add", 100, -1}, {"add", 100, 1.001}, {"add", 100, 1000.01},
+		{"add", 100, math.NaN()}, {"add", 100, math.Inf(1)},
+		{"add", 0, 10}, {"add", -100, 10}, {"add", 0.000000001, 10},
+		{"subtract", 100, 10}, {"set", 100, 10},
+	} {
+		_, err := svc.UpdateUserBalance(context.Background(), 7, tc.amount, tc.operation, "", tc.percent)
+		require.Error(t, err)
+	}
 }
 
 func TestAdminService_UpdateUserBalance_RejectsUnknownOperation(t *testing.T) {
@@ -150,7 +192,7 @@ func TestAdminService_UpdateUserBalance_RejectsUnknownOperation(t *testing.T) {
 		redeemCodeRepo: &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}},
 	}
 
-	_, err := svc.UpdateUserBalance(context.Background(), 7, 1, "multiply", "")
+	_, err := svc.UpdateUserBalance(context.Background(), 7, 1, "multiply", "", 0)
 	require.Error(t, err)
 	require.Empty(t, repo.changes)
 }
@@ -166,7 +208,7 @@ func TestAdminService_UpdateUserBalance_InvalidatesAuthCache(t *testing.T) {
 		authCacheInvalidator: invalidator,
 	}
 
-	_, err := svc.UpdateUserBalance(context.Background(), 7, 5, "add", "")
+	_, err := svc.UpdateUserBalance(context.Background(), 7, 5, "add", "", 0)
 	require.NoError(t, err)
 	require.Equal(t, []int64{7}, invalidator.userIDs)
 	require.Len(t, redeemRepo.created, 1)
@@ -183,7 +225,7 @@ func TestAdminService_UpdateUserBalance_NoChangeNoInvalidate(t *testing.T) {
 		authCacheInvalidator: invalidator,
 	}
 
-	_, err := svc.UpdateUserBalance(context.Background(), 7, 10, "set", "")
+	_, err := svc.UpdateUserBalance(context.Background(), 7, 10, "set", "", 0)
 	require.NoError(t, err)
 	require.Empty(t, invalidator.userIDs)
 	require.Empty(t, redeemRepo.created)
@@ -236,7 +278,7 @@ func TestAdminService_UpdateUserBalance_AdminRechargeAffiliateRebate(t *testing.
 				affiliateService: affiliate,
 			}
 
-			_, err := svc.UpdateUserBalance(context.Background(), 7, tt.amount, tt.operation, "")
+			_, err := svc.UpdateUserBalance(context.Background(), 7, tt.amount, tt.operation, "", 0)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantCalls, affiliate.calls)
 		})
@@ -255,7 +297,7 @@ func TestAdminService_UpdateUserBalance_AffiliateFailureDoesNotRollbackRecharge(
 		affiliateService: affiliate,
 	}
 
-	user, err := svc.UpdateUserBalance(context.Background(), 7, 5, "add", "")
+	user, err := svc.UpdateUserBalance(context.Background(), 7, 5, "add", "", 0)
 	require.NoError(t, err)
 	require.Equal(t, 15.0, user.Balance)
 	require.Equal(t, []adminRechargeAffiliateAccrual{{userID: 7, amount: 5}}, affiliate.calls)

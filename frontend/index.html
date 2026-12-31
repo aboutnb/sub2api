@@ -2,12 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="/aivoza-logo-mark-light.svg"
-      data-theme-favicon
-    />
+    <link rel="icon" type="image/svg+xml" href="/aivoza-favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sub2API - AI API Gateway</title>
@@ -24,24 +19,6 @@
         const isDark = savedTheme === 'dark' || (savedTheme !== 'light' && prefersDark)
         document.documentElement.classList.toggle('dark', isDark)
         document.documentElement.style.colorScheme = isDark ? 'dark' : 'light'
-
-        // Only swap bundled marks. Vite may normalize a favicon link and remove
-        // custom data attributes, so the known paths are also checked directly.
-        const favicon = document.querySelector('link[rel="icon"][data-theme-favicon]')
-          || document.querySelector('link[rel="icon"]')
-        const faviconHref = favicon?.getAttribute('href') || ''
-        const themeManagedFavicon = favicon?.hasAttribute('data-theme-favicon')
-          || [
-            '/aivoza-logo-mark.svg',
-            '/aivoza-logo-mark-light.svg',
-            '/aivoza-logo-mark-dark.svg',
-            '/flowai-logo-mark.svg',
-            '/flowai-logo-mark-light.svg',
-            '/flowai-logo-mark-dark.svg',
-          ].includes(faviconHref)
-        if (favicon && themeManagedFavicon) {
-          favicon.href = isDark ? '/aivoza-logo-mark-dark.svg' : '/aivoza-logo-mark-light.svg'
-        }
       })()
     </script>
   </head>

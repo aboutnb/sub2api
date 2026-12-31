@@ -116,7 +116,7 @@ func (s *projectMihomoAdminServiceStub) FindActiveUsersByBlacklistedEmails(conte
 func (s *projectMihomoAdminServiceStub) DeleteUser(context.Context, int64) error {
 	panic("unexpected DeleteUser call")
 }
-func (s *projectMihomoAdminServiceStub) UpdateUserBalance(context.Context, int64, float64, string, string) (*User, error) {
+func (s *projectMihomoAdminServiceStub) UpdateUserBalance(context.Context, int64, float64, string, string, float64) (*User, error) {
 	panic("unexpected UpdateUserBalance call")
 }
 func (s *projectMihomoAdminServiceStub) BatchUpdateConcurrency(context.Context, []int64, int, string) (int, error) {

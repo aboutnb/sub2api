@@ -157,10 +157,15 @@ selected states.
 
 ## Fixed homepage integration
 
-- `aivoza-home-pixel.html` is the single reviewed homepage source and is imported by `HomeView` with Vite `?raw` at build time. It is no longer configured from the admin panel.
+- Float the rounded navigation above the city with clear space on both sides and above the bar, including the safe area. Keep the central links aligned with the hero. Slide away on downward scroll and return as a narrower, more opaque frosted bar on upward scroll. Reserve the full footprint in the hero and clear the compact bar at anchor targets. Keep the open menu and keyboard focus visible; respect reduced motion.
+- Use `resolveBrandLogo` for all site marks, including the mark beside the console version, authentication, homepage, plaza, usage and legal pages. The default and legacy bundled paths resolve to `frontend/public/home-art/aivoza.svg`; its orbit and letter follow the page theme. Preserve custom logos, dashboard destinations and version visibility.
+- Keep the site-wide tab icon square. Use `/aivoza-favicon.svg` for empty and legacy built-in marks in the HTML shell, dev server, embedded server and Vue. Its colors follow the browser rather than the page. Only replace it for a validated custom site logo.
+- The city scene, both client rows and compatibility caption share one dynamic viewport. Reserve the strip’s natural height at the bottom of the hero, with the city fading into it. Keep the header link to the strip, not a separate scroll arrow. Both city bitmaps end at the antenna tip (1185, 228); only the centered SVG draws the lamp and three signal arcs. Move the folded plane separately from the trail.
+- `HomeView.vue` composes the reviewed landing page. Import `aivoza-home-pixel.html` with Vite `?raw` only for the brand mark and illustrated city. Serve the local day/night layers from `frontend/public/home-art/`, separate from the `/home` route.
 - Its logo source must remain the sole quoted `{{SITE_LOGO}}` token. `HomeView` replaces that token with the escaped, validated `site_logo` value from public settings before rendering the static asset.
-- The template must remain dependency-free and contain no `script`, inline event attributes, `iframe`, or `javascript:` URLs. Its structure, copy, links, spacing, and pixel details are release-controlled and are not rebuilt in Vue.
-- Light/dark behavior is limited to the `.dark .aivoza-home` variable override. It follows the shared theme state and has no homepage-only theme control.
+- The artwork must remain dependency-free and contain no `script`, inline event attributes, `iframe`, or `javascript:` URLs. Vue owns navigation, settings, localized copy, the client selector, pricing preview, studio links and policy links.
+- Use the shared theme toggle with `.dark .aivoza-home` overrides. The paper plane, beacon, sky and two counter-scrolling rows must respect reduced motion. Keep both rows, all 14 local client marks, the compatibility caption and keyboard access to setup. Use manual horizontal scrolling on touch devices.
+- The keycap-style setup panel uses placeholders only. The optional model preview reuses published Model Plaza data; never hardcode model prices or fetch login-only data for guests.
 - `home_content` and `compact_home_enabled` remain deprecated compatibility fields. Admin reads and ordinary saves preserve their historical database values; public settings return `""` and `false`, and neither value participates in rendering or CSP generation.
 - Both repository Dockerfiles must copy `aivoza-home-pixel.html` to `/app/aivoza-home-pixel.html` before `pnpm run build`, matching `HomeView`'s relative raw-import path.
 

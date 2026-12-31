@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 const props = defineProps<{ client: string }>()
 const assets: Record<string, string> = {
-  claude: 'claudecode-color.svg', codex: 'codex-color.svg', 'codex-ws': 'codex-color.svg', gemini: 'geminicli-color.svg', grok: 'grok.svg', opencode: 'opencode.svg',
+  'claude-desktop': 'claudecode-color.svg', claude: 'claudecode-color.svg', codex: 'codex-color.svg', 'codex-ws': 'codex-color.svg', gemini: 'geminicli-color.svg', grok: 'grok.svg', opencode: 'opencode.svg',
   'cherry-studio': 'cherrystudio-color.svg', cursor: 'cursor.svg', cline: 'cline.svg', 'roo-code': 'roocode.svg',
   dsh: 'deepseek-color.svg', pi: 'pi.svg', openclaw: 'openclaw-color.svg', hermes: 'hermesagent.svg', workbuddy: 'workbuddy.svg', zcode: 'zcode.png', trae: 'trae-color.svg',
   'read-frog': 'read-frog.png', 'kiss-translator': 'kiss-translator.png', 'immersive-translate': 'immersive-translate.svg',

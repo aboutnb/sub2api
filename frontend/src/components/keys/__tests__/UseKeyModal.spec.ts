@@ -38,6 +38,19 @@ function readBlobAsText(blob: Blob): Promise<string> {
 }
 
 describe('UseKeyModal', () => {
+  it('does not present a fabricated model when a bound group has no models', async () => {
+    vi.mocked(userGroupsAPI.getHelpModels).mockResolvedValueOnce([])
+    const wrapper = mount(UseKeyModal, {
+      props: { show: true, apiKey: 'test-placeholder-key', baseUrl: 'https://site.example', platform: 'gemini', groupId: 42 },
+      global: { stubs: { BaseDialog: { template: '<div><slot /></div>' } } }
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('helpCenter.noModels')
+    expect(wrapper.text()).not.toContain('gemini-2.0-flash')
+    expect(wrapper.findAll('pre')).toHaveLength(0)
+    wrapper.unmount()
+  })
+
   it('loads the assigned group models and applies the selected model to generated setup', async () => {
     vi.mocked(userGroupsAPI.getHelpModels).mockResolvedValue([{ id: 'gemini-custom-model' }])
     const wrapper = mount(UseKeyModal, {

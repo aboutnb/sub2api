@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 0 51 37" width="51" height="37" role="img" aria-label="Aivoza">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .letter { fill: #fff4f1; }
+      .orbit { fill: #ff769a; }
+    }
+  </style>
+  <path class="letter" fill="#2d1c2b" d="M0 35L16 4Q18 0 21 4L38 35H29L18.5 14 8.5 35Z"/>
+  <path class="orbit" fill="#db3765" d="M-3 29Q30 28 46 8Q38 29 0 33Z"/>
+</svg>

@@ -18,8 +18,9 @@ import (
 
 type scopedUserResponseService struct {
 	service.AdminService
-	filters service.UserListFilters
-	writes  int
+	filters      service.UserListFilters
+	writes       int
+	bonusPercent float64
 }
 
 func (*scopedUserResponseService) user() *service.User {
@@ -33,9 +34,40 @@ func (s *scopedUserResponseService) ListUsers(_ context.Context, _, _ int, filte
 func (s *scopedUserResponseService) GetUser(context.Context, int64) (*service.User, error) {
 	return s.user(), nil
 }
-func (s *scopedUserResponseService) UpdateUserBalance(context.Context, int64, float64, string, string) (*service.User, error) {
+func (s *scopedUserResponseService) UpdateUserBalance(_ context.Context, _ int64, _ float64, _, _ string, bonusPercent float64) (*service.User, error) {
 	s.writes++
+	s.bonusPercent = bonusPercent
 	return s.user(), nil
+}
+
+func TestAdminBalanceBonusIdempotency(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	previous := service.DefaultIdempotencyCoordinator()
+	t.Cleanup(func() { service.SetDefaultIdempotencyCoordinator(previous) })
+	service.SetDefaultIdempotencyCoordinator(service.NewIdempotencyCoordinator(newMemoryIdempotencyRepoStub(), service.DefaultIdempotencyConfig()))
+	svc := &scopedUserResponseService{}
+	h := NewUserHandler(svc, nil, nil, nil, nil, nil, nil)
+	r := gin.New()
+	r.POST("/users/:id/balance", h.UpdateBalance)
+	call := func(key, body string, want int) {
+		t.Helper()
+		req := httptest.NewRequest("POST", "/users/7/balance", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", key)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		require.Equal(t, want, w.Code, w.Body.String())
+	}
+	call("bad-op", `{"balance":50,"operation":"subtract","bonus_percent":10}`, 400)
+	call("bad-rate", `{"balance":50,"operation":"add","bonus_percent":1.234}`, 400)
+	call("legacy", `{"balance":50,"operation":"add"}`, 200)
+	call("legacy", `{"balance":50,"operation":"add","bonus_percent":0}`, 200)
+	require.Equal(t, 1, svc.writes)
+	call("new", `{"balance":50,"operation":"add","bonus_percent":10}`, 200)
+	call("new", `{"balance":50,"operation":"add","bonus_percent":10}`, 200)
+	call("new", `{"balance":50,"operation":"add","bonus_percent":11}`, 409)
+	require.Equal(t, 2, svc.writes)
+	require.Equal(t, 10.0, svc.bonusPercent)
 }
 
 func TestScopedAdminUserResponsePreservesFullAdminResponses(t *testing.T) {

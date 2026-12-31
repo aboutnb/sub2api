@@ -8,6 +8,10 @@ import KeysView from '../KeysView.vue'
 
 const totpStatus = vi.hoisted(() => vi.fn(async () => ({ enabled: false })))
 vi.mock('@/api/totp', () => ({ getStatus: totpStatus }))
+const getHelpModels = vi.hoisted(() => vi.fn().mockResolvedValue([{ id: 'test-model' }]))
+const saveAs = vi.hoisted(() => vi.fn())
+vi.mock('@/api/groups', () => ({ userGroupsAPI: { getHelpModels } }))
+vi.mock('file-saver', () => ({ saveAs }))
 
 const {
   listKeys,
@@ -248,7 +252,6 @@ const mountView = async () => {
         Select: SelectStub,
         SearchInput: SearchInputStub,
         Icon: IconStub,
-        UseKeyModal: true,
         BulkEditKeysModal: true,
         EndpointPopover: true,
         GroupBadge: true,
@@ -287,6 +290,8 @@ describe('user KeysView column settings', () => {
     getPublicSettings.mockReset()
     getDashboardApiKeysUsage.mockReset()
     getAvailableGroups.mockReset()
+    getHelpModels.mockClear()
+    saveAs.mockClear()
     getUserGroupRates.mockReset()
     showError.mockReset()
     showSuccess.mockReset()
@@ -337,6 +342,23 @@ describe('user KeysView column settings', () => {
     expect(wrapper.get('[data-testid="one-time-key"]').text()).toBe('sk-revealed-example')
     await getButtonByText(wrapper, 'keys.savedKey').trigger('click')
     expect(wrapper.html()).not.toContain('sk-revealed-example')
+    wrapper.unmount()
+  })
+
+  it('keeps the routed Codex catalog on rotation without binding the first candidate', async () => {
+    listKeys.mockResolvedValueOnce({
+      items: [{ ...createApiKey(), routing: { mode: 'smart', platform: 'openai', candidate_group_ids: [7, 9] } }],
+      total: 1, page: 1, page_size: 20, pages: 1,
+    })
+    const wrapper = await mountView()
+    vi.mocked(keysAPI.rotate).mockResolvedValueOnce({ ...createApiKey(), key: 'sk-test-rotated' })
+    await getButtonByText(wrapper, 'keys.rotateKey').trigger('click')
+    await wrapper.get('#rotation-proof').setValue('login-password')
+    wrapper.findAllComponents({ name: 'ConfirmDialog' }).find(item => item.props('title') === 'keys.rotateKey')!.vm.$emit('confirm')
+    await flushPromises()
+    await getButtonByText(wrapper, 'keys.useKey').trigger('click')
+    expect(wrapper.find('[data-testid="codex-model-catalog-fetch"]').exists()).toBe(true)
+    expect(getHelpModels).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -787,6 +809,86 @@ describe('user KeysView column settings', () => {
         expect(wrapper.get('[data-testid="one-time-key"]').text()).toBe('sk-test-key')
       }
       expect(wrapper.find('[aria-label="keys.keepSeal"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it.each(['group', 'group_id', 'routing'])('downloads the Codex catalog immediately with %s and no backup', async (source) => {
+      const wrapper = await openCreate()
+      await chooseProvider(wrapper, 'openai')
+      await wrapper.get('[data-tour="key-form-name"]').setValue('Codex')
+      await groupSelect(wrapper).vm.$emit('update:modelValue', 2)
+      const fresh: ApiKey = { ...createApiKey(), id: 42, key: 'sk-test-fresh', group_id: 2 }
+      if (source === 'group') fresh.group = availableGroups[1] as ApiKey['group']
+      if (source === 'routing') {
+        fresh.group_id = null
+        fresh.routing = {
+          mode: 'smart', platform: 'openai', subscription_type: 'standard', candidate_group_ids: [2, 21],
+          strategy: 'auto', weights: { price: 30, speed: 30, success: 40 },
+          rate_guard: { enabled: false, max_rate_multiplier: null, max_image_rate_multiplier: null },
+        }
+      }
+      vi.mocked(keysAPI.create).mockResolvedValueOnce(fresh)
+      listKeys.mockResolvedValueOnce({
+        items: [{ ...fresh, key: 'sk-test-****' }], total: 1, page: 1, page_size: 20, pages: 1,
+      })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+
+      expect(wrapper.get('[aria-label="keys.keepSeal"]').attributes('aria-checked')).toBe('false')
+      await getButtonByText(wrapper, 'keys.useKey').trigger('click')
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('keys.useKeyModal.noGroupTitle')
+      if (source === 'routing') expect(getHelpModels).not.toHaveBeenCalled()
+      else expect(getHelpModels).toHaveBeenCalledWith(2, expect.any(AbortSignal))
+
+      const fetchCatalog = vi.fn().mockResolvedValue({
+        ok: true, text: async () => JSON.stringify({ models: [{ slug: 'test-model' }] }),
+      })
+      vi.stubGlobal('fetch', fetchCatalog)
+      try {
+        await wrapper.get('[data-testid="codex-model-catalog-fetch"]').trigger('click')
+        await flushPromises()
+        expect(fetchCatalog).toHaveBeenCalledWith(`${window.location.origin}/v1/models?format=codex`, expect.objectContaining({
+          headers: expect.objectContaining({ Authorization: 'Bearer sk-test-fresh' }),
+        }))
+        await getButtonByText(wrapper, 'keys.useKeyModal.codexModelCatalog.download').trigger('click')
+        expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), 'codex-models.json')
+        window.dispatchEvent(new Event('pagehide'))
+        await nextTick()
+        expect(wrapper.html()).not.toContain('sk-test-fresh')
+        expect(wrapper.find('[data-testid="codex-model-catalog"]').exists()).toBe(false)
+      } finally {
+        vi.unstubAllGlobals()
+        wrapper.unmount()
+      }
+    })
+
+    it.each([
+      { group_id: null, warning: 'noGroupTitle' },
+      { group_id: 99, warning: 'groupUnavailableTitle' },
+    ])('does not infer a different group for group_id=$group_id', async ({ group_id, warning }) => {
+      const wrapper = await openCreate()
+      await wrapper.get('[data-tour="key-form-name"]').setValue('Unbound')
+      await groupSelect(wrapper).vm.$emit('update:modelValue', 1)
+      vi.mocked(keysAPI.create).mockResolvedValueOnce({ ...createApiKey(), group_id })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      await getButtonByText(wrapper, 'keys.useKey').trigger('click')
+      expect(wrapper.text()).toContain(`keys.useKeyModal.${warning}`)
+      expect(wrapper.text()).not.toContain('keys.importToCcSwitch')
+      expect(getHelpModels).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
+
+    it('does not open the one-time dialog for masked create replays', async () => {
+      const wrapper = await openCreate()
+      await wrapper.get('[data-tour="key-form-name"]').setValue('Replay')
+      await groupSelect(wrapper).vm.$emit('update:modelValue', 1)
+      vi.mocked(keysAPI.create).mockResolvedValueOnce({ ...createApiKey(), group_id: 1, key: 'sk-masked****' })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(showError).toHaveBeenCalledWith('keys.oneTimeUnavailable')
+      expect(wrapper.find('[data-testid="one-time-key"]').exists()).toBe(false)
       wrapper.unmount()
     })
 

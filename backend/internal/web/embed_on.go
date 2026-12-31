@@ -247,7 +247,7 @@ func injectSiteFavicon(html, settingsJSON []byte) []byte {
 	}
 
 	logoURL := safeImageURL(cfg.SiteLogo)
-	if logoURL == "" {
+	if logoURL == "" || isBundledLogo(logoURL) {
 		return html
 	}
 
@@ -255,11 +255,7 @@ func injectSiteFavicon(html, settingsJSON []byte) []byte {
 	if match == nil {
 		return html
 	}
-	themeMarker := ""
-	if isThemeManagedLogo(logoURL) {
-		themeMarker = ` data-theme-favicon="true"`
-	}
-	replacement := []byte(`<link rel="icon" href="` + htmlpkg.EscapeString(logoURL) + `"` + themeMarker + ` />`)
+	replacement := []byte(`<link rel="icon" href="` + htmlpkg.EscapeString(logoURL) + `" />`)
 
 	var buf bytes.Buffer
 	buf.Write(html[:match[0]])
@@ -268,9 +264,9 @@ func injectSiteFavicon(html, settingsJSON []byte) []byte {
 	return buf.Bytes()
 }
 
-func isThemeManagedLogo(logoURL string) bool {
+func isBundledLogo(logoURL string) bool {
 	switch logoURL {
-	case "/aivoza-logo-mark.svg", "/aivoza-logo-mark-light.svg", "/aivoza-logo-mark-dark.svg",
+	case "/logo.svg", "/aivoza-logo-mark.svg", "/aivoza-logo-mark-light.svg", "/aivoza-logo-mark-dark.svg",
 		"/flowai-logo-mark.svg", "/flowai-logo-mark-light.svg", "/flowai-logo-mark-dark.svg":
 		return true
 	default:

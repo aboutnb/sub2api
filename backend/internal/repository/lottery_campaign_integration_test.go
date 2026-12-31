@@ -41,7 +41,7 @@ func TestRechargeMigrationUpgradeAndRestart(t *testing.T) {
 	files, err := fs.Glob(dbmigrations.FS, "*.sql")
 	require.NoError(t, err)
 	subset := fstest.MapFS{}
-	for _, limit := range []string{"433", "437", "440", "441", "442", "443", "444", "445", "446"} {
+	for _, limit := range []string{"433", "437", "440", "441", "442", "443", "444", "445", "446", "447"} {
 		for _, file := range files {
 			if file[:3] > limit || subset[file] != nil {
 				continue
@@ -99,6 +99,7 @@ func TestRechargeMigrationUpgradeAndRestart(t *testing.T) {
 		"444_crypto_recovery.sql",
 		"445_crypto_wallet_controls.sql",
 		"446_crypto_shared_orders.sql",
+		"447_lottery_unlimited_prizes.sql",
 	} {
 		var got string
 		require.NoError(t, db.QueryRowContext(ctx, "SELECT checksum FROM schema_migrations WHERE filename=$1", file).Scan(&got))
@@ -145,6 +146,28 @@ func TestLotteryCampaignLegacyMigration(t *testing.T) {
 		 AND (SELECT SUM(stock*amount_units) FROM lottery_prizes)=14800000000
 		 AND (SELECT prize_snapshot->>'name' FROM lottery_draws)='one'`).Scan(&unchanged))
 		require.True(t, unchanged)
+	}
+
+	apply("325_lottery_invitations.sql")
+	_, err = tx.Exec(`INSERT INTO lottery_campaigns(pool_id,state,description,steps) VALUES(2,'ended','','');
+	INSERT INTO lottery_pools(name,mode,threshold_units) VALUES('retired','invite_visit',1),('deleted','single',1),('current','single',1);
+	UPDATE lottery_pools SET deleted_at=NOW() WHERE id=4;
+	INSERT INTO lottery_prizes(pool_id,name,kind,weight,stock,enabled) VALUES
+	    (1,'empty','text',1,0,true),(1,'disabled','text',2,1,false),(1,'removed','text',3,2,true),
+	    (2,'campaign','text',1,3,true),(3,'invite','text',1,4,true),(4,'deleted','text',1,5,true),
+	    (5,'single','text',1,6,true);
+	UPDATE lottery_prizes SET deleted_at=NOW() WHERE name='removed'`)
+	require.NoError(t, err)
+	for range 2 {
+		apply("447_lottery_unlimited_prizes.sql")
+		var valid bool
+		require.NoError(t, tx.QueryRow(`SELECT
+		    (SELECT array_agg(stock ORDER BY id) FROM lottery_prizes) = ARRAY[-1,-1,-1,-1,-1,-1,2,3,4,5,-1]::bigint[]
+		    AND NOT (SELECT enabled FROM lottery_prizes WHERE name='disabled')
+		    AND (SELECT SUM(weight) FROM lottery_prizes WHERE kind='balance')=100
+		    AND (SELECT earned-used FROM lottery_accounts WHERE pool_id=1)=1
+		    AND (SELECT prize_snapshot->>'name' FROM lottery_draws)='one'`).Scan(&valid))
+		require.True(t, valid)
 	}
 }
 

@@ -24,7 +24,7 @@ export function extendedClientIds(platform: GroupPlatform): ExtendedClientId[] {
   return (Object.keys(extendedClients) as ExtendedClientId[]).filter(id => !channelScopedClients.has(id) && (id !== 'pi' || platform === 'openai'))
 }
 
-export function extendedClientFiles(client: ExtendedClientId, platform: GroupPlatform | null, baseUrl: string, key: string, model = 'YOUR_MODEL_ID') {
+export function extendedClientFiles(client: ExtendedClientId, platform: GroupPlatform | null, baseUrl: string, key: string, model = 'YOUR_MODEL_ID', terminal = 'unix') {
   const root = baseUrl.replace(/\/+$/, '').replace(/\/v1$/, '')
   const base = `${root}/v1`
   const field = (path: string, content: string) => ({ path, content })
@@ -38,7 +38,11 @@ export function extendedClientFiles(client: ExtendedClientId, platform: GroupPla
   const hermesBase = hermesMode === 'anthropic_messages' ? anthropicRoot : base
   if (client === 'pi') return [
     field('~/.pi/agent/models.json', json({ providers: { site: { name: 'site', baseUrl: base, api: 'openai-responses', apiKey: key, models: [{ id: model, name: model }] } } })),
-    field('Terminal', `mkdir -p ~/.pi/agent\nnano ~/.pi/agent/models.json\npi --provider site --model ${model}`)
+    field('Terminal', terminal === 'cmd'
+      ? 'notepad "%USERPROFILE%\\.pi\\agent\\models.json"\npi --provider site'
+      : terminal === 'powershell'
+        ? 'notepad "$HOME\\.pi\\agent\\models.json"\npi --provider site'
+        : 'mkdir -p ~/.pi/agent\nnano ~/.pi/agent/models.json\npi --provider site')
   ]
   if (client === 'openclaw') return [field('~/.openclaw/openclaw.json', json({
     models: { mode: 'merge', providers: { site: { baseUrl: openclaw.baseUrl, apiKey: key, api: openclaw.api, models: [{ id: model, name: model }] } } },

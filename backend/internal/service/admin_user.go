@@ -549,9 +549,13 @@ func (s *adminServiceImpl) BatchUpdateLimits(ctx context.Context, userIDs []int6
 	return affected, nil
 }
 
-func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, balance float64, operation string, notes string) (*User, error) {
+func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, balance float64, operation string, notes string, bonusPercent float64) (*User, error) {
+	if err := ValidateAdminBalanceBonus(operation, balance, bonusPercent); err != nil {
+		return nil, err
+	}
+	credit := adminBalanceCredit{principal: balance, percent: bonusPercent, bonus: calculateRechargeBonus(balance, bonusPercent)}
 	if s.lottery != nil && s.entClient != nil {
-		return s.updateUserBalanceLottery(ctx, userID, balance, operation, notes)
+		return s.updateUserBalanceLottery(ctx, userID, credit, operation, notes)
 	}
 	// 余额调整必须走原子接口：先读后整行写回会把并发的计费扣款覆盖掉。
 	var (
@@ -562,7 +566,7 @@ func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, 
 	case "set":
 		change, err = s.userRepo.SetBalance(ctx, userID, balance)
 	case "add":
-		change, err = s.userRepo.AdjustBalance(ctx, userID, balance)
+		change, err = s.userRepo.AdjustBalance(ctx, userID, credit.total())
 	case "subtract":
 		change, err = s.userRepo.AdjustBalance(ctx, userID, -balance)
 	default:
@@ -609,7 +613,7 @@ func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, 
 			Value:  balanceDiff,
 			Status: StatusUsed,
 			UsedBy: &user.ID,
-			Notes:  notes,
+			Notes:  credit.auditNotes(notes),
 		}
 		now := time.Now()
 		adjustmentRecord.UsedAt = &now

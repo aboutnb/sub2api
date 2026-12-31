@@ -80,7 +80,7 @@ import Select from '@/components/common/Select.vue'
 import { apiClient } from '@/api/client'
 import type { HelpDocument } from '@/api/helpDocs'
 const { t } = useI18n()
-const categories = ['quick-start', 'claude-code', 'codex', 'opencode', 'gemini-cli', 'grok-cli', 'cherry-studio', 'cursor', 'cline', 'dsh', 'pi', 'openclaw', 'hermes', 'workbuddy', 'zcode', 'trae', 'kiss-translator', 'immersive-translate', 'sillytavern', 'tavernai', 'api', 'faq']
+const categories = ['quick-start', 'guide', 'claude-desktop', 'roo-code', 'claude-code', 'codex', 'opencode', 'gemini-cli', 'grok-cli', 'cherry-studio', 'cursor', 'cline', 'dsh', 'pi', 'openclaw', 'hermes', 'workbuddy', 'zcode', 'trae', 'kiss-translator', 'immersive-translate', 'sillytavern', 'tavernai', 'api', 'faq']
 const items = ref<HelpDocument[]>([])
 const loading = ref(false)
 const busy = ref(false)

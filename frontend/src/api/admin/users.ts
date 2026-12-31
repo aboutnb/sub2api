@@ -167,22 +167,27 @@ export async function deleteUser(id: number): Promise<{ message: string }> {
 /**
  * Update user balance
  * @param id - User ID
- * @param balance - New balance
+ * @param balance - Target for set, otherwise the principal before any bonus
  * @param operation - Operation type ('set', 'add', 'subtract')
  * @param notes - Optional notes for the balance adjustment
+ * @param bonusPercent - Optional percentage for an add operation (10 means 10%)
+ * @param idempotencyKey - Reused if the same adjustment is retried
  * @returns Updated user
  */
 export async function updateBalance(
   id: number,
   balance: number,
   operation: 'set' | 'add' | 'subtract' = 'set',
-  notes?: string
+  notes?: string,
+  bonusPercent?: number,
+  idempotencyKey?: string
 ): Promise<AdminUser> {
   const { data } = await apiClient.post<AdminUser>(`/admin/users/${id}/balance`, {
     balance,
     operation,
-    notes: notes || ''
-  })
+    notes: notes || '',
+    ...(operation === 'add' && bonusPercent ? { bonus_percent: bonusPercent } : {})
+  }, idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined)
   return data
 }
 

@@ -150,9 +150,11 @@ func TestInjectSiteFavicon(t *testing.T) {
 		assert.Contains(t, string(injectSiteFavicon(html, []byte(`{"site_logo":"data:image/png;base64,abc"}`))), `data:image/png;base64,abc`)
 	})
 
-	t.Run("keeps_theme_marker_for_bundled_logo_variants", func(t *testing.T) {
-		html := []byte(`<link rel="icon" href="/fallback.svg" data-theme-favicon />`)
+	t.Run("keeps_template_favicon_for_bundled_logo_variants", func(t *testing.T) {
+		html := []byte(`<link rel="icon" type="image/svg+xml" href="/aivoza-favicon.svg" />`)
 		for _, logo := range []string{
+			"",
+			"/logo.svg",
 			"/aivoza-logo-mark.svg",
 			"/aivoza-logo-mark-light.svg",
 			"/aivoza-logo-mark-dark.svg",
@@ -161,8 +163,7 @@ func TestInjectSiteFavicon(t *testing.T) {
 			"/flowai-logo-mark-dark.svg",
 		} {
 			result := injectSiteFavicon(html, []byte(`{"site_logo":"`+logo+`"}`))
-			assert.Contains(t, string(result), `href="`+logo+`"`)
-			assert.Contains(t, string(result), `data-theme-favicon`)
+			assert.Equal(t, html, result, "site_logo %q should keep the template favicon", logo)
 		}
 	})
 

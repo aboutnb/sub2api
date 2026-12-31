@@ -1034,8 +1034,8 @@
       </form>
       <div class="mt-4 flex flex-wrap gap-2">
         <button class="btn btn-primary" @click="copyToClipboard(oneTimeKey.key, oneTimeKey.id)">{{ t(copiedKeyId === oneTimeKey.id ? 'keys.copied' : 'keys.copyToClipboard') }}</button>
-        <button class="btn btn-secondary" @click="openUseKeyModal(oneTimeKey)">{{ t('keys.useKey') }}</button>
-        <button v-if="!publicSettings?.hide_ccs_import_button" class="btn btn-secondary" @click="importToCcswitch(oneTimeKey)">{{ t('keys.importToCcSwitch') }}</button>
+        <button class="btn btn-secondary" @click="showUseKeyModal = true">{{ t('keys.useKey') }}</button>
+        <button v-if="oneTimePlatform && !publicSettings?.hide_ccs_import_button" class="btn btn-secondary" @click="importToCcswitch(oneTimeKey)">{{ t('keys.importToCcSwitch') }}</button>
         <button class="btn btn-secondary" @click="clearOneTimeKey">{{ t('keys.savedKey') }}</button>
       </div>
     </BaseDialog>
@@ -1044,13 +1044,13 @@
     <UseKeyModal
       v-if="showUseKeyModal && oneTimeKey"
       :show="showUseKeyModal"
-      :api-key="selectedKey?.key || ''"
+      :api-key="oneTimeKey.key"
       :base-url="publicSettings?.api_base_url || ''"
-      :platform="selectedKey?.group?.platform || null"
-      :claude-code-only="selectedKey?.group?.claude_code_only || false"
-      :allow-messages-dispatch="selectedKey?.group?.allow_messages_dispatch || false"
-      :group-id="selectedKey?.group?.id"
-      @close="closeUseKeyModal"
+      :platform="oneTimePlatform"
+      :claude-code-only="oneTimeGroup?.claude_code_only || false"
+      :allow-messages-dispatch="oneTimeGroup?.allow_messages_dispatch || false"
+      :group-id="oneTimeKey.group_id ?? undefined"
+      @close="showUseKeyModal = false"
     />
 
     <!-- CC Switch import options -->
@@ -1354,8 +1354,24 @@ const showResetQuotaDialog = ref(false)
 const showResetRateLimitDialog = ref(false)
 const showUseKeyModal = ref(false)
 const showColumnDropdown = ref(false)
+const oneTimeKey = ref<ApiKey | null>(null)
+const oneTimeGroup = computed(() => {
+  const key = oneTimeKey.value
+  if (key?.group_id == null) return undefined
+  // Older create responses include only group_id. Never copy the secret onto a list row.
+  return key.group?.id === key.group_id ? key.group : groups.value.find(group => group.id === key.group_id)
+})
+const oneTimePlatform = computed(() => {
+  const key = oneTimeKey.value
+  if (!key || key.purpose === 'image_studio') return null
+  if (key.group_id != null) return oneTimeGroup.value?.platform ?? null
+  // Smart keys have a platform but no single group to use for model discovery.
+  const route = key.routing
+  if (route?.mode !== 'smart' || route.cross_platform || !route.candidate_group_ids.length) return null
+  return route.platform
+})
 const pendingCcsRow = ref<ApiKey | null>(null)
-const selectingCodexTransport = computed(() => pendingCcsRow.value?.group?.platform === 'openai')
+const selectingCodexTransport = computed(() => oneTimePlatform.value === 'openai')
 const ccsClientOptions = computed(() => {
   if (selectingCodexTransport.value) {
     return [
@@ -1363,7 +1379,7 @@ const ccsClientOptions = computed(() => {
       { clientType: 'codex-websocket', icon: 'terminal', label: 'codexWebSocket' }
     ] as const
   }
-  if (pendingCcsRow.value?.group?.platform === 'composite') {
+  if (oneTimePlatform.value === 'composite') {
     // Composite Responses WebSocket only reaches OpenAI/Grok targets, so Codex
     // is imported over HTTP (same as the composite Codex config in UseKeyModal).
     return [
@@ -1379,7 +1395,6 @@ const ccsClientOptions = computed(() => {
 })
 const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
-const oneTimeKey = ref<ApiKey | null>(null)
 const keepSeal = ref(false)
 const saveProof = ref('')
 const savingSeal = ref(false)
@@ -1468,17 +1483,31 @@ const clearOneTimeKey = () => {
   showUseKeyModal.value = false
 }
 
+const showFreshKey = (key: ApiKey) => {
+  if (!key.key || key.key.includes('*')) {
+    appStore.showError(t('keys.oneTimeUnavailable'))
+    return
+  }
+  oneTimeKey.value = key
+}
+
 const rotateKey = async () => {
-  if (!rotationTarget.value || rotating.value || !rotationProof.value) return
+  const target = rotationTarget.value
+  if (!target || rotating.value || !rotationProof.value) return
+  const generation = pageGeneration
   rotating.value = true
   try {
-    const fresh = await keysAPI.rotate(rotationTarget.value.id, {
+    const fresh = await keysAPI.rotate(target.id, {
       password: rotationProof.value,
       totp_code: /^\d{6}$/.test(rotationProof.value) ? rotationProof.value : undefined
     })
+    if (generation !== pageGeneration) return
     rotationTarget.value = null
-    if (fresh.key && !fresh.key.includes('*')) oneTimeKey.value = fresh
-    else appStore.showError(t('keys.oneTimeUnavailable'))
+    // Rotation preserves the binding but older responses omit smart routing metadata.
+    if (fresh.id === target.id && fresh.group_id == null && fresh.routing === undefined) {
+      fresh.routing = target.routing
+    }
+    showFreshKey(fresh)
     await loadApiKeys()
   } catch (error: any) {
     appStore.showError(error?.message || t('keys.failedToSave'))
@@ -1766,19 +1795,9 @@ const loadSmartRoutingStatus = async () => {
   }
 }
 
-const openUseKeyModal = (key: ApiKey) => {
-  selectedKey.value = key
-  showUseKeyModal.value = true
-}
-
 const openHelp = (key: ApiKey) => {
-  const client = key.group?.platform === 'openai' ? 'codex' : key.group?.platform === 'gemini' ? 'gemini-cli' : key.group?.platform === 'grok' ? 'grok-cli' : 'claude-code'
+  const client = key.group?.claude_code_only ? 'claude-code' : key.group?.platform === 'openai' ? 'codex' : key.group?.platform === 'gemini' ? 'gemini-cli' : key.group?.platform === 'grok' ? 'grok-cli' : 'claude-code'
   router.push({ path: '/help/clients/' + client, query: { platform: key.group?.platform || '', group: String(key.group_id || ''), client } })
-}
-
-const closeUseKeyModal = () => {
-  showUseKeyModal.value = false
-  selectedKey.value = null
 }
 
 const handlePageChange = (page: number) => {
@@ -1998,8 +2017,7 @@ const handleSubmit = async () => {
       if (generation !== pageGeneration) return
       const fresh = await keysAPI.create(payload)
       if (generation !== pageGeneration) return
-      if (fresh.key && !fresh.key.includes('*')) oneTimeKey.value = fresh
-      else appStore.showError(t('keys.oneTimeUnavailable'))
+      showFreshKey(fresh)
       appStore.showSuccess(t('keys.keyCreatedSuccess'))
       // Only advance tour if active, on submit step, and creation succeeded
       if (onboardingStore.isCurrentStep('[data-tour="key-form-submit"]')) {
@@ -2131,7 +2149,8 @@ const resetRateLimitUsage = async () => {
 }
 
 const importToCcswitch = (row: ApiKey) => {
-  const platform = row.group?.platform || 'anthropic'
+  const platform = oneTimePlatform.value
+  if (!platform) return
 
   if (platform === 'antigravity' || platform === 'openai' || platform === 'composite') {
     pendingCcsRow.value = row
@@ -2142,8 +2161,9 @@ const importToCcswitch = (row: ApiKey) => {
 }
 
 const executeCcsImport = (row: ApiKey, clientType: CcSwitchClientType) => {
+  const platform = oneTimePlatform.value
+  if (!platform) return
   const baseUrl = publicSettings.value?.api_base_url || window.location.origin
-  const platform = row.group?.platform || 'anthropic'
 
   const usageScript = CC_SWITCH_USAGE_SCRIPT
   const providerName = (publicSettings.value?.site_name || 'sub2api').trim() || 'sub2api'

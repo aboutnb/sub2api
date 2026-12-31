@@ -177,7 +177,7 @@ export default { helpCenter: {
   createDirectory: '先创建用户配置目录。此命令不会覆盖目录内的现有文件。',
   noClientGroup: '当前渠道下没有支持此客户端的可用分组。你仍可阅读教程；获得相应分组权限后，才能生成并使用本站接入配置。',
   cleanGeminiEnv: '如果此终端曾用于其他 Google 认证方式，先清除下面两个冲突变量，再设置本站配置。此操作只影响当前终端；若项目 .env 中也有这些变量，请手动检查。',
-  codexCatalogHint: '先到 API Keys → 使用密钥 → Codex，获取并下载 codex-models.json，放入与 config.toml 相同的目录。下面的 model_catalog_json 指向该文件；没有下载就启动会失败。请同时用密钥页列出的可用模型替换示例 model。',
+  codexCatalogHint: '默认远程读取目录，不需要下载文件。改用本地目录时，在「使用密钥」中获取并下载 codex-models.json，放到 .codex 目录，并核对 model_catalog_json。',
   persistentHint: '保存到下面的用户配置文件，后续启动仍然生效。旧终端环境变量可能覆盖此配置，请先清理冲突项。',
   temporaryHint: '在同一终端中设置变量并启动客户端。关闭该终端后需要重新设置，不必同时修改配置文件。',
   keyInstructions: '进入 API Keys 页面，创建或选择一个密钥，确认它绑定的是上方选中的分组。请同时检查账户余额或订阅额度。',
@@ -187,7 +187,13 @@ export default { helpCenter: {
   writeConfig: '标记为 Terminal / PowerShell 的代码在当前终端执行；标记为文件路径的代码写入对应文件。目录不存在时先创建，已有配置请合并，不要直接覆盖。',
   successTitle: '怎样确认真正接通了？', successBody: '在客户端发送一条简短消息，收到正常回复，并在本站用量记录中找到对应请求。仅出现版本号或模型列表不代表推理成功。', viewUsage: '查看用量记录',
 
+  guides: '站内指南',
+  desktopGateway: '仅适用于支持第三方推理的桌面版本。使用网关根地址，不要追加 /v1/messages。',
+  groupUnavailable: '指定分组已不可用，请手动选择其他分组。',
+  wsHint: '仅在网关与客户端均支持 WebSocket 时启用 supports_websockets。上下文设置不会扩大模型实际限制。',
+  httpHint: '标准模式使用 Responses over HTTP。读取目录成功后，仍需发送一次请求验证推理。',
   probe: {
+    secret: '临时输入完整密钥', temporary: '仅用于本次请求，发送后清空。不接受列表中的脱敏值。', mismatch: '请输入所选密钥的完整值，不能使用星号或占位符。',
     key: '密钥', protocol: '协议', noKey: '这个分组没有启用的密钥。', send: '发送探测', stop: '停止',
     quota: '这次请求可能消耗额度。', status: '状态', latency: '耗时', requestId: '请求 ID',
     idle: '选择分组、模型和密钥后手动发送。', timeout: '请求超时。', aborted: '已停止。',

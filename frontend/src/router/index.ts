@@ -3,7 +3,7 @@
  * Defines all application routes with lazy loading and navigation guards
  */
 
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocationNormalized, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
@@ -935,6 +935,10 @@ const routes: RouteRecordRaw[] = [
   }
 ]
 
+function homeSection(to: RouteLocationNormalized) {
+  return to.name === 'Home' && (to.hash === '#av-quickstart' || to.hash === '#av-models') ? to.hash : null
+}
+
 function focusRouteMainContent(): void {
   if (typeof document === 'undefined') return
 
@@ -959,10 +963,17 @@ function focusRouteMainContent(): void {
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior(_to, _from, savedPosition) {
+  scrollBehavior(to, _from, savedPosition) {
     // Scroll to saved position when using browser back/forward
     if (savedPosition) {
       return savedPosition
+    }
+    const section = homeSection(to)
+    if (section) {
+      // Vue Router uses scrollTo, which does not apply the target's scroll margin.
+      const target = document.getElementById(section.slice(1))
+      const top = target ? parseFloat(getComputedStyle(target).scrollMarginTop) : 0
+      return top ? { el: section, top } : { el: section }
     }
     // Scroll to top for new routes
     return { top: 0 }
@@ -1248,7 +1259,12 @@ router.afterEach((to) => {
 
   // Announce the newly rendered page to keyboard and screen-reader users.
   if (typeof window !== 'undefined') {
-    window.requestAnimationFrame(focusRouteMainContent)
+    window.requestAnimationFrame(() => {
+      const section = homeSection(to)
+      const target = section && document.getElementById(section.slice(1))
+      if (target) target.focus({ preventScroll: true })
+      else focusRouteMainContent()
+    })
   }
 })
 

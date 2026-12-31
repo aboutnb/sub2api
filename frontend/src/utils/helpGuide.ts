@@ -26,6 +26,7 @@ export function clientInstall(client: string, os: string, shell: string) {
 
 export function clientPrepare(client: string, os: string, shell: string) {
   if (client === 'pi') {
+    if (os === 'windows' && shell === 'cmd') return 'if not exist "%USERPROFILE%\\.pi\\agent" mkdir "%USERPROFILE%\\.pi\\agent"'
     return os === 'windows'
       ? 'New-Item -ItemType Directory -Force -Path "$HOME\\.pi\\agent" | Out-Null'
       : 'mkdir -p ~/.pi/agent'

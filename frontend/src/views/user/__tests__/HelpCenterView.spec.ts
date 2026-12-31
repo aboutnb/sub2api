@@ -12,6 +12,7 @@ vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClip
 vi.mock('@/api/helpDocs', () => ({ default: { list: mocks.list } }))
 vi.mock('@/api/groups', () => ({ userGroupsAPI: { getAvailable: mocks.groups, getHelpModels: mocks.models } }))
 vi.mock('@/api/keys', () => ({ keysAPI: { list: mocks.keys } }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isSimpleMode: false, isAuthenticated: false }) }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ cachedPublicSettings: { api_base_url: 'https://gateway.example', custom_endpoints: [{ name: 'unused', endpoint: 'https://wrong.example' }] }, fetchPublicSettings: vi.fn() }) }))
 
 beforeEach(() => {
@@ -38,17 +39,16 @@ async function page(url: string) {
 
 describe('Help center guided setup', () => {
 
-  it('hides retired tutorials and displays v1 regardless of the editing revision', async () => {
+  it('hides Read Frog, restores Roo and displays the published revision', async () => {
     const docs = await mocks.list()
     mocks.list.mockResolvedValue([
       ...docs.map((doc: Record<string, unknown>) => ({ ...doc, version: 19 })),
       ...['read-frog', 'roo-code'].map(category => ({ id: category, slug: 'clients/' + category, category, title: category, summary: '', content_markdown: 'Retired', selector_schema: {} }))
     ])
     const { wrapper } = await page('/help')
-    expect(wrapper.get('.article-footer').text()).toContain('v1')
-    expect(wrapper.get('.article-footer').text()).not.toContain('v19')
+    expect(wrapper.get('.article-footer').text()).toContain('v19')
     expect(wrapper.text()).not.toContain('read-frog')
-    expect(wrapper.text()).not.toContain('roo-code')
+    expect(wrapper.text()).toContain('Roo Code')
     wrapper.unmount()
     const retired = await page('/help/clients/read-frog')
     expect(retired.wrapper.text()).toContain('helpCenter.empty')
@@ -206,23 +206,72 @@ describe('Help center guided setup', () => {
     expect(wrapper.findAll('nav.client-row .choice-row button').map(button => button.text())).not.toContain('SillyTavern')
     wrapper.unmount()
   })
-  it('omits domestic model platforms from the help center channel selector', async () => {
-    const { wrapper } = await page('/help')
-    const channelLabels = wrapper.findAll('.channel-row button').map(button => button.text())
-    expect(channelLabels).not.toContain('DeepSeek')
-    expect(channelLabels).not.toContain('MiniMax')
-    expect(channelLabels).not.toContain('Kimi')
-    expect(channelLabels).not.toContain('智谱 GLM')
-    expect(wrapper.text()).not.toContain('helpCenter.domesticChannel')
+  it.each(['deepseek', 'kimi', 'minimax', 'zhipu'])('preserves the requested %s group', async platform => {
+    mocks.groups.mockResolvedValue([{ id: 1, name: 'Claude', platform: 'anthropic', status: 'active' }, { id: 3, name: 'Requested', platform, status: 'active' }])
+    const { wrapper, router } = await page('/help/clients/codex?platform=' + platform + '&group=3')
+    expect(router.currentRoute.value.query.platform).toBe(platform)
+    expect(mocks.models).toHaveBeenCalledWith(3, expect.any(AbortSignal))
+    expect(wrapper.text()).toContain('YOUR_MODEL_ID')
+    expect(wrapper.text()).not.toContain('gpt-5.5')
     wrapper.unmount()
   })
-  it('normalizes shared links that still target a removed domestic channel', async () => {
-    const { wrapper, router } = await page('/help/clients/codex?platform=deepseek&group=3')
-    await flushPromises()
-    expect(wrapper.findAll('.channel-row button').some(button => button.attributes('aria-pressed') === 'true' && button.text() === 'DeepSeek')).toBe(false)
-    expect(router.currentRoute.value.query.platform).not.toBe('deepseek')
+
+  it('does not replace an unavailable group with an unrelated one', async () => {
+    const { wrapper } = await page('/help/clients/codex?platform=openai&group=44')
+    expect(wrapper.text()).toContain('helpCenter.groupUnavailable')
+    expect(wrapper.text()).not.toContain('model_provider =')
     wrapper.unmount()
   })
+
+  it('restricts Claude-only groups even for a direct Codex URL', async () => {
+    mocks.groups.mockResolvedValue([{ id: 1, name: 'Restricted', platform: 'anthropic', status: 'active', claude_code_only: true }])
+    const { wrapper } = await page('/help/clients/codex?platform=anthropic&group=1')
+    expect(wrapper.findAll('nav.client-row .choice-row button').map(b => b.text())).toEqual(['Claude Code'])
+    expect(wrapper.text()).not.toContain('model_provider =')
+    wrapper.unmount()
+  })
+
+  it('switches from remote to local catalog without guessing a model', async () => {
+    const { wrapper } = await page('/help/clients/codex?platform=openai&group=2')
+    expect(wrapper.text()).toContain('model_catalog_url =')
+    expect(wrapper.text()).not.toContain('model_catalog_json =')
+    expect(wrapper.text()).toContain('YOUR_MODEL_ID')
+    await wrapper.get('.instruction-note select').setValue('file')
+    expect(wrapper.text()).not.toContain('model_catalog_url =')
+    expect(wrapper.text()).toContain('model_catalog_json =')
+    wrapper.unmount()
+  })
+
+  it('rejects masked probe keys and clears the one-use input and echoed credentials', async () => {
+    mocks.list.mockResolvedValue([{id: 9, slug: 'api', category: 'api', title: 'API', content_markdown: 'Test', summary: ''}])
+    mocks.models.mockResolvedValue([{id: 'demo'}])
+    mocks.keys.mockResolvedValue({items: [{id: 9, key: 'sk-demo1****', group_id: 1, name: 'one', status: 'active'}]})
+    const send = vi.fn().mockResolvedValue(new Response('sk-demo1-ephemeral', {status: 200}))
+    vi.stubGlobal('fetch', send)
+    const { wrapper } = await page('/help/api')
+    try {
+      const input = wrapper.get('#probe-secret')
+      const button = wrapper.get('.probe-actions button')
+      for (const value of ['sk-demo1****', 'sk-other-key', 'YOUR_API_KEY']) {
+        await input.setValue(value)
+        expect(button.attributes('disabled')).toBeDefined()
+      }
+      expect(send).not.toHaveBeenCalled()
+      await input.setValue('sk-demo1-ephemeral')
+      expect(wrapper.html()).not.toContain('ephemeral')
+      await button.trigger('click')
+      await flushPromises()
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send.mock.calls[0][1].headers['x-api-key']).toBe('sk-demo1-ephemeral')
+      expect((input.element as HTMLInputElement).value).toBe('')
+      expect(wrapper.text()).not.toContain('ephemeral')
+      expect(button.attributes('disabled')).toBeDefined()
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('shows Grok documentation without a Grok group but does not generate unsupported credentials', async () => {
     const docs = await mocks.list()
     mocks.list.mockResolvedValue([...docs, { id: 9, slug: 'clients/grok-cli', category: 'grok-cli', title: 'Grok CLI', summary: 'Official Grok Build', content_markdown: '## 安装\nInstall Grok\n\n## 认证与项目配置\nConfigure Grok', selector_schema: { clients: ['grok'], platforms: ['grok'] } }])

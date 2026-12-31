@@ -13,6 +13,7 @@ vi.mock('@/api/client', () => ({
 import {
   batchUpdateLimits,
   bindUserAuthIdentity,
+  updateBalance,
   type AdminBindAuthIdentityRequest,
   type AdminBoundAuthIdentity,
   type BatchUpdateUserLimitsRequest,
@@ -80,6 +81,24 @@ const batchRequestContractExact: Assert<
 const batchResponseContractExact: Assert<
   IsExact<BatchUpdateUserLimitsResponse, { affected: number }>
 > = true
+
+describe('admin balance requests', () => {
+  beforeEach(() => post.mockReset().mockResolvedValue({ data: { id: 9 } }))
+
+  it('sends the principal and the bonus percentage separately', async () => {
+    await updateBalance(9, 100, 'add', 'manual', 10, 'deposit-123')
+    expect(post).toHaveBeenCalledWith('/admin/users/9/balance', {
+      balance: 100, notes: 'manual', operation: 'add', bonus_percent: 10,
+    }, { headers: { 'Idempotency-Key': 'deposit-123' } })
+  })
+
+  it.each([
+    ['add', undefined], ['add', 0], ['subtract', 10], ['set', 10]
+  ] as const)('omits the bonus for %s with percentage %s', async (operation, bonus) => {
+    await updateBalance(9, 100, operation, undefined, bonus)
+    expect(post.mock.calls[0][1]).toEqual({ balance: 100, operation, notes: '' })
+  })
+})
 
 describe('admin users api auth identity binding', () => {
   beforeEach(() => {

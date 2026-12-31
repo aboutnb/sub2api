@@ -177,7 +177,7 @@ export default { helpCenter: {
   createDirectory: 'Create the user configuration directory first. This command preserves existing files.',
   noClientGroup: 'This channel has no available group supporting this client. You can still read the guide; a compatible group is required to generate and use gateway configuration.',
   cleanGeminiEnv: 'If this terminal previously used another Google authentication method, clear these conflicting variables before applying the gateway settings. Only the current terminal is affected; also check your project .env files.',
-  codexCatalogHint: 'First open API Keys → Use key → Codex, fetch and download codex-models.json, and place it beside config.toml. The model_catalog_json setting below requires that file. Replace the example model with an available model shown on the key page.',
+  codexCatalogHint: 'Remote discovery is the default. For file mode only, download codex-models.json via Use key, place it in .codex and check model_catalog_json.',
   persistentHint: 'Save to the user configuration file below for future sessions. Clear conflicting terminal environment variables that may override these settings.',
   temporaryHint: 'Set variables and launch the client in the same terminal. Repeat after closing it; you do not need to edit the configuration file as well.',
   keyInstructions: 'Open API Keys and create or choose a key bound to the group selected above. Check your balance or subscription quota.',
@@ -187,7 +187,13 @@ export default { helpCenter: {
   writeConfig: 'Run blocks labelled Terminal / PowerShell in your current terminal. Save blocks labelled with a file path to that file. Create missing directories and merge existing settings instead of overwriting them.',
   successTitle: 'How do I know it works?', successBody: 'Send a short message in the client, receive a reply, and find the corresponding request in Usage. A version number or model list alone does not verify inference.', viewUsage: 'View usage',
 
+  guides: 'Site guides',
+  desktopGateway: 'For desktop clients with third-party inference. Use the gateway root without /v1/messages.',
+  groupUnavailable: 'The requested group is unavailable. Select another group manually.',
+  wsHint: 'Only enable supports_websockets if the client and gateway support it. Context settings cannot increase model limits.',
+  httpHint: 'Standard mode uses Responses over HTTP. Verify inference with a real message after loading the catalog.',
   probe: {
+    secret: 'Full key for this request', temporary: 'Cleared on send. Masked keys cannot be used.', mismatch: 'Enter the selected key in full, without asterisks or placeholders.',
     key: 'Key', protocol: 'Protocol', noKey: 'This group has no active key.', send: 'Send probe', stop: 'Stop',
     quota: 'This request can spend quota.', status: 'Status', latency: 'Latency', requestId: 'Request ID',
     idle: 'Choose a group, model, and key, then send manually.', timeout: 'The request timed out.', aborted: 'Stopped.',

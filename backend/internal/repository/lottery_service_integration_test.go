@@ -161,7 +161,7 @@ func TestAdminBalanceLotteryTransactionRetry(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := admin.UpdateUserBalance(opCtx, user.ID, 25, "add", "test recharge")
+			_, err := admin.UpdateUserBalance(opCtx, user.ID, 25, "add", "test recharge", 0)
 			errs <- err
 		}()
 	}
@@ -171,19 +171,87 @@ func TestAdminBalanceLotteryTransactionRetry(t *testing.T) {
 		require.NoError(t, err)
 	}
 	require.Equal(t, 25.0, client.User.GetX(ctx, user.ID).Balance)
-	_, err = admin.UpdateUserBalance(opCtx, user.ID, 50, "add", "test recharge")
+	_, err = admin.UpdateUserBalance(opCtx, user.ID, 50, "add", "test recharge", 0)
 	require.ErrorIs(t, err, service.ErrIdempotencyKeyConflict)
 	require.Equal(t, 25.0, client.User.GetX(ctx, user.ID).Balance)
 	account := client.LotteryAccount.Query().Where(lotteryaccount.UserIDEQ(user.ID), lotteryaccount.PoolIDEQ(pool.ID)).OnlyX(ctx)
 	require.Equal(t, int64(2), account.Earned)
 	require.Equal(t, 1, client.LotteryContribution.Query().Where(lotterycontribution.UserIDEQ(user.ID)).CountX(ctx))
-	_, err = admin.UpdateUserBalance(service.WithAdminBalanceOperation(ctx, "admin-1", "subtract-1"), user.ID, 5, "subtract", "test correction")
+	_, err = admin.UpdateUserBalance(service.WithAdminBalanceOperation(ctx, "admin-1", "subtract-1"), user.ID, 5, "subtract", "test correction", 0)
 	require.NoError(t, err)
 	require.Equal(t, 20.0, client.User.GetX(ctx, user.ID).Balance)
 	require.Equal(t, int64(2), client.LotteryAccount.Query().Where(lotteryaccount.UserIDEQ(user.ID), lotteryaccount.PoolIDEQ(pool.ID)).OnlyX(ctx).Earned)
-	_, err = admin.UpdateUserBalance(service.WithAdminBalanceOperation(ctx, "admin-1", "invalid-1"), user.ID, 100, "subtract", "insufficient balance")
+	_, err = admin.UpdateUserBalance(service.WithAdminBalanceOperation(ctx, "admin-1", "invalid-1"), user.ID, 100, "subtract", "insufficient balance", 0)
 	require.Error(t, err)
 	require.Equal(t, 20.0, client.User.GetX(ctx, user.ID).Balance)
+
+	// A $100 credit grants ten tickets at this pool's $10 threshold, not
+	// eleven. The earlier $25 contribution still has $5 carried forward.
+	bonusCtx := service.WithAdminBalanceOperation(ctx, "admin-1", "bonus-1")
+	for i := 0; i < 2; i++ {
+		u, err := admin.UpdateUserBalance(bonusCtx, user.ID, 100, "add", "offline", 10)
+		require.NoError(t, err)
+		require.Equal(t, 130.0, u.Balance)
+	}
+	_, err = admin.UpdateUserBalance(bonusCtx, user.ID, 100, "add", "offline", 11)
+	require.ErrorIs(t, err, service.ErrIdempotencyKeyConflict)
+	require.Equal(t, 130.0, client.User.GetX(ctx, user.ID).Balance)
+	account = client.LotteryAccount.GetX(ctx, account.ID)
+	require.Equal(t, int64(12), account.Earned)
+	require.Equal(t, int64(12500000000), account.TotalUnits)
+	var count int
+	require.NoError(t, integrationDB.QueryRowContext(ctx, `SELECT count(*) FROM redeem_codes r
+ JOIN lottery_contributions c ON c.source_type='admin' AND c.source_id=r.id::text AND c.user_id=r.used_by
+ WHERE r.used_by=$1 AND r.type='admin_balance' AND r.value=110 AND c.amount_units=10000000000 AND c.pool_id=$2`, user.ID, pool.ID).Scan(&count))
+	require.Equal(t, 1, count)
+
+	redeem := service.ProvideRedeemService(NewRedeemCodeRepository(client), users, nil, nil, nil, client, nil, nil, lottery)
+	code := &service.RedeemCode{Type: service.RedeemTypeBalance, Value: 5, Code: "admin-lottery-redeem"}
+	require.NoError(t, redeem.CreateCode(ctx, code))
+	_, err = redeem.Redeem(ctx, user.ID, code.Code)
+	require.NoError(t, err)
+	_, err = redeem.Redeem(ctx, user.ID, code.Code)
+	require.ErrorIs(t, err, service.ErrRedeemCodeUsed)
+	account = client.LotteryAccount.GetX(ctx, account.ID)
+	require.Equal(t, int64(13), account.Earned)
+	require.Equal(t, int64(13000000000), account.TotalUnits)
+	require.Equal(t, 135.0, client.User.GetX(ctx, user.ID).Balance)
+
+	// The bonus crosses the threshold, but only the next cent of principal qualifies.
+	_, err = admin.UpdateUserBalance(service.WithAdminBalanceOperation(ctx, "admin-1", "below"), user.ID, 9.99, "add", "", 10)
+	require.NoError(t, err)
+	account = client.LotteryAccount.GetX(ctx, account.ID)
+	require.Equal(t, int64(13), account.Earned)
+	require.Equal(t, int64(13999000000), account.TotalUnits)
+	require.Equal(t, 145.99, client.User.GetX(ctx, user.ID).Balance)
+	_, err = admin.UpdateUserBalance(service.WithAdminBalanceOperation(ctx, "admin-1", "exact"), user.ID, 0.01, "add", "", 0)
+	require.NoError(t, err)
+	account = client.LotteryAccount.GetX(ctx, account.ID)
+	require.Equal(t, int64(14), account.Earned)
+	require.Equal(t, int64(14000000000), account.TotalUnits)
+	require.Equal(t, 146.0, client.User.GetX(ctx, user.ID).Balance)
+
+	// The site switch overrides grant-enabled pools. Credits still settle
+	// and cannot backfill tickets if retried after re-enabling the site.
+	_, err = lottery.SetEnabled(ctx, false)
+	require.NoError(t, err)
+	pausedCtx := service.WithAdminBalanceOperation(ctx, "admin-1", "paused")
+	_, err = admin.UpdateUserBalance(pausedCtx, user.ID, 10, "add", "", 10)
+	require.NoError(t, err)
+	pausedCode := &service.RedeemCode{Type: service.RedeemTypeBalance, Value: 10, Code: "admin-lottery-paused"}
+	require.NoError(t, redeem.CreateCode(ctx, pausedCode))
+	_, err = redeem.Redeem(ctx, user.ID, pausedCode.Code)
+	require.NoError(t, err)
+	_, err = lottery.SetEnabled(ctx, true)
+	require.NoError(t, err)
+	_, err = admin.UpdateUserBalance(pausedCtx, user.ID, 10, "add", "", 10)
+	require.NoError(t, err)
+	_, err = redeem.Redeem(ctx, user.ID, pausedCode.Code)
+	require.ErrorIs(t, err, service.ErrRedeemCodeUsed)
+	after := client.LotteryAccount.GetX(ctx, account.ID)
+	require.Equal(t, account.Earned, after.Earned)
+	require.Equal(t, account.TotalUnits, after.TotalUnits)
+	require.Equal(t, 167.0, client.User.GetX(ctx, user.ID).Balance)
 }
 
 func TestLotteryRechargeDrawRetryAndRefundAccounting(t *testing.T) {

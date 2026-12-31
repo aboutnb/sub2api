@@ -136,7 +136,7 @@ func TestHelpDocumentValidationAndStaleSave(t *testing.T) {
 }
 
 func TestHelpDesktopClientCategories(t *testing.T) {
-	for _, category := range []string{"cherry-studio", "cursor", "cline"} {
+	for _, category := range []string{"cherry-studio", "cursor", "cline", "roo-code", "claude-desktop", "guide"} {
 		t.Run(category, func(t *testing.T) {
 			d := &HelpDocument{Slug: "clients/" + category, Title: category, Category: category, ContentMarkdown: "## Configuration\nUse the default endpoint"}
 			require.NoError(t, ValidateHelpDocument(d))
@@ -145,7 +145,7 @@ func TestHelpDesktopClientCategories(t *testing.T) {
 }
 
 func TestRetiredHelpClientCategories(t *testing.T) {
-	for _, category := range []string{"read-frog", "roo-code"} {
+	for _, category := range []string{"read-frog", "unknown-client"} {
 		d := &HelpDocument{Slug: "clients/" + category, Title: category, Category: category, ContentMarkdown: "Configuration"}
 		require.ErrorIs(t, ValidateHelpDocument(d), ErrHelpDocumentInvalid)
 	}

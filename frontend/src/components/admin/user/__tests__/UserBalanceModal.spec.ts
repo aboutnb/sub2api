@@ -9,6 +9,96 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
 beforeEach(() => { vi.clearAllMocks(); vi.spyOn(console, 'error').mockImplementation(() => {}) })
 afterEach(() => vi.restoreAllMocks())
+
+function depositDialog() {
+  return mount(UserBalanceModal, {
+    props: { show: true, operation: 'add', user: { id: 1, email: 'test@example.com', balance: 5 } as AdminUser },
+    global: { stubs: { BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' } } },
+  })
+}
+
+describe('per-deposit bonus', () => {
+  it('previews the principal, bonus, total credit and resulting balance', async () => {
+    const w = depositDialog()
+    await w.get('#admin-balance-amount').setValue('100')
+    await w.get('#admin-balance-bonus').setValue('10')
+    expect(w.findAll('dd').map(x => x.text())).toEqual(['$100.00', '+$10.00', '$110.00'])
+    expect(w.get('[aria-live="polite"]').text()).toContain('$115.00')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(mocks.updateBalance).toHaveBeenCalledWith(1, 100, 'add', '', 10, expect.any(String))
+    expect(w.emitted('success')).toHaveLength(1)
+  })
+
+  it.each(['', '0'])('keeps the original principal for a blank or zero bonus (%s)', async (rate) => {
+    const w = depositDialog()
+    await w.get('#admin-balance-amount').setValue('1.23456789')
+    await w.get('#admin-balance-bonus').setValue(rate)
+    expect(w.get('[aria-live="polite"]').text()).toContain('$6.23456789')
+    await w.get('form').trigger('submit')
+    expect(mocks.updateBalance).toHaveBeenCalledWith(1, 1.23456789, 'add', '', undefined, expect.any(String))
+  })
+
+  it.each(['-1', '1001', '0.123'])('rejects invalid percentage %s', async (rate) => {
+    const w = depositDialog()
+    await w.get('#admin-balance-amount').setValue('100')
+    await w.get('#admin-balance-bonus').setValue(rate)
+    expect(w.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    await w.get('form').trigger('submit')
+    expect(mocks.updateBalance).not.toHaveBeenCalled()
+  })
+
+  it('clears the bonus on reopen, user changes and refunds', async () => {
+    const w = depositDialog()
+    await w.get('#admin-balance-bonus').setValue('10')
+    await w.setProps({ show: false })
+    await w.setProps({ show: true })
+    expect((w.get('#admin-balance-bonus').element as HTMLInputElement).value).toBe('')
+    await w.get('#admin-balance-bonus').setValue('8')
+    await w.setProps({ user: { id: 2, email: 'other@example.com', balance: 5 } as AdminUser })
+    expect((w.get('#admin-balance-bonus').element as HTMLInputElement).value).toBe('')
+    await w.get('#admin-balance-bonus').setValue('5')
+    await w.setProps({ operation: 'subtract' })
+    expect(w.find('#admin-balance-bonus').exists()).toBe(false)
+    await w.get('#admin-balance-amount').setValue('2')
+    await w.get('form').trigger('submit')
+    expect(mocks.updateBalance).toHaveBeenCalledWith(2, 2, 'subtract', '', undefined, expect.any(String))
+  })
+
+  it('retries a failed deposit with its original key unless the bonus changed', async () => {
+    const w = depositDialog()
+    mocks.updateBalance.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'))
+    await w.get('#admin-balance-amount').setValue('100')
+    await w.get('#admin-balance-bonus').setValue('10')
+    for (let i = 0; i < 2; i++) {
+      await w.get('form').trigger('submit')
+      await flushPromises()
+    }
+    await w.get('#admin-balance-bonus').setValue('5')
+    await w.get('form').trigger('submit')
+    const keys = mocks.updateBalance.mock.calls.map(call => call[5])
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
+  })
+
+  it('rounds just the bonus to cents and blocks double submissions while pending', async () => {
+    const w = depositDialog()
+    let finish!: () => void
+    mocks.updateBalance.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    await w.get('#admin-balance-amount').setValue('2.65')
+    await w.get('#admin-balance-bonus').setValue('10')
+    expect(w.findAll('dd').map(x => x.text())).toEqual(['$2.65', '+$0.27', '$2.92'])
+    await w.get('form').trigger('submit')
+    await w.get('form').trigger('submit')
+    expect(w.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    expect(mocks.updateBalance).toHaveBeenCalledTimes(1)
+    finish()
+    await flushPromises()
+    expect(w.emitted('success')).toHaveLength(1)
+  })
+})
+
 describe('balance operation error feedback', () => {
   it.each(['add', 'subtract'] as const)('preserves %s preview, labels and confirmation semantics', async (operation) => {
     const w = mount(UserBalanceModal, {

@@ -82,6 +82,7 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		HideCcsImportButton:                 settings.HideCcsImportButton,
 		CheckinEnabled:                      settings.CheckinEnabled,
 		ImageStudioEnabled:                  settings.ImageStudioEnabled,
+		QQCommunityEnabled:                  settings.QQCommunityEnabled,
 		QQTransferEnabled:                   settings.QQTransferEnabled,
 		LotteryEnabled:                      settings.LotteryEnabled,
 		PurchaseSubscriptionEnabled:         settings.PurchaseSubscriptionEnabled,

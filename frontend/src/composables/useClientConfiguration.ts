@@ -24,7 +24,7 @@ const CODEX_MODEL_CATALOG_CONFIG_PATH = '~/.codex/codex-models.json'
 export function supportedClientIds(platform: GroupPlatform | null, allowMessagesDispatch = false): ClientId[] {
   const cli = supportedCliIds(platform, allowMessagesDispatch)
   if (!platform || platform === 'typesafe') return cli
-  return [...cli, 'cherry-studio', ...(platform === 'openai' ? ['cursor' as const] : []), 'cline', 'roo-code', ...extendedClientIds(platform)]
+  return [...cli, ...(cli.includes('claude') ? ['claude-desktop' as const] : []), 'cherry-studio', ...(platform === 'openai' ? ['cursor' as const] : []), 'cline', 'roo-code', ...extendedClientIds(platform)]
 }
 function supportedCliIds(platform: GroupPlatform | null, allowMessagesDispatch = false): ClientId[] {
   if (!platform) return []
@@ -91,7 +91,7 @@ const comment = (value: string) => wrapToken('text-slate-500', value)
 const currentFiles = computed((): ClientFileConfig[] => {
   const baseUrl = props.baseUrl || window.location.origin
   const apiKey = props.apiKey
-  if (isExtendedClient(activeClientTab.value)) return extendedClientFiles(activeClientTab.value, props.platform, baseUrl, apiKey, props.model)
+  if (isExtendedClient(activeClientTab.value)) return extendedClientFiles(activeClientTab.value, props.platform, baseUrl, apiKey, props.model, activeTab.value)
   if (isDesktopClient(activeClientTab.value)) return desktopClientFields(activeClientTab.value, baseUrl, apiKey, props.model, props.platform)
   const baseRoot = baseUrl.replace(/\/v1\/?$/, '').replace(/\/+$/, '')
   const ensureV1 = (value: string) => {

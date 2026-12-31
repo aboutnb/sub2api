@@ -9,6 +9,7 @@ type NavigationGuard = (
 
 const routerHarness = vi.hoisted(() => ({
   guard: null as NavigationGuard | null,
+  scroll: vi.fn(),
   routes: [] as RouteRecordRaw[],
 }))
 
@@ -38,9 +39,10 @@ const appStore = vi.hoisted(() => ({
 
 vi.mock('vue-router', () => ({
   createWebHistory: vi.fn(() => ({})),
-  createRouter: vi.fn(({ routes }) => ({
+  createRouter: vi.fn(({ routes, scrollBehavior }) => ({
     beforeEach: vi.fn((guard: NavigationGuard) => {
       routerHarness.guard = guard
+      routerHarness.scroll = scrollBehavior
       routerHarness.routes = routes
     }),
     afterEach: vi.fn(),
@@ -126,6 +128,30 @@ describe('feature route guard', () => {
     appStore.publicSettingsLoaded = false
     appStore.cachedPublicSettings = null
     appStore.fetchPublicSettings.mockReset()
+  })
+
+  it('reserves the compact header clearance when jumping back to the client strip', () => {
+    const strip = document.createElement('section')
+    strip.id = 'av-models'
+    strip.style.scrollMarginTop = '78px'
+    document.body.appendChild(strip)
+    try {
+      const home = { name: 'Home', hash: '#av-models' }
+      expect(routerHarness.scroll(home, {}, null)).toEqual({ el: '#av-models', top: 78 })
+      expect(routerHarness.scroll(home, {}, { top: 240 })).toEqual({ top: 240 })
+    } finally {
+      strip.remove()
+    }
+  })
+
+  it('restores history before following known homepage anchors and ignores hashes on other routes', () => {
+    const scroll = routerHarness.scroll
+    const home = { name: 'Home', hash: '#av-quickstart' }
+    expect(scroll(home, {}, null)).toEqual({ el: '#av-quickstart' })
+    expect(scroll({ ...home, hash: '#av-models' }, {}, null)).toEqual({ el: '#av-models' })
+    expect(scroll(home, {}, { top: 125, left: 0 })).toEqual({ top: 125, left: 0 })
+    expect(scroll({ ...home, name: 'Dashboard' }, {}, null)).toEqual({ top: 0 })
+    expect(scroll({ ...home, hash: '#unknown' }, {}, null)).toEqual({ top: 0 })
   })
 
   it('keeps lottery routes without standalone activity management', () => {

@@ -423,6 +423,7 @@ type PublicSettings struct {
 	HideCcsImportButton                 bool                     `json:"hide_ccs_import_button"`
 	CheckinEnabled                      bool                     `json:"checkin_enabled"`
 	ImageStudioEnabled                  bool                     `json:"image_studio_enabled"`
+	QQCommunityEnabled                  bool                     `json:"qq_community_enabled"`
 	QQTransferEnabled                   bool                     `json:"qq_transfer_enabled"`
 	LotteryEnabled                      bool                     `json:"lottery_enabled"`
 	PurchaseSubscriptionEnabled         bool                     `json:"purchase_subscription_enabled"`

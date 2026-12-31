@@ -424,6 +424,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 	}
 	communityValid := json.Unmarshal([]byte(settings["qq_bot_config"]), &community) == nil
 	return &PublicSettings{
+		QQCommunityEnabled:                  communityValid && community.Enabled,
 		QQTransferEnabled:                   communityValid && community.Enabled && community.TransferEnabled,
 		LotteryEnabled:                      settings[SettingKeyLotteryEnabled] == "true",
 		RegistrationEnabled:                 settings[SettingKeyRegistrationEnabled] == "true",
@@ -754,6 +755,7 @@ type PublicSettingsInjectionPayload struct {
 	HideCcsImportButton                 bool                     `json:"hide_ccs_import_button"`
 	CheckinEnabled                      bool                     `json:"checkin_enabled"`
 	ImageStudioEnabled                  bool                     `json:"image_studio_enabled"`
+	QQCommunityEnabled                  bool                     `json:"qq_community_enabled"`
 	QQTransferEnabled                   bool                     `json:"qq_transfer_enabled"`
 	LotteryEnabled                      bool                     `json:"lottery_enabled"`
 	PurchaseSubscriptionEnabled         bool                     `json:"purchase_subscription_enabled"`
@@ -862,6 +864,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		HideCcsImportButton:                 settings.HideCcsImportButton,
 		CheckinEnabled:                      settings.CheckinEnabled,
 		ImageStudioEnabled:                  settings.ImageStudioEnabled,
+		QQCommunityEnabled:                  settings.QQCommunityEnabled,
 		QQTransferEnabled:                   settings.QQTransferEnabled,
 		LotteryEnabled:                      settings.LotteryEnabled,
 		PurchaseSubscriptionEnabled:         settings.PurchaseSubscriptionEnabled,

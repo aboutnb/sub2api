@@ -37,19 +37,12 @@ function injectBranding(html: string, config: { site_name?: string; site_logo?: 
   }
 
   const siteLogo = config.site_logo?.trim()
-  if (siteLogo && isSafeImageUrl(siteLogo)) {
-    const themeManaged = new Set([
-      '/aivoza-logo-mark.svg',
-      '/aivoza-logo-mark-light.svg',
-      '/aivoza-logo-mark-dark.svg',
-      // Existing site_logo settings keep their theme-aware behavior.
-      '/flowai-logo-mark.svg',
-      '/flowai-logo-mark-light.svg',
-      '/flowai-logo-mark-dark.svg',
-    ]).has(siteLogo)
+  // Match the embedded server: bundled settings keep the template's A1 favicon.
+  const bundledMark = /^\/(?:logo|(?:aivoza|flowai)-logo-mark(?:-light|-dark)?)\.svg$/
+  if (siteLogo && isSafeImageUrl(siteLogo) && !bundledMark.test(siteLogo)) {
     brandedHtml = brandedHtml.replace(
       /<link\b[^>]*\brel\s*=\s*["']icon["'][^>]*>/i,
-      `<link rel="icon" href="${escapeHtml(siteLogo)}"${themeManaged ? ' data-theme-favicon="true"' : ''} />`,
+      () => `<link rel="icon" href="${escapeHtml(siteLogo)}" />`,
     )
   }
   return brandedHtml
@@ -64,8 +57,7 @@ function injectPublicSettings(backendUrl: string): Plugin {
     name: 'inject-public-settings',
     apply: 'serve',
     transformIndexHtml: {
-      // Run after Vite's built-in favicon asset rewrite so theme-managed
-      // data attributes are not discarded during development.
+      // Apply custom branding after Vite's built-in asset rewrite.
       order: 'post',
       async handler(html) {
         try {

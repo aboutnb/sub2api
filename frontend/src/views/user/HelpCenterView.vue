@@ -8,6 +8,7 @@
       <div class="tutorial-toolbar">
         <nav class="topic-tabs" :aria-label="t('helpCenter.menu')">
           <RouterLink to="/help" :class="{ selected: activeDocument?.category === 'quick-start' }">{{ t('helpCenter.quickStart') }}</RouterLink>
+          <RouterLink v-if="guides.length" :to="articleLink(guides[0]!)" :class="{ selected: isGuide }">{{ t('helpCenter.guides') }}</RouterLink>
           <RouterLink v-for="doc in documents.filter(d => ['api', 'faq'].includes(d.category))" :key="doc.id" :to="articleLink(doc)" :class="{ selected: doc.id === activeDocument?.id }">{{ categoryLabel(doc.category) }}</RouterLink>
         </nav>
         <input v-model="search" type="search" class="input search-input" :placeholder="t('helpCenter.search')" :aria-label="t('helpCenter.search')">
@@ -20,7 +21,10 @@
       <div v-else-if="error" role="alert" class="card p-8"><p>{{ error }}</p><button class="btn btn-secondary mt-3" @click="load">{{ t('helpCenter.retry') }}</button></div>
       <div v-else-if="!activeDocument" class="card p-8">{{ t('helpCenter.empty') }}</div>
       <template v-else>
-        <section v-if="activeDocument.category !== 'api'" class="setup-panel" :aria-label="t('helpCenter.setup')">
+        <nav v-if="isGuide || activeDocument.category === 'quick-start'" class="guide-index" :aria-label="t('helpCenter.guides')">
+          <RouterLink v-for="doc in guides" :key="doc.id" :to="articleLink(doc)" :aria-current="activeDocument.id === doc.id ? 'page' : undefined">{{ doc.title }}</RouterLink>
+        </nav>
+        <section v-if="isClientArticle || activeDocument.category === 'quick-start'" class="setup-panel" :aria-label="t('helpCenter.setup')">
           <nav class="channel-row" :aria-label="t('helpCenter.channel')"><span class="row-label">{{ t('helpCenter.channel') }}</span><div class="choice-row"><button v-for="platform in platforms" :key="platform" type="button" class="btn btn-ghost" :aria-pressed="selectedPlatform === platform" @click="choosePlatform(platform)">{{ platformLabel(platform) }}</button></div></nav>
           <nav class="client-row" :class="{ 'client-row-article': isClientArticle }" :aria-label="t('helpCenter.client')">
             <span class="row-label">{{ t('helpCenter.client') }}</span>
@@ -35,7 +39,7 @@
             <div class="setup-group model-selection"><label for="help-model">{{ t('helpCenter.model') }}</label><Select id="help-model" v-model="selectedModel" :options="modelSelectOptions" :aria-label="t('helpCenter.model')" :disabled="modelsLoading || !modelOptions.length" /><span class="selection-hint">{{ t('helpCenter.modelHint') }}</span><button v-if="modelsError" type="button" class="btn btn-ghost justify-self-start" @click="loadModels">{{ t('helpCenter.retry') }}</button></div>
           </div>
           <div v-if="!isDesktopClient(selectedClient) && !isTavernClient(selectedClient)" class="client-row"><span class="row-label">{{ t('helpCenter.os') }}</span><div class="choice-row"><button v-for="system in systems" :key="system.id" type="button" class="btn btn-ghost" :aria-pressed="os === system.id" @click="changeOS(system.id)">{{ system.label }}</button></div><div class="shell-label query-controls">Shell <Select v-model="shell" :options="shellSelectOptions" aria-label="Shell" @change="syncSelection" /></div></div>
-          <p v-if="!compatible" role="status" class="selection-warning">{{ !hasCompatibleGroup ? t('helpCenter.noClientGroup') : t('helpCenter.unsupported') }}</p>
+          <p v-if="!compatible" role="status" class="selection-warning">{{ missingGroup ? t('helpCenter.groupUnavailable') : !hasCompatibleGroup ? t('helpCenter.noClientGroup') : t('helpCenter.unsupported') }}</p>
           </template>
         </section>
         <div class="reading-layout">
@@ -63,11 +67,18 @@
                     <div v-if="selectedClient === 'claude'" class="choice-row my-3"><button type="button" class="btn btn-ghost" :aria-pressed="configMode === 'file'" @click="configMode = 'file'">{{ t('helpCenter.persistentConfig') }}</button><button type="button" class="btn btn-ghost" :aria-pressed="configMode === 'terminal'" @click="configMode = 'terminal'">{{ t('helpCenter.temporaryConfig') }}</button></div>
                     <p v-if="selectedClient === 'claude'" class="text-sm text-ink-muted">{{ t(configMode === 'file' ? 'helpCenter.persistentHint' : 'helpCenter.temporaryHint') }}</p>
                     <div v-if="selectedGroup?.platform === 'openai' && selectedClient.startsWith('codex')" class="my-4 space-y-2">{{ t('helpCenter.authMode') }}<Select v-model="codexAuthMode" :options="authModeOptions" :aria-label="t('helpCenter.authMode')" /></div>
-                    <div v-if="selectedClient.startsWith('codex')" class="instruction-note"><p>{{ t('helpCenter.codexCatalogHint') }}</p><RouterLink to="/keys" class="underline">{{ t('helpCenter.openKeys') }} ↗</RouterLink></div>
+                    <div v-if="compatible && selectedClient.startsWith('codex')" class="instruction-note">
+                      <label>{{ t('keys.useKeyModal.codexModelCatalog.mode') }}
+                        <select v-model="catalogMode" class="input">
+                          <option value="remote">{{ t('keys.useKeyModal.codexModelCatalog.remote') }}</option>
+                          <option value="file">{{ t('keys.useKeyModal.codexModelCatalog.local') }}</option>
+                        </select>
+                      </label>
+                      <p>{{ t('helpCenter.codexCatalogHint') }}</p><RouterLink to="/keys" class="underline">{{ t('helpCenter.openKeys') }} ↗</RouterLink></div>
                     <HelpClientSettings v-if="compatible && isGuiClient" :client-id="selectedClient" :client-name="clientLabel(selectedClient)" :fields="displayedFiles" />
                     <template v-else-if="compatible"><div v-for="file in displayedFiles" :key="file.path"><HelpCodeBlock :content="file.content" :label="file.path" /><p v-if="file.hint && !selectedClient.startsWith('codex')" class="text-sm text-ink-muted">{{ file.hint }}</p></div></template>
-                    <div v-if="compatible && selectedClient === 'codex-ws'" class="protocol-branch-note"><strong>WebSocket / Context management</strong><p>启用 WebSocket 时，配置中的 <code>supports_websockets = true</code> 与 features 开关必须和当前 Codex 版本匹配；HTTP/SSE 网关不要套用该分支。上下文窗口和自动压缩只影响客户端管理，不代表模型实际支持更长上下文。</p></div>
-                    <div v-else-if="compatible && selectedClient === 'codex'" class="protocol-branch-note"><strong>Responses / Context management</strong><p>标准分支使用 Responses over HTTP。保留 <code>context_window</code>、<code>model_catalog_json</code> 与 provider 的对应关系；模型列表成功不等于推理成功。</p></div>
+                    <div v-if="compatible && selectedClient === 'codex-ws'" class="protocol-branch-note"><strong>WebSocket / Context management</strong><p>{{ t('helpCenter.wsHint') }}</p></div>
+                    <div v-else-if="compatible && selectedClient === 'codex'" class="protocol-branch-note"><strong>Responses / Context management</strong><p>{{ t('helpCenter.httpHint') }}</p></div>
                     <p v-if="!compatible" class="selection-warning">{{ t('helpCenter.unsupported') }}</p>
                     <div class="instruction-note">{{ t('helpCenter.configSecurityHint') }}</div>
                     <details v-if="isGuiClient" class="supplement"><summary>{{ t('helpCenter.specific.detailNotes') }}</summary><HelpMarkdown :content="section.markdown" :show-toc="false" /></details>
@@ -85,9 +96,9 @@
               <section v-if="!sections.some(s => isConfiguration(s.title))" id="guide-config" class="guide-step"><span class="step-number">＋</span><div class="step-body"><h3>{{ t('helpCenter.generatedConfig') }}</h3><p>{{ t('helpCenter.writeConfig') }}</p><template v-if="compatible"><HelpCodeBlock v-for="file in configFiles" :key="file.path" :content="file.content" :label="file.path" /></template><p v-else>{{ t('helpCenter.unsupported') }}</p></div></section>
             </template>
             <div v-else-if="activeDocument.category === 'faq'" class="faq-list"><details v-for="(section, index) in sections" :key="index" :open="index === 0"><summary>{{ section.title || activeDocument.title }}</summary><HelpMarkdown :content="section.markdown" :show-toc="false" /></details></div>
-            <template v-else-if="activeDocument.category === 'api'"><HelpApiProbe :groups="groups" :base-url="baseUrl" /><HelpMarkdown :content="articleMarkdown" :show-toc="false" /></template>
+            <template v-else-if="activeDocument.category === 'api'"><HelpApiProbe :groups="groups" :base-url="baseUrl" :initial-group="groupId" /><HelpMarkdown :content="articleMarkdown" :show-toc="false" /></template>
             <HelpMarkdown v-else :content="activeDocument.content_markdown" :show-toc="false" />
-            <footer class="article-footer"><span v-if="activeDocument.published_at">{{ t('helpCenter.updatedAt') }} {{ new Date(activeDocument.updated_at).toLocaleDateString() }}</span><span>v1</span><RouterLink to="/keys">{{ t('helpCenter.openKeys') }} ↗</RouterLink></footer>
+            <footer class="article-footer"><span v-if="activeDocument.published_at">{{ t('helpCenter.updatedAt') }} {{ new Date(activeDocument.updated_at).toLocaleDateString() }}</span><span v-if="activeDocument.version">v{{ activeDocument.version }}</span><RouterLink to="/keys">{{ t('helpCenter.openKeys') }} ↗</RouterLink></footer>
           </main>
           <aside class="reading-toc"><h2>{{ t('helpCenter.onThisPage') }}</h2><template v-if="isClientArticle"><a href="#guide-key">01 · {{ t('helpCenter.stepKey') }}</a><a v-for="(section, index) in sections" :key="index" :href="'#guide-' + index">{{ String(index + 2).padStart(2, '0') }} · {{ section.title }}</a><a v-if="!sections.some(s => isConfiguration(s.title))" href="#guide-config">{{ t('helpCenter.generatedConfig') }}</a></template><template v-else-if="activeDocument.category !== 'faq'"><a v-for="heading in articleHeadings" :key="heading.id" :href="'#' + heading.id">{{ heading.text }}</a></template><p>{{ t('helpCenter.helpHint') }}</p></aside>
         </div>
@@ -100,6 +111,9 @@
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { orderedGuides, publishedLibrary } from '@/utils/helpLibrary'
+import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
+import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { supportedClientIds, useClientConfiguration, type ClientId } from '@/composables/useClientConfiguration'
 import type { Group, GroupPlatform } from '@/types'
@@ -128,7 +142,14 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const appStore = useAppStore()
-const documents = ref<HelpDocument[]>([])
+const auth = useAuthStore()
+const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
+const snapshots = ref<HelpDocument[]>([])
+const documents = computed(() => publishedLibrary(snapshots.value, locale.value, {
+  settings: appStore.cachedPublicSettings, simple: auth.isSimpleMode, batch: canUseBatchImage.value, backend: appStore.backendModeEnabled
+}))
+const guides = computed(() => orderedGuides(documents.value))
+const isGuide = computed(() => activeDocument.value?.category === 'guide')
 const groups = ref<Group[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -151,7 +172,7 @@ async function loadModels() {
   const request = new AbortController()
   modelRequest = request
   selectedModel.value = ''; modelOptions.value = []; modelsError.value = false; modelsLoading.value = false
-  if (!selectedGroup.value) return
+  if (!isClientArticle.value || !selectedGroup.value) return
   modelsLoading.value = true
   try {
     const items = await userGroupsAPI.getHelpModels(selectedGroup.value.id, request.signal)
@@ -164,7 +185,8 @@ async function loadModels() {
 const isGuiClient = computed(() => isDesktopClient(selectedClient.value) || (isExtendedClient(selectedClient.value) && extendedClients[selectedClient.value].gui))
 const os = ref('macos')
 const shell = ref('bash')
-const codexAuthMode = ref<'legacy' | 'api-key'>('legacy')
+const codexAuthMode = ref<'legacy' | 'api-key'>('api-key')
+const catalogMode = ref<'remote' | 'file'>('remote')
 const manifest = ref('')
 const configMode = ref<'file' | 'terminal'>('file')
 const systems = [{ id: 'macos', label: 'macOS' }, { id: 'windows', label: 'Windows' }, { id: 'linux', label: 'Linux' }]
@@ -180,22 +202,27 @@ const articleMarkdown = computed(() => activeDocument.value ? documentMarkdown(a
 const searchResults = computed(() => documents.value.filter(d => (d.title + d.summary + documentMarkdown(d)).toLowerCase().includes(search.value.trim().toLowerCase())))
 // Native guides stay discoverable before the account receives group access.
 const nativePlatforms: GroupPlatform[] = ['anthropic', 'openai', 'gemini', 'grok']
-const hiddenHelpPlatforms = new Set<GroupPlatform>(['deepseek', 'minimax', 'kimi', 'zhipu'])
 const platforms = computed<string[]>(() => {
-  const listed = [...new Set([...nativePlatforms, ...groups.value.map(g => g.platform)])].filter(platform => !hiddenHelpPlatforms.has(platform) && clientsForPlatform(platform).length)
+  const listed = [...new Set([...nativePlatforms, ...groups.value.map(g => g.platform)])].filter(platform => clientsForPlatform(platform).length)
   return clientsForPlatform('tavern').length ? [...listed, 'tavern'] : listed
 })
 const availableGroups = computed(() => selectedPlatform.value === 'tavern' ? groups.value.filter(g => !g.claude_code_only) : groups.value.filter(g => g.platform === selectedPlatform.value))
 const selectedGroup = computed(() => availableGroups.value.find(g => String(g.id) === groupId.value))
 const clients = computed(() => clientsForPlatform(selectedPlatform.value))
 const clientDocuments = computed(() => documents.value.filter(d => aliases[d.category]))
-const hasCompatibleGroup = computed(() => selectedPlatform.value === 'tavern' ? availableGroups.value.length > 0 : availableGroups.value.some(g => supportedClientIds(g.platform, g.allow_messages_dispatch).includes(selectedClient.value as ClientId)))
+const missingGroup = computed(() => !!groupId.value && !selectedGroup.value)
+const hasCompatibleGroup = computed(() => availableGroups.value.some(g => supports(g, selectedClient.value)))
+function supports(group: Group, client: string) {
+  if (group.claude_code_only) return client === 'claude'
+  if (isTavernClient(client)) return true
+  return supportedClientIds(group.platform, group.allow_messages_dispatch).includes(client as ClientId)
+}
 const baseUrl = computed(() => appStore.cachedPublicSettings?.api_base_url || window.location.origin)
 const shells = computed(() => os.value === 'windows' ? (selectedClient.value.startsWith('codex') || selectedClient.value === 'grok' ? ['powershell'] : ['powershell', 'cmd']) : ['bash', 'zsh'])
 const activeTab = computed(() => os.value !== 'windows' ? 'unix' : selectedClient.value.startsWith('codex') || selectedClient.value === 'grok' ? 'windows' : shell.value)
-const compatible = computed(() => Boolean(selectedGroup.value && clients.value.includes(selectedClient.value as ClientId) && shells.value.includes(shell.value) && matchesHelpSelectors(activeDocument.value?.selector_schema, { platform: selectedPlatform.value, client: selectedClient.value, system: os.value, shell: shell.value })))
-const context = { get platform() { return selectedGroup.value?.platform || null }, get baseUrl() { return baseUrl.value }, apiKey: 'YOUR_API_KEY', get model() { return selectedModel.value || undefined }, get allowMessagesDispatch() { return selectedGroup.value?.allow_messages_dispatch } }
-const { currentFiles: configFiles } = useClientConfiguration(context, activeTab, selectedClient, codexAuthMode, manifest, t)
+const compatible = computed(() => Boolean(selectedGroup.value && supports(selectedGroup.value, selectedClient.value) && clients.value.includes(selectedClient.value as ClientId) && shells.value.includes(shell.value) && matchesHelpSelectors(activeDocument.value?.selector_schema, { platform: selectedPlatform.value, client: selectedClient.value, system: os.value, shell: shell.value })))
+const context = { get platform() { return selectedGroup.value?.platform || null }, get baseUrl() { return baseUrl.value }, apiKey: 'YOUR_API_KEY', get model() { return selectedModel.value || 'YOUR_MODEL_ID' }, get allowMessagesDispatch() { return selectedGroup.value?.allow_messages_dispatch } }
+const { currentFiles: configFiles } = useClientConfiguration(context, activeTab, selectedClient, codexAuthMode, manifest, t, catalogMode)
 const displayedFiles = computed(() => selectedClient.value !== 'claude' ? configFiles.value : configFiles.value.filter(file => configMode.value === 'file' ? file.path.endsWith('settings.json') : !file.path.endsWith('settings.json')))
 const openCodeProvider = computed(() => {
   if (selectedClient.value !== 'opencode') return ''
@@ -210,6 +237,10 @@ const articleHeadings = computed(() => renderHelpMarkdown(articleMarkdown.value)
 function isTavernClient(id: string) { return id === 'sillytavern' || id === 'tavernai' }
 function clientsForPlatform(platform: string): ClientId[] {
   if (platform === 'tavern') return (['sillytavern', 'tavernai'] as const).filter(id => documents.value.some(d => clientFor(d) === id && matchesHelpSelectors(d.selector_schema, { platform, client: id })))
+  const current = selectedGroup.value
+  if (current?.platform === platform && current.claude_code_only) {
+    return documents.value.some(d => clientFor(d) === 'claude' && matchesHelpSelectors(d.selector_schema, { platform, client: 'claude' })) ? ['claude'] : []
+  }
   return supportedClientIds((platform || null) as GroupPlatform | null, selectedGroup.value?.platform === platform ? selectedGroup.value.allow_messages_dispatch : groups.value.some(g => g.platform === platform && g.allow_messages_dispatch)).filter(id => documents.value.some(d => clientFor(d) === (id === 'codex-ws' ? 'codex' : id) && matchesHelpSelectors(d.selector_schema, { platform, client: id })))
 }
 const installCommand = computed(() => clientInstall(selectedClient.value, os.value, shell.value))
@@ -225,27 +256,30 @@ function chatCompletionGroup(client: string) {
   if (!isTavernClient(client)) return undefined
   return groups.value.find(g => String(g.id) === groupId.value && !g.claude_code_only) || groups.value.find(g => !g.claude_code_only)
 }
-function categoryLabel(id: string) { return id === 'quick-start' ? t('helpCenter.quickStart') : id === 'faq' ? t('helpCenter.faq') : id === 'api' ? t('helpCenter.api') : clientLabel(aliases[id] || id) }
+function categoryLabel(id: string) { return id === 'guide' ? t('helpCenter.guides') : id === 'quick-start' ? t('helpCenter.quickStart') : id === 'faq' ? t('helpCenter.faq') : id === 'api' ? t('helpCenter.api') : clientLabel(aliases[id] || id) }
 function safeQuery() { return { platform: selectedPlatform.value, group: groupId.value, client: selectedClient.value, os: os.value, shell: shell.value } }
 function articleLink(doc: HelpDocument) {
   const client = clientFor(doc)
   const tavernGroup = chatCompletionGroup(client)
   if (isTavernClient(client)) return { path: '/help/' + doc.slug, query: { ...safeQuery(), platform: 'tavern', group: String(tavernGroup?.id || ''), client } }
-  const group = client ? groups.value.find(g => String(g.id) === groupId.value && supportedClientIds(g.platform, g.allow_messages_dispatch).includes(client as ClientId)) || groups.value.find(g => supportedClientIds(g.platform, g.allow_messages_dispatch).includes(client as ClientId)) : selectedGroup.value
+  const group = client ? groups.value.find(g => String(g.id) === groupId.value && supports(g, client)) || groups.value.find(g => supports(g, client)) : selectedGroup.value
   const platform = group?.platform || platforms.value.find(p => clientsForPlatform(p).includes(client as ClientId)) || selectedPlatform.value
   return { path: '/help/' + doc.slug, query: { ...safeQuery(), platform, group: String(group?.id || ''), client } }
 }
 function restoreSelection() {
   const docClient = activeDocument.value ? clientFor(activeDocument.value) : ''
   selectedClient.value = docClient === 'codex' && route.query.client === 'codex-ws' ? 'codex-ws' : docClient || String(route.query.client || '')
-  const fallback = isTavernClient(selectedClient.value) ? groups.value.find(g => !g.claude_code_only) : groups.value.find(g => supportedClientIds(g.platform, g.allow_messages_dispatch).includes(selectedClient.value as ClientId)) || (!docClient ? groups.value[0] : undefined)
-  const requestedPlatform = String(route.query.platform || '')
-  selectedPlatform.value = platforms.value.includes(requestedPlatform)
-    ? requestedPlatform
-    : fallback?.platform || platforms.value.find(p => clientsForPlatform(p).includes(selectedClient.value as ClientId)) || platforms.value[0] || ''
-  if (isTavernClient(selectedClient.value) && platforms.value.includes('tavern')) selectedPlatform.value = 'tavern'
+  const client = selectedClient.value
   const requestedGroup = String(route.query.group || '')
-  groupId.value = availableGroups.value.some(g => String(g.id) === requestedGroup) ? requestedGroup : String(availableGroups.value[0]?.id || fallback?.id || '')
+  const requestedPlatform = String(route.query.platform || '')
+  const pinned = groups.value.find(g => String(g.id) === requestedGroup)
+  const fallback = groups.value.find(g => !docClient || supports(g, client))
+  const tavern = isTavernClient(client) && platforms.value.includes('tavern')
+  selectedPlatform.value = tavern ? 'tavern' : pinned?.platform ||
+    (platforms.value.includes(requestedPlatform) ? requestedPlatform : fallback?.platform ||
+      platforms.value.find(p => clientsForPlatform(p).includes(client as ClientId)) || platforms.value[0] || '')
+  const best = availableGroups.value.find(g => !docClient || supports(g, client)) || availableGroups.value[0]
+  groupId.value = requestedGroup && !tavern ? requestedGroup : String(availableGroups.value.find(g => g === pinned)?.id || best?.id || '')
   os.value = systems.some(s => s.id === route.query.os) ? String(route.query.os) : 'macos'
   shell.value = String(route.query.shell || (os.value === 'windows' ? 'powershell' : 'bash'))
 }
@@ -262,7 +296,8 @@ function changeOS(system: string) { os.value = system; shell.value = system === 
 async function load() {
   loading.value = true; error.value = ''
   try {
-    documents.value = (await helpDocs.list()).filter(doc => !['read-frog', 'roo-code'].includes(doc.category))
+    void refreshBatchImageAccess()
+    snapshots.value = await helpDocs.list()
     groups.value = (await userGroupsAPI.getAvailable()).filter(g => g.status === 'active')
     await appStore.fetchPublicSettings()
     restoreSelection()
@@ -271,7 +306,7 @@ async function load() {
 }
 watch(() => route.fullPath, () => { if (!loading.value) restoreSelection() })
 onMounted(load)
-watch(() => selectedGroup.value?.id, loadModels)
+watch(() => isClientArticle.value ? selectedGroup.value?.id : undefined, loadModels, { flush: 'sync' })
 onBeforeUnmount(() => modelRequest?.abort())
 </script>
 
@@ -282,6 +317,9 @@ onBeforeUnmount(() => modelRequest?.abort())
 .tutorial-toolbar { border-bottom: 1px solid var(--av-line); display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem; }
 .topic-tabs { display: flex; overflow-x: auto; gap: .25rem; flex: 1; }
 .topic-tabs a, .topic-tabs button { white-space: nowrap; padding: .9rem 1rem; font-size: .875rem; border-bottom: 2px solid transparent; color: var(--av-color-text-muted); }
+.guide-index { display: flex; flex-wrap: wrap; gap: .35rem .65rem; margin: .8rem 0 1.4rem; }
+.guide-index a { border-radius: .6rem; padding: .45rem .7rem; font-size: .85rem; color: var(--av-color-text-muted); }
+.guide-index a[aria-current], .guide-index a:hover { background: var(--av-color-brand-primary-soft); color: var(--av-color-brand-primary); }
 .topic-tabs .selected { border-color: var(--av-color-brand-primary); color: var(--av-color-brand-primary); font-weight: 650; }
 .search-input { width: 180px; margin-bottom: .5rem; }
 .tutorial .setup-panel { padding: 0 0 1rem; margin-bottom: 2rem; border-bottom: 1px solid var(--av-line); }

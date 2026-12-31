@@ -13,10 +13,10 @@
         </svg>
         <div>
           <p class="text-sm font-medium text-yellow-800 dark:text-yellow-200">
-            {{ t('keys.useKeyModal.noGroupTitle') }}
+            {{ t(groupId ? 'keys.useKeyModal.groupUnavailableTitle' : 'keys.useKeyModal.noGroupTitle') }}
           </p>
           <p class="text-sm text-yellow-700 dark:text-yellow-300 mt-1">
-            {{ t('keys.useKeyModal.noGroupDescription') }}
+            {{ t(groupId ? 'keys.useKeyModal.groupUnavailableDescription' : 'keys.useKeyModal.noGroupDescription') }}
           </p>
         </div>
       </div>
@@ -304,10 +304,10 @@ const emit = defineEmits<Emits>()
 
 const selectedModel = ref('')
 const modelOptions = ref<string[]>([])
-watch(() => [props.show, props.groupId], async (_, __, onCleanup) => {
+watch(() => [props.show, props.groupId, props.platform], async (_, __, onCleanup) => {
   selectedModel.value = ''
   modelOptions.value = []
-  if (!props.show || !props.groupId) return
+  if (!props.show || !props.groupId || !props.platform) return
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   try {
@@ -553,7 +553,9 @@ const openaiTabs: TabConfig[] = [
   { id: 'windows', label: 'Windows', icon: WindowsIcon }
 ]
 
-const showShellTabs = computed(() => activeClientTab.value !== 'opencode' && !isDesktopClient(activeClientTab.value) && !isExtendedClient(activeClientTab.value))
+const showShellTabs = computed(() => activeClientTab.value === 'pi' || (
+  activeClientTab.value !== 'opencode' && !isDesktopClient(activeClientTab.value) && !isExtendedClient(activeClientTab.value)
+))
 
 const showCodexAuthMode = computed(() =>
   props.platform === 'openai' &&
@@ -761,6 +763,8 @@ const comment = (value: string) => wrapToken('text-slate-500', value)
 const currentFiles = computed((): FileConfig[] => {
   const baseUrl = props.baseUrl || window.location.origin
   const apiKey = props.apiKey
+  // With a bound group, never copy an assumed fallback model while discovery is empty.
+  if (props.groupId && !selectedModel.value && !(activeClientTab.value.startsWith('codex') && codexCatalogModelSlugs.value.length)) return []
   const baseRoot = baseUrl.replace(/\/v1\/?$/, '').replace(/\/+$/, '')
   const ensureV1 = (value: string) => {
     const trimmed = value.replace(/\/+$/, '')
@@ -778,7 +782,7 @@ const currentFiles = computed((): FileConfig[] => {
   })()
 
   if (isExtendedClient(activeClientTab.value)) {
-    return extendedClientFiles(activeClientTab.value, props.platform, baseUrl, apiKey, selectedModel.value || undefined)
+    return extendedClientFiles(activeClientTab.value, props.platform, baseUrl, apiKey, selectedModel.value || undefined, activeTab.value)
   }
   if (isDesktopClient(activeClientTab.value)) {
     return desktopClientFields(activeClientTab.value, baseUrl, apiKey, selectedModel.value || 'YOUR_MODEL_ID', props.platform)

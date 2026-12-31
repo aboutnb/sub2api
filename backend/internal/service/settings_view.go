@@ -385,6 +385,7 @@ type PublicSettings struct {
 	HideCcsImportButton                 bool
 	CheckinEnabled                      bool
 	ImageStudioEnabled                  bool
+	QQCommunityEnabled                  bool
 	QQTransferEnabled                   bool
 	LotteryEnabled                      bool
 

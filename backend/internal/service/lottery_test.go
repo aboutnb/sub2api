@@ -70,6 +70,33 @@ func TestLotteryWeightedSelectionMatchesConfiguredProbabilities(t *testing.T) {
 	}
 }
 
+func TestLotteryFiveTierBalanceBuckets(t *testing.T) {
+	weights := []int64{700, 245, 45, 9, 1}
+	cents := []int64{50, 100, 200, 500, 1000}
+	prizes := make([]LotteryPrizeView, len(weights))
+	for i, w := range weights {
+		prizes[i] = LotteryPrizeView{ID: int64(i), Kind: "balance", Amount: float64(cents[i]) / 100, Weight: w, Available: true, Stock: -1}
+	}
+	counts := make([]int64, len(weights))
+	var sum int64
+	for n := range int64(1000) {
+		p := selectLotteryPrize(prizes, n)
+		if p == nil {
+			t.Fatalf("unassigned ticket %d", n)
+		}
+		counts[p.ID]++
+		sum += int64(math.Round(p.Amount * 100))
+	}
+	for i, weight := range weights {
+		if counts[i] != weight {
+			t.Fatalf("bucket %d: got %d want %d", i, counts[i], weight)
+		}
+	}
+	if sum != 74000 {
+		t.Fatalf("expected 74 cents per draw, got %d cents per 1000 draws", sum)
+	}
+}
+
 func TestLotteryWeightedSelectionSkipsUnavailablePrizes(t *testing.T) {
 	prizes := []LotteryPrizeView{
 		{ID: 1, Weight: 70, Available: true},

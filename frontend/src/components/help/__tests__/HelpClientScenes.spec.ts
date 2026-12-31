@@ -62,7 +62,8 @@ describe('Client-specific tutorial scenes', () => {
     expect(render('cherry-studio', 'openai').find('.cherry-add').exists()).toBe(true)
     expect(render('cursor', 'openai').text()).toContain('API Keys')
     expect(clientGuideComponents['read-frog']).toBeUndefined()
-    expect(clientGuideComponents['roo-code']).toBeUndefined()
+    expect(render('roo-code', 'openai').find('.roo-guide').exists()).toBe(true)
+    expect(render('claude-desktop', 'anthropic').text()).toContain('Gateway URL')
     expect(render('kiss-translator', 'openai').find('.translation-page').exists()).toBe(true)
     expect(render('workbuddy', 'openai').find('.wb-account .is-current').exists()).toBe(true)
     expect(render('workbuddy', 'openai').find('.wb-models aside .current').exists()).toBe(true)
@@ -134,14 +135,14 @@ describe('Client-specific tutorial scenes', () => {
   })
   it('gives each supported GUI client its own component and distinct step sequence', () => {
     const components = Object.values(clientGuideComponents)
-    expect(new Set(components).size).toBe(11)
+    expect(new Set(components).size).toBe(13)
     const sequences = Object.keys(clientGuideComponents).map(client => {
       const wrapper = render(client, 'openai')
       const steps = wrapper.findAll('[data-step]').map(step => step.attributes('data-step'))
       wrapper.unmount()
       return steps.join(',')
     })
-    expect(new Set(sequences).size).toBe(11)
+    expect(new Set(sequences).size).toBe(13)
   })
   it('matches the live Kiss, Immersive and WorkBuddy screens', () => {
     const kiss = render('kiss-translator', 'anthropic')

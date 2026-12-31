@@ -8,6 +8,7 @@ import (
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/shopspring/decimal"
 )
 
@@ -23,7 +24,48 @@ func WithAdminBalanceOperation(ctx context.Context, actor, key string) context.C
 	return context.WithValue(ctx, adminBalanceOperationKey{}, "ADM-"+base64.RawURLEncoding.EncodeToString(hash[:21]))
 }
 
-func (s *adminServiceImpl) updateUserBalanceLottery(ctx context.Context, uid int64, amount float64, operation, notes string) (*User, error) {
+// ValidateAdminBalanceBonus applies the site's recharge percentage limits to a
+// manual grant. A missing or zero bonus keeps the original adjustment behavior.
+func ValidateAdminBalanceBonus(operation string, amount, percent float64) error {
+	if percent == 0 {
+		return nil
+	}
+	if operation != "add" || !rechargeBonusValueValid(percent, maxRechargeBonusPercent) {
+		return infraerrors.BadRequest("INVALID_ADMIN_BALANCE_BONUS", "bonus_percent is only valid for add and must be between 0 and 1000 with at most two decimal places")
+	}
+	if !isFinitePositive(amount) {
+		return infraerrors.BadRequest("INVALID_ADMIN_BALANCE_AMOUNT", "bonus requires positive principal")
+	}
+	_, err := lotteryUnits(amount)
+	return err
+}
+
+type adminBalanceCredit struct {
+	principal float64
+	percent   float64
+	bonus     float64
+}
+
+func (credit adminBalanceCredit) total() float64 {
+	if credit.bonus == 0 {
+		return credit.principal
+	}
+	return decimal.NewFromFloat(credit.principal).Add(decimal.NewFromFloat(credit.bonus)).InexactFloat64()
+}
+
+func (credit adminBalanceCredit) auditNotes(notes string) string {
+	if credit.percent == 0 {
+		return notes
+	}
+	summary := fmt.Sprintf("[principal=%v; bonus_percent=%v; bonus=%.2f]", credit.principal, credit.percent, credit.bonus)
+	if notes == "" {
+		return summary
+	}
+	return summary + " " + notes
+}
+
+func (s *adminServiceImpl) updateUserBalanceLottery(ctx context.Context, uid int64, credit adminBalanceCredit, operation, notes string) (*User, error) {
+	amount := credit.principal
 	tx, err := s.entClient.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -35,11 +77,12 @@ func (s *adminServiceImpl) updateUserBalanceLottery(ctx context.Context, uid int
 	}
 	code, _ := ctx.Value(adminBalanceOperationKey{}).(string)
 	fingerprint, err := BuildIdempotencyFingerprint("POST", "admin.balance", "", struct {
-		UserID    int64
-		Amount    float64
-		Operation string
-		Notes     string
-	}{uid, amount, operation, notes})
+		UserID       int64
+		Amount       float64
+		Operation    string
+		Notes        string
+		BonusPercent float64 `json:"bonus_percent,omitempty"`
+	}{uid, amount, operation, notes, credit.percent})
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +124,7 @@ func (s *adminServiceImpl) updateUserBalanceLottery(ctx context.Context, uid int
 	case "set":
 		change, err = s.userRepo.SetBalance(txCtx, uid, amount)
 	case "add":
-		change, err = s.userRepo.AdjustBalance(txCtx, uid, amount)
+		change, err = s.userRepo.AdjustBalance(txCtx, uid, credit.total())
 	case "subtract":
 		change, err = s.userRepo.AdjustBalance(txCtx, uid, -amount)
 	default:
@@ -92,7 +135,7 @@ func (s *adminServiceImpl) updateUserBalanceLottery(ctx context.Context, uid int
 	}
 	delta := decimal.NewFromFloat(change.New).Sub(decimal.NewFromFloat(change.Old)).Round(8).InexactFloat64()
 	now := time.Now()
-	record := &RedeemCode{Code: code, Type: AdjustmentTypeAdminBalance, Value: delta, Status: StatusUsed, UsedBy: &uid, UsedAt: &now, Notes: notes}
+	record := &RedeemCode{Code: code, Type: AdjustmentTypeAdminBalance, Value: delta, Status: StatusUsed, UsedBy: &uid, UsedAt: &now, Notes: credit.auditNotes(notes)}
 	if err = s.redeemCodeRepo.Create(txCtx, record); err != nil {
 		return nil, err
 	}
@@ -101,8 +144,14 @@ func (s *adminServiceImpl) updateUserBalanceLottery(ctx context.Context, uid int
 			return nil, err
 		}
 	}
-	if delta > 0 {
-		if err = s.lottery.RecordRechargeTx(txCtx, uid, "admin", fmt.Sprint(record.ID), delta); err != nil {
+	// Preserve the booked delta for ordinary adjustments. A bonus-bearing
+	// credit counts only its principal, never the amount including the gift.
+	principal := delta
+	if credit.percent > 0 {
+		principal = amount
+	}
+	if principal > 0 {
+		if err = s.lottery.RecordRechargeTx(txCtx, uid, "admin", fmt.Sprint(record.ID), principal); err != nil {
 			return nil, err
 		}
 	}
@@ -113,6 +162,8 @@ func (s *adminServiceImpl) updateUserBalanceLottery(ctx context.Context, uid int
 	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
+	// GetByID can read through a separate connection before commit.
+	u.Balance = change.New
 	s.lottery.invalidateAwardCaches(context.WithoutCancel(ctx), uid, &LotteryPrizeView{Kind: "balance"})
 	s.tryAccrueAffiliateRebateForAdminRecharge(ctx, uid, operation, amount)
 	return u, nil

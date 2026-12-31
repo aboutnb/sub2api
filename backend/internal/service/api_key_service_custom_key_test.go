@@ -159,5 +159,18 @@ func TestAPIKeyServiceCreate_GeneratedKeyStillWorks(t *testing.T) {
 	created, err := svc.Create(context.Background(), 7, CreateAPIKeyRequest{Name: "k"})
 	require.NoError(t, err)
 	require.NotEmpty(t, created.Key)
+	require.Nil(t, created.Group)
 	require.Len(t, repo.created, 1)
+}
+
+func TestAPIKeyServiceCreate_ReturnsBoundGroup(t *testing.T) {
+	repo := &customKeyRepoStub{apiKeyRepoStub: &apiKeyRepoStub{}}
+	svc := newCustomKeyService(repo, nil, &config.Config{})
+	group := &Group{ID: 42, Platform: PlatformOpenAI, Status: StatusActive}
+	svc.groupRepo = &groupRepoStubForGroupUpdate{group: group}
+
+	created, err := svc.Create(context.Background(), 7, CreateAPIKeyRequest{Name: "codex", GroupID: &group.ID})
+	require.NoError(t, err)
+	require.Equal(t, &group.ID, created.GroupID)
+	require.Equal(t, group, created.Group)
 }
