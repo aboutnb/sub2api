@@ -87,7 +87,7 @@
         <div class="av-shell">
           <div class="av-colophon">
             <strong>Aivoza</strong>
-            <p v-if="settings?.contact_info">{{ t('home.city.contact') }} · {{ settings.contact_info }}</p>
+            <SupportContact v-if="settings?.contact_info" :contact-info="settings.contact_info" />
             <p>© {{ year }} Aivoza</p>
           </div>
           <nav>
@@ -116,6 +116,7 @@ import fixedHomeTemplate from '../../../aivoza-home-pixel.html?raw'
 import Icon from '@/components/icons/Icon.vue'
 import HomeConnect from '@/components/home/HomeConnect.vue'
 import HomeModels from '@/components/home/HomeModels.vue'
+import SupportContact from '@/components/layout/SupportContact.vue'
 import { clientRows, type HomeClient } from '@/components/home/clients'
 import { useThemeMode } from '@/composables/useThemeMode'
 import { useAppStore } from '@/stores/app'

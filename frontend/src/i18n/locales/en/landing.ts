@@ -40,7 +40,6 @@ export default {
       create: 'Think in pictures.',
       art: 'Generate an image from a prompt, then compare references and variations side by side on a shared canvas.',
       canvas: 'Collect references, explore compositions and compare versions on an infinite canvas.',
-      contact: 'Contact',
       links: 'Product',
       policy: 'Policies',
     },

@@ -318,8 +318,10 @@
 }
 .av-postcards svg { position: absolute; right: 8%; bottom: 5%; width: 10%; filter: drop-shadow(1px 3px white); }
 .av-footer .av-shell { display: grid; grid-template-columns: 1.3fr .8fr 1.5fr; gap: 44px; padding: 65px 0; }
-.av-colophon { overflow-wrap: anywhere; }
+.av-colophon { display: flex; flex-direction: column; align-items: flex-start; overflow-wrap: anywhere; }
 .av-colophon strong { font-size: 1.85rem; font-weight: 800; letter-spacing: -.045em; }
+.av-colophon > .btn { margin: 6px 0 0 -9px; padding-inline: 8px; font-size: .94rem; color: var(--muted); }
+.av-colophon > .btn:hover { color: var(--accent); }
 .av-footer p, .av-footer a { margin-top: 10px; font-size: .94rem; display: block; color: var(--muted); }
 .av-footer h3 { margin-bottom: 16px; font-weight: 650; }
 .av-footer-policies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; word-break: break-word; }

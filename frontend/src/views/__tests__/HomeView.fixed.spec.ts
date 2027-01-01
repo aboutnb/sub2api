@@ -272,6 +272,39 @@ describe('HomeView fixed homepage', () => {
     expect(wrapper.get('.av-models a').attributes('href')).toBe('/model-plaza')
   })
 
+  it('opens configured support contacts from the guest footer without printing the stored JSON', async () => {
+    const contacts = [
+      { name: 'TG', tag: 'TG', icon: 'users', account: '', url: 'https://t.me/aivoza_notify' },
+      { name: '在线客服', tag: '工作日', icon: 'chat', account: 'helpdesk', url: 'javascript:alert(1)' },
+    ]
+    const wrapper = mountHome({ contact_info: JSON.stringify({ version: 1, contacts }) })
+    const footer = wrapper.get('.av-colophon')
+    expect(footer.text()).not.toContain('"contacts"')
+    const trigger = footer.get('button[aria-haspopup="dialog"]')
+    expect(trigger.text()).toBe('联系客服')
+    await trigger.trigger('click')
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
+    expect([...dialog.querySelectorAll('h4')].map(el => el.textContent)).toEqual(['TG', '在线客服'])
+    expect(dialog.textContent).toContain('工作日')
+    expect(dialog.querySelectorAll('a')).toHaveLength(1)
+    expect(dialog.querySelector('a')?.href).toBe(contacts[0].url)
+    dialog.querySelector<HTMLButtonElement>('li button')!.click()
+    expect(copyToClipboard).toHaveBeenCalledWith('helpdesk')
+  })
+
+  it('keeps legacy plain-text contact details readable in the footer dialog', async () => {
+    const contact = 'help@example.test\n工作日 9:00–18:00'
+    const wrapper = mountHome({ contact_info: contact })
+    await wrapper.get('.av-colophon button').trigger('click')
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(contact)
+  })
+
+  it.each(['', '  ', '{"version":1,"contacts":[]}'])('hides the footer contact entry for %j', (contact_info) => {
+    const footer = mountHome({ contact_info }).get('.av-colophon')
+    expect(footer.find('button').exists()).toBe(false)
+    expect(footer.text()).not.toContain('联系')
+  })
+
   it('exposes all eight default Aivoza policies in the footer', () => {
     const wrapper = mountHome()
     const links = wrapper.findAll('.av-footer-policies a')

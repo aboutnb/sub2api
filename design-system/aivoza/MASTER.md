@@ -131,7 +131,8 @@ selected states.
 - Date-range popovers render in the body, track scrolling, flip vertically and clamp to the visible viewport.
 - Module navigation uses underlines and a clear pressed/selected state.
 - Contact support remains visible in the header's primary actions at every breakpoint.
-- Support contacts use the same dialog from the header, profile and redeem pages.
+- Support contacts use the same dialog from the homepage footer, header, profile and redeem pages.
+  The footer hides the trigger for empty lists and never prints the stored configuration.
   Settings provide ordered contact cards with a required name, a built-in icon,
   custom optional tag, optional account/details and optional URL. A missing URL
   removes the link action; unsafe schemes are rejected. Preview shares the live
