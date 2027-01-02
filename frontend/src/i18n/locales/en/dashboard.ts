@@ -604,6 +604,9 @@ export default {
     detailTitle: 'Channel Detail',
     closeDetail: 'Close',
     timeRange: 'Reporting period',
+    last24h: 'Last 24 hours',
+    sortBy24h: 'Sort by 24h availability',
+    defaultOrder: 'Restore default order',
     windowTab: {
       '7d': '7 days',
       '15d': '15 days',

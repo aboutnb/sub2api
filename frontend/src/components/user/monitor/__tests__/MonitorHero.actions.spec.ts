@@ -7,7 +7,7 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 describe('monitor toolbar actions', () => {
   it('uses shared pressed actions and preserves controlled range selection', async () => {
     const wrapper = mount(MonitorHero, {
-      props: { overallStatus: 'operational', intervalSeconds: 30, window: '7d', loading: false },
+      props: { overallStatus: 'operational', intervalSeconds: 30, window: '7d', loading: false, sortByAvailability: false },
       global: { stubs: { Icon: true, AutoRefreshButton: true } },
     })
     const options = wrapper.get('[role="group"]').findAll('button')
@@ -22,6 +22,12 @@ describe('monitor toolbar actions', () => {
     await wrapper.setProps({ window: '15d' })
     expect(options[0].attributes('aria-pressed')).toBe('false')
     expect(options[1].attributes('aria-pressed')).toBe('true')
+    const sort = wrapper.get('[title="channelStatus.sortBy24h"]')
+    await sort.trigger('click')
+    expect(wrapper.emitted('update:sortByAvailability')).toEqual([[true]])
+    await wrapper.setProps({ sortByAvailability: true })
+    expect(sort.attributes('aria-pressed')).toBe('true')
+    expect(sort.attributes('title')).toBe('channelStatus.defaultOrder')
     const refresh = wrapper.get('[aria-label="common.refresh"]')
     await wrapper.setProps({ loading: true })
     await refresh.trigger('click')

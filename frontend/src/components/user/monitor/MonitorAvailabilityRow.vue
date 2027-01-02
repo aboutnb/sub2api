@@ -17,25 +17,33 @@
     </div>
   </div>
   <div
-    v-if="samplesLabel"
-    class="mt-1 text-xs text-ink-muted text-right"
+    v-if="availability24h !== undefined || samplesLabel"
+    class="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-ink-muted"
   >
-    {{ samplesLabel }}
+    <span v-if="availability24h !== undefined" class="inline-flex items-baseline gap-1.5">
+      {{ t('channelStatus.last24h') }}
+      <span class="font-semibold tabular-nums text-ink">
+        {{ formatPercent(availability24h) }}
+      </span>
+    </span>
+    <span v-if="samplesLabel" class="ml-auto text-[11px] text-ink-muted">{{ samplesLabel }}</span>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { hslForPct } from '@/composables/useChannelMonitorFormat'
+import { hslForPct, useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
 
 const props = defineProps<{
   windowLabel: string
   value: number | null
+  availability24h?: number | null
   samplesLabel?: string
 }>()
 
 const { t } = useI18n()
+const { formatPercent } = useChannelMonitorFormat()
 
 const displayValue = computed(() => {
   if (props.value === null || Number.isNaN(props.value)) return t('monitorCommon.latencyEmpty')

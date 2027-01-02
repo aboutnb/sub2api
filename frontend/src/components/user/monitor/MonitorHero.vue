@@ -19,6 +19,16 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          class="btn btn-ghost"
+          :aria-pressed="sortByAvailability"
+          :title="sortByAvailability ? t('channelStatus.defaultOrder') : t('channelStatus.sortBy24h')"
+          @click="emit('update:sortByAvailability', !sortByAvailability)"
+        >
+          <Icon :name="sortByAvailability ? 'arrowDown' : 'sort'" size="sm" />
+          {{ t('channelStatus.sortBy24h') }}
+        </button>
       <span
         class="inline-flex items-center text-xs font-medium"
         :class="overallChipClass"
@@ -67,6 +77,7 @@ const props = defineProps<{
   overallStatus: OverallStatus
   intervalSeconds: number
   window: MonitorWindow
+  sortByAvailability: boolean
   loading: boolean
   autoRefresh?: {
     enabled: { value: boolean }
@@ -79,6 +90,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  (e: 'update:sortByAvailability', value: boolean): void
   (e: 'update:window', value: MonitorWindow): void
   (e: 'refresh'): void
 }>()

@@ -609,6 +609,9 @@ export default {
     detailTitle: '渠道详情',
     closeDetail: '关闭',
     timeRange: '统计时间范围',
+    last24h: '近 24 小时',
+    sortBy24h: '按近 24 小时可用率排序',
+    defaultOrder: '恢复默认顺序',
     windowTab: {
       '7d': '7 天',
       '15d': '15 天',
